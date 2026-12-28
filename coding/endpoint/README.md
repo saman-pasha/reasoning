@@ -349,7 +349,7 @@ bundle/task/git/test/rollback evidence; dry runs keep the work clone under
 
 ## Bugyguard artifact manifest route: `POST /v1/bugyguard/manifest`
 
-Creates, lists or verifies SHA-256 artifact manifests:
+Creates, lists, verifies or diffs SHA-256 artifact manifests:
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/bugyguard/manifest \
@@ -359,21 +359,30 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/manifest \
 ```
 
 Body: `run` or `dir` (artifact directory), optional `manifest` (default
-`<dir>/manifest.json`), `action` (`verify` default, `create`, `list`), and
-optional `ignore` list of relative paths excluded from scans/manifest rows.
+`<dir>/manifest.json`), `action` (`verify` default, `create`, `list`,
+`diff`), optional `ignore` list of relative paths excluded from
+scans/manifest rows, and `base` / `base_manifest` (file or directory base
+manifest for `diff`; a directory resolves to its `manifest.json`).
 `create` writes manifest JSON (`tool`, `kind`, `version`, `root`, `created`,
 `algorithm: sha256`, `file_count`, `total_bytes`, `files` rows with `path`/
 `bytes`/`sha256`) excluding the manifest itself; `list` computes current
 rows without writing; `verify` compares current files and reports
 `verified`, `missing`, `changed`, `extra`, `missing_files`, `changed_files`,
 `extra_files`, `manifest_exists`, `error` and `ok` (false on mismatch or
-missing manifest/dir). Reply: `tool: bugyguard`, `kind: manifest`, `version`,
-`ok`, `action`, `root`, `manifest`, `manifest_exists`, `file_count`,
-`total_bytes`, `ignored`, `verified`, `missing`, `changed`, `extra`, the
-three path lists, `files` (list action), `error`, `total_seconds`,
-`artifacts`, `manifest_file`, `summary_file` (`summary.json`). CLI
-equivalent: `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
-[--manifest FILE] [--ignore PATH] [--create|--verify|--list] [--out DIR]`.
+missing manifest/dir); `diff` reports `base`, `base_exists`,
+`base_file_count`, `base_total_bytes`, current `file_count`/`total_bytes`,
+`added`/`removed`/`changed`/`unchanged`, `identical`,
+`added_files`/`removed_files`/`changed_files` and passes when the base is
+valid even with differences. Reply: `tool: bugyguard`, `kind: manifest`,
+`version`, `ok`, `action`, `root`, `manifest`, `manifest_exists`,
+`base`, `base_exists`, `base_file_count`, `base_total_bytes`,
+`added`, `removed`, `unchanged`, `identical`, `added_files`, `removed_files`,
+`file_count`, `total_bytes`, `ignored`, `verified`, `missing`, `changed`,
+`extra`, the three path lists, `files` (list action), `error`,
+`total_seconds`, `artifacts`, `manifest_file`, `summary_file`
+(`summary.json`). CLI equivalent: `coding/workflow/bugyguard_manifest.pl --
+[--run DIR|--dir DIR] [--manifest FILE] [--ignore PATH] [--base FILE]
+[--create|--verify|--list|--diff] [--out DIR]`.
 Independent review adds `manifest_artifact` when `<run>/manifest.json`
 exists (verifying with `review.json` ignored).
 

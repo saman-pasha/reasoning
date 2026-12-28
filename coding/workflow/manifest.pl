@@ -5,15 +5,18 @@
 %% Options:
 %%   dir(Dir) / run(Dir)   artifact directory to inspect
 %%   manifest(File)        manifest JSON path (default <Dir>/manifest.json)
-%%   action(Action)        create | verify (default) | list
+%%   action(Action)        create | verify (default) | list | diff
+%%   base(File)            base manifest for diff (file or directory)
 %%   out(Dir)              optional summary.json output directory
-%%   ignore(Files)         relative paths ignored by scan/verify (default [])
+%%   ignore(Files)         relative paths ignored by scan/verify/diff (default [])
 %%
 %% create writes manifest.json ({file_count,total_bytes,files:[{path,bytes,
 %% sha256}]}) excluding the manifest file itself. verify compares the current
 %% directory contents against the manifest, reporting verified/missing/
 %% changed/extra counts and path lists. list computes the current file rows
-%% without writing a manifest. Report source is manifest.
+%% without writing a manifest. diff compares current files against a base
+%% manifest (added/removed/changed/unchanged counts, path lists, identical)
+%% and still passes when differences are found.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(json)).
@@ -47,10 +50,13 @@ mf_do(Options, Out, T0, Report) :-
     ),
     wp_opt(Options, ignore, [], IgnRaw),
     mf_ignore_list(IgnRaw, Ignore),
+    wp_opt(Options, base, '', Base0), mf_atom(Base0, BaseA),
+    wp_opt(Options, base_manifest, '', BaseB0), mf_atom(BaseB0, BaseB),
+    ( BaseA \== '' -> BaseRaw = BaseA ; BaseRaw = BaseB ),
     wp_opt(Options, action, verify, A0), mf_atom(A0, A1),
     downcase_atom(A1, Action),
-    ( memberchk(Action, [create, verify, list]) -> true
-    ; throw(mf_error('action must be create, verify or list'))
+    ( memberchk(Action, [create, verify, list, diff]) -> true
+    ; throw(mf_error('action must be create, verify, list or diff'))
     ),
     (   Action == create
     ->  mf_scan(Root, Man, Rows0, _N0, _T0),
@@ -69,7 +75,10 @@ mf_do(Options, Out, T0, Report) :-
         MissingRows = [], ChangedRows = [], ExtraRows = [],
         FilesOut = [], Error = '',
         FileCount = N, TotalBytes = Total,
-        ManExists = @(true)
+        ManExists = @(true),
+        BaseOut = '', BaseExistsJ = @(false), BaseFC = 0, BaseTB = 0,
+        Added = 0, Removed = 0, Unchanged = 0, IdenticalJ = @(false),
+        AddedRows = [], RemovedRows = []
     ;   Action == list
     ->  mf_scan(Root, Man, Rows0, _N0, _T0),
         mf_filter_rows(Rows0, Ignore, Rows, N, Total),
@@ -77,11 +86,54 @@ mf_do(Options, Out, T0, Report) :-
         Pass = true, Verified = 0, Missing = 0, Changed = 0, Extra = 0,
         MissingRows = [], ChangedRows = [], ExtraRows = [],
         FilesOut = Rows, Error = '',
-        FileCount = N, TotalBytes = Total
+        FileCount = N, TotalBytes = Total,
+        BaseOut = '', BaseExistsJ = @(false), BaseFC = 0, BaseTB = 0,
+        Added = 0, Removed = 0, Unchanged = 0, IdenticalJ = @(false),
+        AddedRows = [], RemovedRows = []
+    ;   Action == diff
+    ->  (   BaseRaw == ''
+        ->  throw(mf_error('diff requires base manifest'))
+        ;   true
+        ),
+        mf_base_manifest(BaseRaw, BaseOut),
+        (   exists_file(BaseOut)
+        ->  BaseExistsJ = @(true),
+            (   catch(( read_file_to_codes(BaseOut, BaseCodes),
+                        atom_codes(BaseAtom, BaseCodes),
+                        json_parse(BaseAtom, BMJ), BMJ = json(_) ), _, fail)
+            ->  mf_diff_compare(Root, Man, Ignore, BMJ, Pass, ManExists,
+                                FileCount, TotalBytes, Verified, Missing,
+                                Changed, Extra, MissingRows, ChangedRows,
+                                ExtraRows, BaseFC, BaseTB, Error)
+            ;   Pass = false, BaseFC = 0, BaseTB = 0,
+                Verified = 0, Missing = 0, Changed = 0, Extra = 0,
+                MissingRows = [], ChangedRows = [], ExtraRows = [],
+                FileCount = 0, TotalBytes = 0,
+                ( exists_file(Man) -> ManExists = @(true) ; ManExists = @(false) ),
+                Error = 'base manifest is not readable JSON'
+            )
+        ;   BaseExistsJ = @(false),
+            Pass = false, BaseFC = 0, BaseTB = 0,
+            Verified = 0, Missing = 0, Changed = 0, Extra = 0,
+            MissingRows = [], ChangedRows = [], ExtraRows = [],
+            FileCount = 0, TotalBytes = 0,
+            ( exists_file(Man) -> ManExists = @(true) ; ManExists = @(false) ),
+            Error = 'base manifest does not exist'
+        ),
+        FilesOut = [],
+        Added = Extra, Removed = Missing, Unchanged = Verified,
+        AddedRows = ExtraRows, RemovedRows = MissingRows,
+        (   Pass == true, Missing =:= 0, Changed =:= 0, Extra =:= 0
+        ->  IdenticalJ = @(true)
+        ;   IdenticalJ = @(false)
+        )
     ;   mf_verify(Root, Man, Ignore, Pass, ManExists, FileCount, TotalBytes,
                 Verified, Missing, Changed, Extra, MissingRows,
                 ChangedRows, ExtraRows, Error),
-        FilesOut = []
+        FilesOut = [],
+        BaseOut = '', BaseExistsJ = @(false), BaseFC = 0, BaseTB = 0,
+        Added = 0, Removed = 0, Unchanged = 0, IdenticalJ = @(false),
+        AddedRows = [], RemovedRows = []
     ),
     get_time(T1),
     Total0 is T1 - T0,
@@ -92,6 +144,13 @@ mf_do(Options, Out, T0, Report) :-
                         ok-OkJ, action-Action, root-Root,
                         manifest-Man, manifest_exists-ManExists,
                         ignored-Ignore,
+                        base-BaseOut, base_exists-BaseExistsJ,
+                        base_file_count-BaseFC,
+                        base_total_bytes-BaseTB,
+                        added-Added, removed-Removed,
+                        unchanged-Unchanged, identical-IdenticalJ,
+                        added_files-AddedRows,
+                        removed_files-RemovedRows,
                         file_count-FileCount, total_bytes-TotalBytes,
                         verified-Verified, missing-Missing,
                         changed-Changed, extra-Extra,
@@ -158,6 +217,11 @@ mf_fail_report(Out, T0, Msg, Report) :-
                         pass- @(false), ok- @(false), action-'',
                         root-'', manifest-'', manifest_exists- @(false),
                         ignored-[],
+                        base-'', base_exists- @(false),
+                        base_file_count-0, base_total_bytes-0,
+                        added-0, removed-0, unchanged-0,
+                        identical- @(false),
+                        added_files-[], removed_files-[],
                         file_count-0, total_bytes-0, verified-0,
                         missing-0, changed-0, extra-0,
                         missing_files-[], changed_files-[], extra_files-[],
@@ -205,6 +269,20 @@ mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
     mf_filter_rows(MRows0, Ignore, MRows, _MFN, _MFT),
     mf_scan(Root, Man, ActualRows0, _AN, _AT),
     mf_filter_rows(ActualRows0, Ignore, ActualRows, _AFN, _AFT),
+    mf_compare_rows(MRows, ActualRows, Verified, Missing, Changed, Extra,
+                    MissingRows, ChangedRows, ExtraRows),
+    FileCount = MCount,
+    TotalBytes = MTotal,
+    (   Missing =:= 0, Changed =:= 0, Extra =:= 0
+    ->  Pass = true, Error = ''
+    ;   Pass = false,
+        format(atom(Error),
+               'manifest verification failed: ~w missing, ~w changed, ~w extra',
+               [Missing, Changed, Extra])
+    ).
+
+mf_compare_rows(MRows, ActualRows, Verified, Missing, Changed, Extra,
+                MissingRows, ChangedRows, ExtraRows) :-
     findall(1,
             ( member(MR, MRows),
               mf_map_ok(MR, ActualRows, missing)
@@ -237,15 +315,31 @@ mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
                  wp_json_get(MR, path, '', P) ), ChangedRows),
     findall(P, ( member(AR, ActualRows),
                  mf_map_extra(AR, MRows),
-                 wp_json_get(AR, path, '', P) ), ExtraRows),
-    FileCount = MCount,
-    TotalBytes = MTotal,
-    (   Missing =:= 0, Changed =:= 0, Extra =:= 0
-    ->  Pass = true, Error = ''
-    ;   Pass = false,
-        format(atom(Error),
-               'manifest verification failed: ~w missing, ~w changed, ~w extra',
-               [Missing, Changed, Extra])
+                 wp_json_get(AR, path, '', P) ), ExtraRows).
+
+mf_diff_compare(Root, Man, Ignore, MJ, Pass, ManExists, FileCount, TotalBytes,
+                Verified, Missing, Changed, Extra, MissingRows, ChangedRows,
+                ExtraRows, BaseFC, BaseTB, Error) :-
+    wp_json_get(MJ, files, [], MRows0),
+    wp_json_get(MJ, file_count, -1, BaseFC),
+    wp_json_get(MJ, total_bytes, -1, BaseTB),
+    ( is_list(MRows0), integer(BaseFC), integer(BaseTB) -> true
+    ; throw(mf_error('base manifest file list or counts are malformed'))
+    ),
+    mf_filter_rows(MRows0, Ignore, MRows, _MFN, _MFT),
+    mf_scan(Root, Man, ActualRows0, _AN, _AT),
+    mf_filter_rows(ActualRows0, Ignore, ActualRows, FileCount, TotalBytes),
+    mf_compare_rows(MRows, ActualRows, Verified, Missing, Changed, Extra,
+                    MissingRows, ChangedRows, ExtraRows),
+    ( exists_file(Man) -> ManExists = @(true) ; ManExists = @(false) ),
+    Pass = true,
+    Error = ''.
+
+mf_base_manifest(Raw, BaseMan) :-
+    mf_abs(Raw, Abs),
+    (   exists_directory(Abs)
+    ->  mf_join(Abs, 'manifest.json', BaseMan)
+    ;   BaseMan = Abs
     ).
 
 mf_map_ok(MR, ActualRows, Status) :-

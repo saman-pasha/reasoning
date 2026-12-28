@@ -217,9 +217,16 @@ root/created/algorithm/file_count/total_bytes/files; `action(list)` prints
 current rows without writing a manifest; `action(verify)` compares current
 files against the manifest and reports `verified`/`missing`/`changed`/`extra`
 counts and path lists (`pass` false with explicit error on any mismatch,
-missing manifest or missing directory). `ignore(Files)` (CLI `--ignore PATH`,
-endpoint `ignore` list) excludes relative paths from both scans and manifest
-rows and is reported as `ignored`. Writes `summary.json` when `out(Dir)` is
+missing manifest or missing directory); `action(diff)` compares current files
+against `base(File)`/`base(Dir)` (a base directory resolves to its
+`manifest.json`), reporting `base`, `base_exists`, `base_file_count`,
+`base_total_bytes`, current `file_count`/`total_bytes`,
+`added`/`removed`/`changed`/`unchanged`, `identical`, and
+`added_files`/`removed_files`/`changed_files` plus existing aliases; diff
+passes when the base is valid even with differences, and fails explicitly for
+a missing/unreadable/malformed base or missing base option. `ignore(Files)`
+(CLI `--ignore PATH`, endpoint `ignore` list) excludes relative paths from
+all scans and manifest rows and is reported as `ignored`. Writes `summary.json` when `out(Dir)` is
 set. Independent review detects `<run>/manifest.json` when present and adds
 `manifest_artifact`, verifying with `ignore(['review.json'])` so review's own
 output does not count as an extra file; runs without a manifest keep the
@@ -230,8 +237,8 @@ quality carries `manifest: {created, file, file_count}`, endpoint replies
 include top-level `manifest`, and CLIs print a manifest line. Prompt/bundle
 runs can be sealed with `review --manifest`. CLI:
 `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
-[--manifest FILE] [--ignore PATH] [--create|--verify|--list] [--out DIR]`;
-endpoint: `POST /v1/bugyguard/manifest`.
+[--manifest FILE] [--ignore PATH] [--base FILE] [--create|--verify|--list|--diff]
+[--out DIR]`; endpoint: `POST /v1/bugyguard/manifest`.
 
 Benchmark campaigns: `coding/workflow/campaign.pl`
 (`workflow_campaign_run/3`) runs a JSON suite of prompt, repo-task, model-only

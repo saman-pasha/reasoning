@@ -1899,6 +1899,35 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   duplicate-in-file/append/backup/counts/export-all, invalid JSON/missing
   fields/missing file/missing option leave store intact, and CLI export/
   import output and summary artifacts.
+- **Bugyguard artifact manifest diff against base (VP-58, 2026-12-28)**:
+  `workflow_manifest_run/2` adds `action(diff)` with `base(File)` or
+  `base(Dir)` (`base_manifest` alias; CLI `--diff --base FILE`; endpoint
+  `base`/`base_manifest`). It validates the base manifest fields, scans the
+  current directory excluding the current manifest and `ignore(Files)`, and
+  reports `base`, `base_exists`, `base_file_count`, `base_total_bytes`,
+  `file_count`/`total_bytes` (current), `added`, `removed`, `changed`,
+  `unchanged`, `identical`, and `added_files`/`removed_files`/`changed_files`
+  alongside existing `verified`/`missing`/`changed`/`extra` and path-list
+  aliases. Diff passes when the base is valid even with differences
+  (`identical: false`), and fails explicitly for missing base option, missing
+  base manifest, unreadable JSON or malformed base fields; a base directory
+  resolves to `<dir>/manifest.json`. CLI prints base/diff lines and diff path
+  lists; endpoint returns all fields. Tool version `0.52.0`. Live endpoint
+  check (`~/cocolog-bench/bugyguard-manifest-diff-20261228-044838/`): base
+  create returned `ok: true`, `version: 0.52.0`, file_count 3/total_bytes 14;
+  after changing one file, removing one and adding one, diff returned
+  `ok: true`, `action: diff`, base_exists true, base 3 files/14 bytes,
+  current 3 files/15 bytes, added 1/removed 1/changed 1/unchanged 1,
+  identical false, added_files `['added.txt']`, removed_files
+  `['remove.txt']`, changed_files `['change.txt']`, error ''. Identical diff
+  returned `ok: true`, identical true, added/removed/changed 0, unchanged 3,
+  empty path lists. Missing base returned `ok: false`, base_exists false,
+  identical false, error `base manifest does not exist`; no base option
+  returned `ok: false`, error `diff requires base manifest`; unreadable base
+  returned `ok: false`, base_exists true, identical false, error `base
+  manifest is not readable JSON`. Unit tests cover diff counts/metadata/path
+  lists/summary artifact, identical diff, base directory, ignore filtering,
+  missing/unreadable/no base failures, and CLI diff success/error outputs.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
