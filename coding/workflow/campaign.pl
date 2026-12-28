@@ -12,9 +12,12 @@
 %% Each task runs through workflow_prompt_run or workflow_repo_task_run,
 %% optionally followed by independent review, repeat times. Rows record
 %% quality (proof/execution/workspace/test/acceptance, cases, edges, random),
-%% review verdict, tokens, model/total seconds and artifacts. Writes
-%% campaign.json, campaign.md, rows.jsonl and per-run artifacts under runs/.
-%% An optional baseline campaign.json yields per-task and aggregate deltas.
+%% review verdict/counts/findings, tokens, model/total seconds and artifacts.
+%% Writes campaign.json, campaign.md (including review findings), rows.jsonl
+%% and per-run artifacts under runs/. Task summaries, totals and top-level
+%% review_metrics aggregate review passed/failed/total and findings. An
+%% optional baseline campaign.json yields per-task and aggregate deltas
+%% including review_failed_delta.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/repo_task.pl').
@@ -114,6 +117,12 @@ cb_run(Plan, Out, T0, Report) :-
     wp_json_get(Totals, prompt_tokens, 0, PromptTokens),
     wp_json_get(Totals, completion_tokens, 0, CompletionTokens),
     wp_json_get(Totals, total_seconds, 0, RowSec),
+    wp_json_get(Totals, review_passed, 0, RevPassed),
+    wp_json_get(Totals, review_failed, 0, RevFailed),
+    wp_json_get(Totals, review_total, 0, RevTotal),
+    wp_json_get(Totals, review_findings, [], RevFindings),
+    ReviewMetrics = json([passed-RevPassed, failed-RevFailed,
+                          total-RevTotal, findings-RevFindings]),
     get_time(T1),
     Wall0 is T1 - T0,
     WallSec is round(Wall0 * 1000) / 1000,
@@ -131,6 +140,7 @@ cb_run(Plan, Out, T0, Report) :-
                          pass-PassJ, repeat-Repeat, task_count-TaskCount,
                          total_tasks-TotalTasks, passed-Passed,
                          failed-Failed, review-RevJ, cache-CacheJ,
+                         review_metrics-ReviewMetrics,
                          tasks-Summaries, pairs-Pairs,
                          rows-Rows, totals-Totals,
                          baseline-BaselineJson, tokens-TotalTokens,
@@ -240,12 +250,12 @@ cb_run_kind(prompt, Task, I, R, TaskOut, Review, CacheMode, Row) :-
     workflow_prompt_run(Prompt, TaskOpts, PR),
     PR = wp_report(Pass, Q, Usage, Source, TotalSec, _Out),
     cb_review_task(TaskOut, Review, Pass, RAccepted, RVerdict,
-                   RFailed, Accepted),
+                   RFailed, RPassed, RTotal, RFindings, Accepted),
     cb_prompt_metrics(Q, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, CStatus, RepUsed),
     cb_row_json(Row, I, R, e, Name, prompt, TaskOut, Pass, RAccepted,
-                RVerdict, RFailed, Accepted, Usage, TotalSec,
-                CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, @(true), CStatus,
-                Source, RepUsed).
+                RVerdict, RFailed, RPassed, RTotal, RFindings, Accepted,
+                Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
+                @(true), CStatus, Source, RepUsed).
 cb_run_kind('repo-task', Task, I, R, TaskOut, Review, CacheMode, Row) :-
     workflow_repo_task_run(Task,
         [out(TaskOut), history_file(off), cache(CacheMode)], PR),
@@ -253,15 +263,15 @@ cb_run_kind('repo-task', Task, I, R, TaskOut, Review, CacheMode, Row) :-
     wp_json_get(Q, task_id, '', Id),
     ( Id == '' -> format(atom(Name), 'task-~d', [I]) ; Name = Id ),
     cb_review_task(TaskOut, Review, Pass, RAccepted, RVerdict,
-                   RFailed, Accepted),
+                   RFailed, RPassed, RTotal, RFindings, Accepted),
     cb_repo_metrics(Q, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
                     AccPass, RepUsed),
     wp_json_get(Q, cache, json([]), CacheJ0),
     wp_json_get(CacheJ0, status, none, CStatus),
     cb_row_json(Row, I, R, e, Name, 'repo-task', TaskOut, Pass, RAccepted,
-                RVerdict, RFailed, Accepted, Usage, TotalSec,
-                CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, AccPass, CStatus,
-                Source, RepUsed).
+                RVerdict, RFailed, RPassed, RTotal, RFindings, Accepted,
+                Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
+                AccPass, CStatus, Source, RepUsed).
 
 cb_prompt_task_options(Task, Opts0, Opts) :-
     wp_strip_options(Opts0, [test_cmd, test_timeout], Opts1),
@@ -330,7 +340,8 @@ cb_run_kind(m, Task, I, R, TaskOut, _Review, _CacheMode, Row) :-
     Row = json([index-I, repeat-R, arm-m, name-Name, kind-m,
                 artifacts-TaskOut, pass-PassJ,
                 review_verdict-not_applicable, review_pass- @(true),
-                review_failed-0, accepted-PassJ,
+                review_failed-0, review_passed-0, review_total-0,
+                review_findings-[], accepted-PassJ,
                 cases_right-CR, cases_total-CT, examples-0,
                 edge_cases-0, random_cases-0,
                 proof_pass- @(false), execution_pass- @(false),
@@ -380,13 +391,19 @@ cb_until_fence([L|Ls], Out) :-
         cb_until_fence(Ls, Rest)
     ).
 
-cb_review_task(_TaskOut, false, Pass, @(true), skipped, 0, Pass) :- !.
-cb_review_task(TaskOut, true, Pass, RAcceptedJ, RVerdict, RFailed, Accepted) :-
+cb_review_task(_TaskOut, false, Pass, @(true), skipped, 0, 0, 0, [], Pass) :- !.
+cb_review_task(TaskOut, true, Pass, RAcceptedJ, RVerdict, RFailed,
+               RPassed, RTotal, RFindings, Accepted) :-
     workflow_review_run(TaskOut, [], RV),
     RV = wp_report(RAccepted, RQ, _, _, _, _),
     wp_json_get(RQ, verdict, rejected, RVerdict0),
     ( atom(RVerdict0) -> RVerdict = RVerdict0 ; RVerdict = rejected ),
     wp_json_get(RQ, failed, 0, RFailed),
+    wp_json_get(RQ, passed, 0, RPassed),
+    wp_json_get(RQ, total_checks, 0, RTotal0),
+    ( integer(RTotal0) -> RTotal = RTotal0 ; RTotal is RPassed + RFailed ),
+    wp_json_get(RQ, findings, [], RFindings0),
+    ( is_list(RFindings0) -> RFindings = RFindings0 ; RFindings = [] ),
     wp_bool_json(RAccepted, RAcceptedJ),
     ( Pass == true, RAccepted == true -> Accepted = true ; Accepted = false ).
 
@@ -471,9 +488,9 @@ cb_sum_list([V|Vs], Acc, Total) :-
     cb_sum_list(Vs, Acc1, Total).
 
 cb_row_json(Row, I, R, Arm, Name, Kind, TaskOut, Pass, RAcceptedJ,
-            RVerdict, RFailed, Accepted, Usage, TotalSec,
-            CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, AccPass, CacheStatus,
-            Source, RepUsed) :-
+            RVerdict, RFailed, RPassed, RTotal, RFindings, Accepted,
+            Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
+            AccPass, CacheStatus, Source, RepUsed) :-
     wp_json_get(Usage, calls, 0, Calls),
     wp_json_get(Usage, prompt_tokens, 0, Prompt),
     wp_json_get(Usage, completion_tokens, 0, Completion),
@@ -483,7 +500,9 @@ cb_row_json(Row, I, R, Arm, Name, Kind, TaskOut, Pass, RAcceptedJ,
     Row = json([index-I, repeat-R, arm-Arm, name-Name, kind-Kind,
                 artifacts-TaskOut, pass-PassJ,
                 review_verdict-RVerdict, review_pass-RAcceptedJ,
-                review_failed-RFailed, accepted-AcceptedJ,
+                review_failed-RFailed, review_passed-RPassed,
+                review_total-RTotal, review_findings-RFindings,
+                accepted-AcceptedJ,
                 cases_right-CR, cases_total-CT,
                 examples-Ex, edge_cases-Ed, random_cases-Ra,
                 proof_pass-PP, execution_pass-EP,
@@ -513,7 +532,9 @@ cb_task_summaries([Task|Tasks], I, Rows, [Summary|Summaries]) :-
         Summary = json([index-I, arm-e, name-Name, kind-prompt,
                         runs-0, passed_runs-0, pass_at_1- @(false),
                         calls-0, prompt_tokens-0, completion_tokens-0,
-                        model_seconds-0, total_seconds-0, avg_seconds-0])
+                        model_seconds-0, total_seconds-0, avg_seconds-0,
+                        review_passed_total-0, review_failed_total-0,
+                        review_total-0, review_findings-[]])
     ),
     I1 is I + 1,
     cb_task_summaries(Tasks, I1, Rows, Summaries).
@@ -533,13 +554,21 @@ cb_summarize_rows(Rows, Name, Kind, I, Summary) :-
     cb_sum_rows_field(Rows, model_seconds, 0, ModelSec),
     cb_sum_rows_field(Rows, total_seconds, 0, TotalSec),
     ( Runs > 0 -> Avg is round((TotalSec / Runs) * 1000) / 1000 ; Avg = 0 ),
+    cb_sum_rows_field(Rows, review_passed, 0, RevPassed),
+    cb_sum_rows_field(Rows, review_failed, 0, RevFailed),
+    cb_sum_rows_field(Rows, review_total, 0, RevTotal),
+    cb_collect_findings(Rows, RevFindings),
     Summary = json([index-I, arm-Arm, name-Name, kind-Kind, runs-Runs,
                     passed_runs-PassedRuns, pass_at_1-PassAt1,
                     review_verdict-ReviewVerdict,
                     calls-Calls, prompt_tokens-Prompt,
                     completion_tokens-Completion,
                     model_seconds-ModelSec, total_seconds-TotalSec,
-                    avg_seconds-Avg]).
+                    avg_seconds-Avg,
+                    review_passed_total-RevPassed,
+                    review_failed_total-RevFailed,
+                    review_total-RevTotal,
+                    review_findings-RevFindings]).
 
 cb_sum_rows_field(Rows, Key, Default, Total) :-
     findall(V,
@@ -549,6 +578,17 @@ cb_sum_rows_field(Rows, Key, Default, Total) :-
             ),
             Vs),
     cb_sum_list(Vs, 0, Total).
+
+cb_collect_findings(Rows, Findings) :-
+    findall(F,
+            ( member(R, Rows),
+              wp_json_get(R, review_findings, [], Fs),
+              is_list(Fs),
+              member(F, Fs),
+              atom(F), F \== ''
+            ),
+            Fs0),
+    sort(Fs0, Findings).
 
 cb_pairs(Summaries, Pairs) :-
     findall(Pair,
@@ -614,13 +654,19 @@ cb_totals(Rows, Totals) :-
     cb_sum_rows_field(Rows, edge_cases, 0, Ed),
     cb_sum_rows_field(Rows, random_cases, 0, Ra),
     cb_sum_rows_field(Rows, repairs_used, 0, RepUsed),
+    cb_sum_rows_field(Rows, review_passed, 0, RevPassed),
+    cb_sum_rows_field(Rows, review_failed, 0, RevFailed),
+    cb_sum_rows_field(Rows, review_total, 0, RevTotal),
+    cb_collect_findings(Rows, RevFindings),
     Totals = json([total_tasks-Total, passed-Passed, failed-Failed,
                    calls-Calls, prompt_tokens-Prompt,
                    completion_tokens-Completion,
                    model_seconds-ModelSec, total_seconds-TotalSec,
                    cases_right-CR, cases_total-CT,
                    examples-Ex, edge_cases-Ed, random_cases-Ra,
-                   repairs_used-RepUsed]).
+                   repairs_used-RepUsed, review_passed-RevPassed,
+                   review_failed-RevFailed, review_total-RevTotal,
+                   review_findings-RevFindings]).
 
 cb_baseline('', _, _, @(null)) :- !.
 cb_baseline(File, Summaries, Totals, BaselineJson) :-
@@ -655,6 +701,7 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
     wp_json_get(S, completion_tokens, 0, Completion),
     wp_json_get(S, model_seconds, 0, ModelSec),
     wp_json_get(S, total_seconds, 0, TotalSec),
+    wp_json_get(S, review_failed_total, 0, RevFailedA),
     (   member(B, BaseTasks),
         wp_json_get(B, name, '', Name),
         wp_json_get(B, kind, '', Kind),
@@ -668,6 +715,7 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
         wp_json_get(B, completion_tokens, 0, BCompletion),
         wp_json_get(B, model_seconds, 0, BModelSec),
         wp_json_get(B, total_seconds, 0, BTotalSec),
+        wp_json_get(B, review_failed_total, 0, RevFailedB),
         DPassed is Passed - BPassed,
         DCalls is Calls - BCalls,
         DPrompt is Prompt - BPrompt,
@@ -677,10 +725,11 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
     ;   Found = @(false),
         BRuns = 0, BPassed = 0, BPassAt1 = @(false),
         BCalls = 0, BPrompt = 0, BCompletion = 0,
-        BModelSec = 0, BTotalSec = 0,
+        BModelSec = 0, BTotalSec = 0, RevFailedB = 0,
         DPassed = 0, DCalls = 0, DPrompt = 0, DCompletion = 0,
         DModel = 0, DTotal = 0
     ),
+    DRevFailed is RevFailedA - RevFailedB,
     Delta = json([name-Name, kind-Kind, arm-Arm, found-Found,
                   runs_after-Runs, runs_before-BRuns,
                   passed_runs_after-Passed, passed_runs_before-BPassed,
@@ -689,14 +738,18 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
                   calls_delta-DCalls, prompt_tokens_delta-DPrompt,
                   completion_tokens_delta-DCompletion,
                   model_seconds_delta-DModel,
-                  total_seconds_delta-DTotal]).
+                  total_seconds_delta-DTotal,
+                  review_failed_after-RevFailedA,
+                  review_failed_before-RevFailedB,
+                  review_failed_delta-DRevFailed]).
 
 cb_baseline_totals(Totals, BaseTotals, Delta) :-
     findall(Key-DeltaVal,
             ( member(Key, [passed, failed, calls, prompt_tokens,
                            completion_tokens, model_seconds, total_seconds,
                            cases_right, cases_total, examples, edge_cases,
-                           random_cases, repairs_used]),
+                           random_cases, repairs_used, review_passed,
+                           review_failed, review_total]),
               wp_json_get(Totals, Key, 0, A),
               wp_json_get(BaseTotals, Key, 0, B),
               cb_delta_value(Key, A, B, DeltaVal)
@@ -736,10 +789,14 @@ cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson) :-
     wp_json_get(Totals, completion_tokens, 0, Completion),
     wp_json_get(Totals, model_seconds, 0, ModelSec),
     wp_json_get(Totals, total_seconds, 0, TotalSec),
+    wp_json_get(Totals, review_passed, 0, RevPassed),
+    wp_json_get(Totals, review_failed, 0, RevFailed),
+    wp_json_get(Totals, review_findings, [], RevFindings),
+    length(RevFindings, NRevFindings),
     format(atom(Header),
-           '# Bugyguard campaign: ~w~n~npass: ~w  tasks: ~w (passed ~w, failed ~w)~ncalls: ~w  prompt_tokens: ~w  completion_tokens: ~w  model_seconds: ~ws  total_seconds: ~ws~n~n',
+           '# Bugyguard campaign: ~w~n~npass: ~w  tasks: ~w (passed ~w, failed ~w)~ncalls: ~w  prompt_tokens: ~w  completion_tokens: ~w  model_seconds: ~ws  total_seconds: ~ws~nreview: passed=~w failed=~w findings=~w~n~n',
            [Name, PassS, Total, Passed, Failed, Calls, Prompt, Completion,
-            ModelSec, TotalSec]),
+            ModelSec, TotalSec, RevPassed, RevFailed, NRevFindings]),
     format(atom(TableHdr),
            '| task | kind | runs | passed | pass@1 | calls | prompt | completion | model_s | total_s | review |~n|---|---|---|---|---|---|---|---|---|---|---|~n',
            []),
@@ -789,8 +846,17 @@ cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson) :-
     ;   wp_json_get(BaselineJson, matched, 0, Matched),
         format(atom(BaseText), '~nBaseline matched ~w task(s).~n', [Matched])
     ),
+    (   RevFindings == []
+    ->  FindingsText = ''
+    ;   findall(BLine,
+                ( member(F, RevFindings),
+                  format(atom(BLine), '- ~w~n', [F])
+                ),
+                BLines),
+        atomic_list_concat(['\nReview findings:\n'|BLines], FindingsText)
+    ),
     append([Header, TableHdr], Lines, Part1),
-    append(Part1, [PairText, BaseText], Parts),
+    append(Part1, [PairText, BaseText, FindingsText], Parts),
     atomic_list_concat(Parts, Text),
     atom_codes(Text, Codes),
     wp_file(Out, 'campaign.md', File),
@@ -803,6 +869,8 @@ cb_fail_report(Out, T0, Msg, Report) :-
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     CampaignJson = json([tool-bugyguard, kind-campaign, pass- @(false),
                          error-Msg, tasks-[], rows-[], totals-json([]),
+                         review_metrics-json([passed-0, failed-0,
+                                              total-0, findings-[]]),
                          baseline- @(null), tokens-Zero,
                          wall_seconds-TotalSec, total_seconds-TotalSec,
                          artifacts-json([campaign-'campaign.json'])]),

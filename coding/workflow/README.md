@@ -185,11 +185,13 @@ extract fenced or raw code, write it to the workspace, run `test_cmd` and
 record reply/chars/tokens/time; pair summaries compare E vs M pass@1, runs,
 tokens and seconds. Rows record pass/review verdict,
 quality flags, cases right/total, examples/edges/random, calls/prompt/
-completion tokens, model/total seconds and artifacts; per-task summaries
-aggregate repeats and `pass_at_1`; totals sum quality, tokens, time and
-repairs. Outputs `campaign.json`, `campaign.md`, `rows.jsonl` and per-run
-artifacts under `runs/`; a baseline gives per-task and aggregate
-pass/tokens/seconds/cases deltas. CLI:
+completion tokens, model/total seconds, review passed/failed/total/findings
+and artifacts; per-task summaries aggregate repeats, `pass_at_1` and review
+counts/sorted findings; totals sum quality, tokens, time, repairs and review
+counts/findings; top-level `review_metrics` mirrors review totals. Outputs
+`campaign.json`, `campaign.md` (with a `Review findings:` list),
+`rows.jsonl` and per-run artifacts under `runs/`; a baseline gives per-task
+and aggregate pass/tokens/seconds/cases/review_failed deltas. CLI:
 `coding/workflow/bugyguard_bench.pl -- --file SUITE.json [--repeat N]
 [--baseline FILE] [--no-review] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/bench`.

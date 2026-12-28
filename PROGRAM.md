@@ -1470,6 +1470,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `pass: false`. Unit tests cover default scope/rate/dry-run counts, kind,
   repo, task, dry-run, pass/fail, time range, combined filters, filtered
   recent rows, filtered CLI and history.json.
+- **Bugyguard campaign review findings and defect metrics (VP-42,
+  2026-12-28)**: campaign rows now carry `review_passed`, `review_failed`,
+  `review_total` and `review_findings` (review check failures list) in
+  addition to verdict/pass; model-only rows report zeros/empty. Task
+  summaries aggregate `review_passed_total`, `review_failed_total`,
+  `review_total` and sorted unique `review_findings`; totals aggregate
+  `review_passed`, `review_failed`, `review_total`, `review_findings`;
+  campaign top-level adds `review_metrics` (`passed`, `failed`, `total`,
+  `findings`). Baseline per-task deltas add `review_failed_after/before/delta`
+  and aggregate deltas include `review_passed`, `review_failed`,
+  `review_total`. `campaign.md` prints review passed/failed/finding counts
+  and a `Review findings:` list; CLI `bugyguard_bench.pl` prints the review
+  metrics line; endpoint `POST /v1/bugyguard/bench` returns `review_metrics`.
+  Tool version `0.36.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-review-findings-20261228-034207/`): a
+  one-repeat campaign with good and bad `double` prompt tasks returned `ok:
+  false`, `version: 0.36.0`, `kind: campaign`, total 2/passed 1/failed 1.
+  Good row: review accepted, passed 15, failed 0, total 15, findings [];
+  bad row: review rejected, passed 4, failed 11, total 15, findings list of
+  11 checks (`proof_artifact`, `reported_pass`, ...). Bad summary
+  `review_failed_total: 11` with sorted findings matching row; totals
+  `review_passed: 19, review_failed: 11, review_total: 30` with findings;
+  top-level `review_metrics` identical, `campaign.json` matches, and
+  `campaign.md` includes `Review findings:` bullets. Unit tests cover row
+  review counts/findings, accepted/failing summaries, totals,
+  top-level metrics, baseline delta, markdown findings and CLI output.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

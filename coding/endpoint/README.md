@@ -475,12 +475,15 @@ task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 `repeat`, `task_count`, `total_tasks`, `passed`, `failed`, `tasks` summaries
 (runs/passed_runs/pass_at_1/arm/review_verdict/tokens/seconds), `pairs`
 (E-vs-M pass/token/time deltas for matching task names), `rows`
-(per-run metrics and artifacts, including M `have_reply`/`code_chars`),
-`totals`, `baseline` (matched tasks and
-per-task/aggregate deltas or null), `error`, `tokens`, `total_seconds`,
-`artifacts` and `campaign_file`. Artifacts: `campaign.json`, `campaign.md`,
-`rows.jsonl`, `runs/run-R/task-I/`. CLI equivalent:
-`coding/workflow/bugyguard_bench.pl -- --file SUITE.json`.
+(per-run metrics, review counts/findings and artifacts, including M
+`have_reply`/`code_chars`), `review_metrics` (`passed`, `failed`, `total`,
+`findings`), `totals`, `baseline` (matched tasks and per-task/aggregate
+deltas including `review_failed` or null), `error`, `tokens`,
+`total_seconds`, `artifacts` and `campaign_file`. Task summaries also carry
+`review_passed_total`, `review_failed_total`, `review_total` and sorted
+unique `review_findings`; `campaign.md` lists review findings. Artifacts:
+`campaign.json`, `campaign.md`, `rows.jsonl`, `runs/run-R/task-I/`. CLI
+equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json`.
 
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`
 
