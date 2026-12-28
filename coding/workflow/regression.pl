@@ -16,6 +16,7 @@
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
+:- use_module(library(process)).
 
 rg_setup(Spec, Options, Repo, TaskId, BaseCmd, Extra0, Extra, RegInfo) :-
     rg_enabled(Spec, Options, Enabled),
@@ -290,6 +291,8 @@ workflow_regressions_run(Options, Report) :-
     wp_opt(Options, task_id, '', Task0), rg_atom(Task0, Task),
     wp_opt(Options, limit, 200, L0),
     ( integer(L0), L0 >= 0 -> ( L0 > 2000 -> Limit = 2000 ; Limit = L0 ) ; Limit = 200 ),
+    wp_opt(Options, timeout_ms, 120000, TMO),
+    ( integer(TMO), TMO > 0 -> Timeout = TMO ; Timeout = 120000 ),
     wp_opt(Options, out, '', Out),
     rg_load_store_full(File, Records, Invalid, ExistsJ, ReadOk),
     length(Records, NTotal),
@@ -306,16 +309,35 @@ workflow_regressions_run(Options, Report) :-
     ->  rg_record_rows(Matched, Limit, RecRows)
     ;   RecRows = []
     ),
+    (   Action == replay
+    ->  (   Repo == ''
+        ->  throw(rg_error('replay requires repo path'))
+        ;   true
+        ),
+        (   exists_directory(Repo)
+        ->  true
+        ;   throw(rg_error('replay repository directory does not exist'))
+        ),
+        rg_take(Matched, Limit, ReplayRecords),
+        rg_replay_records(ReplayRecords, Repo, Timeout,
+                          ReplayRows, RPassed, RFailed),
+        length(ReplayRows, Replayed),
+        ( ReadOk == true, RFailed =:= 0 -> Pass = true ; Pass = false )
+    ;   Replayed = 0, RPassed = 0, RFailed = 0, ReplayRows = [],
+        ( ReadOk == true -> Pass = true ; Pass = false )
+    ),
     get_time(T1),
     Total0 is T1 - T0,
     WallSec is round(Total0 * 1000) / 1000,
-    ( ReadOk == true -> Pass = true ; Pass = false ),
     wp_bool_json(Pass, PassJ),
     SummaryJson = json([tool-bugyguard, kind-regressions, pass-PassJ,
                         action-Action, file-File, file_exists-ExistsJ,
                         entries-NTotal, invalid-Invalid,
                         matched-NMatched, removed-Removed,
                         remaining-Remaining, limit-Limit,
+                        timeout_ms-Timeout, replayed-Replayed,
+                        replay_passed-RPassed, replay_failed-RFailed,
+                        replay-ReplayRows,
                         repos-RepoRows, tasks-TaskRows,
                         records-RecRows, backup_path-BackupPath,
                         total_seconds-WallSec,
@@ -345,9 +367,38 @@ rg_option_file(Options, File) :-
 rg_action(X, A) :-
     rg_atom(X, A0),
     downcase_atom(A0, A),
-    ( memberchk(A, [stats, list, clear]) -> true
-    ; throw(rg_error('action must be stats, list or clear'))
+    ( memberchk(A, [stats, list, clear, replay]) -> true
+    ; throw(rg_error('action must be stats, list, clear or replay'))
     ).
+
+rg_replay_records([], _, _, [], 0, 0).
+rg_replay_records([Rec|Recs], Repo, Timeout, [Row|Rows], Passed, Failed) :-
+    wp_json_get(Rec, task_id, '', Task0), rg_atom(Task0, Task),
+    wp_json_get(Rec, command, '', Cmd0), rg_atom(Cmd0, Cmd),
+    wp_json_get(Rec, expect_exit, 0, Expect0),
+    ( integer(Expect0) -> Expect = Expect0 ; Expect = 0 ),
+    wp_json_get(Rec, ts, 0, Ts),
+    wp_json_get(Rec, revision, '', Rev0), rg_atom(Rev0, Rev),
+    wp_json_get(Rec, source_run, '', Src0), rg_atom(Src0, Src),
+    rg_replay_command(Repo, Cmd, Timeout, Exit, Tail),
+    (   Exit =:= Expect
+    ->  PassJ = @(true), P = 1, F = 0
+    ;   PassJ = @(false), P = 0, F = 1
+    ),
+    Row = json([repo-Repo, task_id-Task, command-Cmd,
+                expect_exit-Expect, exit-Exit, pass-PassJ,
+                log_tail-Tail, ts-Ts, revision-Rev, source_run-Src]),
+    rg_replay_records(Recs, Repo, Timeout, Rows, Passed0, Failed0),
+    Passed is Passed0 + P,
+    Failed is Failed0 + F.
+
+rg_replay_command(Repo, Cmd, Timeout, Exit, Tail) :-
+    codegen_shell_quote(Repo, QDir),
+    format(atom(Shell), '( cd ~w && ~w ) 2>&1', [QDir, Cmd]),
+    catch(proc_run(Shell, Timeout, Codes, Exit0), _, (Codes = [], Exit0 = 127)),
+    ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ),
+    wp_tail_codes(Codes, 600, TailCodes),
+    atom_codes(Tail, TailCodes).
 
 rg_load_store_full(File0, Records, Invalid, ExistsJ, ReadOk) :-
     rg_default_store(File0),

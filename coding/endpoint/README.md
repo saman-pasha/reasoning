@@ -589,15 +589,20 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/regressions \
   -d '{"action":"stats","file":"/path/regressions.jsonl"}'
 ```
 
-Body: `action` (`stats` default, `list`, `clear`), optional `file` /
-`regression_file` (default `~/.local/state/bugyguard/regressions.jsonl` /
-`BUGYGUARD_REGRESSIONS`), `repo`, `task_id`, and `limit` (list records,
-default 200). Reply: `tool: bugyguard`, `kind: regressions`, `version`,
-`ok`, `action`, `file`, `file_exists`, `entries`, `invalid`, `matched`,
-`removed`, `remaining`, `limit`, `repos`, `tasks`, `records`,
-`backup_path`, `total_seconds`, `artifacts`, `summary_file`
-(`summary.json`). Clear creates `<file>.bak` before rewriting remaining
-records. CLI equivalent: `coding/workflow/bugyguard_regressions.pl`.
+Body: `action` (`stats` default, `list`, `clear`, `replay`), optional
+`file` / `regression_file` (default
+`~/.local/state/bugyguard/regressions.jsonl` / `BUGYGUARD_REGRESSIONS`),
+`repo`, `task_id`, `limit` (list/replayed records, default 200), and
+`timeout_ms` (replay timeout, default 120000). `action: replay` requires
+`repo` (existing directory) and runs matching stored commands there,
+recording expect/actual exit, pass and log tail per row. Reply: `tool:
+bugyguard`, `kind: regressions`, `version`, `ok`, `action`, `file`,
+`file_exists`, `entries`, `invalid`, `matched`, `removed`, `remaining`,
+`limit`, `timeout_ms`, `replayed`, `replay_passed`, `replay_failed`,
+`replay` rows, `repos`, `tasks`, `records`, `backup_path`,
+`total_seconds`, `artifacts`, `summary_file` (`summary.json`). Clear creates
+`<file>.bak` before rewriting remaining records. CLI equivalent:
+`coding/workflow/bugyguard_regressions.pl`.
 
 ## Connect OpenCode
 

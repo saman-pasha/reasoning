@@ -4,20 +4,23 @@
 %%
 %% Reads the persistent regression JSONL store (default
 %% ~/.local/state/bugyguard/regressions.jsonl, env BUGYGUARD_REGRESSIONS, or
-%% --file) and reports or clears stored failing acceptance checks.
+%% --file) and reports, clears or replays stored failing acceptance checks.
 %%
 %% Options:
 %%   --file FILE         regression store JSONL
-%%   --repo PATH         filter by repository path
+%%   --repo PATH         filter by repository path; replay target repository
 %%   --task ID           filter by task id
-%%   --action ACTION     stats (default), list or clear
+%%   --action ACTION     stats (default), list, clear or replay
 %%   --stats             same as --action stats
 %%   --list              same as --action list
 %%   --clear             same as --action clear
-%%   --limit N           records shown for list (200)
+%%   --replay            same as --action replay
+%%   --limit N           records shown for list / replayed (200)
+%%   --timeout-ms N      replay command timeout in ms (120000)
 %%   --out DIR           summary artifact directory
 %%
-%% Exit 0 when the store was read/managed successfully.
+%% Exit 0 when the store was read/managed successfully or all replay checks
+%% matched their expected exit codes.
 
 :- use_module('coding/workflow/regression.pl').
 :- use_module(library(json)).
@@ -33,7 +36,7 @@ rr_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 rr_main(Args) :-
-    rr_parse(Args, rr_opts(File, Repo, Task, Action, Limit, Out0)),
+    rr_parse(Args, rr_opts(File, Repo, Task, Action, Limit, Timeout, Out0)),
     (   Out0 == ''
     ->  wp_mkdir_p('coding/workflow/runs'),
         get_time(T0), Ti is round(T0),
@@ -43,7 +46,7 @@ rr_main(Args) :-
     wp_ensure_dir(Out),
     ( File == '' -> FOpts = [] ; FOpts = [regression_file(File)] ),
     Options = [out(Out), repo(Repo), task_id(Task), action(Action),
-               limit(Limit)|FOpts],
+               limit(Limit), timeout_ms(Timeout)|FOpts],
     catch(workflow_regressions_run(Options, Report), rg_error(Msg),
           throw(rr_usage(Msg))),
     Report = wp_report(Pass, Q, _, _, _, _),
@@ -60,6 +63,10 @@ rr_main(Args) :-
     wp_json_get(Q, repos, [], RepoRows),
     wp_json_get(Q, tasks, [], TaskRows),
     wp_json_get(Q, records, [], Records),
+    wp_json_get(Q, replayed, 0, Replayed),
+    wp_json_get(Q, replay_passed, 0, ReplayPassed),
+    wp_json_get(Q, replay_failed, 0, ReplayFailed),
+    wp_json_get(Q, replay, [], ReplayRows),
     wp_json_get(Q, backup_path, '', BackupPath),
     rr_bool(Pass, PassS),
     format("tool: bugyguard regressions  pass=~w~n", [PassS]),
@@ -67,6 +74,8 @@ rr_main(Args) :-
            [FileOut, ExistsS, ActOut, Entries, Invalid, Matched]),
     format("clear: removed=~w remaining=~w backup=~w~n",
            [Removed, Remaining, BackupPath]),
+    format("replay: replayed=~w passed=~w failed=~w timeout_ms=~w~n",
+           [Replayed, ReplayPassed, ReplayFailed, Timeout]),
     forall(member(R, RepoRows),
            ( wp_json_get(R, repo, '', RN),
              wp_json_get(R, entries, 0, RE),
@@ -77,6 +86,19 @@ rr_main(Args) :-
              wp_json_get(T, task_id, '', TI),
              wp_json_get(T, entries, 0, TE),
              format("task: ~w ~w entries=~w~n", [TR, TI, TE])
+           )),
+    forall(member(RR, ReplayRows),
+           ( wp_json_get(RR, repo, '', RPRepo),
+             wp_json_get(RR, task_id, '', RPTask),
+             wp_json_get(RR, command, '', RPCmd),
+             wp_json_get(RR, expect_exit, 0, RPExpect),
+             wp_json_get(RR, exit, 0, RPExit),
+             wp_json_get(RR, pass, @(false), RPPassJ),
+             ( RPPassJ == @(true) -> RPPassS = true ; RPPassS = false ),
+             wp_json_get(RR, log_tail, '', RPTail),
+             format("replay_row: ~w ~w expect=~w exit=~w pass=~w command=~w tail=~w~n",
+                    [RPRepo, RPTask, RPExpect, RPExit, RPPassS,
+                     RPCmd, RPTail])
            )),
     forall(member(Rec, Records),
            ( wp_json_get(Rec, repo, '', RR),
@@ -97,33 +119,40 @@ rr_bool(@(false), false) :- !.
 rr_bool(X, X).
 
 rr_parse(Args, Opts) :-
-    rr_loop(Args, rr_opts('', '', '', stats, 200, ''), Opts).
+    rr_loop(Args, rr_opts('', '', '', stats, 200, 120000, ''), Opts).
 
 rr_loop([], O, O).
-rr_loop(['--file', F|As], rr_opts(_, R, T, A, L, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, A, L, Out), O).
-rr_loop(['--repo', R0|As], rr_opts(F, _, T, A, L, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R0, T, A, L, Out), O).
-rr_loop(['--task', T0|As], rr_opts(F, R, _, A, L, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T0, A, L, Out), O).
-rr_loop(['--action', A0|As], rr_opts(F, R, T, _, L, Out), O) :- !,
-    ( memberchk(A0, [stats, list, clear]) -> true
-    ; throw(rr_usage('--action: stats, list or clear'))
+rr_loop(['--file', F|As], rr_opts(_, R, T, A, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, TM, Out), O).
+rr_loop(['--repo', R0|As], rr_opts(F, _, T, A, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R0, T, A, L, TM, Out), O).
+rr_loop(['--task', T0|As], rr_opts(F, R, _, A, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T0, A, L, TM, Out), O).
+rr_loop(['--action', A0|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
+    ( memberchk(A0, [stats, list, clear, replay]) -> true
+    ; throw(rr_usage('--action: stats, list, clear or replay'))
     ),
-    rr_loop(As, rr_opts(F, R, T, A0, L, Out), O).
-rr_loop(['--stats'|As], rr_opts(F, R, T, _, L, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, stats, L, Out), O).
-rr_loop(['--list'|As], rr_opts(F, R, T, _, L, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, list, L, Out), O).
-rr_loop(['--clear'|As], rr_opts(F, R, T, _, L, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, clear, L, Out), O).
-rr_loop(['--limit', N0|As], rr_opts(F, R, T, A, _, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A0, L, TM, Out), O).
+rr_loop(['--stats'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, stats, L, TM, Out), O).
+rr_loop(['--list'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, list, L, TM, Out), O).
+rr_loop(['--clear'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, clear, L, TM, Out), O).
+rr_loop(['--replay'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, replay, L, TM, Out), O).
+rr_loop(['--limit', N0|As], rr_opts(F, R, T, A, _, TM, Out), O) :- !,
     ( atom_number(N0, N), integer(N), N >= 0 -> true
     ; throw(rr_usage('--limit: a non-negative integer'))
     ),
-    rr_loop(As, rr_opts(F, R, T, A, N, Out), O).
-rr_loop(['--out', D|As], rr_opts(F, R, T, A, L, _), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, A, L, D), O).
+    rr_loop(As, rr_opts(F, R, T, A, N, TM, Out), O).
+rr_loop(['--timeout-ms', N0|As], rr_opts(F, R, T, A, L, _, Out), O) :- !,
+    ( atom_number(N0, N), integer(N), N > 0 -> true
+    ; throw(rr_usage('--timeout-ms: a positive integer'))
+    ),
+    rr_loop(As, rr_opts(F, R, T, A, L, N, Out), O).
+rr_loop(['--out', D|As], rr_opts(F, R, T, A, L, TM, _), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, TM, D), O).
 rr_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(rr_usage(Why)).

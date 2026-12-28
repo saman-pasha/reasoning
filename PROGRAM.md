@@ -1664,6 +1664,34 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   error `NOTDONE selection was not found`, target HEAD unchanged, clean and
   file absent. Unit tests cover select_id/select_index fallback tasks,
   selection metadata, review acceptance and missing select_id failure.
+- **Bugyguard regression corpus replay (VP-49, 2026-12-28)**:
+  `workflow_regressions_run/2` adds `action(replay)` with `repo(Path)` target
+  (required existing directory), optional `task_id`, `limit`, and
+  `timeout_ms` (default 120000). Matching stored commands are executed from
+  the repository directory via `(cd Repo && Cmd) 2>&1`; each replay row
+  records repo/task/command/expect_exit/exit/pass/log_tail/ts/revision/
+  source_run, and summary/report expose `timeout_ms`, `replayed`,
+  `replay_passed`, `replay_failed`, `replay` rows; overall pass requires all
+  replayed commands to match expected exit (no matches passes with zero
+  rows). Missing repo/path produce explicit errors. CLI
+  `bugyguard_regressions.pl` adds `--replay` and `--timeout-ms N`, prints
+  replay counts/rows and exits 1 on unmatched replays; endpoint
+  `POST /v1/bugyguard/regressions` accepts action `replay` plus `repo`,
+  `task_id`, `limit`, `timeout_ms` and returns replay fields. Tool version
+  `0.43.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-regressions-replay-20261228-040407/`):
+  replay B-OK (passing `print(123)` + failing exit 4 command) returned
+  `ok: false`, `version: 0.43.0`, `kind: regressions`, action replay,
+  matched 2/replayed 2/passed 1/failed 1, timeout_ms 120000, rows with
+  expect 0/exit 0/pass true and expect 0/exit 4/pass false, summary file
+  written. Replay B-EXP (`sys.exit(3)`, expect 3) returned `ok: true`,
+  replayed 1/passed 1/failed 0, row expect 3/exit 3/pass true. Stats remained
+  intact (entries 3, replayed 0); replay without repo returned `ok: false`,
+  error `replay requires repo path`; missing repo directory returned
+  `ok: false`, error `replay repository directory does not exist`. Unit
+  tests cover replay failure/pass, expected nonzero exit, limit, no-match,
+  summary artifact, missing repo/dir validation, and CLI replay/tampered
+  exit statuses.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

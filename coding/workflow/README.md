@@ -118,8 +118,13 @@ charter, quality and endpoint/CLI expose `repairs`.
 persistent regression store: `action(stats)` summarizes entries/invalid/
 matched and repo/task groups, `action(list)` shows filtered records (repo,
 task_id, limit), `action(clear)` removes matching records while saving
-`<file>.bak` and writing the remaining records; writes `summary.json`; CLI
-`coding/workflow/bugyguard_regressions.pl`; endpoint
+`<file>.bak` and writing the remaining records, and `action(replay)` runs
+matching stored commands from `repo(Path)` (with optional `task_id`, `limit`,
+`timeout_ms`) recording `replayed`/`replay_passed`/`replay_failed` and
+`replay` rows with expect/exit/pass/log tail (overall pass requires every
+replayed command to match its expected exit). Missing repo/path are explicit
+errors; writes `summary.json`; CLI `coding/workflow/bugyguard_regressions.pl
+-- ... [--replay] [--timeout-ms N]`; endpoint
 `POST /v1/bugyguard/regressions`.
 `regressions: true` (alias `regression`) enables the persistent regression
 acceptance corpus: stored failing checks for the same repository and task id
