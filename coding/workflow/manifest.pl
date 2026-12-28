@@ -7,6 +7,7 @@
 %%   manifest(File)        manifest JSON path (default <Dir>/manifest.json)
 %%   action(Action)        create | verify (default) | list
 %%   out(Dir)              optional summary.json output directory
+%%   ignore(Files)         relative paths ignored by scan/verify (default [])
 %%
 %% create writes manifest.json ({file_count,total_bytes,files:[{path,bytes,
 %% sha256}]}) excluding the manifest file itself. verify compares the current
@@ -44,13 +45,16 @@ mf_do(Options, Out, T0, Report) :-
     ->  mf_abs(MOpt, Man)
     ;   mf_join(Root, 'manifest.json', Man)
     ),
+    wp_opt(Options, ignore, [], IgnRaw),
+    mf_ignore_list(IgnRaw, Ignore),
     wp_opt(Options, action, verify, A0), mf_atom(A0, A1),
     downcase_atom(A1, Action),
     ( memberchk(Action, [create, verify, list]) -> true
     ; throw(mf_error('action must be create, verify or list'))
     ),
     (   Action == create
-    ->  mf_scan(Root, Man, Rows, N, Total),
+    ->  mf_scan(Root, Man, Rows0, _N0, _T0),
+        mf_filter_rows(Rows0, Ignore, Rows, N, Total),
         get_time(Now),
         wp_tool_version(Version),
         ManifestJson = json([tool-bugyguard, kind-manifest,
@@ -67,13 +71,14 @@ mf_do(Options, Out, T0, Report) :-
         FileCount = N, TotalBytes = Total,
         ManExists = @(true)
     ;   Action == list
-    ->  mf_scan(Root, Man, Rows, N, Total),
+    ->  mf_scan(Root, Man, Rows0, _N0, _T0),
+        mf_filter_rows(Rows0, Ignore, Rows, N, Total),
         ( exists_file(Man) -> ManExists = @(true) ; ManExists = @(false) ),
         Pass = true, Verified = 0, Missing = 0, Changed = 0, Extra = 0,
         MissingRows = [], ChangedRows = [], ExtraRows = [],
         FilesOut = Rows, Error = '',
         FileCount = N, TotalBytes = Total
-    ;   mf_verify(Root, Man, Pass, ManExists, FileCount, TotalBytes,
+    ;   mf_verify(Root, Man, Ignore, Pass, ManExists, FileCount, TotalBytes,
                 Verified, Missing, Changed, Extra, MissingRows,
                 ChangedRows, ExtraRows, Error),
         FilesOut = []
@@ -86,6 +91,7 @@ mf_do(Options, Out, T0, Report) :-
     SummaryJson = json([tool-bugyguard, kind-manifest, pass-PassJ,
                         ok-OkJ, action-Action, root-Root,
                         manifest-Man, manifest_exists-ManExists,
+                        ignored-Ignore,
                         file_count-FileCount, total_bytes-TotalBytes,
                         verified-Verified, missing-Missing,
                         changed-Changed, extra-Extra,
@@ -111,6 +117,7 @@ mf_fail_report(Out, T0, Msg, Report) :-
     SummaryJson = json([tool-bugyguard, kind-manifest,
                         pass- @(false), ok- @(false), action-'',
                         root-'', manifest-'', manifest_exists- @(false),
+                        ignored-[],
                         file_count-0, total_bytes-0, verified-0,
                         missing-0, changed-0, extra-0,
                         missing_files-[], changed_files-[], extra_files-[],
@@ -124,15 +131,15 @@ mf_fail_report(Out, T0, Msg, Report) :-
     ),
     Report = wp_report(false, SummaryJson, Zero, manifest, WallSec, Out).
 
-mf_verify(Root, Man, Pass, ManExists, FileCount, TotalBytes,
+mf_verify(Root, Man, Ignore, Pass, ManExists, FileCount, TotalBytes,
           Verified, Missing, Changed, Extra, MissingRows, ChangedRows,
           ExtraRows, Error) :-
     (   exists_file(Man)
     ->  ManExists = @(true),
         (   catch(( read_file_to_codes(Man, Codes), atom_codes(A, Codes),
                     json_parse(A, MJ), MJ = json(_) ), _, fail)
-        ->  mf_check_manifest(Root, Man, MJ, Pass, FileCount, TotalBytes,
-                              Verified, Missing, Changed, Extra,
+        ->  mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount,
+                              TotalBytes, Verified, Missing, Changed, Extra,
                               MissingRows, ChangedRows, ExtraRows, Error)
         ;   Pass = false, FileCount = 0, TotalBytes = 0,
             Verified = 0, Missing = 0, Changed = 0, Extra = 0,
@@ -146,16 +153,18 @@ mf_verify(Root, Man, Pass, ManExists, FileCount, TotalBytes,
         Error = 'manifest does not exist'
     ).
 
-mf_check_manifest(Root, Man, MJ, Pass, FileCount, TotalBytes,
+mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
                   Verified, Missing, Changed, Extra,
                   MissingRows, ChangedRows, ExtraRows, Error) :-
-    wp_json_get(MJ, files, [], MRows),
+    wp_json_get(MJ, files, [], MRows0),
     wp_json_get(MJ, file_count, -1, MCount),
     wp_json_get(MJ, total_bytes, -1, MTotal),
-    ( is_list(MRows), integer(MCount), integer(MTotal) -> true
+    ( is_list(MRows0), integer(MCount), integer(MTotal) -> true
     ; throw(mf_error('manifest file list or counts are malformed'))
     ),
-    mf_scan(Root, Man, ActualRows, _AN, _AT),
+    mf_filter_rows(MRows0, Ignore, MRows, _MFN, _MFT),
+    mf_scan(Root, Man, ActualRows0, _AN, _AT),
+    mf_filter_rows(ActualRows0, Ignore, ActualRows, _AFN, _AFT),
     findall(1,
             ( member(MR, MRows),
               mf_map_ok(MR, ActualRows, missing)
@@ -218,6 +227,35 @@ mf_map_extra(AR, MRows) :-
     wp_json_get(AR, path, '', Path), atom(Path),
     \+ ( member(MR, MRows),
          wp_json_get(MR, path, '', Path) ).
+
+mf_ignore_list(Raw, Ignore) :-
+    (   is_list(Raw)
+    ->  findall(A,
+                ( member(X, Raw),
+                  mf_atom(X, A),
+                  A \== ''
+                ),
+                Ignore)
+    ;   Ignore = []
+    ).
+
+mf_filter_rows(Rows, Ignore, Out, N, Total) :-
+    (   Ignore == []
+    ->  Out = Rows
+    ;   findall(Row,
+                ( member(Row, Rows),
+                  wp_json_get(Row, path, '', P),
+                  \+ memberchk(P, Ignore)
+                ),
+                Out)
+    ),
+    length(Out, N),
+    findall(B,
+            ( member(R, Out),
+              wp_json_get(R, bytes, 0, B)
+            ),
+            Bs),
+    mf_sum(Bs, 0, Total).
 
 mf_scan(Root, ManAbs, Rows, N, Total) :-
     mf_walk(Root, '', ManAbs, Files0),

@@ -356,7 +356,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/manifest \
 ```
 
 Body: `run` or `dir` (artifact directory), optional `manifest` (default
-`<dir>/manifest.json`), `action` (`verify` default, `create`, `list`).
+`<dir>/manifest.json`), `action` (`verify` default, `create`, `list`), and
+optional `ignore` list of relative paths excluded from scans/manifest rows.
 `create` writes manifest JSON (`tool`, `kind`, `version`, `root`, `created`,
 `algorithm: sha256`, `file_count`, `total_bytes`, `files` rows with `path`/
 `bytes`/`sha256`) excluding the manifest itself; `list` computes current
@@ -365,11 +366,13 @@ rows without writing; `verify` compares current files and reports
 `extra_files`, `manifest_exists`, `error` and `ok` (false on mismatch or
 missing manifest/dir). Reply: `tool: bugyguard`, `kind: manifest`, `version`,
 `ok`, `action`, `root`, `manifest`, `manifest_exists`, `file_count`,
-`total_bytes`, `verified`, `missing`, `changed`, `extra`, the three path
-lists, `files` (list action), `error`, `total_seconds`, `artifacts`,
-`manifest_file`, `summary_file` (`summary.json`). CLI equivalent:
-`coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
-[--manifest FILE] [--create|--verify|--list] [--out DIR]`.
+`total_bytes`, `ignored`, `verified`, `missing`, `changed`, `extra`, the
+three path lists, `files` (list action), `error`, `total_seconds`,
+`artifacts`, `manifest_file`, `summary_file` (`summary.json`). CLI
+equivalent: `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
+[--manifest FILE] [--ignore PATH] [--create|--verify|--list] [--out DIR]`.
+Independent review adds `manifest_artifact` when `<run>/manifest.json`
+exists (verifying with `review.json` ignored).
 
 ## Bugyguard NOTDONE board route: `POST /v1/bugyguard/notdone`
 
@@ -412,8 +415,9 @@ Body: `run` or `run_dir` (required run artifact directory), optional
 `out_file` (review JSON path; default `RUN/review.json`). The review detects
 the mode (`prompt`, `bundle`, `repo-task`, `patch-apply`, `patch-batch`
 or `campaign`), re-checks report flags against artifacts, task/campaign
-reports, workspace files, evidence, tests, acceptance logs/return codes,
-per-run campaign reviews and real git commits, writes `review.json`, and replies
+reports, workspace files, evidence, manifest (when present), tests,
+acceptance logs/return codes, per-run campaign reviews and real git commits,
+writes `review.json`, and replies
 `tool: bugyguard`, `kind: review`, `version`, `ok` (accepted),
 `run`, `mode`, `verdict` (`accepted`/`rejected`), `pass`, `claimed_pass`,
 `checks` (`name`/`pass`/`detail`), `passed`, `failed`, `total_checks`,

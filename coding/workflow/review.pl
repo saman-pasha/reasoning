@@ -11,6 +11,7 @@
 %% A failed check makes the verdict rejected.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/manifest.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -21,7 +22,8 @@ workflow_review_run(Dir0, Options, Report) :-
     wp_opt(Options, out_file, '', OutFileRaw),
     rv_atom_or_empty(OutFileRaw, OutFileOpt),
     ( OutFileOpt == '' -> Explicit = false ; Explicit = true ),
-    rv_review_dir(Dir, Mode, RawChecks, ClaimedB),
+    rv_review_dir(Dir, Mode, RawChecks0, ClaimedB),
+    rv_manifest_check(Dir, RawChecks0, RawChecks),
     reverse(RawChecks, Ordered),
     findall(1, ( member(rv(_, true, _), Ordered) ), PassL),
     findall(1, ( member(rv(_, false, _), Ordered) ), FailL),
@@ -102,6 +104,30 @@ rv_read_int(File, N) :-
 rv_trim(A, T) :-
     catch(( atom_string(A, S), split_string(S, "", " \t\r\n", [T0]),
             atom_string(T, T0) ), _, fail).
+
+rv_manifest_check(Dir, Checks0, Checks) :-
+    rv_run_file(Dir, 'manifest.json', ManFile),
+    (   exists_file(ManFile)
+    ->  (   catch(( workflow_manifest_run(
+                        [dir(Dir), manifest(ManFile), action(verify),
+                         ignore(['review.json'])], MR),
+                    MR = wp_report(MPass, MQ, _, _, _, _) ), E,
+              ( MPass = false,
+                format(atom(ME), 'manifest check raised ~w', [E]),
+                MQ = json([error-ME]) )),
+            (   MPass == true
+            ->  B = true,
+                Detail = 'manifest matches artifact files (review.json ignored)'
+            ;   wp_json_get(MQ, error, 'manifest verification failed', MErr),
+                format(atom(Detail), 'manifest: ~w', [MErr]),
+                B = false
+            )
+        ->  rv_add(Checks0, 'manifest_artifact', B, Detail, Checks)
+        ;   rv_add(Checks0, 'manifest_artifact', false,
+                   'manifest verification could not run', Checks)
+        )
+    ;   Checks = Checks0
+    ).
 
 rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
     (   exists_directory(Dir)

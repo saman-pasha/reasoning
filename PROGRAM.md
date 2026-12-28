@@ -1617,6 +1617,29 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Unit tests cover list/create/verify, manifest JSON rows, summary artifact,
   changed/missing/extra detection and restore, missing manifest, default
   path self-exclusion, and CLI create/verify/tamper exit statuses.
+- **Bugyguard manifest verification in independent review (VP-47,
+  2026-12-28)**: manifest scanning/verification supports `ignore(Files)` /
+  CLI `--ignore PATH` / endpoint `ignore` list (relative paths excluded from
+  both current scan and manifest rows; summary/response expose `ignored`).
+  `workflow_review_run/3` now checks `<run>/manifest.json` when present:
+  adds `manifest_artifact` running manifest verification with
+  `ignore(['review.json'])`, passing when the artifact matches (review's own
+  `review.json` ignored) and failing with the manifest mismatch detail
+  otherwise; runs without a manifest keep the existing check set unchanged.
+  Tool version `0.41.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-manifest-review-20261228-035855/`): a supplied
+  campaign was reviewed, manifest created (`ok: true`, `version: 0.41.0`,
+  22 files), campaign review accepted 10/10 including `manifest_artifact`
+  (alongside `campaign_pass`/`campaign_totals`); manifest verify ignoring
+  `review.json` returned `ok: true`, verified 22/missing 0/changed 0/extra 0,
+  `ignored: ['review.json']`. Adding `notes.txt` made review reject 9/1 with
+  `manifest_artifact: false` (`0 missing, 0 changed, 1 extra`), while other
+  campaign checks passed; verify ignoring `review.json` reported `ok: false`,
+  extra 1, `extra_files: ['notes.txt']`; verify ignoring both
+  `review.json`/`notes.txt` returned `ok: true`, verified 22/extra 0; removing
+  `notes.txt` restored review accepted 10/10 with `manifest_artifact: true`.
+  Unit tests cover verify ignore paths, manifest-less review unchanged,
+  manifest review acceptance, extra-file rejection, and restore acceptance.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

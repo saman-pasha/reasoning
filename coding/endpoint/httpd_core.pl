@@ -3756,7 +3756,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.40.0',
+    ResponseJson = json([tool-bugyguard, version-'0.41.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3843,7 +3843,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, patch, json([]), PatchOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.40.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.41.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3921,7 +3921,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_read_json(Dir, 'acceptance.json', AcceptanceOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          task_id-TaskId, objective-Objective,
                          repository-Repository,
                          revision_before-RevBefore,
@@ -3974,7 +3974,7 @@ ep_review_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'review failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-review,
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -3998,7 +3998,7 @@ ep_review_run(Body, ResponseJson) :-
     ep_code_get(Quality, findings, [], Findings),
     ep_code_get(Quality, review_file, '', ReviewFile),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-review, version-'0.40.0',
+    ResponseJson = json([tool-bugyguard, kind-review, version-'0.41.0',
                          ok-PassJ, run-Run, mode-Mode, verdict-Verdict,
                          pass-PassJ, claimed_pass-ClaimedOut,
                          checks-Checks, passed-Passed, failed-Failed,
@@ -4039,7 +4039,7 @@ ep_manifest_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'manifest failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-manifest,
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4049,9 +4049,11 @@ ep_manifest_run(Body, ResponseJson) :-
     ( Dir0 \== '' -> Dir = Dir0 ; Dir = Run0 ),
     ep_review_field(Body, manifest, '', M0), ep_review_atom(M0, Manifest),
     ep_review_field(Body, action, verify, A0), ep_review_atom(A0, Action),
+    ep_review_field(Body, ignore, [], IgnRaw),
+    ep_manifest_ignore_list(IgnRaw, Ignore),
     ep_restate_backend,
     ep_code_out_dir(OutDir),
-    ep_manifest_options(Dir, Manifest, Action, Opts0),
+    ep_manifest_options(Dir, Manifest, Action, Ignore, Opts0),
     Options = [out(OutDir)|Opts0],
     workflow_manifest_run(Options, Report),
     Report = wp_report(Pass, Q, _Usage, _Source, TotalSec, _Out),
@@ -4059,6 +4061,7 @@ ep_manifest_run(Body, ResponseJson) :-
     ep_code_get(Q, root, '', RootOut),
     ep_code_get(Q, manifest, '', ManifestOut),
     ep_code_get(Q, manifest_exists, @(false), ManifestExists),
+    ep_code_get(Q, ignored, [], IgnoredOut),
     ep_code_get(Q, file_count, 0, FileCount),
     ep_code_get(Q, total_bytes, 0, TotalBytes),
     ep_code_get(Q, verified, 0, Verified),
@@ -4073,10 +4076,11 @@ ep_manifest_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [OutDir]),
     ResponseJson = json([tool-bugyguard, kind-manifest,
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          action-ActionOut, root-RootOut,
                          manifest-ManifestOut,
                          manifest_exists-ManifestExists,
+                         ignored-IgnoredOut,
                          file_count-FileCount, total_bytes-TotalBytes,
                          verified-Verified, missing-Missing,
                          changed-Changed, extra-Extra,
@@ -4087,9 +4091,10 @@ ep_manifest_run(Body, ResponseJson) :-
                          artifacts-OutDir, manifest_file-ManifestOut,
                          summary_file-SummaryFile]).
 
-ep_manifest_options(Dir, Manifest, Action, Opts) :-
+ep_manifest_options(Dir, Manifest, Action, Ignore, Opts) :-
     findall(O,
-            ( member(O, [dir(Dir), manifest(Manifest), action(Action)]),
+            ( member(O, [dir(Dir), manifest(Manifest), action(Action),
+                         ignore(Ignore)]),
               ep_manifest_opt_keep(O)
             ),
             Opts0),
@@ -4097,9 +4102,21 @@ ep_manifest_options(Dir, Manifest, Action, Opts) :-
     ; Opts = [action(verify)|Opts0]
     ).
 
+ep_manifest_ignore_list(Raw, Ignore) :-
+    (   is_list(Raw)
+    ->  findall(A,
+                ( member(X, Raw),
+                  ep_review_atom(X, A),
+                  A \== ''
+                ),
+                Ignore)
+    ;   Ignore = []
+    ).
+
 ep_manifest_opt_keep(dir(D)) :- D \== ''.
 ep_manifest_opt_keep(manifest(M)) :- M \== ''.
 ep_manifest_opt_keep(action(A)) :- A \== ''.
+ep_manifest_opt_keep(ignore(L)) :- L \== [].
 
 %% ---- bugyguard NOTDONE board route: POST /v1/bugyguard/notdone ------
 
@@ -4126,7 +4143,7 @@ ep_notdone_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'notdone failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-notdone,
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4164,7 +4181,7 @@ ep_notdone_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-notdone,
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, file_lines-FileLines,
                          total-Total, matched-Matched, count-Count,
@@ -4218,7 +4235,7 @@ ep_apply_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'apply failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-'patch-apply',
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4257,7 +4274,7 @@ ep_apply_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-apply',
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          source_run-SourceRun, repo-Repo,
                          apply_dir-ApplyDir, workspace-Workspace,
                          dry_run-DryRunOut,
@@ -4304,7 +4321,7 @@ ep_batch_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'batch failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-'patch-batch',
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4346,7 +4363,7 @@ ep_batch_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-batch',
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          source_runs-SourceRuns,
                          source_count-SourceCount, sources-Sources,
                          repo-Repo, apply_dir-ApplyDir, test_dir-TestDir,
@@ -4394,7 +4411,7 @@ ep_bench_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'bench failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-campaign,
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4420,7 +4437,7 @@ ep_bench_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(CampaignFile), '~w/campaign.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-campaign,
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          name-Name, repeat-Repeat,
                          task_count-TaskCount, total_tasks-TotalTasks,
                          passed-Passed, failed-Failed,
@@ -4456,7 +4473,7 @@ ep_history_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'history failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-history,
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4507,7 +4524,7 @@ ep_history_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(HistFile), '~w/history.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-history,
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          file-FileOut, file_exists-FileExists,
                          scanned-Scanned, entries-Entries,
                          filtered_out-FilteredOut,
@@ -4602,7 +4619,7 @@ ep_regressions_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'regressions failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-regressions,
-                             version-'0.40.0', ok- @(false),
+                             version-'0.41.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4643,7 +4660,7 @@ ep_regressions_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-regressions,
-                         version-'0.40.0', ok-PassJ,
+                         version-'0.41.0', ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, entries-Entries,
                          invalid-Invalid, matched-Matched,

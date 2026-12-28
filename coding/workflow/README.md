@@ -200,8 +200,13 @@ root/created/algorithm/file_count/total_bytes/files; `action(list)` prints
 current rows without writing a manifest; `action(verify)` compares current
 files against the manifest and reports `verified`/`missing`/`changed`/`extra`
 counts and path lists (`pass` false with explicit error on any mismatch,
-missing manifest or missing directory). Writes `summary.json` when `out(Dir)`
-is set. CLI: `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
+missing manifest or missing directory). `ignore(Files)` (CLI `--ignore PATH`,
+endpoint `ignore` list) excludes relative paths from both scans and manifest
+rows and is reported as `ignored`. Writes `summary.json` when `out(Dir)` is
+set. Independent review detects `<run>/manifest.json` when present and adds
+`manifest_artifact`, verifying with `ignore(['review.json'])` so review's own
+output does not count as an extra file; runs without a manifest keep the
+existing check set. CLI: `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
 [--manifest FILE] [--create|--verify|--list] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/manifest`.
 
