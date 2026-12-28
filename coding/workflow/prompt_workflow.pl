@@ -649,11 +649,15 @@ wp_prompt_charter_auto(Text, Options, TaskText, CharterJson, Failure) :-
         CharterJson = json([mode-existing_signature, source-prompt,
                             status-existing]),
         Failure = none
-    ;   wp_charter_acquire(Text, 2, 1, none, [], TaskText, CharterJson, Outcome),
+    ;   wp_charter_acquire(Text, 2, 1, none, [], TaskText0, CharterJson0,
+                           Outcome),
         (   Outcome == ok
-        ->  Failure = none
-        ;   CharterJson = json([mode-extracted, source-model,
-                               status-rejected]),
+        ->  TaskText = TaskText0,
+            CharterJson = CharterJson0,
+            Failure = none
+        ;   TaskText = none,
+            CharterJson = json([mode-extracted, source-model,
+                                status-rejected]),
             Failure = charter_failed(['the task charter could not be read'])
         )
     ).
@@ -2766,7 +2770,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.60.0').
+wp_tool_version('0.61.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

@@ -369,13 +369,15 @@ cb_run_tasks([I-Task|Entries], R, Review, CacheMode, Out,
     ;   format(atom(Sub), 'runs/run-~d/task-~d', [R, I]),
         wp_file(Out, Sub, TaskOut),
         wp_ensure_dir(TaskOut),
-        once(catch(cb_run_task(Task, I, R, TaskOut, Review, CacheMode,
-                               Hash, Row), E,
-                   ( cb_error_text(E, Msg),
-                     format(atom(Why),
-                            'task ~d run ~d failed to run: ~w',
-                            [I, R, Msg]),
-                     throw(cb_error(Why)) )))
+        catch(( once(cb_run_task(Task, I, R, TaskOut, Review, CacheMode,
+                                 Hash, Row))
+              -> true
+              ; cb_run_task_failed(Task, I, R, TaskOut, Hash,
+                                   'task run failed', Row)
+              ),
+              E,
+              ( cb_error_text(E, Msg),
+                cb_run_task_failed(Task, I, R, TaskOut, Hash, Msg, Row) ))
     ),
     (   FailFast == true,
         wp_json_get(Row, accepted, @(false), AccJ),
@@ -384,6 +386,31 @@ cb_run_tasks([I-Task|Entries], R, Review, CacheMode, Out,
     ;   cb_run_tasks(Entries, R, Review, CacheMode, Out,
                      ResumeFile, PrevRows, FailFast, Rows, Stopped)
     ).
+
+%% A task that fails before writing a report still yields a failed campaign
+%% row (and a minimal report) instead of aborting the whole campaign.
+cb_run_task_failed(Task, I, R, TaskOut, Hash, Msg, Row) :-
+    cb_task_identity(Task, I, _Arm, Kind, Name),
+    format(atom(MsgAtom), '~w', [Msg]),
+    ( TaskOut == '' -> true
+    ; wp_ensure_dir(TaskOut),
+      wp_write_json_file(TaskOut, 'report.json',
+          json([tool-bugyguard, kind-task-failed, pass- @(false),
+                error-MsgAtom, quality-json([pass- @(false),
+                    planned- @(false), proof_pass- @(false),
+                    execution_pass- @(false), workspace_pass- @(false),
+                    test_pass- @(false), conflicts-[], applied-[],
+                    rollback_on_failure- @(false), rolled_back- @(false),
+                    evidence-json([counts-json([])])])]))
+    ),
+    cb_review_task(TaskOut, false, false, @(false), skipped, 0, 0, 0, [],
+                   false),
+    cb_row_json(Row, I, R, e, Name, Kind, TaskOut, false, @(false),
+                error, 0, 0, 0, [], Hash, false,
+                json([calls-0, prompt_tokens-0, completion_tokens-0,
+                      seconds-0]), 0, 0, 0, 0, 0, 0,
+                @(false), @(false), @(false), @(false), @(false),
+                unknown, model_only, 0).
 
 cb_run_task(Task, I, R, TaskOut, Review, CacheMode, Hash, Row) :-
     cb_task_kind(Task, Kind),

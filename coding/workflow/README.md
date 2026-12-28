@@ -321,7 +321,11 @@ when no task remains. `fail_fast: true` / `fail_fast(true)` / CLI
 `--fail-fast` / endpoint `fail_fast` stops after the first rejected task row,
 reporting `fail_fast`, `stopped_early`, `expected_tasks = task_count*repeat`
 and zero-run summaries for unrun tasks; campaign review accepts these stopped
-campaigns as internally consistent. `min_pass_rate` (number 0..1, default 1;
+campaigns as internally consistent. A task that fails before writing a report
+(for example an unreadable charter after retries) is recorded as a failed row
+with a minimal failed report instead of aborting the campaign; a prompt whose
+charter extraction fails now returns a failed report with a rejected
+`charter.json` artifact rather than failing the predicate. `min_pass_rate` (number 0..1, default 1;
 spec field, workflow option, CLI `--min-pass-rate`, endpoint field) lets a
 complete campaign pass when `pass_rate = round(passed/total, 4)` meets the
 threshold; results record `pass_rate` and `min_pass_rate`, a fail-fast
@@ -358,6 +362,14 @@ CLI `coding/workflow/bugyguard_suite.pl -- --action list|export|validate|report|
 `coding/workflow/bugyguard_bench.pl -- --file <out>/suite.json`; endpoint
 `POST /v1/bugyguard/suite` accepts `campaign`/`campaign_file`,
 `resume`/`resume_file`, `fail_fast`, `review`, `cache` and `manifest`.
+Master tasks carry stronger invariant/mutation tests: `btree_master` has 30
+entries including an independent level/node/occupancy/bounds checker after
+every insert and delete for t=2,3,4; `mvcc_acid` has 45 entries including an
+80-round randomized two-transaction snapshot-isolation/conflict/reference-model
+loop. Bounded master evidence is recorded in
+`~/cocolog-bench/bugyguard-master-bounded-20261228-204305/` (0/4 passed:
+class tasks are outside the current derive IR/charter type system and M
+generated faulty code).
 
 Run history ledger: `coding/workflow/history.pl`
 (`workflow_history_run/2`) reads the history JSONL file (default

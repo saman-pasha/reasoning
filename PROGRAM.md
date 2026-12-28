@@ -2246,6 +2246,26 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   provenance statuses, not-configured tests, false-independence rejection,
   isolated defaults, path/symlink escapes, discovery intel, semantic review
   probes and tamper detection, CLI, and executable regression scripts.
+- **Bugyguard master benchmark first run and invariant suites (VP-69,
+  2026-12-28)**: ran bounded master campaign through E and M
+  (`~/cocolog-bench/bugyguard-master-bounded-20261228-204305/`, 4 rows,
+  387.08 s, 7 calls) with E charter/derive budget questions=1/probes=0/
+  repairs=0 and one M codegen call per task. Result: 0/4 passed. E
+  `btree_master` failed at charter (class task cannot fit function/primitive
+  charter); E `mvcc_acid` failed in derive (class API not representable in
+  current definition language); M `btree_master` failed with a syntax error
+  in the generated file; M `mvcc_acid` failed with AttributeError. Exposed
+  and fixed two bugs: `wp_prompt_charter_auto` failed as a predicate when
+  charter extraction failed after two attempts (bound `CharterJson=none`
+  clash with the rejected artifact), so `workflow_prompt_run` crashed instead
+  of returning a failed report; campaign tasks that failed before producing
+  a report now produce a failed row/minimal report instead of aborting the
+  campaign. Strengthened master task tests: `btree_master` now ships an
+  independent level/node/bounds/occupancy checker applied after every insert
+  and delete across t=2,3,4 (30 test entries); `mvcc_acid` adds a randomized
+  80-round two-transaction snapshot-isolation/conflict/reference-model loop
+  (45 entries). Reference validation passes 2/2 master tasks; all 30 bank
+  references validate. Tool version `0.61.0`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
