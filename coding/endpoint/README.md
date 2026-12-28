@@ -596,21 +596,25 @@ Body: optional `file` (history JSONL; default
 (recent rows, default 10), and filters `kind` (prompt, repo-task,
 patch-apply, patch-batch, bundle, campaign...), `repo`, `task_id`/`task`,
 `dry_run` (bool), `pass` or `failed` (bool), `since` and `until` (Unix
-timestamp bounds), and `action` (`stats` default or `clear` matching
-entries with `<file>.bak` backup while preserving nonmatching/invalid lines).
-Reply: `tool: bugyguard`, `kind: history`, `version`,
+timestamp bounds), `action` (`stats` default, `clear` matching entries with
+`<file>.bak` backup while preserving nonmatching/invalid lines, `list`
+matching raw records up to `limit`, or `export` all matching valid entries as
+JSONL), and `export_file` (action export destination). Reply:
+`tool: bugyguard`, `kind: history`, `version`,
 `ok`, `file`, `file_exists`, `action`, `removed`, `remaining`,
 `remaining_lines`, `backup_path`, `scanned` (valid entries before filters),
 `entries` (matching entries), `filtered_out`, `invalid`, `passed`, `failed`,
 `pass_rate`, `filters` (active filter values, null when unset), `dry_runs`
 (`total`/`passed`/`failed`), `metrics` (calls/prompt_tokens/
 completion_tokens/model_seconds/total_seconds), `cache` and `sources`
-counts, `kinds` aggregates, `review`, `repairs`, `regressions`, `recent`
-matching rows, `total_seconds`, `artifacts`, `history_file`
+counts, `kinds` aggregates, `review`, `repairs`, `regressions`, `records`
+(raw matching list rows), `export_file`, `export_exists`, `exported`,
+`recent` matching rows, `total_seconds`, `artifacts`, `history_file`
 (`history.json`). CLI equivalent: `coding/workflow/bugyguard_history.pl --
 [--file FILE] [--out DIR] [--limit N] [--kind KIND] [--repo PATH]
 [--task ID] [--dry-run|--not-dry-run] [--pass|--fail] [--since TS]
-[--until TS] [--action stats|clear|--stats|--clear]`.
+[--until TS] [--action stats|clear|list|export|--stats|--clear|--list|--export]
+[--export-file FILE]`.
 
 ## Bugyguard regression corpus route: `POST /v1/bugyguard/regressions`
 

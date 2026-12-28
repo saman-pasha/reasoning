@@ -10,8 +10,9 @@
 %% totals, pass rate and recent rows. Optional filters kind(K), repo(R),
 %% task_id(T)/task(T), dry_run(Bool), pass(Bool), since(Ts), until(Ts) narrow
 %% the ledger before aggregation and report scanned/entries/filtered_out,
-%% active filters and filtered metrics. Writes history.json when out(Dir) is
-%% given.
+%% active filters and filtered metrics. action(list) returns matching raw
+%% records up to limit; action(export) writes all matching valid records as
+%% JSONL to export_file. Writes history.json when out(Dir) is given.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(json)).
@@ -24,6 +25,7 @@ workflow_history_run(Options, Report) :-
     ( integer(Limit0), Limit0 >= 0 -> Limit = min(Limit0, 1000) ; Limit = 10 ),
     wp_opt(Options, action, stats, Action0),
     hist_action(Action0, Action),
+    wp_opt(Options, export_file, '', Ex0), hist_norm_atom(Ex0, ExportFile),
     wp_opt(Options, out, '', Out),
     hist_resolve_filter(Options, Filter),
     Filter = hist_filter(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil),
@@ -46,17 +48,28 @@ workflow_history_run(Options, Report) :-
     hist_sum_simple(Infos, regressions_added, RegAdded),
     hist_sum_simple(Infos, regressions_recorded, RegRecorded),
     hist_recent_rows(Infos, Limit, RecentRows),
+    ( Action == list -> hist_take(Entries, Limit, RecRows) ; RecRows = [] ),
     ( Exists == @(true) -> ExistsJ = @(true) ; ExistsJ = @(false) ),
     (   Action == clear
     ->  (   ReadOk == true
         ->  hist_clear_file(File, Filter, Removed, Remaining,
-                            RemainingLines, BackupPath, ClearOk)
+                            RemainingLines, BackupPath, ClearOk),
+            ( ClearOk == true -> Pass = true ; Pass = false )
         ;   Removed = 0, Remaining = 0, RemainingLines = 0,
-            BackupPath = '', ClearOk = false
+            BackupPath = '', Pass = false
         ),
-        ( ReadOk == true, ClearOk == true -> Pass = true ; Pass = false )
-    ;   Removed = 0, Remaining = NValid, RemainingLines = 0,
+        Exported = 0, ExportExistsJ = @(false)
+    ;   Action == export
+    ->  Removed = 0, Remaining = NValid, RemainingLines = 0,
         BackupPath = '',
+        (   ReadOk == true
+        ->  hist_export_entries(Entries, ExportFile, Exported,
+                                ExportExistsJ),
+            Pass = true
+        ;   Exported = 0, ExportExistsJ = @(false), Pass = false
+        )
+    ;   Removed = 0, Remaining = NValid, RemainingLines = 0,
+        BackupPath = '', Exported = 0, ExportExistsJ = @(false),
         ( ReadOk == true -> Pass = true ; Pass = false )
     ),
     wp_bool_json(Pass, PassJ),
@@ -91,6 +104,10 @@ workflow_history_run(Options, Report) :-
                         regressions-json([loaded-RegLoaded,
                                           added-RegAdded,
                                           recorded-RegRecorded]),
+                        records-RecRows,
+                        export_file-ExportFile,
+                        export_exists-ExportExistsJ,
+                        exported-Exported,
                         recent-RecentRows, total_seconds-WallSec,
                         artifacts-json([history-'history.json'])]),
     (   Out == ''
@@ -104,8 +121,31 @@ workflow_history_run(Options, Report) :-
 hist_action(X, A) :-
     hist_norm_atom(X, A0),
     downcase_atom(A0, A),
-    ( memberchk(A, [stats, clear]) -> true
-    ; throw(hist_error('action must be stats or clear'))
+    ( memberchk(A, [stats, clear, list, export]) -> true
+    ; throw(hist_error('action must be stats, clear, list or export'))
+    ).
+
+hist_take(_, 0, []) :- !.
+hist_take([], _, []) :- !.
+hist_take([X|Xs], N, [X|Ys]) :-
+    N > 0, N1 is N - 1,
+    hist_take(Xs, N1, Ys).
+
+hist_export_entries(_Entries, '', _Exported, _ExistsJ) :- !,
+    throw(hist_error('export requires export_file')).
+hist_export_entries(Entries, ExportFile, Exported, ExistsJ) :-
+    wp_ensure_parent_dir(ExportFile),
+    findall(Cs,
+            ( member(E, Entries),
+              json_codes(E, C),
+              append(C, [10], Cs)
+            ),
+            LineCodes),
+    append(LineCodes, Codes),
+    (   catch(write_file_from_codes(ExportFile, Codes), _, fail)
+    ->  length(Entries, Exported),
+        ( exists_file(ExportFile) -> ExistsJ = @(true) ; ExistsJ = @(false) )
+    ;   throw(hist_error('could not write history export file'))
     ).
 
 hist_clear_file(File, _Filter, 0, 0, 0, '', true) :-
@@ -515,12 +555,6 @@ hist_recent_rows(Infos, Limit, Rows) :-
                           artifacts-Artifacts])
             ),
             Rows).
-
-hist_take(_, 0, []) :- !.
-hist_take([], _, []) :- !.
-hist_take([X|Xs], N, [X|Ys]) :-
-    N > 0, N1 is N - 1,
-    hist_take(Xs, N1, Ys).
 
 hist_bool(@(true), true) :- !.
 hist_bool(_, false).

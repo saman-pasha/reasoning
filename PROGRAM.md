@@ -1928,6 +1928,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   manifest is not readable JSON`. Unit tests cover diff counts/metadata/path
   lists/summary artifact, identical diff, base directory, ignore filtering,
   missing/unreadable/no base failures, and CLI diff success/error outputs.
+- **Bugyguard history ledger raw listing and filtered export (VP-59,
+  2026-12-28)**: `workflow_history_run/2` adds `action(list)` and
+  `action(export)`. List returns matching valid raw entries in `records`
+  (limited by `limit`, default 10/cap 1000, input order) with all filter
+  semantics preserved. Export writes all matching valid entries (ignoring
+  limit) as canonical JSONL to `export_file`, reports `export_file`,
+  `export_exists`, `exported` and fails explicitly when `export_file` is
+  missing or unwritable; missing history exports an empty JSONL. Summary
+  artifact/response carry `records`, `export_file`, `export_exists`,
+  `exported` for every action. CLI `bugyguard_history.pl` adds
+  `--action list|export`, `--list`, `--export`, `--export-file FILE`, prints
+  `export: file=... exists=... exported=...` and `record: <json>` lines;
+  endpoint `POST /v1/bugyguard/history` accepts `export_file` and returns the
+  new fields. Tool version `0.53.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-history-export-20261228-045141/`): 4 valid +
+  1 invalid store; list `kind: prompt` returned `ok: true`, `version:
+  0.53.0`, action list, entries 2, invalid 1, 2 records double/triple; list
+  `limit: 1` returned entries 4, 1 record. Export `pass: false` returned
+  `ok: true`, entries 2, exported 2, export_exists true, 2-line JSONL; export
+  all returned entries 4/exported 4/4 lines; export without `export_file`
+  returned `ok: false` with error containing `export requires export_file`.
+  Unit tests cover filtered raw listing/limit, filtered/all/one-kind export,
+  failed-entry export JSONL, missing store empty export, missing export_file
+  error, and CLI list/export output and summary files.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

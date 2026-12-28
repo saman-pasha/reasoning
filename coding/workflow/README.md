@@ -306,12 +306,16 @@ and active `filters`; recent rows follow the filtered set. Writes
 `history.json`. `action(clear)` removes valid entries matching the active
 filters, saves the original bytes to `<file>.bak`, preserves non-matching
 valid entries and invalid lines, and reports `removed`, `remaining`,
-`remaining_lines` and `backup_path` (no-match/missing-file are no-ops). CLI:
-`coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
-[--limit N] [--kind KIND] [--repo PATH] [--task ID]
-[--dry-run|--not-dry-run] [--pass|--fail] [--since TS] [--until TS]
-[--action stats|clear|--stats|--clear]`; endpoint:
-`POST /v1/bugyguard/history`. Repository task runs
+`remaining_lines` and `backup_path` (no-match/missing-file are no-ops).
+`action(list)` returns matching valid raw entries in `records` (limited by
+`limit`, input order); `action(export)` writes all matching valid entries
+(ignoring limit) as JSONL to `export_file` and reports `export_file`,
+`export_exists`, `exported` (missing/unwritable export_file fails; missing
+history exports empty JSONL). CLI: `coding/workflow/bugyguard_history.pl --
+[--file FILE] [--out DIR] [--limit N] [--kind KIND] [--repo PATH]
+[--task ID] [--dry-run|--not-dry-run] [--pass|--fail] [--since TS]
+[--until TS] [--action stats|clear|list|export|--stats|--clear|--list|--export]
+[--export-file FILE]`; endpoint: `POST /v1/bugyguard/history`. Repository task runs
 append a `kind: repo-task` history record (task id, objective, dry-run/test/
 acceptance/review/repair/regression/git/tokens/seconds); prompt history
 records `kind: prompt`.
