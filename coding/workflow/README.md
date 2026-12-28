@@ -249,9 +249,14 @@ Task-name filters `only` / `skip` (spec list or comma string, `only(List)`/
 subset of expanded tasks while preserving original task indices (rows,
 summaries and resume-by-index stay compatible), report
 `filters: {only, skip}`, print filter context in CLI, and fail explicitly
-when no task remains. CLI: `coding/workflow/bugyguard_bench.pl -- --file
-SUITE.json [--repeat N] [--baseline FILE] [--resume FILE] [--only NAMES]
-[--skip NAMES] [--no-review] [--out DIR]`; endpoint:
+when no task remains. `fail_fast: true` / `fail_fast(true)` / CLI
+`--fail-fast` / endpoint `fail_fast` stops after the first rejected task row,
+reporting `fail_fast`, `stopped_early`, `expected_tasks = task_count*repeat`
+and zero-run summaries for unrun tasks; campaign review accepts these stopped
+campaigns as internally consistent. CLI: `coding/workflow/bugyguard_bench.pl
+-- --file SUITE.json [--repeat N] [--baseline FILE] [--resume FILE]
+[--only NAMES] [--skip NAMES] [--fail-fast] [--no-review] [--out DIR]`;
+endpoint:
 `POST /v1/bugyguard/bench`.
 
 Run history ledger: `coding/workflow/history.pl`

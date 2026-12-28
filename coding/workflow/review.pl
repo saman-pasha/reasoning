@@ -594,6 +594,10 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     wp_json_get(CJ, failed, -1, Failed),
     wp_json_get(CJ, task_count, -1, TaskCount),
     wp_json_get(CJ, repeat, -1, Repeat),
+    wp_json_get(CJ, fail_fast, @(false), FFJ),
+    wp_json_get(CJ, stopped_early, @(false), StopJ),
+    rv_bool_term(FFJ, FFB),
+    rv_bool_term(StopJ, StopB),
     wp_json_get(CJ, rows, [], Rows),
     is_list(Rows), length(Rows, NRows),
     findall(1, ( member(R, Rows),
@@ -601,9 +605,18 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     length(AccL, NAcc),
     (   integer(Total), integer(Passed), integer(Failed),
         integer(TaskCount), integer(Repeat),
+        Expected is TaskCount * Repeat,
         Total =:= NRows, Total > 0,
         Passed =:= NAcc, Failed =:= Total - Passed,
-        Total =:= TaskCount * Repeat,
+        (   StopB == true
+        ->  FFB == true,
+            Total =< Expected,
+            append(_, [LastRow], Rows),
+            wp_json_get(LastRow, accepted, @(true), LastAccJ),
+            rv_bool_term(LastAccJ, LastAccB),
+            LastAccB == false
+        ;   Total =:= Expected
+        ),
         ( PassJ == @(true) -> Failed =:= 0 ; Failed > 0 )
     ->  B = true, D = 'campaign pass flag, totals and row counts agree'
     ;   B = false, D = 'campaign pass flag, totals or row counts disagree'
@@ -635,10 +648,13 @@ rv_check_campaign_summaries(CJ, C0, C1) :-
     wp_json_get(CJ, tasks, [], Summaries),
     wp_json_get(CJ, task_count, -1, TaskCount),
     wp_json_get(CJ, rows, [], Rows),
+    wp_json_get(CJ, stopped_early, @(false), StopJ),
+    rv_bool_term(StopJ, StopB),
     is_list(Summaries), is_list(Rows),
     length(Summaries, NSum),
     (   integer(TaskCount), NSum =:= TaskCount,
-        forall(member(S, Summaries), rv_camp_summary_ok(S, Rows))
+        forall(member(S, Summaries),
+               rv_camp_summary_ok(S, Rows, StopB))
     ->  B = true, D = 'campaign task summaries agree with rows'
     ;   B = false, D = 'campaign task summaries missing or disagree with rows'
     ),
@@ -799,7 +815,7 @@ rv_camp_row_review_ok(Row) :-
         ( Verdict == accepted -> RJPassB == true ; RJPassB == false )
     ).
 
-rv_camp_summary_ok(S, Rows) :-
+rv_camp_summary_ok(S, Rows, AllowEmpty) :-
     S = json(_),
     wp_json_get(S, index, -1, Idx), integer(Idx),
     findall(Row,
@@ -807,7 +823,25 @@ rv_camp_summary_ok(S, Rows) :-
               wp_json_get(Row, index, -1, RI), RI =:= Idx
             ),
             Sub),
-    Sub \== [],
+    (   Sub == [], AllowEmpty == true
+    ->  wp_json_get(S, runs, -1, 0),
+        wp_json_get(S, passed_runs, -1, 0),
+        wp_json_get(S, pass_at_1, @(false), @(false)),
+        wp_json_get(S, calls, -1, 0),
+        wp_json_get(S, prompt_tokens, -1, 0),
+        wp_json_get(S, completion_tokens, -1, 0),
+        wp_json_get(S, model_seconds, -1, 0),
+        wp_json_get(S, total_seconds, -1, 0),
+        wp_json_get(S, avg_seconds, -1, 0),
+        wp_json_get(S, review_passed_total, -1, 0),
+        wp_json_get(S, review_failed_total, -1, 0),
+        wp_json_get(S, review_total, -1, 0),
+        wp_json_get(S, review_findings, [], [])
+    ;   Sub \== [],
+        rv_camp_summary_nonempty_ok(S, Sub)
+    ).
+
+rv_camp_summary_nonempty_ok(S, Sub) :-
     Sub = [First|_],
     length(Sub, Runs),
     wp_json_get(S, runs, -1, SRuns), SRuns =:= Runs,

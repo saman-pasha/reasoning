@@ -532,7 +532,8 @@ optional `resume` (path to a previous `campaign.json`; accepted passing rows
 with matching index/repeat/arm/kind/name/task_hash and existing artifacts
 are reused and marked `resumed_from`, failed/changed/missing tasks rerun),
 optional `only` / `skip` task-name filters (arrays or comma-separated
-strings; original expanded task indices are preserved), and non-empty `tasks`:
+strings; original expanded task indices are preserved), optional `fail_fast`
+boolean (stop after first rejected task row), and non-empty `tasks`:
 `kind: prompt` (prompt/method/sheets/paths/targets/
 budgets), `kind: repo-task` (repository task spec fields), `kind: m`
 (model-only arm: prompt/m_prompt, language, path, test_cmd, optional
@@ -547,7 +548,7 @@ task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 `findings`), `totals`, `baseline` (matched tasks and per-task/aggregate
 deltas including `review_failed` or null), `resume` (`file`, `previous_rows`,
 `reused`, `rerun`, `total_rows` or null), `filters` (`only`/`skip` lists),
-`error`, `tokens`,
+`fail_fast`, `stopped_early`, `expected_tasks`, `error`, `tokens`,
 `total_seconds`, `artifacts` and `campaign_file`. Task summaries also carry
 `review_passed_total`, `review_failed_total`, `review_total` and sorted
 unique `review_findings`; `campaign.md` lists review findings. Artifacts:

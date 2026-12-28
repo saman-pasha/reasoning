@@ -84,6 +84,9 @@ cb_build(Spec, Options, _Out, Plan) :-
     cb_names_input(Spec, Options, skip, Skip),
     cb_number_tasks(TasksExpanded, 1, Numbered),
     cb_filter_task_entries(Numbered, Only, Skip, TaskEntries),
+    cb_spec_bool(Spec, fail_fast, false, FF0),
+    wp_opt(Options, fail_fast, none, FFOpt),
+    ( FFOpt == none -> FailFast = FF0 ; rt_bool(FFOpt, FailFast) ),
     wp_json_get(Spec, repeat, 1, Rep0),
     ( integer(Rep0), Rep0 >= 1 -> RepSpec = Rep0 ; RepSpec = 1 ),
     wp_opt(Options, repeat, none, RepOpt),
@@ -114,17 +117,17 @@ cb_build(Spec, Options, _Out, Plan) :-
     ;   true
     ),
     Plan = cb_plan(Name, Repeat, TaskEntries, Review, CacheMode,
-                   BaselineFile, ResumeFile, Only, Skip).
+                   BaselineFile, ResumeFile, Only, Skip, FailFast).
 
 cb_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
 
 cb_run(Plan, Out, T0, Report) :-
     Plan = cb_plan(Name, Repeat, TaskEntries, Review, CacheMode,
-                   BaselineFile, ResumeFile, Only, Skip),
+                   BaselineFile, ResumeFile, Only, Skip, FailFast),
     cb_load_resume(ResumeFile, PrevRows, _NPrev),
     cb_run_all(Repeat, TaskEntries, Review, CacheMode, Out, ResumeFile,
-               PrevRows, Rows),
+               PrevRows, FailFast, Rows, StoppedEarly),
     length(Rows, TotalTasks),
     cb_count_resumed(Rows, ReusedRows),
     RerunRows is TotalTasks - ReusedRows,
@@ -135,6 +138,7 @@ cb_run(Plan, Out, T0, Report) :-
     cb_totals(Rows, Totals),
     cb_baseline(BaselineFile, Summaries, Totals, BaselineJson),
     length(TaskEntries, TaskCount),
+    ExpectedTasks is TaskCount * Repeat,
     wp_json_get(Totals, passed, 0, Passed),
     wp_json_get(Totals, failed, 0, Failed),
     wp_json_get(Totals, calls, 0, Calls),
@@ -157,13 +161,17 @@ cb_run(Plan, Out, T0, Report) :-
     wp_bool_json(AllPass, PassJ),
     ( Review == true -> RevJ = @(true) ; RevJ = @(false) ),
     ( CacheMode == auto -> CacheJ = auto ; CacheJ = off ),
+    ( FailFast == true -> FFJ = @(true) ; FFJ = @(false) ),
+    ( StoppedEarly == true -> StopJ = @(true) ; StopJ = @(false) ),
     TotalTokens = json([calls-Calls, prompt_tokens-PromptTokens,
                         completion_tokens-CompletionTokens,
                         seconds-RowSec]),
     CampaignJson = json([tool-bugyguard, kind-campaign, name-Name,
                          pass-PassJ, repeat-Repeat, task_count-TaskCount,
+                         expected_tasks-ExpectedTasks,
                          total_tasks-TotalTasks, passed-Passed,
                          failed-Failed, review-RevJ, cache-CacheJ,
+                         fail_fast-FFJ, stopped_early-StopJ,
                          review_metrics-ReviewMetrics,
                          resume-ResumeJson,
                          filters-json([only-Only, skip-Skip]),
@@ -256,24 +264,27 @@ cb_task_identity(Task, I, Arm, Kind, Name) :-
     ).
 
 cb_run_all(Repeat, TaskEntries, Review, CacheMode, Out, ResumeFile,
-           PrevRows, Rows) :-
+           PrevRows, FailFast, Rows, Stopped) :-
     cb_run_repeats(1, Repeat, TaskEntries, Review, CacheMode, Out,
-                   ResumeFile, PrevRows, Rows).
+                   ResumeFile, PrevRows, FailFast, Rows, Stopped).
 
-cb_run_repeats(R, Repeat, _, _, _, _, _, _, []) :-
+cb_run_repeats(R, Repeat, _, _, _, _, _, _, _, [], false) :-
     R > Repeat, !.
 cb_run_repeats(R, Repeat, TaskEntries, Review, CacheMode, Out,
-               ResumeFile, PrevRows, Rows) :-
+               ResumeFile, PrevRows, FailFast, Rows, Stopped) :-
     cb_run_tasks(TaskEntries, R, Review, CacheMode, Out,
-                 ResumeFile, PrevRows, RowsR),
-    R1 is R + 1,
-    cb_run_repeats(R1, Repeat, TaskEntries, Review, CacheMode, Out,
-                   ResumeFile, PrevRows, Rest),
-    append(RowsR, Rest, Rows).
+                 ResumeFile, PrevRows, FailFast, RowsR, StoppedR),
+    (   StoppedR == true
+    ->  Rows = RowsR, Stopped = true
+    ;   R1 is R + 1,
+        cb_run_repeats(R1, Repeat, TaskEntries, Review, CacheMode, Out,
+                       ResumeFile, PrevRows, FailFast, Rest, Stopped),
+        append(RowsR, Rest, Rows)
+    ).
 
-cb_run_tasks([], _, _, _, _, _, _, []).
+cb_run_tasks([], _, _, _, _, _, _, _, [], false).
 cb_run_tasks([I-Task|Entries], R, Review, CacheMode, Out,
-             ResumeFile, PrevRows, [Row|Rows]) :-
+             ResumeFile, PrevRows, FailFast, [Row|Rows], Stopped) :-
     cb_task_identity(Task, I, Arm, Kind, Name),
     cb_task_hash(Task, Hash),
     (   ResumeFile \== '',
@@ -291,8 +302,13 @@ cb_run_tasks([I-Task|Entries], R, Review, CacheMode, Out,
                             [I, R, Msg]),
                      throw(cb_error(Why)) )))
     ),
-    cb_run_tasks(Entries, R, Review, CacheMode, Out,
-                 ResumeFile, PrevRows, Rows).
+    (   FailFast == true,
+        wp_json_get(Row, accepted, @(false), AccJ),
+        AccJ == @(false)
+    ->  Rows = [], Stopped = true
+    ;   cb_run_tasks(Entries, R, Review, CacheMode, Out,
+                     ResumeFile, PrevRows, FailFast, Rows, Stopped)
+    ).
 
 cb_run_task(Task, I, R, TaskOut, Review, CacheMode, Hash, Row) :-
     cb_task_kind(Task, Kind),
@@ -1050,6 +1066,8 @@ cb_fail_report(Out, T0, Msg, Report) :-
                                               total-0, findings-[]]),
                          resume- @(null),
                          filters-json([only-[], skip-[]]),
+                         fail_fast- @(false), stopped_early- @(false),
+                         expected_tasks-0,
                          baseline- @(null), tokens-Zero,
                          wall_seconds-TotalSec, total_seconds-TotalSec,
                          artifacts-json([campaign-'campaign.json'])]),

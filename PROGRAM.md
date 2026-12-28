@@ -1738,6 +1738,33 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   only/skip filters, preserved indices, filtered review, resume with only,
   empty-filter refusal, CLI `--only` execution/output/closure, and parser
   support.
+- **Bugyguard campaign fail-fast execution (VP-52, 2026-12-28)**: campaigns
+  accept `fail_fast` (`fail_fast: true` spec field, workflow
+  `fail_fast(true)`, CLI `--fail-fast`, endpoint boolean). When enabled, the
+  runner stops after the first rejected task row, stops remaining tasks and
+  repeats, records `fail_fast` and `stopped_early` flags and
+  `expected_tasks = task_count * repeat`; `total_tasks` is the actual rows
+  run, and task summaries include zero-run/empty summaries for unrun tasks.
+  CLI prints `fail_fast: true stopped_early=...`; endpoint returns
+  `fail_fast`, `stopped_early`, `expected_tasks`. Independent campaign review
+  accepts stopped campaigns when `stopped_early` implies `fail_fast`, last row
+  is rejected, rows are fewer than expected, and unrun summaries have zero
+  runs/counts/empty findings (`campaign_pass`/`campaign_summaries`/
+  `campaign_totals`); default fail-fast off behavior unchanged. Tool version
+  `0.46.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-fail-fast-20261228-042257/`): a
+  repeat-2 bad+good suite with `fail_fast: true` returned `ok: false`,
+  `version: 0.46.0`, `kind: campaign`, task_count 2, expected_tasks 4,
+  total_tasks 1, passed 0/failed 1, fail_fast true, stopped_early true,
+  rows `[bad_double idx1 repeat1 accepted false]`, summaries bad(index1,
+  runs1/passed0) and double(index2, runs0/passed0/pass_at_1 false/calls0);
+  review endpoint accepted 9/9 with `claimed_pass: false`, `campaign_pass`,
+  `campaign_summaries`, `campaign_totals`, `campaign_rows` all passed.
+  Same bad+good suite repeat-1 without fail_fast returned `ok: false`,
+  task_count 2/expected 2/total 2/passed 1/failed 1, fail_fast false,
+  stopped_early false, rows bad(index1 false) and double(index2 true);
+  summaries both runs1. Unit tests cover fail-fast stop/flags/summaries/
+  review, default non-fail-fast two rows, and CLI parser --fail-fast.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -17,6 +17,7 @@
 %%   --resume FILE       reuse accepted rows from a previous campaign.json
 %%   --only NAMES        comma-separated task names to run
 %%   --skip NAMES        comma-separated task names to skip
+%%   --fail-fast         stop after the first rejected task row
 %%   --no-review         skip per-task independent review
 %%   --review            force per-task review on
 %%   --history-file FILE history JSONL file
@@ -40,7 +41,7 @@ cb_cli_error(E) :-
 cb_cli_main(Args) :-
     cb_parse(Args, Opts),
     Opts = cb_opts(File, Out0, Repeat, Baseline, Resume, Review, HistFile,
-                   Only, Skip),
+                   Only, Skip, FailFast),
     File \== '',
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
                 json_parse(A, Suite) ), _, fail)
@@ -56,7 +57,7 @@ cb_cli_main(Args) :-
     ),
     cb_ensure_dir(Out),
     cb_build_options(Out, Repeat, Baseline, Resume, Review, HistFile,
-                     Only, Skip, Options),
+                     Only, Skip, FailFast, Options),
     workflow_campaign_run(Suite, Options, Report),
     Report = wp_report(Pass, Q, Usage, _Source, TotalSec, _Out),
     wp_json_get(Q, name, '', Name),
@@ -68,6 +69,8 @@ cb_cli_main(Args) :-
     wp_json_get(Q, totals, json([]), Totals),
     wp_json_get(Q, pairs, [], Pairs),
     wp_json_get(Q, resume, @(null), ResumeOut),
+    wp_json_get(Q, fail_fast, @(false), FFJ),
+    wp_json_get(Q, stopped_early, @(false), StopJ),
     wp_json_get(Q, review_metrics, json([]), RevMetrics),
     wp_json_get(RevMetrics, passed, 0, RevPassed),
     wp_json_get(RevMetrics, failed, 0, RevFailed),
@@ -85,6 +88,11 @@ cb_cli_main(Args) :-
     (   Only == [], Skip == []
     ->  true
     ;   format("filters: only=~w skip=~w~n", [Only, Skip])
+    ),
+    (   FFJ == @(true)
+    ->  ( StopJ == @(true) -> StopS = true ; StopS = false ),
+        format("fail_fast: true  stopped_early=~w~n", [StopS])
+    ;   true
     ),
     forall(member(S, Summaries),
            ( wp_json_get(S, name, '', SN),
@@ -126,13 +134,14 @@ cb_cli_main(Args) :-
     ( Pass == true -> halt(0) ; halt(1) ).
 
 cb_build_options(Out, Repeat, Baseline, Resume, Review, HistFile,
-                 Only, Skip, Options) :-
+                 Only, Skip, FailFast, Options) :-
     Base = [out(Out), history_file(HistFile)],
     ( integer(Repeat), Repeat >= 1 -> R = [repeat(Repeat)] ; R = [] ),
     ( atom(Baseline), Baseline \== '' -> B = [baseline(Baseline)] ; B = [] ),
     ( atom(Resume), Resume \== '' -> RSM = [resume(Resume)] ; RSM = [] ),
     ( Only == [] -> OO = [] ; OO = [only(Only)] ),
     ( Skip == [] -> SS = [] ; SS = [skip(Skip)] ),
+    ( FailFast == true -> FF = [fail_fast(true)] ; FF = [] ),
     ( Review == on -> V = [review(true)]
     ; Review == off -> V = [review(false)]
     ; V = []
@@ -142,43 +151,47 @@ cb_build_options(Out, Repeat, Baseline, Resume, Review, HistFile,
     append(C0, RSM, C1),
     append(C1, OO, C2),
     append(C2, SS, C3),
-    append(C3, V, Options).
+    append(C3, FF, C4),
+    append(C4, V, Options).
 
 cb_bool(@(true), true) :- !.
 cb_bool(@(false), false) :- !.
 cb_bool(X, X).
 
 cb_parse(Args, Opts) :-
-    cb_loop(Args, cb_opts('', '', 0, '', '', default, auto, [], []), Opts).
+    cb_loop(Args, cb_opts('', '', 0, '', '', default, auto, [], [], false),
+            Opts).
 
 cb_loop([], O, O).
-cb_loop(['--file', F|As], cb_opts(_, Out, R, B, S, V, H, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, O1, S1), O).
-cb_loop(['--out', D|As], cb_opts(F, _, R, B, S, V, H, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, D, R, B, S, V, H, O1, S1), O).
-cb_loop(['--repeat', N0|As], cb_opts(F, Out, _, B, S, V, H, O1, S1), O) :- !,
+cb_loop(['--file', F|As], cb_opts(_, Out, R, B, S, V, H, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, O1, S1, FF), O).
+cb_loop(['--out', D|As], cb_opts(F, _, R, B, S, V, H, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, D, R, B, S, V, H, O1, S1, FF), O).
+cb_loop(['--repeat', N0|As], cb_opts(F, Out, _, B, S, V, H, O1, S1, FF), O) :- !,
     ( atom_number(N0, N), integer(N), N >= 1 -> true
     ; throw(cb_usage('--repeat: an integer at least 1'))
     ),
-    cb_loop(As, cb_opts(F, Out, N, B, S, V, H, O1, S1), O).
-cb_loop(['--baseline', B0|As], cb_opts(F, Out, R, _, S, V, H, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B0, S, V, H, O1, S1), O).
-cb_loop(['--resume', S0|As], cb_opts(F, Out, R, B, _, V, H, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B, S0, V, H, O1, S1), O).
-cb_loop(['--only', N0|As], cb_opts(F, Out, R, B, S, V, H, _, S1), O) :- !,
+    cb_loop(As, cb_opts(F, Out, N, B, S, V, H, O1, S1, FF), O).
+cb_loop(['--baseline', B0|As], cb_opts(F, Out, R, _, S, V, H, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B0, S, V, H, O1, S1, FF), O).
+cb_loop(['--resume', S0|As], cb_opts(F, Out, R, B, _, V, H, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S0, V, H, O1, S1, FF), O).
+cb_loop(['--only', N0|As], cb_opts(F, Out, R, B, S, V, H, _, S1, FF), O) :- !,
     cb_cli_name_list(N0, Only),
-    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, Only, S1), O).
-cb_loop(['--skip', N0|As], cb_opts(F, Out, R, B, S, V, H, O1, _), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, Only, S1, FF), O).
+cb_loop(['--skip', N0|As], cb_opts(F, Out, R, B, S, V, H, O1, _, FF), O) :- !,
     cb_cli_name_list(N0, Skip),
-    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, O1, Skip), O).
-cb_loop(['--no-review'|As], cb_opts(F, Out, R, B, S, _, H, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B, S, off, H, O1, S1), O).
-cb_loop(['--review'|As], cb_opts(F, Out, R, B, S, _, H, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B, S, on, H, O1, S1), O).
-cb_loop(['--history-file', H0|As], cb_opts(F, Out, R, B, S, V, _, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B, S, V, H0, O1, S1), O).
-cb_loop(['--no-history'|As], cb_opts(F, Out, R, B, S, V, _, O1, S1), O) :- !,
-    cb_loop(As, cb_opts(F, Out, R, B, S, V, off, O1, S1), O).
+    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, O1, Skip, FF), O).
+cb_loop(['--fail-fast'|As], cb_opts(F, Out, R, B, S, V, H, O1, S1, _), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, V, H, O1, S1, true), O).
+cb_loop(['--no-review'|As], cb_opts(F, Out, R, B, S, _, H, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, off, H, O1, S1, FF), O).
+cb_loop(['--review'|As], cb_opts(F, Out, R, B, S, _, H, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, on, H, O1, S1, FF), O).
+cb_loop(['--history-file', H0|As], cb_opts(F, Out, R, B, S, V, _, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, V, H0, O1, S1, FF), O).
+cb_loop(['--no-history'|As], cb_opts(F, Out, R, B, S, V, _, O1, S1, FF), O) :- !,
+    cb_loop(As, cb_opts(F, Out, R, B, S, V, off, O1, S1, FF), O).
 cb_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(cb_usage(Why)).
