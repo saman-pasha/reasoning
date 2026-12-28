@@ -1958,6 +1958,47 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   failed fact-format or timing checks (details in
   `~/cocolog-bench/README.md`). Default `llama-server.service` restored.
 
+### Bugyguard completion assessment — 2026-12-28
+
+Assessment of remaining work after VP-59 (tool version 0.53.0):
+
+- **Feature surface**: 59 capability groups are implemented across prompt
+  workflows, repository tasks, bundles, patch apply/batch, dry-run/rollback,
+  review gates, acceptance checks, repairs, regressions, campaigns, manifests,
+  history, and NOTDONE intake. The unit suite `test/workflow.pl` is green and
+  each recent capability has live endpoint evidence under
+  `~/cocolog-bench/`.
+- **Estimate**: for the tool/feature set currently chartered, roughly
+  10–15% remains; for proving Goal A/Goal B end to end, roughly 40–50%
+  remains, dominated by real-repository validation, reliability, and
+  benchmark evidence rather than new endpoints.
+
+Remaining work, in priority order:
+
+1. **Hardening and real-world use (highest priority)**
+   - Repair the full checks/endpoint environment issue (`checks.sh` path /
+     missing cocolog lookup).
+   - Run bugyguard on a real repository task with a real multi-file test
+     suite, not only supplied-sheet synthetic fixtures.
+   - Verify review-gated delivery, regression record/replay, manifest sealing
+     and rollback on that realistic change.
+   - Confirm the live default model path (`bonsai-9b-q2`) on representative
+     free-form prompts; supplied-sheet/offline paths are more reliable than
+     complex model fact acquisition today.
+2. **Goal A/B proof (larger remaining part)**
+   - Run repeated E-vs-M benchmark campaigns on several nontrivial prompts and
+     report calls, tokens, time, pass rate and review findings.
+   - Show model facts only and reasoning-owned implementation lines.
+   - Test interruption/resume and tamper recovery with sealed manifests.
+   - Document limits and decide whether to expand beyond the current bounded
+     tasks.
+
+Practical completion path: 1–2 small groups to polish the feature set for
+daily use; 4–6 focused hardening/validation groups for a credible release with
+real-repository and benchmark evidence. More small VP features now have
+diminishing returns; the next step is a real-repository end-to-end hardening
+pass.
+
 ### First vertical-slice task charter — B-VS1
 
 ```
