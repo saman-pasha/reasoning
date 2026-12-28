@@ -414,7 +414,9 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/review \
 ```
 
 Body: `run` or `run_dir` (required run artifact directory), optional
-`out_file` (review JSON path; default `RUN/review.json`). The review detects
+`out_file` (review JSON path; default `RUN/review.json`) and optional
+`manifest` boolean (default false; when true creates/refreshes
+`RUN/manifest.json` after writing the review JSON, sealing the run). The review detects
 the mode (`prompt`, `bundle`, `repo-task`, `patch-apply`, `patch-batch`
 or `campaign`), re-checks report flags against artifacts, task/campaign
 reports, workspace files, evidence, manifest (when present), tests,
@@ -423,8 +425,9 @@ writes `review.json`, and replies
 `tool: bugyguard`, `kind: review`, `version`, `ok` (accepted),
 `run`, `mode`, `verdict` (`accepted`/`rejected`), `pass`, `claimed_pass`,
 `checks` (`name`/`pass`/`detail`), `passed`, `failed`, `total_checks`,
-`findings`, `review_file`. CLI equivalent:
-`coding/workflow/bugyguard_review.pl -- --run DIR [--out FILE]`.
+`findings`, `review_file`, `manifest_created`, `manifest_file`,
+`manifest_file_count`. CLI equivalent:
+`coding/workflow/bugyguard_review.pl -- --run DIR [--out FILE] [--manifest]`.
 
 ## Bugyguard patch apply route: `POST /v1/bugyguard/apply`
 

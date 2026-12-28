@@ -1692,6 +1692,28 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   tests cover replay failure/pass, expected nonzero exit, limit, no-match,
   summary artifact, missing repo/dir validation, and CLI replay/tampered
   exit statuses.
+- **Bugyguard review manifest sealing (VP-50, 2026-12-28)**:
+  `workflow_review_run/3` accepts `manifest(true)` (CLI `--manifest`,
+  endpoint `manifest: true`). After writing `review.json` (or custom
+  `out_file`), it creates/refreshes `<run>/manifest.json` over the run
+  directory so the manifest seals the review output; the review quality
+  and endpoint reply expose `manifest_created`, `manifest_file` and
+  `manifest_file_count`, and CLI prints `manifest: ... files=N`. Existing
+  runs without `manifest(true)` do not create a manifest and keep their
+  check sets; works for all review modes including campaign. Tool version
+  `0.44.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-review-seal-20261228-040553/`): reviewing a
+  campaign with `manifest: true` returned `ok: true`, `version: 0.44.0`,
+  `mode: campaign`, `verdict: accepted`, passed 9/failed 0,
+  `manifest_created: true`, `manifest_file` written with 23 files including
+  `review.json`; manifest verify returned `ok: true`, manifest_exists true,
+  verified 23/missing 0/changed 0/extra 0. Re-reviewing with
+  `manifest: true` returned accepted passed 10 (including
+  `manifest_artifact` from the existing manifest), manifest refreshed at 23
+  files, and verify again returned verified 23/missing 0/changed 0/extra 0.
+  Unit tests cover review `manifest(true)` accepted/created fields,
+  review.json inclusion, sealed manifest verification, and CLI `--manifest`
+  output.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

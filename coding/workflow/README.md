@@ -355,8 +355,12 @@ each run's `review.json`), `campaign_summaries`, `campaign_totals` and
 (`resumed_from` rows vs resume counts) and `campaign_artifacts`. The review writes `review.json`
 (`mode`, `verdict: accepted|rejected`, `claimed_pass`, per-check results,
 counts, findings) and can be invoked with `coding/workflow/bugyguard_review.pl
--- --run DIR [--out FILE]`; a failed check or a failed run yields `rejected`
-and exit 1.
+-- --run DIR [--out FILE] [--manifest]`; a failed check or a failed run
+yields `rejected` and exit 1. With `manifest(true)` / `--manifest` /
+endpoint `manifest: true`, the review creates/refreshes
+`<run>/manifest.json` after writing `review.json`, sealing the review output
+included; quality/reply add `manifest_created`, `manifest_file` and
+`manifest_file_count`.
 
 The older domain-adapter engine (`workflow.pl` + `domains/*.pl`) is kept as
 concrete state-machine examples (`btree`, `counter`, `mvccs`, ...) and

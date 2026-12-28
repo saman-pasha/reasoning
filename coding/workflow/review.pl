@@ -22,6 +22,8 @@ workflow_review_run(Dir0, Options, Report) :-
     wp_opt(Options, out_file, '', OutFileRaw),
     rv_atom_or_empty(OutFileRaw, OutFileOpt),
     ( OutFileOpt == '' -> Explicit = false ; Explicit = true ),
+    wp_opt(Options, manifest, false, ManOpt),
+    rv_bool_any(ManOpt, ManifestMode),
     rv_review_dir(Dir, Mode, RawChecks0, ClaimedB),
     rv_manifest_check(Dir, RawChecks0, RawChecks),
     reverse(RawChecks, Ordered),
@@ -59,10 +61,24 @@ workflow_review_run(Dir0, Options, Report) :-
         append(Codes, [10], Cs),
         write_file_from_codes(OutFile, Cs)
     ),
+    (   ManifestMode == true, exists_directory(Dir)
+    ->  (   catch(( workflow_manifest_run([dir(Dir), action(create)], MR),
+                    MR = wp_report(MPass, MQ, _, _, _, _) ), _, fail),
+            MPass == true
+        ->  wp_json_get(MQ, manifest, '', ManFile),
+            wp_json_get(MQ, file_count, 0, ManCount),
+            ManCreatedJ = @(true)
+        ;   ManFile = '', ManCount = 0, ManCreatedJ = @(false)
+        )
+    ;   ManFile = '', ManCount = 0, ManCreatedJ = @(false)
+    ),
     QualityJson = json([pass-PassJ, mode-Mode, verdict-Verdict,
                         claimed_pass-ClaimedJ, checks-CheckJs,
                         passed-Passed, failed-Failed, total_checks-Total,
-                        findings-Findings, review_file-OutFile]),
+                        findings-Findings, review_file-OutFile,
+                        manifest_created-ManCreatedJ,
+                        manifest_file-ManFile,
+                        manifest_file_count-ManCount]),
     Report = wp_report(Accepted, QualityJson,
                        json([calls-0, prompt_tokens-0,
                              completion_tokens-0, seconds-Sec]),
@@ -83,6 +99,14 @@ rv_atom_or_empty(X, A) :-
     ; string(X) -> atom_string(A, X)
     ; A = ''
     ).
+
+rv_bool_any(@(true), true) :- !.
+rv_bool_any(@(false), false) :- !.
+rv_bool_any(true, true) :- !.
+rv_bool_any(false, false) :- !.
+rv_bool_any('true', true) :- !.
+rv_bool_any('false', false) :- !.
+rv_bool_any(_, false).
 
 rv_run_file(Dir, Name, File) :-
     atom_concat(Dir, '/', D1),
