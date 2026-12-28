@@ -300,12 +300,18 @@ bitwise, geometry, logic, strings, lists, data structures and databases, each wi
 `coding/workflow/bench_suite.pl` (`workflow_bench_suite_run/2`) lists/filters
 tasks (`action(list)`, filters `difficulty`, `category`, `id`, `limit`),
 exports a ready campaign pair suite (`action(export)` writes
-`<out>/suite.json`, generated `<out>/tests/<id>.py` and `summary.json`), or
-validates reference solutions against generated tests (`action(validate)`).
-CLI `coding/workflow/bugyguard_suite.pl -- --action list|export|validate
-[--difficulty D] [--category C] [--id ID] [--limit N] [--out DIR]`; run an
-exported suite with `coding/workflow/bugyguard_bench.pl -- --file
-<out>/suite.json`; endpoint `POST /v1/bugyguard/suite`.
+`<out>/suite.json`, generated `<out>/tests/<id>.py` and `summary.json`),
+validates reference solutions against generated tests (`action(validate)`), or
+analyzes a completed campaign (`action(report)` with `campaign(File)`): joins
+campaign rows to bank difficulty/category, reports E/M runs/passes/rates and
+token/time deltas by difficulty, category and task, lists failures with
+review findings and unmatched names, and writes `<out>/report.json`,
+`<out>/report.md` and `summary.json`.
+CLI `coding/workflow/bugyguard_suite.pl -- --action list|export|validate|report
+[--difficulty D] [--category C] [--id ID] [--limit N] [--campaign FILE]
+[--out DIR]`; run an exported suite with
+`coding/workflow/bugyguard_bench.pl -- --file <out>/suite.json`; endpoint
+`POST /v1/bugyguard/suite` accepts `campaign`/`campaign_file` for report.
 
 Run history ledger: `coding/workflow/history.pl`
 (`workflow_history_run/2`) reads the history JSONL file (default
@@ -659,4 +665,5 @@ load/replay, automatic manifest creation/verification, independent review
 and a failing real change that rolls back without moving HEAD. The
 `bench_suite` section checks the 30-task E-vs-M bank list/filters, validates
 all 30 reference solutions, exports hard and master pair suites with
-compilable test scripts, and exercises the CLI list/export/validate paths.
+compilable test scripts, exercises campaign report aggregation and exercises
+the CLI list/export/validate/report paths.

@@ -2074,6 +2074,28 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   validation step. Unit tests cover 30-task distribution/unique ids, 30/30
   reference validation, master filter/export/test scripts compile, and
   existing CLI/export paths.
+- **Bugyguard benchmark suite report and analysis (VP-65, 2026-12-28)**:
+  `workflow_bench_suite_run/2` adds `action(report)` with `campaign(File)` /
+  `campaign_file(File)` (CLI `--action report --campaign FILE`, endpoint
+  `campaign`/`campaign_file`). It joins campaign rows to the 30-task bank,
+  reports `campaign_name`, `campaign_pass`, `report_rows`, E/M run/pass/
+  accepted counts and pass rates, per-difficulty and per-category E/M
+  metrics with M-E deltas, per-task stats, failure rows with review findings,
+  and unmatched task names; writes `<out>/report.json` and `<out>/report.md`
+  plus `summary.json`. CLI prints `campaign:`, `report:`, `difficulty:`,
+  `category:`, `report_task:` and `failure:` lines; endpoint returns the
+  report fields/files. Tool version `0.57.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-suite-report-20261228-060811/`): reporting the
+  VP-62 sealed campaign (`evm-repeated-vp62`) returned `ok: true`, version
+  `0.57.0`, rows 12, E 6/6 pass rate 1, M 6/6 pass rate 1, failures 0,
+  difficulty easy E 6/6/M 6/6 with delta 0, report.json/report.md generated.
+  Reporting the VP-63 sample campaign (`suite-live-sample`) returned `ok:
+  true`, rows 4, E 1/2 pass rate 0.5, M 2/2 pass rate 1, failures 1 (E
+  `double` rejected with 11 review findings), difficulty easy E 1/2/M 2/2
+  delta 0.5, report JSON/markdown generated. Unit tests cover synthetic
+  campaign report summary/counts, ordered difficulty/category/task rows,
+  failure row/findings, unmatched absence, report files/summary, and CLI
+  report output/report files.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

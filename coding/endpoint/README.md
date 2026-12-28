@@ -593,19 +593,27 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
   -d '{"action":"export","difficulty":"easy"}'
 ```
 
-Body: `action` (`list` default, `export`, `validate`), optional `difficulty`
-(`all` default, `easy`, `medium`, `hard`, `expert`, `master`), `category`, `id`,
-`limit`, `name` (exported campaign name), `repeat` (default 1), `repairs`
-(default 2), and `suite_file` (alternate bank JSON). Reply: `tool:
+Body: `action` (`list` default, `export`, `validate`, `report`), optional
+`difficulty` (`all` default, `easy`, `medium`, `hard`, `expert`, `master`),
+`category`, `id`, `limit`, `name` (exported campaign name), `repeat`
+(default 1), `repairs` (default 2), `suite_file` (alternate bank JSON), and
+`campaign` / `campaign_file` (campaign.json for `report`). Reply: `tool:
 bugyguard`, `kind: suite`, `version`, `ok`, `action`, `bank_file`,
 `difficulty`, `category`, `id`, `limit`, `total`, `matched`, `selected`,
 `suite_name`, `suite_file`, `tests_dir`, `exported`, `validated`, `failed`,
 `validation` rows (id/difficulty/category/test_count/pass/exit/log_tail),
-`tasks` rows, `total_seconds`, `artifacts`, `summary_file`. Export writes
+`tasks` rows, report fields for `action: report` (`campaign_name`,
+`campaign_pass`, `report_rows`, `e_rows`, `m_rows`, `e_passed`, `m_passed`,
+`e_accepted`, `m_accepted`, `e_pass_rate`, `m_pass_rate`, `difficulties`,
+`categories`, `report_tasks`, `failures`, `unmatched`, `report_file`,
+`markdown_file`), `total_seconds`, `artifacts`, `summary_file`. Export writes
 `<artifacts>/suite.json` and `<artifacts>/tests/<id>.py`; pass that suite
 JSON to `POST /v1/bugyguard/bench` or `coding/workflow/bugyguard_bench.pl --
 --file suite.json`. Validate runs each reference implementation against its
-generated Python tests. CLI equivalent: `coding/workflow/bugyguard_suite.pl`.
+generated Python tests. Report joins a campaign.json to bank difficulty/
+category and writes `<artifacts>/report.json` and `report.md` with per-
+difficulty/category/task E-vs-M metrics and failure findings. CLI equivalent:
+`coding/workflow/bugyguard_suite.pl`.
 
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`
 

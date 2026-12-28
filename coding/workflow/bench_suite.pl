@@ -8,7 +8,8 @@
 %% scripts, or validates every task's reference solution against its tests.
 %%
 %% Options:
-%%   action(list|export|validate)   action (default list)
+%%   action(list|export|validate|report)   action (default list)
+%%   campaign(File)                 campaign.json or campaign_file(File) for report
 %%   suite_file(File)               task-bank JSON
 %%   difficulty(all|easy|medium|hard|expert|master)
 %%   category(Cat)                  exact category filter
@@ -52,6 +53,9 @@ workflow_bench_suite_run(Options, Report) :-
     ( integer(Rep0), Rep0 >= 1 -> Repeat = Rep0 ; Repeat = 1 ),
     wp_opt(Options, repairs, 2, Repairs0),
     ( integer(Repairs0), Repairs0 >= 0 -> Repairs = Repairs0 ; Repairs = 2 ),
+    wp_opt(Options, campaign, '', Camp0), bs_atom(Camp0, CampA),
+    wp_opt(Options, campaign_file, '', CampB0), bs_atom(CampB0, CampB),
+    ( CampA \== '' -> CampFile = CampA ; CampFile = CampB ),
     bs_load_bank(AbsFile, _BankName, Tasks),
     length(Tasks, TotalTasks),
     findall(T, ( member(T, Tasks), bs_task_matches(T, Diff, Cat, Id) ), Matched),
@@ -60,63 +64,89 @@ workflow_bench_suite_run(Options, Report) :-
     bs_limit_tasks(Matched, Limit, Selected),
     length(Selected, SelectedN),
     bs_task_rows(Selected, TaskRows),
-    (   Action == export
-    ->  bs_ensure_out(OutOpt, 'suite', Out0),
-        bs_abs(Out0, OutAbs),
+    (   Action == report
+    ->  bs_report(Selected, Tasks, CampFile, OutOpt, OutAbs,
+                  CampAbs, CampName, CampPass, TotalRows,
+                  ERows, MRows, EPassed, MPassed, EAccepted, MAccepted,
+                  ERate, MRate, DiffRows, CatRows, RepTasks, Failures,
+                  Unmatched, ReportFile, MarkdownFile),
         Out = OutAbs,
-        wp_ensure_dir(OutAbs),
-        wp_file(OutAbs, 'tests', TestsDir),
-        wp_ensure_dir(TestsDir),
-        bs_export_pairs(Selected, OutAbs, Repairs, ExportTasks, ExportRows),
-        wp_file(OutAbs, 'suite.json', SuiteFile),
-        SuiteJson = json([name-SuiteName, repeat-Repeat,
-                          review- @(true), cache- @(false),
-                          manifest- @(true), tasks-ExportTasks]),
-        wp_write_json_file(OutAbs, 'suite.json', SuiteJson),
-        Exported = SelectedN, Validated = 0, Failed = 0,
-        ValidationRows = [], TestDirOut = TestsDir,
-        SuiteFileOut = SuiteFile, RowsOut = ExportRows, Pass = true
-    ;   Exported = 0, SuiteFileOut = '', TestDirOut = '',
+        Exported = 0, Validated = 0, Failed = 0,
+        ValidationRows = [], SuiteFileOut = '', TestDirOut = '',
         RowsOut = TaskRows,
-        (   Action == validate
-        ->  bs_ensure_out(OutOpt, 'suite-validate', Out0),
+        ReportFields = [campaign_file-CampAbs, campaign_name-CampName,
+                        campaign_pass-CampPass, report_rows-TotalRows,
+                        e_rows-ERows, m_rows-MRows,
+                        e_passed-EPassed, m_passed-MPassed,
+                        e_accepted-EAccepted, m_accepted-MAccepted,
+                        e_pass_rate-ERate, m_pass_rate-MRate,
+                        difficulties-DiffRows, categories-CatRows,
+                        report_tasks-RepTasks, failures-Failures,
+                        unmatched-Unmatched, report_file-ReportFile,
+                        markdown_file-MarkdownFile],
+        Pass = true
+    ;   ReportFields = [],
+        (   Action == export
+        ->  bs_ensure_out(OutOpt, 'suite', Out0),
             bs_abs(Out0, OutAbs),
             Out = OutAbs,
-            wp_file(OutAbs, 'validate', ValidateRoot),
-            wp_ensure_dir(ValidateRoot),
-            findall(Row,
-                    ( member(T, Selected),
-                      bs_validate_task(T, ValidateRoot, Row)
-                    ),
-                    ValidationRows),
-            findall(1, ( member(R, ValidationRows),
-                         wp_json_get(R, pass, @(false), @(true)) ), PassL),
-            length(PassL, Validated),
-            length(ValidationRows, NRows),
-            Failed is NRows - Validated,
-            ( Failed =:= 0 -> Pass = true ; Pass = false )
-        ;   ValidationRows = [], Validated = 0, Failed = 0,
-            bs_ensure_out(OutOpt, 'suite', Out0),
-            bs_abs(Out0, OutAbs),
-            Out = OutAbs,
-            Pass = true
+            wp_ensure_dir(OutAbs),
+            wp_file(OutAbs, 'tests', TestsDir),
+            wp_ensure_dir(TestsDir),
+            bs_export_pairs(Selected, OutAbs, Repairs,
+                            ExportTasks, ExportRows),
+            wp_file(OutAbs, 'suite.json', SuiteFile),
+            SuiteJson = json([name-SuiteName, repeat-Repeat,
+                              review- @(true), cache- @(false),
+                              manifest- @(true), tasks-ExportTasks]),
+            wp_write_json_file(OutAbs, 'suite.json', SuiteJson),
+            Exported = SelectedN, Validated = 0, Failed = 0,
+            ValidationRows = [], TestDirOut = TestsDir,
+            SuiteFileOut = SuiteFile, RowsOut = ExportRows, Pass = true
+        ;   Exported = 0, SuiteFileOut = '', TestDirOut = '',
+            RowsOut = TaskRows,
+            (   Action == validate
+            ->  bs_ensure_out(OutOpt, 'suite-validate', Out0),
+                bs_abs(Out0, OutAbs),
+                Out = OutAbs,
+                wp_file(OutAbs, 'validate', ValidateRoot),
+                wp_ensure_dir(ValidateRoot),
+                findall(Row,
+                        ( member(T, Selected),
+                          bs_validate_task(T, ValidateRoot, Row)
+                        ),
+                        ValidationRows),
+                findall(1, ( member(R, ValidationRows),
+                             wp_json_get(R, pass, @(false), @(true)) ), PassL),
+                length(PassL, Validated),
+                length(ValidationRows, NRows),
+                Failed is NRows - Validated,
+                ( Failed =:= 0 -> Pass = true ; Pass = false )
+            ;   ValidationRows = [], Validated = 0, Failed = 0,
+                bs_ensure_out(OutOpt, 'suite', Out0),
+                bs_abs(Out0, OutAbs),
+                Out = OutAbs,
+                Pass = true
+            )
         )
     ),
     get_time(T1),
     Total0 is T1 - T0,
     WallSec is round(Total0 * 1000) / 1000,
     wp_bool_json(Pass, PassJ),
-    SummaryJson = json([tool-bugyguard, kind-suite, pass-PassJ,
-                        action-Action, bank_file-AbsFile,
-                        difficulty-Diff, category-Cat, id-Id,
-                        limit-Limit, total-TotalTasks,
-                        matched-MatchedN, selected-SelectedN,
-                        suite_name-SuiteName, suite_file-SuiteFileOut,
-                        tests_dir-TestDirOut, exported-Exported,
-                        validated-Validated, failed-Failed,
-                        validation-ValidationRows,
-                        tasks-RowsOut, total_seconds-WallSec,
-                        artifacts-json([summary-'summary.json'])]),
+    BasePairs = [tool-bugyguard, kind-suite, pass-PassJ,
+                 action-Action, bank_file-AbsFile,
+                 difficulty-Diff, category-Cat, id-Id,
+                 limit-Limit, total-TotalTasks,
+                 matched-MatchedN, selected-SelectedN,
+                 suite_name-SuiteName, suite_file-SuiteFileOut,
+                 tests_dir-TestDirOut, exported-Exported,
+                 validated-Validated, failed-Failed,
+                 validation-ValidationRows,
+                 tasks-RowsOut, total_seconds-WallSec,
+                 artifacts-json([summary-'summary.json'])],
+    append(BasePairs, ReportFields, AllPairs),
+    SummaryJson = json(AllPairs),
     (   Action == list, OutOpt == ''
     ->  true
     ;   wp_ensure_dir(Out),
@@ -128,8 +158,8 @@ workflow_bench_suite_run(Options, Report) :-
 bs_action(X, A) :-
     bs_atom(X, A0),
     downcase_atom(A0, A),
-    ( memberchk(A, [list, export, validate]) -> true
-    ; throw(bs_error('action must be list, export or validate'))
+    ( memberchk(A, [list, export, validate, report]) -> true
+    ; throw(bs_error('action must be list, export, validate or report'))
     ).
 
 bs_filter_difficulty(X, D) :-
@@ -301,3 +331,373 @@ bs_atom(X, A) :-
     ;   X == @(null) -> A = ''
     ;   format(atom(A), '~w', [X])
     ).
+
+
+%% ---- campaign report ---------------------------------------------------
+
+bs_report(_Selected, Tasks, CampFile0, OutOpt, OutAbs, CampAbs,
+          CampName, CampPass, TotalRows, ERows, MRows,
+          EPassed, MPassed, EAccepted, MAccepted, ERate, MRate,
+          DiffRows, CatRows, RepTasks, Failures, Unmatched,
+          ReportFile, MarkdownFile) :-
+    bs_ensure_report_out(OutOpt, Out0),
+    bs_abs(Out0, OutAbs),
+    wp_ensure_dir(OutAbs),
+    bs_load_campaign(CampFile0, CampAbs, Campaign),
+    wp_json_get(Campaign, name, 'campaign', Name0), bs_atom(Name0, CampName),
+    wp_json_get(Campaign, pass, @(false), CampPass),
+    wp_json_get(Campaign, rows, [], RowsJs),
+    findall(RRow,
+            ( member(RowJ, RowsJs),
+              bs_report_row(RowJ, Tasks, RRow)
+            ),
+            RRows),
+    length(RRows, TotalRows),
+    ( TotalRows > 0 -> true
+    ; throw(bs_error('campaign report has no rows'))
+    ),
+    findall(R, ( member(R, RRows), wp_json_get(R, arm, '', e) ), ERowsL),
+    findall(R, ( member(R, RRows), wp_json_get(R, arm, '', m) ), MRowsL),
+    length(ERowsL, ERows), length(MRowsL, MRows),
+    bs_count_bool(ERowsL, pass, true, EPassed),
+    bs_count_bool(MRowsL, pass, true, MPassed),
+    bs_count_bool(ERowsL, accepted, true, EAccepted),
+    bs_count_bool(MRowsL, accepted, true, MAccepted),
+    bs_rate(EPassed, ERows, ERate),
+    bs_rate(MPassed, MRows, MRate),
+    %% difficulty rows
+    findall(D, ( member(R, RRows), wp_json_get(R, difficulty, '', D) ), Ds0),
+    sort(Ds0, Ds1), bs_sort_difficulties(Ds1, Ds),
+    findall(DRow,
+            ( member(Diff, Ds),
+              findall(R, ( member(R, RRows),
+                           wp_json_get(R, difficulty, '', Diff) ), Group),
+              bs_group_metric_pairs(Group, MPairs),
+              DRow = json([difficulty-Diff|MPairs])
+            ),
+            DiffRows),
+    %% category rows
+    findall(C, ( member(R, RRows), wp_json_get(R, category, '', C) ), Cs0),
+    sort(Cs0, Cats),
+    findall(CRow,
+            ( member(Cat, Cats),
+              findall(R, ( member(R, RRows),
+                           wp_json_get(R, category, '', Cat) ), Group),
+              bs_group_metric_pairs(Group, MPairs),
+              CRow = json([category-Cat|MPairs])
+            ),
+            CatRows),
+    %% per-task stats ordered by difficulty then name
+    findall(N, ( member(R, RRows), wp_json_get(R, name, '', N) ), Ns0),
+    sort(Ns0, Names),
+    findall(Rank-Name,
+            ( member(Name, Names),
+              member(R, RRows), wp_json_get(R, name, '', Name),
+              wp_json_get(R, difficulty, '', D),
+              bs_diff_rank(D, Rank)
+            ),
+            RankPairs0),
+    sort(RankPairs0, RankPairs),
+    findall(Name, member(_-Name, RankPairs), OrderedNames),
+    findall(TRow,
+            ( member(Name, OrderedNames),
+              findall(R, ( member(R, RRows),
+                           wp_json_get(R, name, '', Name) ), Group),
+              Group = [First|_],
+              wp_json_get(First, id, '', Id),
+              wp_json_get(First, difficulty, '', Diff),
+              wp_json_get(First, category, '', Cat),
+              bs_group_metric_pairs(Group, MPairs),
+              TRow = json([name-Name, id-Id, difficulty-Diff,
+                           category-Cat|MPairs])
+            ),
+            RepTasks),
+    %% failures
+    findall(FailRow,
+            ( member(R, RRows),
+              wp_json_get(R, pass, @(false), PassJ),
+              wp_json_get(R, accepted, @(false), AccJ),
+              \+ ( PassJ == @(true), AccJ == @(true) ),
+              FailRow = R
+            ),
+            Failures),
+    %% unmatched names
+    findall(Name, ( member(Name, Names), \+ bs_bank_has(Tasks, Name) ), Unmatched0),
+    sort(Unmatched0, Unmatched),
+    %% report json and markdown
+    wp_file(OutAbs, 'report.json', ReportFile),
+    wp_file(OutAbs, 'report.md', MarkdownFile),
+    ReportJson = json([tool-bugyguard, kind-'suite-report',
+                       campaign_file-CampAbs, campaign_name-CampName,
+                       campaign_pass-CampPass, total_rows-TotalRows,
+                       e_rows-ERows, m_rows-MRows,
+                       e_passed-EPassed, m_passed-MPassed,
+                       e_accepted-EAccepted, m_accepted-MAccepted,
+                       e_pass_rate-ERate, m_pass_rate-MRate,
+                       difficulties-DiffRows, categories-CatRows,
+                       report_tasks-RepTasks, failures-Failures,
+                       unmatched-Unmatched, rows-RRows]),
+    wp_write_json_file(OutAbs, 'report.json', ReportJson),
+    bs_report_markdown(CampName, CampPass, TotalRows, ERows, MRows,
+                       EPassed, MPassed, ERate, MRate, RRows,
+                       DiffRows, CatRows, RepTasks, Failures, Unmatched,
+                       MarkdownText),
+    atom_codes(MarkdownText, MarkdownCodes),
+    write_file_from_codes(MarkdownFile, MarkdownCodes).
+
+bs_ensure_report_out('', Out) :- !,
+    wp_mkdir_p('coding/workflow/runs'),
+    get_time(T), Ti is round(T),
+    format(atom(Out), 'coding/workflow/runs/suite-report-~d', [Ti]).
+bs_ensure_report_out(Out, Out).
+
+bs_load_campaign(File0, Abs, Campaign) :-
+    bs_atom(File0, File),
+    ( File == '' -> throw(bs_error('report requires campaign file')) ; true ),
+    bs_abs(File, Abs),
+    ( exists_file(Abs) -> true
+    ; throw(bs_error('campaign file does not exist'))
+    ),
+    (   catch(( read_file_to_codes(Abs, Codes),
+                atom_codes(Atom, Codes),
+                json_parse(Atom, Campaign) ), _, fail)
+    ->  Campaign = json(_)
+    ;   throw(bs_error('campaign file is not readable JSON'))
+    ).
+
+bs_bank_has(Tasks, Name) :-
+    member(task(Id,_,_,_,_,_,_,_), Tasks),
+    downcase_atom(Id, I), downcase_atom(Name, N), I == N.
+bs_report_bank_info(task(Id,Diff,Cat,_,_,_,_,_), Name, Id, Diff, Cat) :-
+    downcase_atom(Id, I), downcase_atom(Name, N), I == N.
+bs_report_row(RowJ, Tasks, RRow) :-
+    RowJ = json(_),
+    wp_json_get(RowJ, name, '', N0), bs_atom(N0, Name),
+    (   member(Task, Tasks),
+        bs_report_bank_info(Task, Name, Id, Diff, Cat)
+    ->  true
+    ;   Id = Name, Diff = unknown, Cat = unknown
+    ),
+    bs_row_field(RowJ, index, 0, Index),
+    bs_row_field(RowJ, repeat, 0, Repeat),
+    bs_row_field(RowJ, arm, '', Arm0), bs_atom(Arm0, Arm),
+    bs_row_field(RowJ, pass, @(false), Pass),
+    bs_row_field(RowJ, accepted, @(false), Accepted),
+    bs_row_field(RowJ, review_verdict, '', RV0), bs_atom(RV0, RV),
+    bs_row_field(RowJ, test_pass, @(false), TestPass),
+    bs_row_field(RowJ, proof_pass, @(false), ProofPass),
+    bs_row_field(RowJ, execution_pass, @(false), ExecPass),
+    bs_row_field(RowJ, cases_right, 0, CasesRight),
+    bs_row_field(RowJ, cases_total, 0, CasesTotal),
+    bs_row_field(RowJ, calls, 0, Calls),
+    bs_row_field(RowJ, prompt_tokens, 0, Prompt),
+    bs_row_field(RowJ, completion_tokens, 0, Completion),
+    bs_row_field(RowJ, model_seconds, 0, ModelSec),
+    bs_row_field(RowJ, total_seconds, 0, TotalSec),
+    bs_row_field(RowJ, artifacts, '', Art0), bs_atom(Art0, Art),
+    bs_row_field(RowJ, review_findings, [], Findings),
+    RRow = json([index-Index, repeat-Repeat, arm-Arm,
+                 name-Name, id-Id, difficulty-Diff, category-Cat,
+                 pass-Pass, accepted-Accepted, review_verdict-RV,
+                 test_pass-TestPass, proof_pass-ProofPass,
+                 execution_pass-ExecPass,
+                 cases_right-CasesRight, cases_total-CasesTotal,
+                 calls-Calls, prompt_tokens-Prompt,
+                 completion_tokens-Completion,
+                 model_seconds-ModelSec, total_seconds-TotalSec,
+                 artifacts-Art, findings-Findings]).
+
+bs_row_field(J, Key, Default, Value) :-
+    wp_json_get(J, Key, Default, Value).
+
+bs_count_bool(Rows, Key, Bool, N) :-
+    ( Bool == true -> Want = @(true) ; Want = @(false) ),
+    findall(1, ( member(R, Rows),
+                 wp_json_get(R, Key, @(false), Want) ), L),
+    length(L, N).
+
+bs_sum_field(Rows, Key, Total) :-
+    findall(V, ( member(R, Rows),
+                 wp_json_get(R, Key, 0, V),
+                 number(V) ), Vs),
+    bs_sum_list(Vs, 0, Total).
+
+bs_sum_list([], Acc, Acc).
+bs_sum_list([V|Vs], Acc, Total) :-
+    Acc1 is Acc + V,
+    bs_sum_list(Vs, Acc1, Total).
+
+bs_rate(Passed, Total, Rate) :-
+    ( Total > 0 -> Rate is round((Passed / Total) * 10000) / 10000 ; Rate = 0 ).
+
+%% avoid `is` in JSON pairs: rewrite through computed variables
+bs_group_metric_pairs(Rows, Pairs) :-
+    findall(R, ( member(R, Rows), wp_json_get(R, arm, '', e) ), ERows),
+    findall(R, ( member(R, Rows), wp_json_get(R, arm, '', m) ), MRows),
+    length(ERows, ERuns), length(MRows, MRuns),
+    bs_count_bool(ERows, pass, true, EPassed),
+    bs_count_bool(MRows, pass, true, MPassed),
+    bs_count_bool(ERows, accepted, true, EAccepted),
+    bs_count_bool(MRows, accepted, true, MAccepted),
+    bs_rate(EPassed, ERuns, ERate),
+    bs_rate(MPassed, MRuns, MRate),
+    bs_sum_field(ERows, calls, ECalls),
+    bs_sum_field(MRows, calls, MCalls),
+    bs_sum_field(ERows, prompt_tokens, EPrompt),
+    bs_sum_field(MRows, prompt_tokens, MPrompt),
+    bs_sum_field(ERows, completion_tokens, EComp),
+    bs_sum_field(MRows, completion_tokens, MComp),
+    bs_sum_field(ERows, model_seconds, EModel0),
+    bs_sum_field(MRows, model_seconds, MModel0),
+    bs_sum_field(ERows, total_seconds, ETotal0),
+    bs_sum_field(MRows, total_seconds, MTotal0),
+    EModel is round(EModel0 * 1000) / 1000,
+    MModel is round(MModel0 * 1000) / 1000,
+    ETotal is round(ETotal0 * 1000) / 1000,
+    MTotal is round(MTotal0 * 1000) / 1000,
+    bs_sum_field(ERows, cases_right, ECR),
+    bs_sum_field(ERows, cases_total, ECT),
+    bs_sum_field(MRows, cases_right, MCR),
+    bs_sum_field(MRows, cases_total, MCT),
+    bs_sum_field(ERows, review_failed, ERevFail),
+    bs_sum_field(MRows, review_failed, MRevFail),
+    PRDelta is round((MRate - ERate) * 10000) / 10000,
+    CallsDelta is MCalls - ECalls,
+    PromptDelta is MPrompt - EPrompt,
+    CompDelta is MComp - EComp,
+    ModelDelta is round((MModel - EModel) * 1000) / 1000,
+    TotalDelta is round((MTotal - ETotal) * 1000) / 1000,
+    Pairs = [runs-ERuns,
+             e_runs-ERuns, e_passed-EPassed,
+             e_accepted-EAccepted, e_pass_rate-ERate,
+             e_calls-ECalls, e_prompt_tokens-EPrompt,
+             e_completion_tokens-EComp,
+             e_model_seconds-EModel, e_total_seconds-ETotal,
+             e_cases_right-ECR, e_cases_total-ECT,
+             e_review_failed-ERevFail,
+             m_runs-MRuns, m_passed-MPassed,
+             m_accepted-MAccepted, m_pass_rate-MRate,
+             m_calls-MCalls, m_prompt_tokens-MPrompt,
+             m_completion_tokens-MComp,
+             m_model_seconds-MModel, m_total_seconds-MTotal,
+             m_cases_right-MCR, m_cases_total-MCT,
+             m_review_failed-MRevFail,
+             pass_rate_delta-PRDelta,
+             calls_delta-CallsDelta,
+             prompt_tokens_delta-PromptDelta,
+             completion_tokens_delta-CompDelta,
+             model_seconds_delta-ModelDelta,
+             total_seconds_delta-TotalDelta].
+
+bs_diff_rank(easy, 1) :- !.
+bs_diff_rank(medium, 2) :- !.
+bs_diff_rank(hard, 3) :- !.
+bs_diff_rank(expert, 4) :- !.
+bs_diff_rank(master, 5) :- !.
+bs_diff_rank(_, 9).
+
+bs_sort_difficulties(Ds, Sorted) :-
+    findall(R-D, ( member(D, Ds), bs_diff_rank(D, R) ), Pairs),
+    keysort(Pairs, SPairs),
+    findall(D, member(_-D, SPairs), Sorted).
+
+bs_report_markdown(CampName, CampPass, TotalRows, ERows, MRows,
+                   EPassed, MPassed, ERate, MRate, _RRows,
+                   DiffRows, CatRows, RepTasks, Failures, Unmatched,
+                   Text) :-
+    ( CampPass == @(true) -> PassS = true ; PassS = false ),
+    format(atom(Head),
+           '# Bugyguard E-vs-M report: ~w~n~npass: ~w  rows: ~w  E: ~w/~w (~w)  M: ~w/~w (~w)~n',
+           [CampName, PassS, TotalRows, EPassed, ERows, ERate,
+            MPassed, MRows, MRate]),
+    bs_md_diff_table(DiffRows, DiffMd),
+    bs_md_cat_table(CatRows, CatMd),
+    bs_md_task_table(RepTasks, TaskMd),
+    bs_md_failures(Failures, Unmatched, FailMd),
+    atomic_list_concat([Head, '\n## By difficulty\n\n', DiffMd,
+                        '\n## By category\n\n', CatMd,
+                        '\n## Tasks\n\n', TaskMd,
+                        '\n## Failures\n\n', FailMd], Text).
+
+bs_md_diff_table(Rows, Text) :-
+    Hdr = '| difficulty | E pass | M pass | E rate | M rate | E calls | M calls | E tokens | M tokens | E s | M s | rate delta |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n',
+    findall(Line,
+            ( member(R, Rows),
+              wp_json_get(R, difficulty, '', D),
+              bs_md_group_line(R, D, Line)
+            ),
+            Lines),
+    atomic_list_concat([Hdr|Lines], Text).
+
+bs_md_cat_table(Rows, Text) :-
+    Hdr = '| category | E pass | M pass | E rate | M rate | E calls | M calls | E tokens | M tokens | E s | M s | rate delta |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n',
+    findall(Line,
+            ( member(R, Rows),
+              wp_json_get(R, category, '', C),
+              bs_md_group_line(R, C, Line)
+            ),
+            Lines),
+    atomic_list_concat([Hdr|Lines], Text).
+
+bs_md_group_line(R, Label, Line) :-
+    bs_md_get(R, [e_passed, e_runs, m_passed, m_runs, e_pass_rate,
+                  m_pass_rate, e_calls, m_calls, e_prompt_tokens,
+                  e_completion_tokens, m_prompt_tokens,
+                  m_completion_tokens, e_total_seconds, m_total_seconds,
+                  pass_rate_delta],
+              [EP, ER, MP, MR, ERa, MRa, EC, MC, EPt, ECt, MPt, MCt,
+               ES, MS, PD]),
+    ETok is EPt + ECt,
+    MTok is MPt + MCt,
+    format(atom(Line),
+           '| ~w | ~w/~w | ~w/~w | ~w | ~w | ~w | ~w | ~w | ~w | ~ws | ~ws | ~w |~n',
+           [Label, EP, ER, MP, MR, ERa, MRa, EC, MC, ETok, MTok, ES, MS, PD]).
+
+bs_md_task_table(Rows, Text) :-
+    Hdr = '| task | difficulty | category | E pass | M pass | E calls | M calls | E tokens | M tokens | E s | M s |\n|---|---|---|---|---|---|---|---|---|---|---|\n',
+    findall(Line,
+            ( member(R, Rows),
+              wp_json_get(R, name, '', N),
+              wp_json_get(R, difficulty, '', D),
+              wp_json_get(R, category, '', C),
+              bs_md_get(R, [e_passed, e_runs, m_passed, m_runs,
+                            e_calls, m_calls, e_prompt_tokens,
+                            e_completion_tokens, m_prompt_tokens,
+                            m_completion_tokens, e_total_seconds,
+                            m_total_seconds],
+                        [EP, ER, MP, MR, EC, MC, EPt, ECt, MPt, MCt, ES, MS]),
+              ETok is EPt + ECt, MTok is MPt + MCt,
+              format(atom(Line),
+                     '| ~w | ~w | ~w | ~w/~w | ~w/~w | ~w | ~w | ~w | ~w | ~ws | ~ws |~n',
+                     [N, D, C, EP, ER, MP, MR, EC, MC, ETok, MTok, ES, MS])
+            ),
+            Lines),
+    atomic_list_concat([Hdr|Lines], Text).
+
+bs_md_get(_R, [], []) :- !.
+bs_md_get(R, [K|Ks], [V|Vs]) :-
+    wp_json_get(R, K, 0, V),
+    bs_md_get(R, Ks, Vs).
+
+bs_md_failures([], [], 'None.\n') :- !.
+bs_md_failures(Failures, Unmatched, Text) :-
+    findall(Line,
+            ( member(R, Failures),
+              wp_json_get(R, arm, '', Arm),
+              wp_json_get(R, name, '', Name),
+              wp_json_get(R, difficulty, '', Diff),
+              wp_json_get(R, review_verdict, '', RV),
+              wp_json_get(R, artifacts, '', Art),
+              wp_json_get(R, findings, [], Findings),
+              format(atom(Line),
+                     '- ~w ~w (~w) review=~w artifacts=~w findings=~w~n',
+                     [Arm, Name, Diff, RV, Art, Findings])
+            ),
+            FLines),
+    (   Unmatched == []
+    ->  ULines = []
+    ;   format(atom(UMsg), 'Unmatched task names: ~w~n', [Unmatched]),
+        ULines = [UMsg]
+    ),
+    append(FLines, ULines, All),
+    atomic_list_concat(All, Text).
