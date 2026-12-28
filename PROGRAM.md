@@ -2266,6 +2266,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   80-round two-transaction snapshot-isolation/conflict/reference-model loop
   (45 entries). Reference validation passes 2/2 master tasks; all 30 bank
   references validate. Tool version `0.61.0`.
+- **Bugyguard master contract artifacts (VP-70, 2026-12-28)**:
+  `coding/workflow/master_contract.pl` (`workflow_master_run/2`), contract bank
+  `coding/workflow/suites/master_contracts.json`, CLI
+  `coding/workflow/bugyguard_master.pl -- --action list|export|validate|run
+  [--id TASK] [--out DIR]`, endpoint `POST /v1/bugyguard/master`. For each
+  master task export/validate/run writes eight artifacts
+  (`<id>_spec.json`, `_invariants.json`, `_transformations.json`,
+  `_obligations.json`, `_facts.json`, `_ir.json`, `_tests.json`,
+  `_report.json`), generated `tests/<id>.py` and `summary.json`; reference
+  tests run in a temporary work dir and references are removed afterwards.
+  Contract validation enforces non-empty spec/invariants/transformations/
+  obligations/facts and every transformation/obligation invariant reference.
+  Facts are `consistent` with `independent: false`; IR records the
+  `python_class_contract` representation and the current derive IR gap.
+  Tool version `0.62.0`. Unit tests cover run/export/list/id filter, CLI,
+  artifact contents, honest facts, IR gap, 30/45 master test counts and invalid
+  contract rejection. Live endpoint evidence
+  (`~/cocolog-bench/bugyguard-master-contract-20261228-210826/`): action run
+  ok true version 0.62.0 selected/exported/validated 2 failed 0; btree_master
+  9 invariants / 6 transformations / 8 obligations / 7 facts / 30 tests /
+  reference true / facts consistent; mvcc_acid 9 invariants / 7
+  transformations / 9 obligations / 8 facts / 45 tests / reference true /
+  facts consistent; list id filter returned btree_master 30 tests; 16
+  artifacts plus summary.json/tests copied.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

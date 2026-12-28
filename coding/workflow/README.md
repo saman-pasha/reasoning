@@ -371,6 +371,18 @@ loop. Bounded master evidence is recorded in
 class tasks are outside the current derive IR/charter type system and M
 generated faulty code).
 
+Master task contract artifacts: `coding/workflow/master_contract.pl`
+(`workflow_master_run/2`) reads `coding/workflow/suites/master_contracts.json`
+and the master tasks in `evm_tasks.json`; actions `list`, `export`,
+`validate`, `run` write per-task `spec`, `invariants`, `transformations`,
+`obligations`, `facts`, `ir`, `tests` and `report` JSON files, generated
+`tests/<id>.py` and `summary.json`. Reference solutions are validated against
+the strengthened suite in a temporary work directory and removed. Facts are
+marked `consistent` with `independent: false`; the IR artifact records
+`python_class_contract` and the current derive IR limitation. CLI
+`coding/workflow/bugyguard_master.pl -- --action list|export|validate|run
+[--id TASK] [--out DIR]`; endpoint `POST /v1/bugyguard/master`.
+
 Run history ledger: `coding/workflow/history.pl`
 (`workflow_history_run/2`) reads the history JSONL file (default
 `~/.local/state/bugyguard/history.jsonl`, env `BUGYGUARD_HISTORY`, or

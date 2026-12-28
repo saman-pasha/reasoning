@@ -1,0 +1,633 @@
+{
+  "name": "bugyguard-master-contracts",
+  "version": 1,
+  "tasks": [
+    {
+      "id": "btree_master",
+      "kind": "python_class",
+      "entry": "BTree",
+      "spec": {
+        "class": "BTree",
+        "constructor": {
+          "params": [
+            {
+              "name": "t",
+              "type": "int",
+              "default": 2
+            }
+          ],
+          "preconditions": [
+            "t >= 2"
+          ]
+        },
+        "methods": {
+          "insert": {
+            "params": [
+              "key: int"
+            ],
+            "result": "none",
+            "behavior": "insert unique key preserving B-tree invariants; ignore duplicates"
+          },
+          "contains": {
+            "params": [
+              "key: int"
+            ],
+            "result": "bool",
+            "behavior": "search committed tree"
+          },
+          "delete": {
+            "params": [
+              "key: int"
+            ],
+            "result": "none",
+            "behavior": "delete key preserving invariants; ignore missing keys"
+          },
+          "keys": {
+            "params": [],
+            "result": "list(int)",
+            "behavior": "all keys in ascending order"
+          },
+          "height": {
+            "params": [],
+            "result": "int",
+            "behavior": "number of levels; 0 when empty"
+          },
+          "to_levels": {
+            "params": [],
+            "result": "list(list(list(int)))",
+            "behavior": "root-to-leaves level-order node key lists"
+          },
+          "validate": {
+            "params": [],
+            "result": "bool",
+            "behavior": "true iff all B-tree invariants hold"
+          }
+        },
+        "ranges": {
+          "key": [
+            -1000000,
+            1000000
+          ],
+          "t": [
+            2,
+            1000
+          ]
+        },
+        "duplicates": "ignored",
+        "missing_delete": "ignored"
+      },
+      "invariants": [
+        {
+          "id": "BT-1",
+          "statement": "Each node's keys are strictly ascending and unique."
+        },
+        {
+          "id": "BT-2",
+          "statement": "Root key count is 0 only when empty, otherwise 1..2t-1."
+        },
+        {
+          "id": "BT-3",
+          "statement": "Every non-root node has between t-1 and 2t-1 keys."
+        },
+        {
+          "id": "BT-4",
+          "statement": "An internal node has exactly len(keys)+1 children; leaves have none."
+        },
+        {
+          "id": "BT-5",
+          "statement": "All leaves are at the same depth."
+        },
+        {
+          "id": "BT-6",
+          "statement": "Keys in a child subtree lie strictly between the parent's adjacent separator keys."
+        },
+        {
+          "id": "BT-7",
+          "statement": "height() equals len(to_levels()); flattening all node keys equals sorted(key set)."
+        },
+        {
+          "id": "BT-8",
+          "statement": "Inserting an existing key leaves key set and invariants unchanged."
+        },
+        {
+          "id": "BT-9",
+          "statement": "Deleting a missing key leaves key set and invariants unchanged."
+        }
+      ],
+      "transformations": [
+        {
+          "name": "insert",
+          "preconditions": [
+            "key in range"
+          ],
+          "invariants": [
+            "BT-1",
+            "BT-2",
+            "BT-3",
+            "BT-4",
+            "BT-5",
+            "BT-6",
+            "BT-7",
+            "BT-8"
+          ],
+          "postconditions": [
+            "key present unless duplicate",
+            "all invariants hold"
+          ]
+        },
+        {
+          "name": "split",
+          "preconditions": [
+            "node has 2t-1 keys"
+          ],
+          "invariants": [
+            "BT-1",
+            "BT-2",
+            "BT-3",
+            "BT-4",
+            "BT-5",
+            "BT-6"
+          ],
+          "postconditions": [
+            "median promoted",
+            "two half-full children"
+          ]
+        },
+        {
+          "name": "borrow",
+          "preconditions": [
+            "child has t-1 keys",
+            "sibling has >= t keys"
+          ],
+          "invariants": [
+            "BT-1",
+            "BT-2",
+            "BT-3",
+            "BT-4",
+            "BT-5",
+            "BT-6"
+          ],
+          "postconditions": [
+            "sibling loses one key",
+            "child gains one key"
+          ]
+        },
+        {
+          "name": "merge",
+          "preconditions": [
+            "adjacent siblings both have t-1 keys"
+          ],
+          "invariants": [
+            "BT-1",
+            "BT-2",
+            "BT-3",
+            "BT-4",
+            "BT-5",
+            "BT-6"
+          ],
+          "postconditions": [
+            "parent separator moved to merged node",
+            "parent loses child"
+          ]
+        },
+        {
+          "name": "delete",
+          "preconditions": [
+            "key in tree or missing"
+          ],
+          "invariants": [
+            "BT-1",
+            "BT-2",
+            "BT-3",
+            "BT-4",
+            "BT-5",
+            "BT-6",
+            "BT-7",
+            "BT-9"
+          ],
+          "postconditions": [
+            "key absent if present",
+            "root collapses or becomes empty at height 0"
+          ]
+        },
+        {
+          "name": "duplicate_or_missing_noop",
+          "preconditions": [
+            "duplicate insert or missing delete"
+          ],
+          "invariants": [
+            "BT-8",
+            "BT-9"
+          ],
+          "postconditions": [
+            "key set unchanged"
+          ]
+        }
+      ],
+      "obligations": [
+        {
+          "id": "BO-1",
+          "when": "after every insert",
+          "invariant": "BT-1",
+          "check": "independent level/node checker"
+        },
+        {
+          "id": "BO-2",
+          "when": "after every mutation",
+          "invariant": "BT-2",
+          "check": "independent level/node checker"
+        },
+        {
+          "id": "BO-3",
+          "when": "after every mutation",
+          "invariant": "BT-3",
+          "check": "independent level/node checker"
+        },
+        {
+          "id": "BO-4",
+          "when": "after every mutation",
+          "invariant": "BT-4",
+          "check": "independent level/node checker"
+        },
+        {
+          "id": "BO-5",
+          "when": "after every mutation",
+          "invariant": "BT-5",
+          "check": "independent level/node checker"
+        },
+        {
+          "id": "BO-6",
+          "when": "after every mutation",
+          "invariant": "BT-6",
+          "check": "independent bounds/walk checker"
+        },
+        {
+          "id": "BO-7",
+          "when": "after every mutation",
+          "invariant": "BT-7",
+          "check": "height/to_levels/keys consistency"
+        },
+        {
+          "id": "BO-8",
+          "when": "duplicate insert or missing delete",
+          "invariant": "BT-9",
+          "check": "key set unchanged"
+        }
+      ],
+      "facts": [
+        {
+          "id": "BF-1",
+          "claim": "keys() returns all keys in ascending order.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "BF-2",
+          "claim": "height() is 0 for empty tree and number of levels otherwise.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "BF-3",
+          "claim": "to_levels() returns root-to-leaves node key lists.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "BF-4",
+          "claim": "validate() is true exactly when all B-tree invariants hold.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "BF-5",
+          "claim": "Duplicate inserts and missing deletes are ignored.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "BF-6",
+          "claim": "Every insert/delete mutation is followed by invariant checks in the test suite.",
+          "provenance": "contract"
+        },
+        {
+          "id": "BF-7",
+          "claim": "t < 2 is rejected by the constructor.",
+          "provenance": "task_spec"
+        }
+      ]
+    },
+    {
+      "id": "mvcc_acid",
+      "kind": "python_class",
+      "entry": "MVCCStore",
+      "spec": {
+        "class": "MVCCStore",
+        "constructor": {
+          "params": [
+            {
+              "name": "initial",
+              "type": "dict",
+              "default": "None"
+            }
+          ],
+          "preconditions": [
+            "initial optional mapping"
+          ]
+        },
+        "methods": {
+          "version": {
+            "params": [],
+            "result": "int",
+            "behavior": "number of successful commits"
+          },
+          "begin": {
+            "params": [],
+            "result": "Transaction",
+            "behavior": "transaction at current committed snapshot"
+          },
+          "get": {
+            "params": [
+              "key",
+              "default=None"
+            ],
+            "result": "any",
+            "behavior": "read committed value or default"
+          },
+          "snapshot": {
+            "params": [],
+            "result": "dict",
+            "behavior": "copy of committed state"
+          },
+          "tx.get": {
+            "params": [
+              "key",
+              "default=None"
+            ],
+            "result": "any",
+            "behavior": "snapshot plus own writes/deletes"
+          },
+          "tx.put": {
+            "params": [
+              "key",
+              "value"
+            ],
+            "result": "none",
+            "behavior": "stage write"
+          },
+          "tx.delete": {
+            "params": [
+              "key"
+            ],
+            "result": "none",
+            "behavior": "stage delete"
+          },
+          "tx.commit": {
+            "params": [],
+            "result": "bool",
+            "behavior": "atomic apply or conflict False"
+          },
+          "tx.rollback": {
+            "params": [],
+            "result": "none",
+            "behavior": "discard staged writes and close"
+          }
+        },
+        "values": "arbitrary Python objects",
+        "isolation": "snapshot isolation with write-write conflict detection"
+      },
+      "invariants": [
+        {
+          "id": "MV-1",
+          "statement": "version() starts at 0 and increments once per successful commit."
+        },
+        {
+          "id": "MV-2",
+          "statement": "snapshot() returns an independent copy of committed state."
+        },
+        {
+          "id": "MV-3",
+          "statement": "Uncommitted transaction writes are invisible to store and other transactions."
+        },
+        {
+          "id": "MV-4",
+          "statement": "A transaction reads its snapshot plus its own writes/deletes."
+        },
+        {
+          "id": "MV-5",
+          "statement": "A successful commit applies all writes/deletes atomically and increments version once."
+        },
+        {
+          "id": "MV-6",
+          "statement": "A write-write conflict returns False, applies nothing and closes the transaction."
+        },
+        {
+          "id": "MV-7",
+          "statement": "rollback discards staged writes and closes the transaction."
+        },
+        {
+          "id": "MV-8",
+          "statement": "A closed transaction cannot commit."
+        },
+        {
+          "id": "MV-9",
+          "statement": "Constructing from initial stores a copy at version 0."
+        }
+      ],
+      "transformations": [
+        {
+          "name": "begin",
+          "preconditions": [
+            "store exists"
+          ],
+          "invariants": [
+            "MV-2",
+            "MV-3"
+          ],
+          "postconditions": [
+            "transaction snapshot fixed at current version"
+          ]
+        },
+        {
+          "name": "put",
+          "preconditions": [
+            "transaction open"
+          ],
+          "invariants": [
+            "MV-3",
+            "MV-4"
+          ],
+          "postconditions": [
+            "staged write visible only to own transaction"
+          ]
+        },
+        {
+          "name": "delete",
+          "preconditions": [
+            "transaction open"
+          ],
+          "invariants": [
+            "MV-3",
+            "MV-4"
+          ],
+          "postconditions": [
+            "staged deletion visible only to own transaction"
+          ]
+        },
+        {
+          "name": "commit_success",
+          "preconditions": [
+            "no written key changed since snapshot"
+          ],
+          "invariants": [
+            "MV-1",
+            "MV-5",
+            "MV-8"
+          ],
+          "postconditions": [
+            "all staged writes applied atomically",
+            "version incremented once",
+            "transaction closed"
+          ]
+        },
+        {
+          "name": "commit_conflict",
+          "preconditions": [
+            "some written key committed after snapshot"
+          ],
+          "invariants": [
+            "MV-3",
+            "MV-6",
+            "MV-8"
+          ],
+          "postconditions": [
+            "returns False",
+            "no staged writes applied",
+            "version unchanged"
+          ]
+        },
+        {
+          "name": "rollback",
+          "preconditions": [
+            "transaction open"
+          ],
+          "invariants": [
+            "MV-3",
+            "MV-7",
+            "MV-8"
+          ],
+          "postconditions": [
+            "staged writes discarded",
+            "transaction closed"
+          ]
+        },
+        {
+          "name": "snapshot_read",
+          "preconditions": [
+            "store exists"
+          ],
+          "invariants": [
+            "MV-1",
+            "MV-2"
+          ],
+          "postconditions": [
+            "returned dict independent of internal state"
+          ]
+        }
+      ],
+      "obligations": [
+        {
+          "id": "MO-1",
+          "when": "after every commit",
+          "invariant": "MV-1",
+          "check": "reference model version equality"
+        },
+        {
+          "id": "MO-2",
+          "when": "snapshot/get",
+          "invariant": "MV-2",
+          "check": "snapshot copy independence probe"
+        },
+        {
+          "id": "MO-3",
+          "when": "before commit",
+          "invariant": "MV-3",
+          "check": "uncommitted invisible to store/other tx"
+        },
+        {
+          "id": "MO-4",
+          "when": "transaction read",
+          "invariant": "MV-4",
+          "check": "snapshot plus own writes/deletes"
+        },
+        {
+          "id": "MO-5",
+          "when": "successful commit",
+          "invariant": "MV-5",
+          "check": "atomic reference-model application"
+        },
+        {
+          "id": "MO-6",
+          "when": "conflicting commit",
+          "invariant": "MV-6",
+          "check": "False and no state/version change"
+        },
+        {
+          "id": "MO-7",
+          "when": "rollback",
+          "invariant": "MV-7",
+          "check": "state unchanged, staged writes gone"
+        },
+        {
+          "id": "MO-8",
+          "when": "closed transaction commit",
+          "invariant": "MV-8",
+          "check": "returns False"
+        },
+        {
+          "id": "MO-9",
+          "when": "constructor",
+          "invariant": "MV-9",
+          "check": "initial copy and version 0"
+        }
+      ],
+      "facts": [
+        {
+          "id": "MF-1",
+          "claim": "version() is committed version count starting 0.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-2",
+          "claim": "snapshot() returns a copy of committed dict.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-3",
+          "claim": "tx.get reads snapshot plus own writes/deletes.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-4",
+          "claim": "uncommitted writes are invisible to others.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-5",
+          "claim": "write-write conflict commit returns False without applying any write.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-6",
+          "claim": "rollback discards writes and closes transaction.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-7",
+          "claim": "MVCCStore(initial) copies initial state with version 0.",
+          "provenance": "task_spec"
+        },
+        {
+          "id": "MF-8",
+          "claim": "randomized 80-round two-transaction loop checks conflicts against reference model.",
+          "provenance": "contract"
+        }
+      ]
+    }
+  ]
+}

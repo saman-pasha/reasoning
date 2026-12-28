@@ -661,6 +661,27 @@ difficulty/category/task E-vs-M metrics and failure findings. Run chains
 export + campaign + report + manifest refresh in one call. CLI equivalent:
 `coding/workflow/bugyguard_suite.pl`.
 
+## Bugyguard master contracts route: `POST /v1/bugyguard/master`
+
+Exports and validates the master task contract artifact set (spec, invariants,
+transformations, obligations, facts, IR, tests, report, summary):
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/master \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"run"}'
+```
+
+Body: `action` (`list`, `export`, `validate` default or `run`) and optional
+`id` (task id filter). Reply: `tool: bugyguard`, `kind: master-contracts`,
+`version`, `ok`, `action`, `selected`, `exported`, `validated`, `failed`,
+`tasks` rows (id, entry, invariants/transformations/obligations/facts/tests
+counts, fact_status, reference_validate, artifact files), `artifacts`,
+`summary_file`, `total_seconds`. CLI equivalent
+`coding/workflow/bugyguard_master.pl -- --action list|export|validate|run
+[--id TASK] [--out DIR]`.
+
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`
 
 Summarizes the bugyguard run history JSONL file:
