@@ -1952,6 +1952,29 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Unit tests cover filtered raw listing/limit, filtered/all/one-kind export,
   failed-entry export JSONL, missing store empty export, missing export_file
   error, and CLI list/export output and summary files.
+- **Bugyguard hardening: real multi-file repo E2E and endpoint predicate
+  collision fix (VP-60, 2026-12-28)**: fixed the full endpoint test suite and
+  portable tool lookup (`coding/endpoint/tools/checks.sh`, `look.sh`,
+  `run-httpd.sh`, `run-tests.sh` find cocolog from explicit env, sibling
+  checkout, Projects/GitHub checkout, or PATH; library path follows the found
+  binary). Fixed a critical Cocolog import-name collision: review.pl's
+  private `rv_*` helpers shadowed `reason.pl`'s `rv_trim/2`, breaking live
+  restatement whenever the endpoint loaded workflow review; all review
+  helpers now use `wrv_*`. Added `test/workflow.pl` `hardening` section with
+  a real Python `calc` package (src/calc, multi-module unittest suite):
+  two generated modules, review-gated commit, seeded regression corpus
+  load/replay, auto manifest, closure/review validation, and a failing real
+  change that rolls back leaving HEAD/tree untouched. Tool version `0.54.0`.
+  Verification: `test/workflow.pl` GREEN; full `coding/endpoint/test.pl` GREEN
+  (0 failures, 2 environment SKIPs); live endpoint check
+  (`~/cocolog-bench/bugyguard-hardening-20261228-050650/`): task returned
+  `ok: true`, `version: 0.54.0`, tasks_completed 2, test_pass true,
+  acceptance_pass true, git_committed true, review gate accepted 52/0,
+  regressions loaded 1/added 1/recorded 0, manifest created 56 files; review
+  accepted 53/0 with `review_gate_artifact`/`manifest_artifact`/
+  `regressions_artifact` passed; manifest verify `ok: true` verified 55;
+  regression replay `ok: true` 1/1; failing task `ok: false`, rolled_back
+  true, git_committed false, new file absent, HEAD unchanged and repo clean.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
@@ -1998,6 +2021,15 @@ daily use; 4–6 focused hardening/validation groups for a credible release with
 real-repository and benchmark evidence. More small VP features now have
 diminishing returns; the next step is a real-repository end-to-end hardening
 pass.
+
+Hardening progress (VP-60, 2026-12-28): the full endpoint test suite is green
+(including the previously broken `checks.sh` environment lookup), the live
+restatement name-collision bug is fixed, and a real multi-file Python package
+task passed unittest discovery, review-gated commit, regression load/replay,
+manifest sealing/verification, independent review and failed-change rollback
+with live endpoint evidence. Still open from this assessment: default-model
+free-form robustness, repeated E-vs-M benchmark evidence, interruption/tamper
+recovery proof and documented limits.
 
 ### First vertical-slice task charter — B-VS1
 

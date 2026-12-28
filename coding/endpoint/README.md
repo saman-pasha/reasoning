@@ -1935,6 +1935,11 @@ COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 The test checks the model and health replies, the bearer-token guard, the
 guide merge, the usage reading and trace fields, the SSE synthesis for
 text and tool calls, the controlled English note, and the reasoning reader.
+The endpoint tool scripts (`tools/checks.sh`, `tools/look.sh`,
+`run-httpd.sh`) and `run-tests.sh` locate cocolog from an explicit
+environment binary, a sibling checkout, a `Projects/GitHub/cocolog`
+checkout, or `PATH`, and derive `COCOLOG_LIBRARY` from the binary found,
+so they work both in sibling-checkout layouts and nested project checkouts.
 No model is called and no network is used but this machine's own (one test starts the
 endpoint as a server, over a stub): the restatement answers with a
 stub model (`reason_live_stub/3`), and the IR repair's checks with another

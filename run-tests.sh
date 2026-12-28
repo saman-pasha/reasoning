@@ -15,13 +15,23 @@
 set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PARENT=$(dirname "$ROOT")
-COCOLOG=${COCOLOG:-$PARENT/cocolog/cocolog}
-[ -x "$COCOLOG" ] || COCOLOG=$(command -v cocolog) || {
-    echo "run-tests: no cocolog binary: set COCOLOG" >&2
-    exit 1
-}
+if [ -z "${COCOLOG:-}" ]; then
+    for C in "$PARENT/cocolog/cocolog" \
+             "$PARENT/Projects/GitHub/cocolog/cocolog" \
+             "$HOME/Projects/GitHub/cocolog/cocolog"; do
+        [ -x "$C" ] && { COCOLOG=$C; break; }
+    done
+fi
+if [ -z "${COCOLOG:-}" ] || [ ! -x "$COCOLOG" ]; then
+    COCOLOG=$(command -v cocolog) || {
+        echo "run-tests: no cocolog binary: set COCOLOG" >&2
+        exit 1
+    }
+fi
+COCOLOG_DIR=$(cd "$(dirname "$COCOLOG")" && pwd)
 LIBS="$PARENT"
 [ -d "$PARENT/cocolog/library" ] && LIBS="$LIBS:$PARENT/cocolog/library"
+[ -d "$COCOLOG_DIR/library" ] && LIBS="$LIBS:$COCOLOG_DIR/library"
 [ -n "${COCOLOG_LIBRARY:-}" ] && LIBS="$LIBS:$COCOLOG_LIBRARY"
 export COCOLOG_LIBRARY="$LIBS"
 cd "$ROOT"

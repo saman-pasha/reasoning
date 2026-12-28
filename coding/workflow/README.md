@@ -624,4 +624,7 @@ detection, counterexample preservation and repair, knowledge validation,
 model knowledge acquisition and repair rounds using
 `reason_live_stub/3`, token/usage accounting, the three task domains and
 their hidden cases, the benchmark runner's summary, and the CLI exit
-statuses.
+statuses. Its `hardening` section runs a real multi-file Python package task
+through `unittest discover`, review-gated commit, seeded regression
+load/replay, automatic manifest creation/verification, independent review
+and a failing real change that rolls back without moving HEAD.

@@ -10,6 +10,9 @@
 %% returns wp_report(Accepted, QualityJson, ZeroUsage, review, Seconds, RunDir).
 %% A failed check makes the verdict rejected.
 
+%% All private review helpers use the wrv_ prefix: Cocolog imports
+%% predicates from used modules into the caller's namespace, and reason.pl's
+%% rv_* helpers must not be shadowed (for example rv_trim/2 in restatement).
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/manifest.pl').
 :- use_module(library(json)).
@@ -18,14 +21,14 @@
 
 workflow_review_run(Dir0, Options, Report) :-
     get_time(T0),
-    rv_atom(Dir0, Dir),
+    wrv_atom(Dir0, Dir),
     wp_opt(Options, out_file, '', OutFileRaw),
-    rv_atom_or_empty(OutFileRaw, OutFileOpt),
+    wrv_atom_or_empty(OutFileRaw, OutFileOpt),
     ( OutFileOpt == '' -> Explicit = false ; Explicit = true ),
     wp_opt(Options, manifest, false, ManOpt),
-    rv_bool_any(ManOpt, ManifestMode),
-    rv_review_dir(Dir, Mode, RawChecks0, ClaimedB),
-    rv_manifest_check(Dir, RawChecks0, RawChecks),
+    wrv_bool_any(ManOpt, ManifestMode),
+    wrv_review_dir(Dir, Mode, RawChecks0, ClaimedB),
+    wrv_manifest_check(Dir, RawChecks0, RawChecks),
     reverse(RawChecks, Ordered),
     findall(1, ( member(rv(_, true, _), Ordered) ), PassL),
     findall(1, ( member(rv(_, false, _), Ordered) ), FailL),
@@ -41,11 +44,11 @@ workflow_review_run(Dir0, Options, Report) :-
             Findings),
     wp_bool_json(Accepted, PassJ),
     wp_bool_json(ClaimedB, ClaimedJ),
-    rv_checks_json(Ordered, CheckJs),
+    wrv_checks_json(Ordered, CheckJs),
     (   Explicit == true
     ->  OutFile = OutFileOpt
     ;   exists_directory(Dir)
-    ->  rv_run_file(Dir, 'review.json', OutFile)
+    ->  wrv_run_file(Dir, 'review.json', OutFile)
     ;   OutFile = ''
     ),
     get_time(T1),
@@ -84,53 +87,53 @@ workflow_review_run(Dir0, Options, Report) :-
                              completion_tokens-0, seconds-Sec]),
                        review, Sec, Dir).
 
-rv_checks_json([], []).
-rv_checks_json([rv(N, Bool, D)|Rest], [json([name-N, pass-PJ, detail-D])|Js]) :-
+wrv_checks_json([], []).
+wrv_checks_json([rv(N, Bool, D)|Rest], [json([name-N, pass-PJ, detail-D])|Js]) :-
     wp_bool_json(Bool, PJ),
-    rv_checks_json(Rest, Js).
+    wrv_checks_json(Rest, Js).
 
-rv_add(Checks, Name, Bool, Detail, [rv(Name, Bool, Detail)|Checks]).
+wrv_add(Checks, Name, Bool, Detail, [rv(Name, Bool, Detail)|Checks]).
 
-rv_atom(X, A) :-
+wrv_atom(X, A) :-
     ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; format(atom(A), '~w', [X]) ).
 
-rv_atom_or_empty(X, A) :-
+wrv_atom_or_empty(X, A) :-
     ( atom(X) -> A = X
     ; string(X) -> atom_string(A, X)
     ; A = ''
     ).
 
-rv_bool_any(@(true), true) :- !.
-rv_bool_any(@(false), false) :- !.
-rv_bool_any(true, true) :- !.
-rv_bool_any(false, false) :- !.
-rv_bool_any('true', true) :- !.
-rv_bool_any('false', false) :- !.
-rv_bool_any(_, false).
+wrv_bool_any(@(true), true) :- !.
+wrv_bool_any(@(false), false) :- !.
+wrv_bool_any(true, true) :- !.
+wrv_bool_any(false, false) :- !.
+wrv_bool_any('true', true) :- !.
+wrv_bool_any('false', false) :- !.
+wrv_bool_any(_, false).
 
-rv_run_file(Dir, Name, File) :-
+wrv_run_file(Dir, Name, File) :-
     atom_concat(Dir, '/', D1),
     atom_concat(D1, Name, File).
 
-rv_read_json(File, Json) :-
+wrv_read_json(File, Json) :-
     catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
             json_parse(A, Json) ), _, fail).
 
-rv_bool_term(@(true), true) :- !.
-rv_bool_term(_, false).
+wrv_bool_term(@(true), true) :- !.
+wrv_bool_term(_, false).
 
-rv_same_num(A, B) :- number(A), number(B), A =:= B.
+wrv_same_num(A, B) :- number(A), number(B), A =:= B.
 
-rv_read_int(File, N) :-
-    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes), rv_trim(A, T),
+wrv_read_int(File, N) :-
+    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes), wrv_trim(A, T),
             atom_number(T, N) ), _, fail).
 
-rv_trim(A, T) :-
+wrv_trim(A, T) :-
     catch(( atom_string(A, S), split_string(S, "", " \t\r\n", [T0]),
             atom_string(T, T0) ), _, fail).
 
-rv_manifest_check(Dir, Checks0, Checks) :-
-    rv_run_file(Dir, 'manifest.json', ManFile),
+wrv_manifest_check(Dir, Checks0, Checks) :-
+    wrv_run_file(Dir, 'manifest.json', ManFile),
     (   exists_file(ManFile)
     ->  (   catch(( workflow_manifest_run(
                         [dir(Dir), manifest(ManFile), action(verify),
@@ -146,68 +149,68 @@ rv_manifest_check(Dir, Checks0, Checks) :-
                 format(atom(Detail), 'manifest: ~w', [MErr]),
                 B = false
             )
-        ->  rv_add(Checks0, 'manifest_artifact', B, Detail, Checks)
-        ;   rv_add(Checks0, 'manifest_artifact', false,
+        ->  wrv_add(Checks0, 'manifest_artifact', B, Detail, Checks)
+        ;   wrv_add(Checks0, 'manifest_artifact', false,
                    'manifest verification could not run', Checks)
         )
     ;   Checks = Checks0
     ).
 
-rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
+wrv_review_dir(Dir, Mode, Checks, ClaimedB) :-
     (   exists_directory(Dir)
-    ->  (   rv_run_file(Dir, 'apply.json', ApplyFile), exists_file(ApplyFile)
-        ->  (   rv_read_json(ApplyFile, ApplyJ0), ApplyJ0 = json(_)
+    ->  (   wrv_run_file(Dir, 'apply.json', ApplyFile), exists_file(ApplyFile)
+        ->  (   wrv_read_json(ApplyFile, ApplyJ0), ApplyJ0 = json(_)
             ->  wp_json_get(ApplyJ0, kind, 'patch-apply', AKind),
                 ( AKind == 'patch-batch' -> Mode = 'patch-batch'
                 ; Mode = 'patch-apply'
                 )
             ;   Mode = 'patch-apply'
             ),
-            (   rv_read_json(ApplyFile, ApplyJ), ApplyJ = json(_)
-            ->  rv_add([], 'apply_json', true, 'apply closure read', C1),
-                rv_apply_checks(Dir, ApplyJ, C1, Checks),
+            (   wrv_read_json(ApplyFile, ApplyJ), ApplyJ = json(_)
+            ->  wrv_add([], 'apply_json', true, 'apply closure read', C1),
+                wrv_apply_checks(Dir, ApplyJ, C1, Checks),
                 wp_json_get(ApplyJ, pass, @(false), PassJ),
-                rv_bool_term(PassJ, ClaimedB)
-            ;   rv_add([], 'apply_json', false, 'apply.json unreadable', Checks),
+                wrv_bool_term(PassJ, ClaimedB)
+            ;   wrv_add([], 'apply_json', false, 'apply.json unreadable', Checks),
                 ClaimedB = false
             )
-        ;   rv_run_file(Dir, 'task.json', TaskFile), exists_file(TaskFile)
+        ;   wrv_run_file(Dir, 'task.json', TaskFile), exists_file(TaskFile)
         ->  Mode = 'repo-task',
-            (   rv_read_json(TaskFile, TaskJ), TaskJ = json(_)
-            ->  rv_add([], 'task_json', true, 'task closure read', C1),
-                rv_repo_task_checks(Dir, TaskJ, C1, Checks),
+            (   wrv_read_json(TaskFile, TaskJ), TaskJ = json(_)
+            ->  wrv_add([], 'task_json', true, 'task closure read', C1),
+                wrv_repo_task_checks(Dir, TaskJ, C1, Checks),
                 wp_json_get(TaskJ, pass, @(false), PassJ),
-                rv_bool_term(PassJ, ClaimedB)
-            ;   rv_add([], 'task_json', false, 'task.json unreadable', Checks),
+                wrv_bool_term(PassJ, ClaimedB)
+            ;   wrv_add([], 'task_json', false, 'task.json unreadable', Checks),
                 ClaimedB = false
             )
-        ;   rv_run_file(Dir, 'campaign.json', CampFile),
+        ;   wrv_run_file(Dir, 'campaign.json', CampFile),
             exists_file(CampFile)
         ->  Mode = campaign,
-            (   rv_read_json(CampFile, CampJ), CampJ = json(_)
-            ->  rv_add([], 'campaign_json', true, 'campaign closure read', C1),
-                rv_campaign_checks(Dir, CampJ, C1, Checks),
+            (   wrv_read_json(CampFile, CampJ), CampJ = json(_)
+            ->  wrv_add([], 'campaign_json', true, 'campaign closure read', C1),
+                wrv_campaign_checks(Dir, CampJ, C1, Checks),
                 wp_json_get(CampJ, pass, @(false), PassJ),
-                rv_bool_term(PassJ, ClaimedB)
-            ;   rv_add([], 'campaign_json', false,
+                wrv_bool_term(PassJ, ClaimedB)
+            ;   wrv_add([], 'campaign_json', false,
                        'campaign.json unreadable', Checks),
                 ClaimedB = false
             )
-        ;   rv_run_file(Dir, 'report.json', RepFile),
+        ;   wrv_run_file(Dir, 'report.json', RepFile),
             (   exists_file(RepFile),
-                rv_read_json(RepFile, ReportJ), ReportJ = json(_)
+                wrv_read_json(RepFile, ReportJ), ReportJ = json(_)
             ->  wp_json_get(ReportJ, kind, '', Kind),
                 (   Kind == bundle
                 ->  Mode = bundle,
-                    rv_bundle_checks(Dir, ReportJ, [], Checks),
+                    wrv_bundle_checks(Dir, ReportJ, [], Checks),
                     wp_json_get(ReportJ, pass, @(false), PassJ),
-                    rv_bool_term(PassJ, ClaimedB)
+                    wrv_bool_term(PassJ, ClaimedB)
                 ;   Mode = prompt,
-                    rv_add([], 'report_artifact', true, 'report.json read', C0),
-                    rv_prompt_checks(Dir, ReportJ, C0, Checks),
+                    wrv_add([], 'report_artifact', true, 'report.json read', C0),
+                    wrv_prompt_checks(Dir, ReportJ, C0, Checks),
                     wp_json_get(ReportJ, quality, json([]), Q),
                     wp_json_get(Q, pass, @(false), PassJ),
-                    rv_bool_term(PassJ, ClaimedB)
+                    wrv_bool_term(PassJ, ClaimedB)
                 )
             ;   Mode = unknown,
                 Checks = [rv('report_present', false,
@@ -222,27 +225,27 @@ rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
 
 %% ---- patch apply checks --------------------------------------------------
 
-rv_apply_checks(Dir, AJ, C0, C1) :-
+wrv_apply_checks(Dir, AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
-    rv_bool_term(PassJ, PB),
-    rv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
-    rv_check_apply_consistency(AJ, C2, C3),
-    rv_check_apply_source_review(Dir, AJ, C3, C4),
+    wrv_bool_term(PassJ, PB),
+    wrv_add(C0, 'reported_pass', PB, 'apply pass flag', C2),
+    wrv_check_apply_consistency(AJ, C2, C3),
+    wrv_check_apply_source_review(Dir, AJ, C3, C4),
     (   wp_json_get(AJ, kind, 'patch-apply', K0), K0 == 'patch-batch'
-    ->  rv_check_apply_batch(Dir, AJ, C4, C5)
+    ->  wrv_check_apply_batch(Dir, AJ, C4, C5)
     ;   C5 = C4
     ),
-    rv_check_apply_review_gate(Dir, AJ, C5, C6),
-    rv_check_apply_dry_run(Dir, AJ, C6, C7),
-    rv_check_apply_regressions(Dir, AJ, C7, C8),
-    rv_check_apply_files(Dir, AJ, C8, C9),
-    rv_check_apply_tests(Dir, AJ, C9, C10),
-    rv_check_apply_acceptance(Dir, AJ, C10, C11),
-    rv_check_apply_git(Dir, AJ, C11, C12),
-    rv_check_apply_rollback(Dir, AJ, C12, C13),
-    rv_check_apply_artifacts(Dir, C13, C1).
+    wrv_check_apply_review_gate(Dir, AJ, C5, C6),
+    wrv_check_apply_dry_run(Dir, AJ, C6, C7),
+    wrv_check_apply_regressions(Dir, AJ, C7, C8),
+    wrv_check_apply_files(Dir, AJ, C8, C9),
+    wrv_check_apply_tests(Dir, AJ, C9, C10),
+    wrv_check_apply_acceptance(Dir, AJ, C10, C11),
+    wrv_check_apply_git(Dir, AJ, C11, C12),
+    wrv_check_apply_rollback(Dir, AJ, C12, C13),
+    wrv_check_apply_artifacts(Dir, C13, C1).
 
-rv_check_apply_consistency(AJ, C0, C1) :-
+wrv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
     wp_json_get(AJ, applied, @(false), AppJ),
     wp_json_get(AJ, verified, @(false), VerJ),
@@ -251,9 +254,9 @@ rv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, git, json([]), GitJ),
     wp_json_get(AJ, error, '', Err),
     wp_json_get(AJ, rolled_back, @(false), RollJ),
-    rv_bool_term(AppJ, AppB),
-    rv_bool_term(VerJ, VerB),
-    rv_git_pass_flag(GitJ, GitOk),
+    wrv_bool_term(AppJ, AppB),
+    wrv_bool_term(VerJ, VerB),
+    wrv_git_pass_flag(GitJ, GitOk),
     (   AppB == true, VerB == true, TPJ == @(true), APJ == @(true),
         GitOk == true, Err == '',
         (RollJ == @(true) -> false ; true)
@@ -265,13 +268,13 @@ rv_check_apply_consistency(AJ, C0, C1) :-
     ->  B = true, D = 'apply pass flag agrees with component flags'
     ;   B = false, D = 'apply pass flag disagrees with component flags'
     ),
-    rv_add(C0, 'pass_consistency', B, D, C1).
+    wrv_add(C0, 'pass_consistency', B, D, C1).
 
-rv_check_apply_source_review(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'source-review.json', SF),
+wrv_check_apply_source_review(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'source-review.json', SF),
     wp_json_get(AJ, source_review, json([]), SR),
     wp_json_get(AJ, source_review_required, @(false), ReqJ),
-    (   rv_read_json(SF, SRJ), SRJ == SR, SRJ = json(_),
+    (   wrv_read_json(SF, SRJ), SRJ == SR, SRJ = json(_),
         (   ReqJ == @(true)
         ->  wp_json_get(SR, pass, @(false), @(true)),
             wp_json_get(SR, verdict, '', accepted),
@@ -283,17 +286,17 @@ rv_check_apply_source_review(Dir, AJ, C0, C1) :-
     ;   B = false,
         D = 'source review artifact missing, rejected, or disagrees with closure'
     ),
-    rv_add(C0, 'source_review_artifact', B, D, C1).
+    wrv_add(C0, 'source_review_artifact', B, D, C1).
 
-rv_check_apply_batch(Dir, AJ, C0, C1) :-
+wrv_check_apply_batch(Dir, AJ, C0, C1) :-
     wp_json_get(AJ, source_count, -1, Count),
     wp_json_get(AJ, sources, [], Sources),
     wp_json_get(AJ, source_runs, [], Runs),
-    rv_run_file(Dir, 'sources.json', SF),
+    wrv_run_file(Dir, 'sources.json', SF),
     (   is_list(Sources), is_list(Runs),
         length(Sources, Count), Count > 0,
         length(Runs, Count),
-        rv_read_json(SF, SJ), SJ = json(_),
+        wrv_read_json(SF, SJ), SJ = json(_),
         wp_json_get(SJ, source_count, -1, SCount),
         wp_json_get(SJ, sources, [], SSources),
         SCount =:= Count, SSources == Sources,
@@ -302,29 +305,29 @@ rv_check_apply_batch(Dir, AJ, C0, C1) :-
                  wp_json_get(SRow, index, -1, I),
                  integer(I), I > 0,
                  wp_json_get(SRow, run, '', Run0),
-                 rv_atom_or_empty(Run0, Run),
+                 wrv_atom_or_empty(Run0, Run),
                  atom(Run), Run \== '', exists_directory(Run),
                  wp_json_get(SRow, apply_dir, none, AD0),
                  AD0 \== none,
-                 rv_atom_or_empty(AD0, AD), atom(AD),
+                 wrv_atom_or_empty(AD0, AD), atom(AD),
                  wp_json_get(SRow, patch_files, 0, PF),
                  integer(PF), PF > 0,
                  wp_json_get(SRow, applied, @(false), @(true)),
                  wp_json_get(SRow, verified, @(false), @(true)),
                  wp_json_get(SRow, review, json([]), Rev),
-                 rv_batch_source_review(Dir, I, Rev)
+                 wrv_batch_source_review(Dir, I, Rev)
                ))
     ->  B = true,
         D = 'batch source summaries and per-source reviews agree'
     ;   B = false,
         D = 'batch source summaries missing, invalid, or disagree with review artifacts'
     ),
-    rv_add(C0, 'batch_evidence', B, D, C1).
+    wrv_add(C0, 'batch_evidence', B, D, C1).
 
-rv_batch_source_review(Dir, I, Rev) :-
+wrv_batch_source_review(Dir, I, Rev) :-
     format(atom(Name), 'source-review-~d.json', [I]),
-    rv_run_file(Dir, Name, RF),
-    rv_read_json(RF, RJ), RJ = json(_),
+    wrv_run_file(Dir, Name, RF),
+    wrv_read_json(RF, RJ), RJ = json(_),
     wp_json_get(Rev, required, @(false), ReqJ),
     wp_json_get(Rev, pass, @(false), PassJ),
     wp_json_get(Rev, verdict, '', Verdict),
@@ -343,7 +346,7 @@ rv_batch_source_review(Dir, I, Rev) :-
         RPass == @(false)
     ).
 
-rv_check_apply_review_gate(Dir, AJ, C0, C1) :-
+wrv_check_apply_review_gate(Dir, AJ, C0, C1) :-
     wp_json_get(AJ, review, none, ReviewField),
     (   ReviewField == none
     ->  B = true, D = 'review gate not requested'
@@ -351,8 +354,8 @@ rv_check_apply_review_gate(Dir, AJ, C0, C1) :-
             wp_json_get(ReviewField, gate, @(false), @(true)),
             wp_json_get(ReviewField, accepted, @(false), AccJ),
             wp_json_get(ReviewField, verdict, '', V),
-            rv_run_file(Dir, 'review.json', RF),
-            rv_read_json(RF, RJ), RJ = json(_),
+            wrv_run_file(Dir, 'review.json', RF),
+            wrv_read_json(RF, RJ), RJ = json(_),
             wp_json_get(RJ, verdict, '', RV),
             wp_json_get(RJ, pass, @(false), RPass),
             RV == V, RPass == AccJ,
@@ -366,9 +369,9 @@ rv_check_apply_review_gate(Dir, AJ, C0, C1) :-
             D = 'apply review gate summary missing or disagrees with review artifact'
         )
     ),
-    rv_add(C0, 'review_gate_artifact', B, D, C1).
+    wrv_add(C0, 'review_gate_artifact', B, D, C1).
 
-rv_check_apply_dry_run(_Dir, AJ, C0, C1) :-
+wrv_check_apply_dry_run(_Dir, AJ, C0, C1) :-
     wp_json_get(AJ, dry_run, @(false), DryJ),
     (   DryJ == @(true)
     ->  wp_json_get(AJ, target_unchanged, @(false), TUJ),
@@ -380,20 +383,20 @@ rv_check_apply_dry_run(_Dir, AJ, C0, C1) :-
         wp_json_get(AJ, revision_before, '', RB0),
         wp_json_get(AJ, revision_after, '', RA0),
         wp_json_get(AJ, git, json([]), GitJ),
-        rv_atom_or_empty(Repo0, Repo),
-        rv_atom_or_empty(WR0, WR),
-        rv_atom_or_empty(WS0, WS),
-        rv_atom_or_empty(TW0, TW),
-        rv_atom_or_empty(RB0, RB),
-        rv_atom_or_empty(RA0, RA),
+        wrv_atom_or_empty(Repo0, Repo),
+        wrv_atom_or_empty(WR0, WR),
+        wrv_atom_or_empty(WS0, WS),
+        wrv_atom_or_empty(TW0, TW),
+        wrv_atom_or_empty(RB0, RB),
+        wrv_atom_or_empty(RA0, RA),
         (   TUJ == @(true), GCJ == @(false),
             atom(Repo), Repo \== '', exists_directory(Repo),
             atom(WR), WR \== '', WR \== Repo, exists_directory(WR),
-            rv_under_dir(WR, WS), exists_directory(WS),
-            atom(TW), TW \== '', rv_under_dir(Repo, TW),
+            wrv_under_dir(WR, WS), exists_directory(WS),
+            atom(TW), TW \== '', wrv_under_dir(Repo, TW),
             exists_directory(TW),
             atom(RB), RB \== '', RB == RA,
-            rv_git_head(Repo, RB), rv_git_head(WR, RB),
+            wrv_git_head(Repo, RB), wrv_git_head(WR, RB),
             wp_json_get(GitJ, requested, @(false), @(false)),
             wp_json_get(GitJ, committed, @(false), @(false)),
             wp_json_get(GitJ, status, '', observed)
@@ -404,17 +407,17 @@ rv_check_apply_dry_run(_Dir, AJ, C0, C1) :-
         )
     ;   B = true, D = 'not a dry run'
     ),
-    rv_add(C0, 'dry_run_evidence', B, D, C1).
+    wrv_add(C0, 'dry_run_evidence', B, D, C1).
 
-rv_under_dir(Base, Path) :-
+wrv_under_dir(Base, Path) :-
     ( Path == Base
     ; atom_concat(Base, Suffix, Path), atom_concat('/', _, Suffix)
     ).
 
-rv_check_apply_regressions(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'regressions.json', RF),
+wrv_check_apply_regressions(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'regressions.json', RF),
     wp_json_get(AJ, regressions, json([]), TR),
-    (   rv_read_json(RF, RJ), RJ == TR, RJ = json(_),
+    (   wrv_read_json(RF, RJ), RJ == TR, RJ = json(_),
         wp_json_get(RJ, enabled, @(false), EnJ),
         wp_json_get(RJ, loaded, -1, Loaded),
         wp_json_get(RJ, added, -1, Added),
@@ -444,14 +447,14 @@ rv_check_apply_regressions(Dir, AJ, C0, C1) :-
     ->  B = true, D = 'apply regressions artifact agrees with closure'
     ;   B = false, D = 'apply regressions artifact missing, invalid, or disagrees'
     ),
-    rv_add(C0, 'regressions_artifact', B, D, C1).
+    wrv_add(C0, 'regressions_artifact', B, D, C1).
 
-rv_check_apply_files(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'patch.json', PF),
-    rv_run_file(Dir, 'changes.patch', CF),
+wrv_check_apply_files(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'patch.json', PF),
+    wrv_run_file(Dir, 'changes.patch', CF),
     wp_json_get(AJ, patch, json([]), APatch),
     wp_json_get(AJ, files, [], AFiles),
-    (   rv_read_json(PF, PJ), PJ == APatch, PJ = json(_),
+    (   wrv_read_json(PF, PJ), PJ == APatch, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
         length(PC, NB),
@@ -459,13 +462,13 @@ rv_check_apply_files(Dir, AJ, C0, C1) :-
         wp_json_get(PJ, enabled, @(false), @(true)),
         wp_json_get(PJ, skipped, [], []),
         wp_json_get(PJ, files, [], PFiles),
-        rv_apply_files_ok(AJ, PFiles, AFiles)
+        wrv_apply_files_ok(AJ, PFiles, AFiles)
     ->  B = true, D = 'applied files and patch artifact agree'
     ;   B = false, D = 'applied files missing, mismatched with patch, or unverified'
     ),
-    rv_add(C0, 'files_artifact', B, D, C1).
+    wrv_add(C0, 'files_artifact', B, D, C1).
 
-rv_apply_files_ok(AJ, PFiles, AFiles) :-
+wrv_apply_files_ok(AJ, PFiles, AFiles) :-
     is_list(PFiles), is_list(AFiles),
     length(PFiles, N), length(AFiles, N), N > 0,
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -474,7 +477,7 @@ rv_apply_files_ok(AJ, PFiles, AFiles) :-
            ( wp_json_get(PF, file, '', F),
              wp_json_get(PF, task, 1, T),
              wp_json_get(PF, old, '', Old),
-             rv_apply_expected_action(Old, Act),
+             wrv_apply_expected_action(Old, Act),
              member(AF, AFiles),
              wp_json_get(AF, file, '', F),
              wp_json_get(AF, task, 1, T),
@@ -482,19 +485,19 @@ rv_apply_files_ok(AJ, PFiles, AFiles) :-
              wp_json_get(AF, target, '', Target),
              atom(Target), Target \== '',
              wp_json_get(AF, applied, @(false), AppJ),
-             rv_bool_term(AppJ, AppB),
+             wrv_bool_term(AppJ, AppB),
              (   PassJ == @(true), RollJ == @(false)
              ->  AppB == true,
                  exists_file(Target),
-                 rv_apply_source_ok(AF, Target)
+                 wrv_apply_source_ok(AF, Target)
              ;   true
              )
            )).
 
-rv_apply_expected_action(added, added) :- !.
-rv_apply_expected_action(_, modified).
+wrv_apply_expected_action(added, added) :- !.
+wrv_apply_expected_action(_, modified).
 
-rv_apply_source_ok(AF, Target) :-
+wrv_apply_source_ok(AF, Target) :-
     wp_json_get(AF, match_source, unknown, Match),
     Match \== @(false),
     wp_json_get(AF, source, '', Source),
@@ -504,50 +507,50 @@ rv_apply_source_ok(AF, Target) :-
     ;   true
     ).
 
-rv_check_apply_tests(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'tests.json', TF),
+wrv_check_apply_tests(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'tests.json', TF),
     wp_json_get(AJ, test, json([]), AT),
     wp_json_get(AJ, test_pass, @(false), ATP),
-    (   rv_read_json(TF, TJ), TJ == AT, TJ = json(_),
+    (   wrv_read_json(TF, TJ), TJ == AT, TJ = json(_),
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
         TPJ == @(true), TPJ == ATP,
-        rv_test_configured_ok(ConfJ, TJ)
+        wrv_test_configured_ok(ConfJ, TJ)
     ->  B = true, D = 'apply tests.json agrees and test log exists'
     ;   B = false, D = 'apply tests.json missing, failed, or disagrees'
     ),
-    rv_add(C0, 'tests_artifact', B, D, C1).
+    wrv_add(C0, 'tests_artifact', B, D, C1).
 
-rv_check_apply_acceptance(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'acceptance.json', AF),
+wrv_check_apply_acceptance(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'acceptance.json', AF),
     wp_json_get(AJ, acceptance, json([]), AA),
     wp_json_get(AJ, acceptance_pass, @(false), AAP),
-    (   rv_read_json(AF, AC), AC == AA, AC = json(_),
+    (   wrv_read_json(AF, AC), AC == AA, AC = json(_),
         wp_json_get(AC, pass, @(false), ACP),
         ACP == AAP
     ->  B = true, D = 'apply acceptance.json agrees with closure'
     ;   B = false, D = 'apply acceptance.json missing or disagrees'
     ),
-    rv_add(C0, 'acceptance_artifact', B, D, C2),
-    rv_check_acceptance(Dir, C2, C1).
+    wrv_add(C0, 'acceptance_artifact', B, D, C2),
+    wrv_check_acceptance(Dir, C2, C1).
 
-rv_check_apply_git(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'git.json', GF),
+wrv_check_apply_git(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'git.json', GF),
     wp_json_get(AJ, git, json([]), G),
-    (   rv_read_json(GF, GJ), GJ == G, GJ = json(_)
+    (   wrv_read_json(GF, GJ), GJ == G, GJ = json(_)
     ->  B = true, D = 'apply git.json agrees with closure'
     ;   B = false, D = 'apply git.json missing or disagrees'
     ),
-    rv_add(C0, 'git_artifact', B, D, C2),
+    wrv_add(C0, 'git_artifact', B, D, C2),
     wp_json_get(AJ, workspace, '', WS0),
-    rv_atom_or_empty(WS0, WS),
-    rv_check_git_claim(G, WS, C2, C1).
+    wrv_atom_or_empty(WS0, WS),
+    wrv_check_git_claim(G, WS, C2, C1).
 
-rv_check_apply_rollback(Dir, AJ, C0, C1) :-
-    rv_run_file(Dir, 'rollback.json', RF),
+wrv_check_apply_rollback(Dir, AJ, C0, C1) :-
+    wrv_run_file(Dir, 'rollback.json', RF),
     wp_json_get(AJ, rollback, [], AR),
     wp_json_get(AJ, rolled_back, @(false), ARollJ),
-    (   rv_read_json(RF, RJ), RJ = json(_),
+    (   wrv_read_json(RF, RJ), RJ = json(_),
         wp_json_get(RJ, rolled_back, none, RJRoll),
         RJRoll == ARollJ,
         wp_json_get(RJ, rows, [], RJR),
@@ -555,15 +558,15 @@ rv_check_apply_rollback(Dir, AJ, C0, C1) :-
     ->  B = true, D = 'apply rollback artifact agrees with closure'
     ;   B = false, D = 'apply rollback artifact missing or disagrees'
     ),
-    rv_add(C0, 'rollback_artifact', B, D, C1).
+    wrv_add(C0, 'rollback_artifact', B, D, C1).
 
-rv_check_apply_artifacts(Dir, C0, C1) :-
+wrv_check_apply_artifacts(Dir, C0, C1) :-
     findall(Problem,
             ( member(N, ['apply.json', 'report.json', 'tests.json',
                          'acceptance.json', 'git.json', 'rollback.json',
                          'backup.json', 'patch.json', 'changes.patch',
                          'source-review.json', 'regressions.json']),
-              rv_run_file(Dir, N, File),
+              wrv_run_file(Dir, N, File),
               ( exists_file(File) -> Problem = none
               ; format(atom(Problem), 'missing ~w', [N]) ),
               Problem \== none
@@ -573,21 +576,21 @@ rv_check_apply_artifacts(Dir, C0, C1) :-
     ->  B = true, D = 'apply artifact files present'
     ;   B = false, atomic_list_concat(Problems, '; ', D)
     ),
-    rv_add(C0, 'apply_artifacts', B, D, C1).
+    wrv_add(C0, 'apply_artifacts', B, D, C1).
 
 %% ---- campaign checks ----------------------------------------------------
 
-rv_campaign_checks(Dir, CJ, C0, C1) :-
-    rv_check_campaign_pass(CJ, C0, C2),
-    rv_check_campaign_rows(Dir, CJ, C2, C3),
-    rv_check_campaign_reviews(CJ, C3, C4),
-    rv_check_campaign_summaries(CJ, C4, C5),
-    rv_check_campaign_totals(CJ, C5, C6),
-    rv_check_campaign_pairs(CJ, C6, C7),
-    rv_check_campaign_resume(CJ, C7, C8),
-    rv_check_campaign_artifacts(Dir, C8, C1).
+wrv_campaign_checks(Dir, CJ, C0, C1) :-
+    wrv_check_campaign_pass(CJ, C0, C2),
+    wrv_check_campaign_rows(Dir, CJ, C2, C3),
+    wrv_check_campaign_reviews(CJ, C3, C4),
+    wrv_check_campaign_summaries(CJ, C4, C5),
+    wrv_check_campaign_totals(CJ, C5, C6),
+    wrv_check_campaign_pairs(CJ, C6, C7),
+    wrv_check_campaign_resume(CJ, C7, C8),
+    wrv_check_campaign_artifacts(Dir, C8, C1).
 
-rv_check_campaign_pass(CJ, C0, C1) :-
+wrv_check_campaign_pass(CJ, C0, C1) :-
     wp_json_get(CJ, pass, @(false), PassJ),
     wp_json_get(CJ, total_tasks, -1, Total),
     wp_json_get(CJ, passed, -1, Passed),
@@ -596,8 +599,8 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     wp_json_get(CJ, repeat, -1, Repeat),
     wp_json_get(CJ, fail_fast, @(false), FFJ),
     wp_json_get(CJ, stopped_early, @(false), StopJ),
-    rv_bool_term(FFJ, FFB),
-    rv_bool_term(StopJ, StopB),
+    wrv_bool_term(FFJ, FFB),
+    wrv_bool_term(StopJ, StopB),
     wp_json_get(CJ, rows, [], Rows),
     is_list(Rows), length(Rows, NRows),
     findall(1, ( member(R, Rows),
@@ -607,8 +610,8 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     ->  ExpectedRate is round((Passed / Total) * 10000) / 10000
     ;   ExpectedRate = 0
     ),
-    (   rv_camp_pass_rate(CJ, ExpectedRate, PassRate),
-        rv_camp_min_rate(CJ, MinRate)
+    (   wrv_camp_pass_rate(CJ, ExpectedRate, PassRate),
+        wrv_camp_min_rate(CJ, MinRate)
     ->  RateOk = true
     ;   PassRate = ExpectedRate, MinRate = 1, RateOk = false
     ),
@@ -616,7 +619,7 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     ->  ExpectedPass = true
     ;   ExpectedPass = false
     ),
-    rv_bool_term(PassJ, PassB),
+    wrv_bool_term(PassJ, PassB),
     ( PassB == ExpectedPass -> PassAgree = true ; PassAgree = false ),
     (   integer(Total), integer(Passed), integer(Failed),
         integer(TaskCount), integer(Repeat),
@@ -628,7 +631,7 @@ rv_check_campaign_pass(CJ, C0, C1) :-
             Total =< Expected,
             append(_, [LastRow], Rows),
             wp_json_get(LastRow, accepted, @(true), LastAccJ),
-            rv_bool_term(LastAccJ, LastAccB),
+            wrv_bool_term(LastAccJ, LastAccB),
             LastAccB == false
         ;   Total =:= Expected
         ),
@@ -637,10 +640,10 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     ->  B = true, D = 'campaign pass flag, pass rate, totals and row counts agree'
     ;   B = false, D = 'campaign pass flag, pass rate, totals or row counts disagree'
     ),
-    rv_add(C0, 'campaign_pass', B, D, C1).
+    wrv_add(C0, 'campaign_pass', B, D, C1).
 
-rv_camp_pass_rate(CJ, ExpectedRate, PassRate) :-
-    (   rv_json_has(CJ, pass_rate)
+wrv_camp_pass_rate(CJ, ExpectedRate, PassRate) :-
+    (   wrv_json_has(CJ, pass_rate)
     ->  wp_json_get(CJ, pass_rate, -1, P),
         number(P),
         abs(P - ExpectedRate) =< 0.00005,
@@ -648,84 +651,84 @@ rv_camp_pass_rate(CJ, ExpectedRate, PassRate) :-
     ;   PassRate = ExpectedRate
     ).
 
-rv_camp_min_rate(CJ, MinRate) :-
-    (   rv_json_has(CJ, min_pass_rate)
+wrv_camp_min_rate(CJ, MinRate) :-
+    (   wrv_json_has(CJ, min_pass_rate)
     ->  wp_json_get(CJ, min_pass_rate, -1, M),
         number(M), M >= 0, M =< 1,
         MinRate is round(M * 10000) / 10000
     ;   MinRate = 1
     ).
 
-rv_json_has(json(Pairs), Key) :-
+wrv_json_has(json(Pairs), Key) :-
     memberchk(Key-_, Pairs).
 
-rv_check_campaign_rows(Dir, CJ, C0, C1) :-
-    rv_run_file(Dir, 'rows.jsonl', RF),
+wrv_check_campaign_rows(Dir, CJ, C0, C1) :-
+    wrv_run_file(Dir, 'rows.jsonl', RF),
     wp_json_get(CJ, rows, [], Rows),
-    (   rv_camp_read_jsonl(RF, JsonlRows),
+    (   wrv_camp_read_jsonl(RF, JsonlRows),
         JsonlRows == Rows,
         is_list(Rows), Rows \== [],
-        forall(member(Row, Rows), rv_camp_row_shape(Row))
+        forall(member(Row, Rows), wrv_camp_row_shape(Row))
     ->  B = true, D = 'campaign rows agree with rows.jsonl and row shapes'
     ;   B = false, D = 'campaign rows missing, mismatched, or malformed'
     ),
-    rv_add(C0, 'campaign_rows', B, D, C1).
+    wrv_add(C0, 'campaign_rows', B, D, C1).
 
-rv_check_campaign_reviews(CJ, C0, C1) :-
+wrv_check_campaign_reviews(CJ, C0, C1) :-
     wp_json_get(CJ, rows, [], Rows),
     is_list(Rows), Rows \== [],
-    (   forall(member(Row, Rows), rv_camp_row_review_ok(Row))
+    (   forall(member(Row, Rows), wrv_camp_row_review_ok(Row))
     ->  B = true, D = 'campaign reviews agree with per-run review.json artifacts'
     ;   B = false, D = 'campaign review rows missing or disagree with review.json'
     ),
-    rv_add(C0, 'campaign_reviews', B, D, C1).
+    wrv_add(C0, 'campaign_reviews', B, D, C1).
 
-rv_check_campaign_summaries(CJ, C0, C1) :-
+wrv_check_campaign_summaries(CJ, C0, C1) :-
     wp_json_get(CJ, tasks, [], Summaries),
     wp_json_get(CJ, task_count, -1, TaskCount),
     wp_json_get(CJ, rows, [], Rows),
     wp_json_get(CJ, stopped_early, @(false), StopJ),
-    rv_bool_term(StopJ, StopB),
+    wrv_bool_term(StopJ, StopB),
     is_list(Summaries), is_list(Rows),
     length(Summaries, NSum),
     (   integer(TaskCount), NSum =:= TaskCount,
         forall(member(S, Summaries),
-               rv_camp_summary_ok(S, Rows, StopB))
+               wrv_camp_summary_ok(S, Rows, StopB))
     ->  B = true, D = 'campaign task summaries agree with rows'
     ;   B = false, D = 'campaign task summaries missing or disagree with rows'
     ),
-    rv_add(C0, 'campaign_summaries', B, D, C1).
+    wrv_add(C0, 'campaign_summaries', B, D, C1).
 
-rv_check_campaign_totals(CJ, C0, C1) :-
+wrv_check_campaign_totals(CJ, C0, C1) :-
     wp_json_get(CJ, totals, json([]), Totals),
     wp_json_get(CJ, rows, [], Rows),
     wp_json_get(CJ, review_metrics, json([]), RevMetrics),
     is_list(Rows),
-    (   rv_camp_totals_ok(Totals, Rows),
-        rv_camp_review_metrics_ok(RevMetrics, Totals)
+    (   wrv_camp_totals_ok(Totals, Rows),
+        wrv_camp_review_metrics_ok(RevMetrics, Totals)
     ->  B = true, D = 'campaign totals and review metrics agree with rows'
     ;   B = false, D = 'campaign totals or review metrics disagree with rows'
     ),
-    rv_add(C0, 'campaign_totals', B, D, C1).
+    wrv_add(C0, 'campaign_totals', B, D, C1).
 
-rv_check_campaign_pairs(CJ, C0, C1) :-
+wrv_check_campaign_pairs(CJ, C0, C1) :-
     wp_json_get(CJ, pairs, [], Pairs),
     wp_json_get(CJ, tasks, [], Summaries),
     (   is_list(Pairs), is_list(Summaries),
-        forall(member(Pair, Pairs), rv_camp_pair_ok(Pair, Summaries))
+        forall(member(Pair, Pairs), wrv_camp_pair_ok(Pair, Summaries))
     ->  B = true, D = 'campaign E/M pair summaries agree with task summaries'
     ;   B = false, D = 'campaign E/M pair summaries missing or disagree'
     ),
-    rv_add(C0, 'campaign_pairs', B, D, C1).
+    wrv_add(C0, 'campaign_pairs', B, D, C1).
 
-rv_check_campaign_resume(CJ, C0, C1) :-
+wrv_check_campaign_resume(CJ, C0, C1) :-
     wp_json_get(CJ, resume, @(null), ResJ),
     wp_json_get(CJ, rows, [], Rows),
     is_list(Rows),
     (   ResJ == @(null)
     ->  B = true, D = 'campaign did not resume'
     ;   ResJ = json(_),
-        wp_json_get(ResJ, file, '', F0), rv_atom_or_empty(F0, F),
+        wp_json_get(ResJ, file, '', F0), wrv_atom_or_empty(F0, F),
         wp_json_get(ResJ, previous_rows, -1, Prev),
         wp_json_get(ResJ, reused, -1, Reused),
         wp_json_get(ResJ, rerun, -1, Rerun),
@@ -738,7 +741,7 @@ rv_check_campaign_resume(CJ, C0, C1) :-
         findall(1,
                 ( member(R, Rows),
                   wp_json_get(R, resumed_from, '', RF0),
-                  rv_atom_or_empty(RF0, RF),
+                  wrv_atom_or_empty(RF0, RF),
                   RF == F
                 ),
                 ResumedL),
@@ -746,26 +749,26 @@ rv_check_campaign_resume(CJ, C0, C1) :-
         Reused =:= NResumed,
         Rerun =:= NRows - NResumed,
         Prev >= NResumed,
-        rv_camp_resume_manifest_ok(ResJ, F, Reused)
+        wrv_camp_resume_manifest_ok(ResJ, F, Reused)
     ->  B = true, D = 'campaign resume summary and manifest evidence agree'
     ;   B = false, D = 'campaign resume summary or manifest evidence disagrees'
     ),
-    rv_add(C0, 'campaign_resume', B, D, C1).
+    wrv_add(C0, 'campaign_resume', B, D, C1).
 
-rv_camp_resume_manifest_ok(ResJ, File, Reused) :-
-    (   rv_json_has(ResJ, manifest_status)
+wrv_camp_resume_manifest_ok(ResJ, File, Reused) :-
+    (   wrv_json_has(ResJ, manifest_status)
     ->  wp_json_get(ResJ, manifest_status, '', MS0),
-        rv_atom_or_empty(MS0, MS),
+        wrv_atom_or_empty(MS0, MS),
         memberchk(MS, [verified, missing, failed]),
         wp_json_get(ResJ, manifest, '', MF0),
-        rv_atom_or_empty(MF0, MF),
+        wrv_atom_or_empty(MF0, MF),
         wp_json_get(ResJ, manifest_error, '', ME0),
-        rv_atom_or_empty(ME0, ME),
+        wrv_atom_or_empty(ME0, ME),
         wp_json_get(ResJ, manifest_file_count, -1, MFC),
         integer(MFC), MFC >= 0,
         (   MS == verified
         ->  atom(MF), MF \== '', exists_file(MF),
-            rv_camp_resume_manifest_verify(File, MF, CurCount),
+            wrv_camp_resume_manifest_verify(File, MF, CurCount),
             CurCount =:= MFC,
             ME == ''
         ;   MS == missing
@@ -777,9 +780,9 @@ rv_camp_resume_manifest_ok(ResJ, File, Reused) :-
     ;   true
     ).
 
-rv_camp_resume_manifest_verify(File, ManFile, Count) :-
+wrv_camp_resume_manifest_verify(File, ManFile, Count) :-
     (   catch(file_directory_name(File, Dir0), _, fail)
-    ->  rv_atom_or_empty(Dir0, Dir)
+    ->  wrv_atom_or_empty(Dir0, Dir)
     ;   Dir = '.'
     ),
     catch(( workflow_manifest_run(
@@ -789,10 +792,10 @@ rv_camp_resume_manifest_verify(File, ManFile, Count) :-
     MPass == true,
     wp_json_get(MQ, file_count, 0, Count).
 
-rv_check_campaign_artifacts(Dir, C0, C1) :-
+wrv_check_campaign_artifacts(Dir, C0, C1) :-
     findall(Problem,
             ( member(N, ['campaign.json', 'campaign.md', 'rows.jsonl']),
-              rv_run_file(Dir, N, File),
+              wrv_run_file(Dir, N, File),
               ( exists_file(File) -> Problem = none
               ; format(atom(Problem), 'missing ~w', [N]) ),
               Problem \== none
@@ -802,44 +805,44 @@ rv_check_campaign_artifacts(Dir, C0, C1) :-
     ->  B = true, D = 'campaign artifact files present'
     ;   B = false, atomic_list_concat(Problems, '; ', D)
     ),
-    rv_add(C0, 'campaign_artifacts', B, D, C1).
+    wrv_add(C0, 'campaign_artifacts', B, D, C1).
 
-rv_camp_read_jsonl(File, Rows) :-
+wrv_camp_read_jsonl(File, Rows) :-
     catch(read_file_to_codes(File, Codes), _, fail),
     atom_codes(A, Codes), atom_string(A, S),
     split_string(S, "\n", "\r", Raw),
-    rv_camp_parse_jsonl(Raw, Rows).
+    wrv_camp_parse_jsonl(Raw, Rows).
 
-rv_camp_parse_jsonl([], []).
-rv_camp_parse_jsonl([Line|Lines], Rows) :-
+wrv_camp_parse_jsonl([], []).
+wrv_camp_parse_jsonl([Line|Lines], Rows) :-
     ( string(Line) -> atom_string(LA, Line) ; atom(LA, Line) ),
     (   LA == ''
     ->  Rows = Rest,
-        rv_camp_parse_jsonl(Lines, Rest)
+        wrv_camp_parse_jsonl(Lines, Rest)
     ;   catch(json_parse(LA, J), _, fail),
         J = json(_)
     ->  Rows = [J|Rest],
-        rv_camp_parse_jsonl(Lines, Rest)
+        wrv_camp_parse_jsonl(Lines, Rest)
     ;   fail
     ).
 
-rv_camp_row_shape(Row) :-
+wrv_camp_row_shape(Row) :-
     Row = json(_),
     wp_json_get(Row, index, -1, Idx), integer(Idx), Idx > 0,
     wp_json_get(Row, repeat, -1, Rep), integer(Rep), Rep > 0,
-    wp_json_get(Row, arm, '', Arm0), rv_atom_or_empty(Arm0, Arm),
+    wp_json_get(Row, arm, '', Arm0), wrv_atom_or_empty(Arm0, Arm),
     memberchk(Arm, [e, m]),
-    wp_json_get(Row, kind, '', K0), rv_atom_or_empty(K0, Kind),
+    wp_json_get(Row, kind, '', K0), wrv_atom_or_empty(K0, Kind),
     atom(Kind), Kind \== '',
-    wp_json_get(Row, name, '', N0), rv_atom_or_empty(N0, Name),
+    wp_json_get(Row, name, '', N0), wrv_atom_or_empty(N0, Name),
     atom(Name), Name \== '',
-    wp_json_get(Row, artifacts, '', A0), rv_atom_or_empty(A0, Art),
+    wp_json_get(Row, artifacts, '', A0), wrv_atom_or_empty(A0, Art),
     atom(Art), Art \== '', exists_directory(Art),
-    wp_json_get(Row, pass, @(false), PassJ), rv_bool_term(PassJ, PassB),
-    wp_json_get(Row, accepted, @(false), AccJ), rv_bool_term(AccJ, AccB),
-    wp_json_get(Row, review_verdict, '', V0), rv_atom_or_empty(V0, Verdict),
+    wp_json_get(Row, pass, @(false), PassJ), wrv_bool_term(PassJ, PassB),
+    wp_json_get(Row, accepted, @(false), AccJ), wrv_bool_term(AccJ, AccB),
+    wp_json_get(Row, review_verdict, '', V0), wrv_atom_or_empty(V0, Verdict),
     atom(Verdict),
-    wp_json_get(Row, review_pass, @(false), RPJ), rv_bool_term(RPJ, RevPassB),
+    wp_json_get(Row, review_pass, @(false), RPJ), wrv_bool_term(RPJ, RevPassB),
     wp_json_get(Row, review_failed, -1, RF), integer(RF), RF >= 0,
     wp_json_get(Row, review_passed, -1, RP), integer(RP), RP >= 0,
     wp_json_get(Row, review_total, -1, RT), integer(RT), RT =:= RF + RP,
@@ -858,16 +861,16 @@ rv_camp_row_shape(Row) :-
     ;   fail
     ).
 
-rv_camp_row_review_ok(Row) :-
-    wp_json_get(Row, arm, '', Arm0), rv_atom_or_empty(Arm0, Arm),
-    wp_json_get(Row, review_verdict, '', V0), rv_atom_or_empty(V0, Verdict),
-    wp_json_get(Row, artifacts, '', A0), rv_atom_or_empty(A0, Art),
+wrv_camp_row_review_ok(Row) :-
+    wp_json_get(Row, arm, '', Arm0), wrv_atom_or_empty(Arm0, Arm),
+    wp_json_get(Row, review_verdict, '', V0), wrv_atom_or_empty(V0, Verdict),
+    wp_json_get(Row, artifacts, '', A0), wrv_atom_or_empty(A0, Art),
     (   Arm == m ; memberchk(Verdict, [skipped, not_applicable])
     ->  true
-    ;   rv_run_file(Art, 'review.json', RF),
+    ;   wrv_run_file(Art, 'review.json', RF),
         exists_file(RF),
-        rv_read_json(RF, RJ), RJ = json(_),
-        wp_json_get(RJ, verdict, '', RV0), rv_atom_or_empty(RV0, RV),
+        wrv_read_json(RF, RJ), RJ = json(_),
+        wp_json_get(RJ, verdict, '', RV0), wrv_atom_or_empty(RV0, RV),
         RV == Verdict,
         wp_json_get(RJ, failed, -1, RFailed),
         wp_json_get(Row, review_failed, -2, RowFailed),
@@ -882,14 +885,14 @@ rv_camp_row_review_ok(Row) :-
         wp_json_get(Row, review_findings, [], RowFindings),
         RFindings == RowFindings,
         wp_json_get(RJ, pass, @(false), RJPassJ),
-        rv_bool_term(RJPassJ, RJPassB),
+        wrv_bool_term(RJPassJ, RJPassB),
         wp_json_get(Row, review_pass, @(false), RowRJPassJ),
-        rv_bool_term(RowRJPassJ, RowRJPassB),
+        wrv_bool_term(RowRJPassJ, RowRJPassB),
         RJPassB == RowRJPassB,
         ( Verdict == accepted -> RJPassB == true ; RJPassB == false )
     ).
 
-rv_camp_summary_ok(S, Rows, AllowEmpty) :-
+wrv_camp_summary_ok(S, Rows, AllowEmpty) :-
     S = json(_),
     wp_json_get(S, index, -1, Idx), integer(Idx),
     findall(Row,
@@ -912,21 +915,21 @@ rv_camp_summary_ok(S, Rows, AllowEmpty) :-
         wp_json_get(S, review_total, -1, 0),
         wp_json_get(S, review_findings, [], [])
     ;   Sub \== [],
-        rv_camp_summary_nonempty_ok(S, Sub)
+        wrv_camp_summary_nonempty_ok(S, Sub)
     ).
 
-rv_camp_summary_nonempty_ok(S, Sub) :-
+wrv_camp_summary_nonempty_ok(S, Sub) :-
     Sub = [First|_],
     length(Sub, Runs),
     wp_json_get(S, runs, -1, SRuns), SRuns =:= Runs,
-    wp_json_get(S, arm, e, SArm0), rv_atom_or_empty(SArm0, SArm),
-    wp_json_get(First, arm, e, FArm0), rv_atom_or_empty(FArm0, FArm),
+    wp_json_get(S, arm, e, SArm0), wrv_atom_or_empty(SArm0, SArm),
+    wp_json_get(First, arm, e, FArm0), wrv_atom_or_empty(FArm0, FArm),
     SArm == FArm,
-    wp_json_get(S, name, '', SName0), rv_atom_or_empty(SName0, SName),
-    wp_json_get(First, name, '', FName0), rv_atom_or_empty(FName0, FName),
+    wp_json_get(S, name, '', SName0), wrv_atom_or_empty(SName0, SName),
+    wp_json_get(First, name, '', FName0), wrv_atom_or_empty(FName0, FName),
     SName == FName,
-    wp_json_get(S, kind, '', SKind0), rv_atom_or_empty(SKind0, SKind),
-    wp_json_get(First, kind, '', FKind0), rv_atom_or_empty(FKind0, FKind),
+    wp_json_get(S, kind, '', SKind0), wrv_atom_or_empty(SKind0, SKind),
+    wp_json_get(First, kind, '', FKind0), wrv_atom_or_empty(FKind0, FKind),
     SKind == FKind,
     findall(1, ( member(R, Sub),
                  wp_json_get(R, accepted, @(false), @(true)) ), PL),
@@ -934,33 +937,33 @@ rv_camp_summary_nonempty_ok(S, Sub) :-
     wp_json_get(S, passed_runs, -1, SPassed), SPassed =:= PassedRuns,
     wp_json_get(First, accepted, @(false), FirstAcc),
     wp_json_get(S, pass_at_1, @(false), SPass1J), SPass1J == FirstAcc,
-    rv_camp_check_sum_field(Sub, S, calls, exact),
-    rv_camp_check_sum_field(Sub, S, prompt_tokens, exact),
-    rv_camp_check_sum_field(Sub, S, completion_tokens, exact),
-    rv_camp_check_sum_field(Sub, S, model_seconds, close),
-    rv_camp_check_sum_field(Sub, S, total_seconds, close),
-    rv_camp_check_sum_field(Sub, S, review_passed, review_passed_total, exact),
-    rv_camp_check_sum_field(Sub, S, review_failed, review_failed_total, exact),
-    rv_camp_check_sum_field(Sub, S, review_total, review_total, exact),
-    rv_camp_findings(Sub, Findings),
+    wrv_camp_check_sum_field(Sub, S, calls, exact),
+    wrv_camp_check_sum_field(Sub, S, prompt_tokens, exact),
+    wrv_camp_check_sum_field(Sub, S, completion_tokens, exact),
+    wrv_camp_check_sum_field(Sub, S, model_seconds, close),
+    wrv_camp_check_sum_field(Sub, S, total_seconds, close),
+    wrv_camp_check_sum_field(Sub, S, review_passed, review_passed_total, exact),
+    wrv_camp_check_sum_field(Sub, S, review_failed, review_failed_total, exact),
+    wrv_camp_check_sum_field(Sub, S, review_total, review_total, exact),
+    wrv_camp_findings(Sub, Findings),
     wp_json_get(S, review_findings, [], SFindings),
     SFindings == Findings,
     wp_json_get(S, total_seconds, 0, STotal),
     wp_json_get(S, avg_seconds, 0, SAvg),
     ExpectedAvg is round((STotal / Runs) * 1000) / 1000,
-    rv_camp_close(ExpectedAvg, SAvg).
+    wrv_camp_close(ExpectedAvg, SAvg).
 
-rv_camp_check_sum_field(Rows, Obj, Key, Kind) :-
-    rv_camp_check_sum_field(Rows, Obj, Key, Key, Kind).
-rv_camp_check_sum_field(Rows, Obj, Key, OutKey, Kind) :-
-    rv_camp_sum(Rows, Key, Expected),
+wrv_camp_check_sum_field(Rows, Obj, Key, Kind) :-
+    wrv_camp_check_sum_field(Rows, Obj, Key, Key, Kind).
+wrv_camp_check_sum_field(Rows, Obj, Key, OutKey, Kind) :-
+    wrv_camp_sum(Rows, Key, Expected),
     wp_json_get(Obj, OutKey, -1, Actual),
     (   Kind == close
-    ->  rv_camp_close(Expected, Actual)
+    ->  wrv_camp_close(Expected, Actual)
     ;   Expected =:= Actual
     ).
 
-rv_camp_totals_ok(Totals, Rows) :-
+wrv_camp_totals_ok(Totals, Rows) :-
     Totals = json(_),
     length(Rows, Total),
     findall(1, ( member(R, Rows),
@@ -970,32 +973,32 @@ rv_camp_totals_ok(Totals, Rows) :-
     wp_json_get(Totals, total_tasks, -1, TTotal), TTotal =:= Total,
     wp_json_get(Totals, passed, -1, TPassed), TPassed =:= Passed,
     wp_json_get(Totals, failed, -1, TFailed), TFailed =:= Failed,
-    rv_camp_check_totals_field(Rows, Totals, calls, exact),
-    rv_camp_check_totals_field(Rows, Totals, prompt_tokens, exact),
-    rv_camp_check_totals_field(Rows, Totals, completion_tokens, exact),
-    rv_camp_check_totals_field(Rows, Totals, model_seconds, close),
-    rv_camp_check_totals_field(Rows, Totals, total_seconds, close),
-    rv_camp_check_totals_field(Rows, Totals, cases_right, exact),
-    rv_camp_check_totals_field(Rows, Totals, cases_total, exact),
-    rv_camp_check_totals_field(Rows, Totals, examples, exact),
-    rv_camp_check_totals_field(Rows, Totals, edge_cases, exact),
-    rv_camp_check_totals_field(Rows, Totals, random_cases, exact),
-    rv_camp_check_totals_field(Rows, Totals, repairs_used, exact),
-    rv_camp_check_totals_field(Rows, Totals, review_passed, exact),
-    rv_camp_check_totals_field(Rows, Totals, review_failed, exact),
-    rv_camp_check_totals_field(Rows, Totals, review_total, exact),
-    rv_camp_findings(Rows, Findings),
+    wrv_camp_check_totals_field(Rows, Totals, calls, exact),
+    wrv_camp_check_totals_field(Rows, Totals, prompt_tokens, exact),
+    wrv_camp_check_totals_field(Rows, Totals, completion_tokens, exact),
+    wrv_camp_check_totals_field(Rows, Totals, model_seconds, close),
+    wrv_camp_check_totals_field(Rows, Totals, total_seconds, close),
+    wrv_camp_check_totals_field(Rows, Totals, cases_right, exact),
+    wrv_camp_check_totals_field(Rows, Totals, cases_total, exact),
+    wrv_camp_check_totals_field(Rows, Totals, examples, exact),
+    wrv_camp_check_totals_field(Rows, Totals, edge_cases, exact),
+    wrv_camp_check_totals_field(Rows, Totals, random_cases, exact),
+    wrv_camp_check_totals_field(Rows, Totals, repairs_used, exact),
+    wrv_camp_check_totals_field(Rows, Totals, review_passed, exact),
+    wrv_camp_check_totals_field(Rows, Totals, review_failed, exact),
+    wrv_camp_check_totals_field(Rows, Totals, review_total, exact),
+    wrv_camp_findings(Rows, Findings),
     wp_json_get(Totals, review_findings, [], TFindings),
     TFindings == Findings.
 
-rv_camp_check_totals_field(Rows, Totals, Key, Kind) :-
-    rv_camp_sum(Rows, Key, Expected),
+wrv_camp_check_totals_field(Rows, Totals, Key, Kind) :-
+    wrv_camp_sum(Rows, Key, Expected),
     wp_json_get(Totals, Key, -1, Actual),
-    ( Kind == close -> rv_camp_close(Expected, Actual)
+    ( Kind == close -> wrv_camp_close(Expected, Actual)
     ; Expected =:= Actual
     ).
 
-rv_camp_review_metrics_ok(RM, Totals) :-
+wrv_camp_review_metrics_ok(RM, Totals) :-
     RM = json(_), Totals = json(_),
     wp_json_get(RM, passed, -1, RP),
     wp_json_get(Totals, review_passed, -2, TP), RP =:= TP,
@@ -1007,13 +1010,13 @@ rv_camp_review_metrics_ok(RM, Totals) :-
     wp_json_get(Totals, review_findings, [], TFind),
     RFind == TFind.
 
-rv_camp_pair_ok(Pair, Summaries) :-
+wrv_camp_pair_ok(Pair, Summaries) :-
     Pair = json(_),
-    wp_json_get(Pair, name, '', Name0), rv_atom_or_empty(Name0, Name),
+    wp_json_get(Pair, name, '', Name0), wrv_atom_or_empty(Name0, Name),
     findall(E,
             ( member(E, Summaries),
               wp_json_get(E, arm, e, e),
-              wp_json_get(E, name, '', EN0), rv_atom_or_empty(EN0, EN),
+              wp_json_get(E, name, '', EN0), wrv_atom_or_empty(EN0, EN),
               EN == Name
             ),
             Es),
@@ -1021,7 +1024,7 @@ rv_camp_pair_ok(Pair, Summaries) :-
     findall(M,
             ( member(M, Summaries),
               wp_json_get(M, arm, e, m),
-              wp_json_get(M, name, '', MN0), rv_atom_or_empty(MN0, MN),
+              wp_json_get(M, name, '', MN0), wrv_atom_or_empty(MN0, MN),
               MN == Name
             ),
             Ms),
@@ -1030,50 +1033,50 @@ rv_camp_pair_ok(Pair, Summaries) :-
     wp_json_get(Pair, e_pass_at_1, @(false), PP1), PP1 == EP1,
     wp_json_get(M, pass_at_1, @(false), MP1),
     wp_json_get(Pair, m_pass_at_1, @(false), PM1), PM1 == MP1,
-    rv_camp_sum([E], passed_runs, EPassed),
+    wrv_camp_sum([E], passed_runs, EPassed),
     wp_json_get(Pair, e_passed_runs, -1, PEP), PEP =:= EPassed,
-    rv_camp_sum([M], passed_runs, MPassed),
+    wrv_camp_sum([M], passed_runs, MPassed),
     wp_json_get(Pair, m_passed_runs, -1, PMP), PMP =:= MPassed,
     wp_json_get(Pair, passed_runs_delta, 0, PPassD),
     PPassD =:= MPassed - EPassed,
-    rv_camp_check_pair_metric(E, M, Pair, calls, exact),
-    rv_camp_check_pair_metric(E, M, Pair, prompt_tokens, exact),
-    rv_camp_check_pair_metric(E, M, Pair, completion_tokens, exact),
-    rv_camp_check_pair_metric(E, M, Pair, model_seconds, close),
-    rv_camp_check_pair_metric(E, M, Pair, total_seconds, close).
+    wrv_camp_check_pair_metric(E, M, Pair, calls, exact),
+    wrv_camp_check_pair_metric(E, M, Pair, prompt_tokens, exact),
+    wrv_camp_check_pair_metric(E, M, Pair, completion_tokens, exact),
+    wrv_camp_check_pair_metric(E, M, Pair, model_seconds, close),
+    wrv_camp_check_pair_metric(E, M, Pair, total_seconds, close).
 
-rv_camp_check_pair_metric(E, M, Pair, Key, Kind) :-
-    rv_camp_sum([E], Key, EV),
-    rv_camp_sum([M], Key, MV),
+wrv_camp_check_pair_metric(E, M, Pair, Key, Kind) :-
+    wrv_camp_sum([E], Key, EV),
+    wrv_camp_sum([M], Key, MV),
     atom_concat('e_', Key, EKey),
     atom_concat('m_', Key, MKey),
     atom_concat(Key, '_delta', DKey),
     wp_json_get(Pair, EKey, -1, PE),
     wp_json_get(Pair, MKey, -1, PM),
     wp_json_get(Pair, DKey, -1, PD),
-    ( Kind == close -> rv_camp_close(EV, PE), rv_camp_close(MV, PM)
+    ( Kind == close -> wrv_camp_close(EV, PE), wrv_camp_close(MV, PM)
     ; EV =:= PE, MV =:= PM
     ),
     ExpectedD is MV - EV,
-    ( Kind == close -> rv_camp_close(ExpectedD, PD)
+    ( Kind == close -> wrv_camp_close(ExpectedD, PD)
     ; ExpectedD =:= PD
     ).
 
-rv_camp_sum(Rows, Key, Total) :-
+wrv_camp_sum(Rows, Key, Total) :-
     findall(V,
             ( member(R, Rows),
               wp_json_get(R, Key, 0, V),
               number(V)
             ),
             Vs),
-    rv_camp_sum_list(Vs, 0, Total).
+    wrv_camp_sum_list(Vs, 0, Total).
 
-rv_camp_sum_list([], Acc, Acc).
-rv_camp_sum_list([V|Vs], Acc, Total) :-
+wrv_camp_sum_list([], Acc, Acc).
+wrv_camp_sum_list([V|Vs], Acc, Total) :-
     Acc1 is Acc + V,
-    rv_camp_sum_list(Vs, Acc1, Total).
+    wrv_camp_sum_list(Vs, Acc1, Total).
 
-rv_camp_findings(Rows, Findings) :-
+wrv_camp_findings(Rows, Findings) :-
     findall(F,
             ( member(R, Rows),
               wp_json_get(R, review_findings, [], Fs),
@@ -1084,35 +1087,35 @@ rv_camp_findings(Rows, Findings) :-
             Fs0),
     sort(Fs0, Findings).
 
-rv_camp_close(A, B) :-
+wrv_camp_close(A, B) :-
     number(A), number(B),
     abs(A - B) < 0.01.
 
 %% ---- prompt checks ------------------------------------------------------
 
-rv_prompt_checks(Dir, RJ, C0, C1) :-
+wrv_prompt_checks(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, quality, json([]), Q),
     (   Q = json(QPairs), QPairs \== []
     ->  B0 = true, D0 = 'report.json has quality evidence'
     ;   B0 = false, D0 = 'report.json has no quality evidence'
     ),
-    rv_add(C0, 'report_quality', B0, D0, C2),
+    wrv_add(C0, 'report_quality', B0, D0, C2),
     wp_json_get(Q, pass, @(false), PassJ),
-    rv_bool_term(PassJ, PassB),
-    rv_add(C2, 'reported_pass', PassB, 'quality pass flag', C3),
-    rv_check_quality_consistency(Q, C3, C4),
-    rv_check_proof(Dir, Q, C4, C5),
-    rv_check_execution(Dir, Q, C5, C6),
-    rv_check_workspace(Dir, Q, C6, C7),
-    rv_check_transformations(Dir, Q, C7, C8),
-    rv_check_patch(Dir, Q, C8, C9),
-    rv_check_formal(Dir, RJ, C9, C10),
-    rv_check_evidence(Dir, Q, C10, C11),
-    rv_check_tests(Dir, Q, C11, C12),
-    rv_check_counterexamples(Dir, C12, C13),
-    rv_check_prompt_git(Dir, Q, C13, C1).
+    wrv_bool_term(PassJ, PassB),
+    wrv_add(C2, 'reported_pass', PassB, 'quality pass flag', C3),
+    wrv_check_quality_consistency(Q, C3, C4),
+    wrv_check_proof(Dir, Q, C4, C5),
+    wrv_check_execution(Dir, Q, C5, C6),
+    wrv_check_workspace(Dir, Q, C6, C7),
+    wrv_check_transformations(Dir, Q, C7, C8),
+    wrv_check_patch(Dir, Q, C8, C9),
+    wrv_check_formal(Dir, RJ, C9, C10),
+    wrv_check_evidence(Dir, Q, C10, C11),
+    wrv_check_tests(Dir, Q, C11, C12),
+    wrv_check_counterexamples(Dir, C12, C13),
+    wrv_check_prompt_git(Dir, Q, C13, C1).
 
-rv_check_quality_consistency(Q, C0, C1) :-
+wrv_check_quality_consistency(Q, C0, C1) :-
     wp_json_get(Q, planned, @(false), PlannedJ),
     wp_json_get(Q, proof_pass, @(false), PPJ),
     wp_json_get(Q, execution_pass, @(false), EPJ),
@@ -1123,7 +1126,7 @@ rv_check_quality_consistency(Q, C0, C1) :-
     wp_json_get(Q, git, json([]), GitJ),
     wp_json_get(Q, git_committed, @(false), GCJ),
     wp_json_get(GitJ, committed, @(false), GitComJ),
-    rv_git_pass_flag(GitJ, GitOk),
+    wrv_git_pass_flag(GitJ, GitOk),
     (   PlannedJ == @(true), PPJ == @(true), EPJ == @(true),
         WPJ == @(true), TPJ == @(true), Conflicts == [], GitOk == true
     ->  Expected = @(true)
@@ -1135,11 +1138,11 @@ rv_check_quality_consistency(Q, C0, C1) :-
         format(atom(D), 'pass/git flags ~w/~w disagree with evidence (expected pass ~w)',
                [PassJ, GCJ, Expected])
     ),
-    rv_add(C0, 'quality_consistency', B, D, C1).
+    wrv_add(C0, 'quality_consistency', B, D, C1).
 
-rv_check_proof(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'proof.json', F),
-    (   rv_read_json(F, PJ), PJ = json(_),
+wrv_check_proof(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'proof.json', F),
+    (   wrv_read_json(F, PJ), PJ = json(_),
         wp_json_get(PJ, stage, '', proof),
         wp_json_get(PJ, pass, @(false), PPJ),
         wp_json_get(PJ, planned, @(false), PlannedJ),
@@ -1154,15 +1157,15 @@ rv_check_proof(Dir, Q, C0, C1) :-
         wp_json_get(Q, random_cases, -1, QR),
         PPJ == @(true), PlannedJ == @(true),
         PCE == [], Mis == [], PPJ == QPP,
-        rv_same_num(ExT, QEx), rv_same_num(EdT, QEd), rv_same_num(RT, QR)
+        wrv_same_num(ExT, QEx), wrv_same_num(EdT, QEd), wrv_same_num(RT, QR)
     ->  B = true, D = 'proof.json passes and agrees with report'
     ;   B = false, D = 'proof.json missing, failed, or disagrees with report'
     ),
-    rv_add(C0, 'proof_artifact', B, D, C1).
+    wrv_add(C0, 'proof_artifact', B, D, C1).
 
-rv_check_execution(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'execution.json', F),
-    (   rv_read_json(F, EJ), EJ = json(_),
+wrv_check_execution(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'execution.json', F),
+    (   wrv_read_json(F, EJ), EJ = json(_),
         wp_json_get(EJ, stage, '', execution),
         wp_json_get(EJ, pass, @(false), EPJ),
         wp_json_get(EJ, calls, -1, ECalls),
@@ -1181,26 +1184,26 @@ rv_check_execution(Dir, Q, C0, C1) :-
         EWrongs == [],
         ETargets == QTargets,
         ETargets \== [],
-        rv_same_num(ECalls, QCalls), rv_same_num(EEx, QEx),
-        rv_same_num(EEd, QEd), rv_same_num(ERand, QRand),
-        rv_all_exec_rows_ok(ETargets)
+        wrv_same_num(ECalls, QCalls), wrv_same_num(EEx, QEx),
+        wrv_same_num(EEd, QEd), wrv_same_num(ERand, QRand),
+        wrv_all_exec_rows_ok(ETargets)
     ->  B = true, D = 'execution.json passes and agrees with report'
     ;   B = false, D = 'execution.json missing, failed, or disagrees with report'
     ),
-    rv_add(C0, 'execution_artifact', B, D, C1).
+    wrv_add(C0, 'execution_artifact', B, D, C1).
 
-rv_all_exec_rows_ok([]).
-rv_all_exec_rows_ok([Row|Rows]) :-
+wrv_all_exec_rows_ok([]).
+wrv_all_exec_rows_ok([Row|Rows]) :-
     wp_json_get(Row, pass, @(false), @(true)),
     wp_json_get(Row, cases_right, -1, R),
     wp_json_get(Row, cases_total, -1, T),
-    rv_same_num(R, T), number(T), T > 0,
-    rv_all_exec_rows_ok(Rows).
+    wrv_same_num(R, T), number(T), T > 0,
+    wrv_all_exec_rows_ok(Rows).
 
-rv_check_workspace(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'workspace_verification.json', F),
+wrv_check_workspace(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'workspace_verification.json', F),
     wp_json_get(Q, write_dir, '', WriteDir),
-    (   rv_read_json(F, WJ), WJ = json(_),
+    (   wrv_read_json(F, WJ), WJ = json(_),
         wp_json_get(WJ, stage, '', workspace_verification),
         wp_json_get(WJ, pass, @(false), WPJ),
         wp_json_get(WJ, targets, [], WTargets),
@@ -1210,29 +1213,29 @@ rv_check_workspace(Dir, Q, C0, C1) :-
         wp_json_get(Q, calls, -1, QCalls),
         WPJ == @(true), WPJ == QWP, WWrongs == [],
         WTargets == QTargets,
-        rv_workspace_targets_ok(WriteDir, WTargets, QCalls)
+        wrv_workspace_targets_ok(WriteDir, WTargets, QCalls)
     ->  B = true, D = 'workspace verification artifact is consistent'
     ;   B = false, D = 'workspace verification artifact missing or inconsistent'
     ),
-    rv_add(C0, 'workspace_artifact', B, D, C1).
+    wrv_add(C0, 'workspace_artifact', B, D, C1).
 
-rv_workspace_targets_ok('', [], _) :- !.
-rv_workspace_targets_ok('', Targets, _) :-
+wrv_workspace_targets_ok('', [], _) :- !.
+wrv_workspace_targets_ok('', Targets, _) :-
     Targets \== [], !, fail.
-rv_workspace_targets_ok(WriteDir, Targets, QCalls) :-
+wrv_workspace_targets_ok(WriteDir, Targets, QCalls) :-
     WriteDir \== '',
     Targets \== [],
     forall(member(Row, Targets),
            ( wp_json_get(Row, pass, @(false), @(true)),
              wp_json_get(Row, cases_right, -1, R),
              wp_json_get(Row, cases_total, -1, T),
-             rv_same_num(R, T), rv_same_num(T, QCalls),
+             wrv_same_num(R, T), wrv_same_num(T, QCalls),
              number(T), T > 0
            )).
 
-rv_check_transformations(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'transformations.json', F),
-    (   rv_read_json(F, TJ), TJ = json(_),
+wrv_check_transformations(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'transformations.json', F),
+    (   wrv_read_json(F, TJ), TJ = json(_),
         wp_json_get(TJ, stage, '', transformations),
         wp_json_get(TJ, targets, [], TTargets),
         wp_json_get(Q, transformations, [], QTargets),
@@ -1241,15 +1244,15 @@ rv_check_transformations(Dir, Q, C0, C1) :-
         wp_json_get(Q, write_dir, '', WriteDir),
         TTargets == QTargets, Conflicts == [],
         TTargets \== [],
-        rv_transformation_rows_ok(TTargets, WriteDir),
-        rv_applied_rows_ok(TTargets, Applied)
+        wrv_transformation_rows_ok(TTargets, WriteDir),
+        wrv_applied_rows_ok(TTargets, Applied)
     ->  B = true, D = 'transformations, artifacts and workspace files agree'
     ;   B = false, D = 'transformations artifact missing, conflicting or stale'
     ),
-    rv_add(C0, 'transformations_artifact', B, D, C1).
+    wrv_add(C0, 'transformations_artifact', B, D, C1).
 
-rv_transformation_rows_ok([], _).
-rv_transformation_rows_ok([Row|Rows], WriteDir) :-
+wrv_transformation_rows_ok([], _).
+wrv_transformation_rows_ok([Row|Rows], WriteDir) :-
     wp_json_get(Row, target, '', Target), atom(Target), Target \== '',
     wp_json_get(Row, ok, @(false), @(true)),
     wp_json_get(Row, file, '', File), atom(File), File \== '',
@@ -1258,30 +1261,30 @@ rv_transformation_rows_ok([Row|Rows], WriteDir) :-
     wp_json_get(Row, chars, 0, Chars), integer(Chars), Chars > 0,
     wp_json_get(Row, status, '', Status),
     wp_json_get(Row, written, '', Written),
-    rv_transformation_status_ok(Status, WriteDir, Path, Written),
-    rv_transformation_rows_ok(Rows, WriteDir).
+    wrv_transformation_status_ok(Status, WriteDir, Path, Written),
+    wrv_transformation_rows_ok(Rows, WriteDir).
 
-rv_transformation_status_ok(not_written, '', Path, '') :-
+wrv_transformation_status_ok(not_written, '', Path, '') :-
     exists_file(Path).
-rv_transformation_status_ok(Status, WriteDir, Path, Written) :-
+wrv_transformation_status_ok(Status, WriteDir, Path, Written) :-
     WriteDir \== '',
     memberchk(Status, [written, replaced, same, embedded, embedded_updated]),
     atom(Written), Written \== '',
     exists_file(Written),
-    rv_written_file_matches(Status, Path, Written).
+    wrv_written_file_matches(Status, Path, Written).
 
-rv_written_file_matches(Status, Path, Written) :-
+wrv_written_file_matches(Status, Path, Written) :-
     memberchk(Status, [written, replaced, same]),
     !,
     catch(( read_file_to_codes(Path, A), read_file_to_codes(Written, B),
             A == B ), _, fail).
-rv_written_file_matches(Status, _Path, Written) :-
+wrv_written_file_matches(Status, _Path, Written) :-
     memberchk(Status, [embedded, embedded_updated]),
     catch(( read_file_to_codes(Written, Codes), atom_codes(Atom, Codes),
             sub_atom(Atom, _, _, _, 'bugyguard:begin'),
             sub_atom(Atom, _, _, _, 'bugyguard:end') ), _, fail).
 
-rv_applied_rows_ok(QTargets, Applied) :-
+wrv_applied_rows_ok(QTargets, Applied) :-
     findall(Row,
             ( member(Row, QTargets),
               wp_json_get(Row, status, '', St),
@@ -1293,37 +1296,37 @@ rv_applied_rows_ok(QTargets, Applied) :-
     forall(member(A, Applied),
            ( wp_json_get(A, path, '', P), atom(P), P \== '', exists_file(P) )).
 
-rv_check_patch(Dir, Q, C0, C1) :-
+wrv_check_patch(Dir, Q, C0, C1) :-
     wp_json_get(Q, patch, json([]), QP),
     wp_json_get(Q, transformations, [], Trans),
     wp_json_get(Q, write_dir, '', WriteDir),
-    rv_run_file(Dir, 'patch.json', PF),
-    rv_run_file(Dir, 'changes.patch', CF),
-    (   rv_read_json(PF, PJ), PJ == QP, PJ = json(_),
+    wrv_run_file(Dir, 'patch.json', PF),
+    wrv_run_file(Dir, 'changes.patch', CF),
+    (   wrv_read_json(PF, PJ), PJ == QP, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
         length(PC, NB),
         wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
         wp_json_get(PJ, enabled, @(false), EnJ),
-        rv_patch_enabled_matches(WriteDir, EnJ),
-        wp_json_get(PJ, path, '', PP), rv_patch_path_ok(PP),
+        wrv_patch_enabled_matches(WriteDir, EnJ),
+        wp_json_get(PJ, path, '', PP), wrv_patch_path_ok(PP),
         wp_json_get(PJ, files, [], PFiles), is_list(PFiles),
         wp_json_get(PJ, skipped, [], PSkipped), PSkipped == [],
-        rv_patch_files_match(Trans, PFiles, WriteDir),
-        rv_patch_headers(PFiles, PC)
+        wrv_patch_files_match(Trans, PFiles, WriteDir),
+        wrv_patch_headers(PFiles, PC)
     ->  B = true, D = 'patch artifact agrees with transformations'
     ;   B = false, D = 'patch artifact missing or disagrees with transformations'
     ),
-    rv_add(C0, 'patch_artifact', B, D, C1).
+    wrv_add(C0, 'patch_artifact', B, D, C1).
 
-rv_patch_enabled_matches(WriteDir, EnJ) :-
+wrv_patch_enabled_matches(WriteDir, EnJ) :-
     ( WriteDir == '' -> Expected = @(false) ; Expected = @(true) ),
     EnJ == Expected.
 
-rv_patch_path_ok(PP) :-
+wrv_patch_path_ok(PP) :-
     atom(PP), sub_atom(PP, _, _, 0, 'changes.patch').
 
-rv_patch_files_match(Trans, PFiles, WriteDir) :-
+wrv_patch_files_match(Trans, PFiles, WriteDir) :-
     findall(Row,
             ( member(Row, Trans),
               wp_json_get(Row, status, '', St),
@@ -1337,15 +1340,15 @@ rv_patch_files_match(Trans, PFiles, WriteDir) :-
              wp_json_get(Row, target, '', Target),
              wp_json_get(Row, status, '', Status),
              wp_json_get(Row, written, '', Path),
-             rv_patch_expected_old(Status, ExpectedOld),
-             rv_patch_file_matches(PFiles, File, Target, Status,
+             wrv_patch_expected_old(Status, ExpectedOld),
+             wrv_patch_file_matches(PFiles, File, Target, Status,
                                    ExpectedOld, Path)
            )).
 
-rv_patch_expected_old(written, added) :- !.
-rv_patch_expected_old(_, modified).
+wrv_patch_expected_old(written, added) :- !.
+wrv_patch_expected_old(_, modified).
 
-rv_patch_file_matches(PFiles, File, Target, Status, ExpectedOld, Path) :-
+wrv_patch_file_matches(PFiles, File, Target, Status, ExpectedOld, Path) :-
     member(PF, PFiles),
     wp_json_get(PF, file, '', F2), F2 == File,
     wp_json_get(PF, target, '', T2), T2 == Target,
@@ -1353,23 +1356,23 @@ rv_patch_file_matches(PFiles, File, Target, Status, ExpectedOld, Path) :-
     wp_json_get(PF, old, '', O2), O2 == ExpectedOld,
     wp_json_get(PF, path, '', P2), P2 == Path.
 
-rv_patch_headers([], _) :- !.
-rv_patch_headers(PFiles, PC) :-
+wrv_patch_headers([], _) :- !.
+wrv_patch_headers(PFiles, PC) :-
     catch(atom_codes(PatchAtom, PC), _, fail),
-    rv_patch_headers_atom(PFiles, PatchAtom).
+    wrv_patch_headers_atom(PFiles, PatchAtom).
 
-rv_patch_headers_atom([], _).
-rv_patch_headers_atom([PF|PFs], PatchAtom) :-
+wrv_patch_headers_atom([], _).
+wrv_patch_headers_atom([PF|PFs], PatchAtom) :-
     wp_json_get(PF, file, '', File),
     format(atom(Needle), '+++ b/~w', [File]),
     sub_atom(PatchAtom, _, _, _, Needle),
-    rv_patch_headers_atom(PFs, PatchAtom).
+    wrv_patch_headers_atom(PFs, PatchAtom).
 
-rv_check_formal(Dir, RJ, C0, C1) :-
-    rv_run_file(Dir, 'formal_representation.json', FF),
-    rv_run_file(Dir, 'knowledge.json', KF),
-    (   rv_read_json(FF, FJ), FJ = json(_),
-        rv_read_json(KF, KJ), KJ = json(_),
+wrv_check_formal(Dir, RJ, C0, C1) :-
+    wrv_run_file(Dir, 'formal_representation.json', FF),
+    wrv_run_file(Dir, 'knowledge.json', KF),
+    (   wrv_read_json(FF, FJ), FJ = json(_),
+        wrv_read_json(KF, KJ), KJ = json(_),
         wp_json_get(FJ, program, '', Prog),
         ( atom(Prog), Prog \== '' ; string(Prog) ),
         wp_json_get(FJ, functions, [], Fns), is_list(Fns), Fns \== [],
@@ -1383,12 +1386,12 @@ rv_check_formal(Dir, RJ, C0, C1) :-
     ->  B = true, D = 'formal representation and knowledge artifacts agree'
     ;   B = false, D = 'formal representation or knowledge artifact missing/inconsistent'
     ),
-    rv_add(C0, 'formal_artifact', B, D, C1).
+    wrv_add(C0, 'formal_artifact', B, D, C1).
 
-rv_check_evidence(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'evidence.json', F),
+wrv_check_evidence(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'evidence.json', F),
     wp_json_get(Q, evidence, json([]), QE),
-    (   rv_read_json(F, EJ), EJ == QE, EJ = json(_),
+    (   wrv_read_json(F, EJ), EJ == QE, EJ = json(_),
         wp_json_get(EJ, rejected_errors, [], RE),
         wp_json_get(EJ, counts, json([]), Counts),
         wp_json_get(Counts, rejected, -1, Rej),
@@ -1398,32 +1401,32 @@ rv_check_evidence(Dir, Q, C0, C1) :-
     ->  B = true, D = 'evidence artifact has supported/verified facts and no rejects'
     ;   B = false, D = 'evidence artifact missing, disagrees with report, or has rejects'
     ),
-    rv_add(C0, 'evidence_artifact', B, D, C1).
+    wrv_add(C0, 'evidence_artifact', B, D, C1).
 
-rv_check_tests(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'tests.json', F),
+wrv_check_tests(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'tests.json', F),
     wp_json_get(Q, test, json([]), QT),
     wp_json_get(Q, test_pass, @(false), QTP),
-    (   rv_read_json(F, TJ), TJ == QT, TJ = json(_),
+    (   wrv_read_json(F, TJ), TJ == QT, TJ = json(_),
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
         TPJ == @(true), TPJ == QTP,
-        rv_test_configured_ok(ConfJ, TJ)
+        wrv_test_configured_ok(ConfJ, TJ)
     ->  B = true, D = 'tests.json agrees with report and test log exists'
     ;   B = false, D = 'tests.json missing, failed, or disagrees with report'
     ),
-    rv_add(C0, 'tests_artifact', B, D, C1).
+    wrv_add(C0, 'tests_artifact', B, D, C1).
 
-rv_test_configured_ok(@(true), TJ) :-
+wrv_test_configured_ok(@(true), TJ) :-
     wp_json_get(TJ, exit, '', 0),
     wp_json_get(TJ, log, '', Log),
     atom(Log), Log \== '', exists_file(Log).
-rv_test_configured_ok(@(false), TJ) :-
+wrv_test_configured_ok(@(false), TJ) :-
     wp_json_get(TJ, log, '', '').
 
-rv_check_counterexamples(Dir, C0, C1) :-
-    rv_run_file(Dir, 'counterexample_analysis.json', F),
-    (   rv_read_json(F, AJ), AJ = json(_),
+wrv_check_counterexamples(Dir, C0, C1) :-
+    wrv_run_file(Dir, 'counterexample_analysis.json', F),
+    (   wrv_read_json(F, AJ), AJ = json(_),
         wp_json_get(AJ, unresolved_faults, [], UF),
         wp_json_get(AJ, preserved, [], Pres),
         wp_json_get(AJ, count, -1, Count),
@@ -1431,20 +1434,20 @@ rv_check_counterexamples(Dir, C0, C1) :-
     ->  B = true, D = 'no unresolved counterexamples'
     ;   B = false, D = 'counterexample analysis missing or unresolved'
     ),
-    rv_add(C0, 'counterexamples_artifact', B, D, C1).
+    wrv_add(C0, 'counterexamples_artifact', B, D, C1).
 
-rv_check_prompt_git(Dir, Q, C0, C1) :-
-    rv_run_file(Dir, 'git.json', F),
+wrv_check_prompt_git(Dir, Q, C0, C1) :-
+    wrv_run_file(Dir, 'git.json', F),
     wp_json_get(Q, git, json([]), QG),
-    (   rv_read_json(F, GJ), GJ == QG, GJ = json(_)
+    (   wrv_read_json(F, GJ), GJ == QG, GJ = json(_)
     ->  B = true, D = 'git.json agrees with report'
     ;   B = false, D = 'git.json missing or disagrees with report'
     ),
-    rv_add(C0, 'git_artifact', B, D, C2),
+    wrv_add(C0, 'git_artifact', B, D, C2),
     wp_json_get(Q, write_dir, '', WriteDir),
-    rv_check_git_claim(QG, WriteDir, C2, C1).
+    wrv_check_git_claim(QG, WriteDir, C2, C1).
 
-rv_check_git_claim(GitJ, WriteDir, C0, C1) :-
+wrv_check_git_claim(GitJ, WriteDir, C0, C1) :-
     wp_json_get(GitJ, requested, @(false), ReqJ),
     wp_json_get(GitJ, committed, @(false), ComJ),
     wp_json_get(GitJ, inside, @(false), InsideJ),
@@ -1454,19 +1457,19 @@ rv_check_git_claim(GitJ, WriteDir, C0, C1) :-
     wp_json_get(GitJ, files, [], Files),
     wp_json_get(GitJ, message, '', Msg0),
     wp_json_get(GitJ, status, '', Status),
-    rv_atom_or_empty(Repo0, Repo),
-    rv_atom_or_empty(HB0, HB),
-    rv_atom_or_empty(HA0, HA),
-    rv_atom_or_empty(Msg0, Msg),
-    rv_bool_term(ReqJ, Req),
-    rv_bool_term(ComJ, Com),
-    rv_bool_term(InsideJ, Inside),
+    wrv_atom_or_empty(Repo0, Repo),
+    wrv_atom_or_empty(HB0, HB),
+    wrv_atom_or_empty(HA0, HA),
+    wrv_atom_or_empty(Msg0, Msg),
+    wrv_bool_term(ReqJ, Req),
+    wrv_bool_term(ComJ, Com),
+    wrv_bool_term(InsideJ, Inside),
     (   Com == true
     ->  (   Req == true, Inside == true
-        ->  rv_git_commit_problems(Repo, HB, HA, Files, Msg, WriteDir, Problems),
+        ->  wrv_git_commit_problems(Repo, HB, HA, Files, Msg, WriteDir, Problems),
             (   Problems == []
             ->  B = true, D = 'claimed commit verified in repository'
-            ;   rv_problem_text(Problems, D), B = false
+            ;   wrv_problem_text(Problems, D), B = false
             )
         ;   B = false, D = 'commit claimed without request or inside repository'
         )
@@ -1479,47 +1482,47 @@ rv_check_git_claim(GitJ, WriteDir, C0, C1) :-
         )
     ;   B = false, D = 'git committed flag is not a boolean'
     ),
-    rv_add(C0, 'git_commit', B, D, C1).
+    wrv_add(C0, 'git_commit', B, D, C1).
 
-rv_git_commit_problems(Repo, HB, HA, Files, Msg, WriteDir, Problems) :-
+wrv_git_commit_problems(Repo, HB, HA, Files, Msg, WriteDir, Problems) :-
     findall(Problem,
             ( member(Check, [repo, hash, message, files, commit, tree]),
-              rv_git_commit_problem(Check, Repo, HB, HA, Files, Msg,
+              wrv_git_commit_problem(Check, Repo, HB, HA, Files, Msg,
                                     WriteDir, Problem),
               Problem \== none
             ),
             Problems).
 
-rv_git_commit_problem(repo, Repo, _HB, _HA, _Files, _Msg, _WriteDir, P) :-
+wrv_git_commit_problem(repo, Repo, _HB, _HA, _Files, _Msg, _WriteDir, P) :-
     (   atom(Repo), Repo \== '', exists_directory(Repo)
     ->  P = none
     ;   format(atom(P), 'repository root missing: ~w', [Repo])
     ).
-rv_git_commit_problem(hash, _Repo, HB, HA, _Files, _Msg, _WriteDir, P) :-
+wrv_git_commit_problem(hash, _Repo, HB, HA, _Files, _Msg, _WriteDir, P) :-
     (   atom(HA), HA \== '', ( HB == '' -> true ; HA \== HB )
     ->  P = none
     ;   P = 'head_after is empty or unchanged'
     ).
-rv_git_commit_problem(message, _Repo, _HB, _HA, _Files, Msg, _WriteDir, P) :-
+wrv_git_commit_problem(message, _Repo, _HB, _HA, _Files, Msg, _WriteDir, P) :-
     ( atom(Msg), Msg \== '' -> P = none ; P = 'commit message missing' ).
-rv_git_commit_problem(files, _Repo, _HB, _HA, Files, _Msg, _WriteDir, P) :-
+wrv_git_commit_problem(files, _Repo, _HB, _HA, Files, _Msg, _WriteDir, P) :-
     (   is_list(Files), Files \== [],
         forall(member(F, Files), ( atom(F), F \== '' ))
     ->  P = none
     ;   P = 'no committed files recorded'
     ).
-rv_git_commit_problem(commit, Repo, _HB, HA, _Files, _Msg, _WriteDir, P) :-
+wrv_git_commit_problem(commit, Repo, _HB, HA, _Files, _Msg, _WriteDir, P) :-
     (   atom(Repo), Repo \== '', atom(HA), HA \== '',
-        rv_git_commit_object(Repo, HA)
+        wrv_git_commit_object(Repo, HA)
     ->  P = none
     ;   P = 'head_after is not a commit in the repository'
     ).
-rv_git_commit_problem(tree, Repo, _HB, HA, Files, _Msg, WriteDir, P) :-
-    (   rv_git_tree_files(Repo, HA, TreeFiles)
-    ->  rv_rel_prefix(WriteDir, Repo, Prefix),
+wrv_git_commit_problem(tree, Repo, _HB, HA, Files, _Msg, WriteDir, P) :-
+    (   wrv_git_tree_files(Repo, HA, TreeFiles)
+    ->  wrv_rel_prefix(WriteDir, Repo, Prefix),
         findall(F,
                 ( member(F, Files), atom(F),
-                  rv_join_path(Prefix, F, Path),
+                  wrv_join_path(Prefix, F, Path),
                   \+ memberchk(Path, TreeFiles)
                 ),
                 Missing),
@@ -1531,37 +1534,37 @@ rv_git_commit_problem(tree, Repo, _HB, HA, Files, _Msg, WriteDir, P) :-
     ;   P = 'could not read commit tree'
     ).
 
-rv_git_commit_object(Repo, Hash) :-
+wrv_git_commit_object(Repo, Hash) :-
     codegen_shell_quote(Hash, QH),
     format(atom(Sub), 'cat-file -t ~w', [QH]),
-    rv_git_shell(Repo, Sub, Exit, Codes),
+    wrv_git_shell(Repo, Sub, Exit, Codes),
     Exit =:= 0,
     atom_codes(Text0, Codes),
-    catch(rv_trim(Text0, Text), _, fail),
+    catch(wrv_trim(Text0, Text), _, fail),
     Text == commit.
 
-rv_git_tree_files(Repo, Hash, Files) :-
+wrv_git_tree_files(Repo, Hash, Files) :-
     codegen_shell_quote(Hash, QH),
     format(atom(Sub), 'ls-tree -r --name-only ~w', [QH]),
-    rv_git_shell(Repo, Sub, Exit, Codes),
+    wrv_git_shell(Repo, Sub, Exit, Codes),
     Exit =:= 0,
     atom_codes(Text, Codes),
     atom_string(Text, S),
     split_string(S, "\n", "\r", Raw),
     findall(A, ( member(X, Raw), atom_string(A, X), A \== '' ), Files).
 
-rv_git_shell(Repo, Sub, Exit, Codes) :-
+wrv_git_shell(Repo, Sub, Exit, Codes) :-
     atom(Repo),
     codegen_shell_quote(Repo, QRepo),
     format(atom(Cmd), 'git -C ~w ~w 2>/dev/null', [QRepo, Sub]),
     catch(proc_run(Cmd, 30000, Codes, Exit0), _, (Codes = [], Exit0 = 127)),
     ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ).
 
-rv_join_path('', F, F) :- !.
-rv_join_path(Prefix, F, Path) :-
+wrv_join_path('', F, F) :- !.
+wrv_join_path(Prefix, F, Path) :-
     format(atom(Path), '~w/~w', [Prefix, F]).
 
-rv_rel_prefix(WriteDir, RepoRoot, Prefix) :-
+wrv_rel_prefix(WriteDir, RepoRoot, Prefix) :-
     (   WriteDir == '', Prefix = ''
     ;   WriteDir == RepoRoot, Prefix = ''
     ;   atom(WriteDir), atom(RepoRoot),
@@ -1571,11 +1574,11 @@ rv_rel_prefix(WriteDir, RepoRoot, Prefix) :-
     ;   Prefix = ''
     ).
 
-rv_problem_text([], 'no problems').
-rv_problem_text(Problems, Text) :-
+wrv_problem_text([], 'no problems').
+wrv_problem_text(Problems, Text) :-
     atomic_list_concat(Problems, '; ', Text).
 
-rv_git_pass_flag(GitJ, Ok) :-
+wrv_git_pass_flag(GitJ, Ok) :-
     wp_json_get(GitJ, requested, @(false), ReqJ),
     wp_json_get(GitJ, committed, @(false), ComJ),
     wp_json_get(GitJ, status, '', Status),
@@ -1597,18 +1600,18 @@ rv_git_pass_flag(GitJ, Ok) :-
 
 %% ---- bundle checks ------------------------------------------------------
 
-rv_bundle_checks(Dir, RJ, C0, C1) :-
+wrv_bundle_checks(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, pass, @(false), PassJ),
-    rv_bool_term(PassJ, PassB),
-    rv_add(C0, 'reported_pass', PassB, 'bundle pass flag', C2),
-    rv_check_bundle_consistency(RJ, C2, C3),
-    rv_check_bundle_tasks(Dir, RJ, C3, C4),
-    rv_check_bundle_tests(Dir, RJ, C4, C5),
-    rv_check_bundle_git(Dir, RJ, C5, C6),
-    rv_check_bundle_patch(Dir, RJ, C6, C7),
-    rv_check_bundle_files(Dir, RJ, C7, C1).
+    wrv_bool_term(PassJ, PassB),
+    wrv_add(C0, 'reported_pass', PassB, 'bundle pass flag', C2),
+    wrv_check_bundle_consistency(RJ, C2, C3),
+    wrv_check_bundle_tasks(Dir, RJ, C3, C4),
+    wrv_check_bundle_tests(Dir, RJ, C4, C5),
+    wrv_check_bundle_git(Dir, RJ, C5, C6),
+    wrv_check_bundle_patch(Dir, RJ, C6, C7),
+    wrv_check_bundle_files(Dir, RJ, C7, C1).
 
-rv_check_bundle_consistency(RJ, C0, C1) :-
+wrv_check_bundle_consistency(RJ, C0, C1) :-
     wp_json_get(RJ, pass, @(false), PassJ),
     wp_json_get(RJ, tasks_requested, -1, Req),
     wp_json_get(RJ, tasks_completed, -1, Comp),
@@ -1620,7 +1623,7 @@ rv_check_bundle_consistency(RJ, C0, C1) :-
     findall(1, ( member(Row, Rows),
                  wp_json_get(Row, pass, @(false), @(true)) ), OkL),
     length(OkL, NOk),
-    rv_git_pass_flag(GitJ, GitOk),
+    wrv_git_pass_flag(GitJ, GitOk),
     (   integer(Req), Req >= 1, integer(Comp), Comp =:= Req,
         N =:= Req, NOk =:= N, TPJ == @(true), GitOk == true, Err == ''
     ->  Expected = @(true)
@@ -1632,32 +1635,32 @@ rv_check_bundle_consistency(RJ, C0, C1) :-
         format(atom(D), 'bundle pass ~w disagrees with component evidence (expected ~w)',
                [PassJ, Expected])
     ),
-    rv_add(C0, 'pass_consistency', B, D, C1).
+    wrv_add(C0, 'pass_consistency', B, D, C1).
 
-rv_check_bundle_tasks(_Dir, RJ, C0, C1) :-
+wrv_check_bundle_tasks(_Dir, RJ, C0, C1) :-
     wp_json_get(RJ, tasks, [], Rows),
     (   Rows == []
-    ->  rv_add(C0, 'tasks_artifacts', false,
+    ->  wrv_add(C0, 'tasks_artifacts', false,
                'bundle report has no task rows', C1)
-    ;   rv_bundle_task_checks(Rows, 1, C0, C2, Problems),
+    ;   wrv_bundle_task_checks(Rows, 1, C0, C2, Problems),
         (   Problems == []
         ->  B = true, D = 'task rows and artifacts are consistent'
         ;   B = false, atomic_list_concat(Problems, '; ', D)
         ),
-        rv_add(C2, 'tasks_artifacts', B, D, C1)
+        wrv_add(C2, 'tasks_artifacts', B, D, C1)
     ).
 
-rv_bundle_task_checks([], _, C, C, []).
-rv_bundle_task_checks([Row|Rows], I, C0, C, Problems) :-
+wrv_bundle_task_checks([], _, C, C, []).
+wrv_bundle_task_checks([Row|Rows], I, C0, C, Problems) :-
     format(atom(Prefix), 'task-~d:', [I]),
     wp_json_get(Row, index, -1, RowIndex),
     wp_json_get(Row, pass, @(false), RowPassJ),
     wp_json_get(Row, artifacts, '', ArtDir0),
-    rv_atom_or_empty(ArtDir0, ArtDir),
+    wrv_atom_or_empty(ArtDir0, ArtDir),
     wp_json_get(Row, quality, json([]), RowQ),
     findall(Problem,
             ( member(Check, [index, pass, dir, report, flags]),
-              rv_bundle_task_problem(Check, RowIndex, I, RowPassJ, RowQ,
+              wrv_bundle_task_problem(Check, RowIndex, I, RowPassJ, RowQ,
                                      ArtDir, Problem),
               Problem \== none
             ),
@@ -1667,20 +1670,20 @@ rv_bundle_task_checks([Row|Rows], I, C0, C, Problems) :-
     ;   RowB = false, atomic_list_concat(RowProblems, '; ', RowD)
     ),
     format(atom(RowCheckName), '~wrow_artifacts', [Prefix]),
-    rv_add(C0, RowCheckName, RowB, RowD, C1),
+    wrv_add(C0, RowCheckName, RowB, RowD, C1),
     (   RowProblems == []
-    ->  rv_run_file(ArtDir, 'report.json', TRF),
-        (   rv_read_json(TRF, TRJ), TRJ = json(_),
-            catch(rv_prompt_checks(ArtDir, TRJ, [], TaskChecks0), _, fail)
+    ->  wrv_run_file(ArtDir, 'report.json', TRF),
+        (   wrv_read_json(TRF, TRJ), TRJ = json(_),
+            catch(wrv_prompt_checks(ArtDir, TRJ, [], TaskChecks0), _, fail)
         ->  reverse(TaskChecks0, TaskChecksOrd),
-            rv_prefix_append(TaskChecksOrd, Prefix, C1, C2),
+            wrv_prefix_append(TaskChecksOrd, Prefix, C1, C2),
             findall(PD,
                     ( member(rv(N, false, Det), TaskChecksOrd),
                       format(atom(PD), '~w~w: ~w', [Prefix, N, Det])
                     ),
                     CheckProblems)
         ;   format(atom(TaskCheckName), '~wreport_artifact', [Prefix]),
-            rv_add(C1, TaskCheckName, false,
+            wrv_add(C1, TaskCheckName, false,
                    'task report unreadable for independent review', C2),
             CheckProblems = []
         )
@@ -1690,39 +1693,39 @@ rv_bundle_task_checks([Row|Rows], I, C0, C, Problems) :-
         C2 = C1
     ),
     I1 is I + 1,
-    rv_bundle_task_checks(Rows, I1, C2, C, RestProblems),
+    wrv_bundle_task_checks(Rows, I1, C2, C, RestProblems),
     append(CheckProblems, RestProblems, Problems).
 
-rv_bundle_task_problem(index, RowIndex, I, _, _, _, P) :-
+wrv_bundle_task_problem(index, RowIndex, I, _, _, _, P) :-
     ( RowIndex =:= I -> P = none ; format(atom(P), 'row index ~w expected ~w', [RowIndex, I]) ).
-rv_bundle_task_problem(pass, _, _, RowPassJ, _, _, P) :-
+wrv_bundle_task_problem(pass, _, _, RowPassJ, _, _, P) :-
     ( RowPassJ == @(true) -> P = none ; P = 'task pass flag is false' ).
-rv_bundle_task_problem(dir, _, _, _, _, ArtDir, P) :-
+wrv_bundle_task_problem(dir, _, _, _, _, ArtDir, P) :-
     ( atom(ArtDir), ArtDir \== '', exists_directory(ArtDir)
     ->  P = none
     ;   format(atom(P), 'task artifact directory missing: ~w', [ArtDir])
     ).
-rv_bundle_task_problem(report, _, _, _, _, ArtDir, P) :-
+wrv_bundle_task_problem(report, _, _, _, _, ArtDir, P) :-
     (   atom(ArtDir), ArtDir \== '',
-        rv_run_file(ArtDir, 'report.json', RF),
-        exists_file(RF), rv_read_json(RF, json(_)),
-        rv_run_file(ArtDir, 'proof.json', PF), exists_file(PF)
+        wrv_run_file(ArtDir, 'report.json', RF),
+        exists_file(RF), wrv_read_json(RF, json(_)),
+        wrv_run_file(ArtDir, 'proof.json', PF), exists_file(PF)
     ->  P = none
     ;   P = 'task report or proof artifact missing'
     ).
-rv_bundle_task_problem(flags, _, _, RowPassJ, RowQ, ArtDir, P) :-
+wrv_bundle_task_problem(flags, _, _, RowPassJ, RowQ, ArtDir, P) :-
     (   atom(ArtDir), ArtDir \== '',
-        rv_run_file(ArtDir, 'report.json', RF),
-        rv_read_json(RF, TRJ), TRJ = json(_),
+        wrv_run_file(ArtDir, 'report.json', RF),
+        wrv_read_json(RF, TRJ), TRJ = json(_),
         wp_json_get(TRJ, quality, json([]), TQ),
         wp_json_get(TQ, pass, @(false), TPass),
         TPass == RowPassJ,
-        rv_row_quality_matches(RowQ, TQ)
+        wrv_row_quality_matches(RowQ, TQ)
     ->  P = none
     ;   P = 'task summary flags disagree with task report'
     ).
 
-rv_row_quality_matches(RowQ, TQ) :-
+wrv_row_quality_matches(RowQ, TQ) :-
     forall(member(Key, [proof_pass, execution_pass, workspace_pass,
                         test_pass, edge_cases, random_cases, applied,
                         conflicts, rolled_back]),
@@ -1734,89 +1737,89 @@ rv_row_quality_matches(RowQ, TQ) :-
                )
            )).
 
-rv_prefix_append([], _, C, C).
-rv_prefix_append([rv(N, B, D)|Rest], Prefix, C0, C1) :-
+wrv_prefix_append([], _, C, C).
+wrv_prefix_append([rv(N, B, D)|Rest], Prefix, C0, C1) :-
     ( Prefix == '' -> N2 = N
     ; format(atom(N2), '~w~w', [Prefix, N])
     ),
-    rv_add(C0, N2, B, D, C2),
-    rv_prefix_append(Rest, Prefix, C2, C1).
+    wrv_add(C0, N2, B, D, C2),
+    wrv_prefix_append(Rest, Prefix, C2, C1).
 
-rv_check_bundle_tests(Dir, RJ, C0, C1) :-
+wrv_check_bundle_tests(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, test, json([]), RT),
     wp_json_get(RJ, test_pass, @(false), RTP),
-    rv_run_file(Dir, 'tests.json', TestFile),
-    (   rv_read_json(TestFile, TJ), TJ == RT, TJ = json(_),
+    wrv_run_file(Dir, 'tests.json', TestFile),
+    (   wrv_read_json(TestFile, TJ), TJ == RT, TJ = json(_),
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
         TPJ == @(true), TPJ == RTP,
-        rv_test_configured_ok(ConfJ, TJ)
+        wrv_test_configured_ok(ConfJ, TJ)
     ->  B = true, D = 'bundle tests.json agrees with report and log exists'
     ;   B = false, D = 'bundle tests.json missing, failed, or disagrees with report'
     ),
-    rv_add(C0, 'tests_artifact', B, D, C1).
+    wrv_add(C0, 'tests_artifact', B, D, C1).
 
-rv_check_bundle_git(Dir, RJ, C0, C1) :-
+wrv_check_bundle_git(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, git, json([]), G),
-    rv_run_file(Dir, 'git.json', F),
-    (   rv_read_json(F, GJ), GJ == G, GJ = json(_)
+    wrv_run_file(Dir, 'git.json', F),
+    (   wrv_read_json(F, GJ), GJ == G, GJ = json(_)
     ->  B = true, D = 'bundle git.json agrees with report'
     ;   B = false, D = 'bundle git.json missing or disagrees with report'
     ),
-    rv_add(C0, 'git_artifact', B, D, C2),
-    rv_bundle_write_dir(RJ, WriteDir),
-    rv_check_git_claim(G, WriteDir, C2, C1).
+    wrv_add(C0, 'git_artifact', B, D, C2),
+    wrv_bundle_write_dir(RJ, WriteDir),
+    wrv_check_git_claim(G, WriteDir, C2, C1).
 
-rv_bundle_write_dir(RJ, WriteDir) :-
+wrv_bundle_write_dir(RJ, WriteDir) :-
     wp_json_get(RJ, tasks, [], Rows),
     (   member(Row, Rows),
         wp_json_get(Row, artifacts, '', ArtDir0),
-        rv_atom_or_empty(ArtDir0, ArtDir),
+        wrv_atom_or_empty(ArtDir0, ArtDir),
         ArtDir \== '',
-        rv_run_file(ArtDir, 'report.json', RF),
-        rv_read_json(RF, TRJ),
+        wrv_run_file(ArtDir, 'report.json', RF),
+        wrv_read_json(RF, TRJ),
         wp_json_get(TRJ, quality, json([]), TQ),
         wp_json_get(TQ, write_dir, '', WD)
     ->  WriteDir = WD
     ;   WriteDir = ''
     ).
 
-rv_check_bundle_patch(Dir, RJ, C0, C1) :-
+wrv_check_bundle_patch(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, patch, json([]), QP),
     wp_json_get(RJ, tasks, [], Rows),
-    rv_bundle_write_dir(RJ, WriteDir),
-    rv_run_file(Dir, 'patch.json', PF),
-    rv_run_file(Dir, 'changes.patch', CF),
-    (   rv_read_json(PF, PJ), PJ == QP, PJ = json(_),
+    wrv_bundle_write_dir(RJ, WriteDir),
+    wrv_run_file(Dir, 'patch.json', PF),
+    wrv_run_file(Dir, 'changes.patch', CF),
+    (   wrv_read_json(PF, PJ), PJ == QP, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
         length(PC, NB),
         wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
         wp_json_get(PJ, enabled, @(false), EnJ),
-        rv_patch_enabled_matches(WriteDir, EnJ),
-        wp_json_get(PJ, path, '', PP), rv_patch_path_ok(PP),
+        wrv_patch_enabled_matches(WriteDir, EnJ),
+        wp_json_get(PJ, path, '', PP), wrv_patch_path_ok(PP),
         wp_json_get(PJ, files, [], PFiles), is_list(PFiles),
         wp_json_get(PJ, skipped, [], PSkipped), PSkipped == [],
-        rv_bundle_patch_matches(Rows, PFiles),
-        rv_patch_headers(PFiles, PC)
+        wrv_bundle_patch_matches(Rows, PFiles),
+        wrv_patch_headers(PFiles, PC)
     ->  B = true, D = 'bundle patch artifact agrees with task patches'
     ;   B = false, D = 'bundle patch artifact missing or disagrees with task patches'
     ),
-    rv_add(C0, 'patch_artifact', B, D, C1).
+    wrv_add(C0, 'patch_artifact', B, D, C1).
 
-rv_bundle_patch_matches(Rows, PFiles) :-
-    rv_bundle_patch_expected(Rows, Expected, Skipped),
+wrv_bundle_patch_matches(Rows, PFiles) :-
+    wrv_bundle_patch_expected(Rows, Expected, Skipped),
     Expected == PFiles,
     Skipped == [].
 
-rv_bundle_patch_expected([], [], []).
-rv_bundle_patch_expected([Row|Rows], Files, Skipped) :-
+wrv_bundle_patch_expected([], [], []).
+wrv_bundle_patch_expected([Row|Rows], Files, Skipped) :-
     wp_json_get(Row, artifacts, '', ArtDir0),
-    rv_atom_or_empty(ArtDir0, ArtDir),
+    wrv_atom_or_empty(ArtDir0, ArtDir),
     wp_json_get(Row, index, 1, I),
     (   atom(ArtDir), ArtDir \== '',
-        rv_run_file(ArtDir, 'patch.json', TPF),
-        rv_read_json(TPF, TJ), TJ = json(_)
+        wrv_run_file(ArtDir, 'patch.json', TPF),
+        wrv_read_json(TPF, TJ), TJ = json(_)
     ->  true
     ;   TJ = json([])
     ),
@@ -1826,21 +1829,21 @@ rv_bundle_patch_expected([Row|Rows], Files, Skipped) :-
                   wp_json_replace(F, task, I, F2) ), TFiles),
     findall(S2, ( member(S, TSkipped0),
                   wp_json_replace(S, task, I, S2) ), TSkipped),
-    rv_bundle_patch_expected(Rows, RFiles, RSkipped),
+    wrv_bundle_patch_expected(Rows, RFiles, RSkipped),
     append(TFiles, RFiles, Files),
     append(TSkipped, RSkipped, Skipped).
 
-rv_check_bundle_files(Dir, RJ, C0, C1) :-
+wrv_check_bundle_files(Dir, RJ, C0, C1) :-
     findall(Problem,
             ( member(N, ['report.json', 'tests.json', 'git.json', 'rollback.json']),
-              rv_file_problem(Dir, N, Problem),
+              wrv_file_problem(Dir, N, Problem),
               Problem \== none
             ),
             P0),
     wp_json_get(RJ, tasks_requested, 0, Req),
     (   integer(Req), Req =< 0
     ->  P1 = []
-    ;   rv_run_file(Dir, 'tasks', TasksDir),
+    ;   wrv_run_file(Dir, 'tasks', TasksDir),
         ( exists_directory(TasksDir) -> P1 = []
         ; P1 = ['tasks/ directory missing'] )
     ),
@@ -1849,17 +1852,17 @@ rv_check_bundle_files(Dir, RJ, C0, C1) :-
     ->  B = true, D = 'bundle artifact files present'
     ;   B = false, atomic_list_concat(Problems, '; ', D)
     ),
-    rv_add(C0, 'bundle_artifacts', B, D, C1).
+    wrv_add(C0, 'bundle_artifacts', B, D, C1).
 
-rv_file_problem(Dir, Name, Problem) :-
-    rv_run_file(Dir, Name, File),
+wrv_file_problem(Dir, Name, Problem) :-
+    wrv_run_file(Dir, Name, File),
     (   exists_file(File) -> Problem = none
     ;   format(atom(Problem), 'missing ~w', [Name])
     ).
 
 %% ---- repo task checks ---------------------------------------------------
 
-rv_repo_task_checks(Dir, TaskJ, C0, C1) :-
+wrv_repo_task_checks(Dir, TaskJ, C0, C1) :-
     wp_json_get(TaskJ, kind, '', Kind),
     wp_json_get(TaskJ, task_id, '', TaskId),
     wp_json_get(TaskJ, repository, '', Repo),
@@ -1868,28 +1871,28 @@ rv_repo_task_checks(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'task closure has repo-task identity'
     ;   B = false, D = 'task.json lacks repo-task identity'
     ),
-    rv_add(C0, 'task_identity', B, D, C2),
+    wrv_add(C0, 'task_identity', B, D, C2),
     wp_json_get(TaskJ, pass, @(false), PassJ),
-    rv_bool_term(PassJ, PassB),
-    rv_add(C2, 'reported_pass', PassB, 'task pass flag', C3),
-    rv_check_repo_closure(Dir, TaskJ, C3, C4),
-    rv_check_acceptance(Dir, C4, C5),
-    rv_check_discovery(Dir, TaskJ, C5, C6),
-    rv_check_selection(Dir, TaskJ, C6, C7),
-    rv_check_charter(Dir, TaskJ, C7, C8),
-    rv_check_repo_revision(Dir, TaskJ, C8, C9),
-    rv_check_repo_patch(Dir, TaskJ, C9, C10),
-    rv_check_repo_dry_run(Dir, TaskJ, C10, C11),
-    rv_check_repo_repairs(Dir, TaskJ, C11, C12),
-    rv_check_repo_regressions(Dir, TaskJ, C12, C13),
-    rv_check_repo_review_gate(Dir, TaskJ, C13, C14),
-    rv_check_repo_bundle(Dir, C14, C1).
+    wrv_bool_term(PassJ, PassB),
+    wrv_add(C2, 'reported_pass', PassB, 'task pass flag', C3),
+    wrv_check_repo_closure(Dir, TaskJ, C3, C4),
+    wrv_check_acceptance(Dir, C4, C5),
+    wrv_check_discovery(Dir, TaskJ, C5, C6),
+    wrv_check_selection(Dir, TaskJ, C6, C7),
+    wrv_check_charter(Dir, TaskJ, C7, C8),
+    wrv_check_repo_revision(Dir, TaskJ, C8, C9),
+    wrv_check_repo_patch(Dir, TaskJ, C9, C10),
+    wrv_check_repo_dry_run(Dir, TaskJ, C10, C11),
+    wrv_check_repo_repairs(Dir, TaskJ, C11, C12),
+    wrv_check_repo_regressions(Dir, TaskJ, C12, C13),
+    wrv_check_repo_review_gate(Dir, TaskJ, C13, C14),
+    wrv_check_repo_bundle(Dir, C14, C1).
 
-rv_check_repo_closure(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'report.json', RF),
-    rv_run_file(Dir, 'acceptance.json', AF),
-    (   rv_read_json(RF, RJ), RJ = json(_),
-        rv_read_json(AF, AccJ), AccJ = json(_),
+wrv_check_repo_closure(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'report.json', RF),
+    wrv_run_file(Dir, 'acceptance.json', AF),
+    (   wrv_read_json(RF, RJ), RJ = json(_),
+        wrv_read_json(AF, AccJ), AccJ = json(_),
         wp_json_get(TaskJ, pass, @(false), TPass),
         wp_json_get(TaskJ, bundle_pass, @(false), TBPass),
         wp_json_get(TaskJ, test_pass, @(false), TTest),
@@ -1909,11 +1912,11 @@ rv_check_repo_closure(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'task closure agrees with bundle and acceptance reports'
     ;   B = false, D = 'task closure disagrees with bundle or acceptance evidence'
     ),
-    rv_add(C0, 'closure_consistency', B, D, C1).
+    wrv_add(C0, 'closure_consistency', B, D, C1).
 
-rv_check_acceptance(Dir, C0, C1) :-
-    rv_run_file(Dir, 'acceptance.json', AF),
-    (   rv_read_json(AF, AJ), AJ = json(_),
+wrv_check_acceptance(Dir, C0, C1) :-
+    wrv_run_file(Dir, 'acceptance.json', AF),
+    (   wrv_read_json(AF, AJ), AJ = json(_),
         wp_json_get(AJ, configured, @(false), ConfJ),
         wp_json_get(AJ, checks, [], Checks),
         wp_json_get(AJ, count, -1, Count),
@@ -1927,55 +1930,55 @@ rv_check_acceptance(Dir, C0, C1) :-
         length(OkL, NOk),
         Passed =:= NOk, Failed =:= NChecks - NOk,
         ( Failed =:= 0 -> PassJ == @(true) ; PassJ == @(false) ),
-        rv_acceptance_rows_ok(Checks, ConfJ)
+        wrv_acceptance_rows_ok(Checks, ConfJ)
     ->  B = true, D = 'acceptance matrix, logs and return codes agree'
     ;   B = false, D = 'acceptance matrix missing, failed, or tampered'
     ),
-    rv_add(C0, 'acceptance_checks', B, D, C1).
+    wrv_add(C0, 'acceptance_checks', B, D, C1).
 
-rv_acceptance_rows_ok([], _).
-rv_acceptance_rows_ok([C|Cs], ConfJ) :-
+wrv_acceptance_rows_ok([], _).
+wrv_acceptance_rows_ok([C|Cs], ConfJ) :-
     wp_json_get(C, expect_exit, -1, Expect),
     wp_json_get(C, exit, -1, Exit),
     wp_json_get(C, pass, @(false), PassJ),
     ( Exit =:= Expect -> PassJ == @(true) ; PassJ == @(false) ),
     wp_json_get(C, log, '', Log0),
-    rv_atom_or_empty(Log0, Log),
-    rv_acceptance_log_ok(ConfJ, Log, Exit),
-    rv_acceptance_rows_ok(Cs, ConfJ).
+    wrv_atom_or_empty(Log0, Log),
+    wrv_acceptance_log_ok(ConfJ, Log, Exit),
+    wrv_acceptance_rows_ok(Cs, ConfJ).
 
-rv_acceptance_log_ok(@(true), Log, Exit) :-
+wrv_acceptance_log_ok(@(true), Log, Exit) :-
     atom(Log), Log \== '', exists_file(Log),
-    rv_log_rc(Log, Rc), exists_file(Rc),
-    rv_read_int(Rc, RcExit), RcExit =:= Exit.
-rv_acceptance_log_ok(@(false), Log, _Exit) :-
+    wrv_log_rc(Log, Rc), exists_file(Rc),
+    wrv_read_int(Rc, RcExit), RcExit =:= Exit.
+wrv_acceptance_log_ok(@(false), Log, _Exit) :-
     atom(Log), Log \== '', exists_file(Log).
 
-rv_log_rc(Log, Rc) :-
+wrv_log_rc(Log, Rc) :-
     atom(Log),
     atom_concat(Prefix, '.log', Log),
     atom_concat(Prefix, '.rc', Rc).
 
-rv_check_discovery(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'discovery.json', DF),
+wrv_check_discovery(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'discovery.json', DF),
     wp_json_get(TaskJ, discovery, json([]), TDisc),
-    (   rv_read_json(DF, DiscJ), DiscJ == TDisc, DiscJ = json(_),
+    (   wrv_read_json(DF, DiscJ), DiscJ == TDisc, DiscJ = json(_),
         wp_json_get(DiscJ, tracked_count, -1, Tracked),
         integer(Tracked), Tracked >= 0,
-        rv_discovery_lists_ok(DiscJ)
+        wrv_discovery_lists_ok(DiscJ)
     ->  B = true, D = 'discovery artifact agrees with closure'
     ;   B = false, D = 'discovery artifact missing/invalid or disagrees with closure'
     ),
-    rv_add(C0, 'discovery_artifact', B, D, C1).
+    wrv_add(C0, 'discovery_artifact', B, D, C1).
 
-rv_discovery_lists_ok(DiscJ) :-
+wrv_discovery_lists_ok(DiscJ) :-
     forall(member(Key, [symbols, target_files, related_files, test_files, manifests]),
            ( wp_json_get(DiscJ, Key, missing, V), is_list(V), V \== missing )).
 
-rv_check_selection(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'selection.json', SF),
+wrv_check_selection(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'selection.json', SF),
     wp_json_get(TaskJ, selection, @(null), TSe),
-    (   rv_read_json(SF, SelJ), SelJ == TSe,
+    (   wrv_read_json(SF, SelJ), SelJ == TSe,
         (   SelJ == @(null)
         ->  true
         ;   SelJ = json(_),
@@ -1987,11 +1990,11 @@ rv_check_selection(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'selection artifact agrees with closure'
     ;   B = false, D = 'selection artifact missing, unmatched, or disagrees'
     ),
-    rv_add(C0, 'selection_artifact', B, D, C1).
+    wrv_add(C0, 'selection_artifact', B, D, C1).
 
-rv_check_charter(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'charter.json', CF),
-    (   rv_read_json(CF, CJ), CJ = json(_),
+wrv_check_charter(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'charter.json', CF),
+    (   wrv_read_json(CF, CJ), CJ = json(_),
         wp_json_get(CJ, kind, '', 'repo-task'),
         wp_json_get(CJ, task_id, '', CId),
         wp_json_get(TaskJ, task_id, '', TId), CId == TId,
@@ -2002,41 +2005,41 @@ rv_check_charter(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'charter artifact agrees with closure'
     ;   B = false, D = 'charter artifact missing or disagrees with closure'
     ),
-    rv_add(C0, 'charter_artifact', B, D, C1).
+    wrv_add(C0, 'charter_artifact', B, D, C1).
 
-rv_check_repo_revision(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'report.json', RF),
-    (   rv_read_json(RF, RJ), RJ = json(_),
+wrv_check_repo_revision(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'report.json', RF),
+    (   wrv_read_json(RF, RJ), RJ = json(_),
         wp_json_get(TaskJ, repository, '', Repo0),
-        rv_atom_or_empty(Repo0, Repo),
+        wrv_atom_or_empty(Repo0, Repo),
         atom(Repo), Repo \== '', exists_directory(Repo),
-        rv_git_repo_ok(Repo),
+        wrv_git_repo_ok(Repo),
         wp_json_get(TaskJ, revision_before, '', RevB0),
         wp_json_get(TaskJ, revision_after, '', RevA0),
-        rv_atom_or_empty(RevB0, RevB),
-        rv_atom_or_empty(RevA0, RevA),
+        wrv_atom_or_empty(RevB0, RevB),
+        wrv_atom_or_empty(RevA0, RevA),
         atom(RevA), RevA \== '',
-        rv_git_commit_object(Repo, RevA),
+        wrv_git_commit_object(Repo, RevA),
         wp_json_get(RJ, git, json([]), RGit),
         wp_json_get(RGit, head_before, '', RHBefore0),
         wp_json_get(RGit, head_after, '', RHAfter0),
-        rv_atom_or_empty(RHBefore0, RHBefore),
-        rv_atom_or_empty(RHAfter0, RHAfter),
+        wrv_atom_or_empty(RHBefore0, RHBefore),
+        wrv_atom_or_empty(RHAfter0, RHAfter),
         RHBefore == RevB, RHAfter == RevA
     ->  B = true, D = 'repository revisions agree with bundle git evidence'
     ;   B = false, D = 'repository revisions missing, invalid, or disagree with bundle'
     ),
-    rv_add(C0, 'repo_revision', B, D, C1).
+    wrv_add(C0, 'repo_revision', B, D, C1).
 
-rv_git_repo_ok(Repo) :-
-    rv_git_shell(Repo, 'rev-parse --git-dir', Exit, _),
+wrv_git_repo_ok(Repo) :-
+    wrv_git_shell(Repo, 'rev-parse --git-dir', Exit, _),
     Exit =:= 0.
 
-rv_check_repo_patch(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'patch.json', PF),
-    rv_run_file(Dir, 'changes.patch', CF),
+wrv_check_repo_patch(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'patch.json', PF),
+    wrv_run_file(Dir, 'changes.patch', CF),
     wp_json_get(TaskJ, patch, json([]), TP),
-    (   rv_read_json(PF, PJ), PJ == TP, PJ = json(_),
+    (   wrv_read_json(PF, PJ), PJ == TP, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
         length(PC, NB),
@@ -2044,12 +2047,12 @@ rv_check_repo_patch(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'task closure patch agrees with patch artifact'
     ;   B = false, D = 'task closure patch missing or disagrees with artifact'
     ),
-    rv_add(C0, 'patch_closure', B, D, C1).
+    wrv_add(C0, 'patch_closure', B, D, C1).
 
-rv_check_repo_regressions(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'regressions.json', RF),
+wrv_check_repo_regressions(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'regressions.json', RF),
     wp_json_get(TaskJ, regressions, json([]), TR),
-    (   rv_read_json(RF, RJ), RJ == TR, RJ = json(_),
+    (   wrv_read_json(RF, RJ), RJ == TR, RJ = json(_),
         wp_json_get(RJ, enabled, @(false), EnJ),
         wp_json_get(RJ, loaded, -1, Loaded),
         wp_json_get(RJ, added, -1, Added),
@@ -2079,12 +2082,12 @@ rv_check_repo_regressions(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'regression corpus artifact agrees with closure'
     ;   B = false, D = 'regression corpus artifact missing, invalid, or disagrees'
     ),
-    rv_add(C0, 'regressions_artifact', B, D, C1).
+    wrv_add(C0, 'regressions_artifact', B, D, C1).
 
-rv_check_repo_repairs(Dir, TaskJ, C0, C1) :-
-    rv_run_file(Dir, 'repairs.json', RF),
+wrv_check_repo_repairs(Dir, TaskJ, C0, C1) :-
+    wrv_run_file(Dir, 'repairs.json', RF),
     wp_json_get(TaskJ, repairs, json([]), TR),
-    (   rv_read_json(RF, RJ), RJ == TR, RJ = json(_),
+    (   wrv_read_json(RF, RJ), RJ == TR, RJ = json(_),
         wp_json_get(RJ, requested, -1, Req),
         wp_json_get(RJ, used, -1, Used),
         integer(Req), integer(Used), Req >= 0, Used >= 0, Used =< Req,
@@ -2099,9 +2102,9 @@ rv_check_repo_repairs(Dir, TaskJ, C0, C1) :-
     ->  B = true, D = 'repair log agrees with closure and final acceptance'
     ;   B = false, D = 'repair log missing, inconsistent, or accepted repair not final'
     ),
-    rv_add(C0, 'repairs_artifact', B, D, C1).
+    wrv_add(C0, 'repairs_artifact', B, D, C1).
 
-rv_check_repo_review_gate(Dir, TaskJ, C0, C1) :-
+wrv_check_repo_review_gate(Dir, TaskJ, C0, C1) :-
     wp_json_get(TaskJ, review, none, ReviewField),
     (   ReviewField == none
     ->  B = true, D = 'review gate not requested'
@@ -2109,8 +2112,8 @@ rv_check_repo_review_gate(Dir, TaskJ, C0, C1) :-
             wp_json_get(ReviewField, gate, @(false), @(true)),
             wp_json_get(ReviewField, accepted, @(false), AccJ),
             wp_json_get(ReviewField, verdict, '', V),
-            rv_run_file(Dir, 'review.json', RF),
-            rv_read_json(RF, RJ), RJ = json(_),
+            wrv_run_file(Dir, 'review.json', RF),
+            wrv_read_json(RF, RJ), RJ = json(_),
             wp_json_get(RJ, verdict, '', RV),
             wp_json_get(RJ, pass, @(false), RPass),
             RV == V, RPass == AccJ,
@@ -2124,64 +2127,64 @@ rv_check_repo_review_gate(Dir, TaskJ, C0, C1) :-
             D = 'review gate summary missing or disagrees with review artifact'
         )
     ),
-    rv_add(C0, 'review_gate_artifact', B, D, C1).
+    wrv_add(C0, 'review_gate_artifact', B, D, C1).
 
-rv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
+wrv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
     wp_json_get(TaskJ, dry_run, @(false), DryJ),
     (   DryJ == @(true)
     ->  (   wp_json_get(TaskJ, target_unchanged, @(false), @(true)),
             wp_json_get(TaskJ, git_committed, @(false), @(false)),
             wp_json_get(TaskJ, revision_before, '', RevB0),
             wp_json_get(TaskJ, revision_after, '', RevA0),
-            rv_atom_or_empty(RevB0, RevB),
-            rv_atom_or_empty(RevA0, RevA),
+            wrv_atom_or_empty(RevB0, RevB),
+            wrv_atom_or_empty(RevA0, RevA),
             atom(RevA), RevA \== '', RevA == RevB,
             wp_json_get(TaskJ, work_repo, '', WR0),
-            rv_atom_or_empty(WR0, WR),
+            wrv_atom_or_empty(WR0, WR),
             atom(WR), WR \== '', exists_directory(WR),
             wp_json_get(TaskJ, target_workspace, '', TW0),
-            rv_atom_or_empty(TW0, TW),
+            wrv_atom_or_empty(TW0, TW),
             atom(TW), TW \== '',
             wp_json_get(TaskJ, patch_apply_dir, '', AD0),
-            rv_atom_or_empty(AD0, AD), atom(AD),
+            wrv_atom_or_empty(AD0, AD), atom(AD),
             wp_json_get(TaskJ, repository, '', Repo0),
-            rv_atom_or_empty(Repo0, Repo),
+            wrv_atom_or_empty(Repo0, Repo),
             atom(Repo), Repo \== '', exists_directory(Repo),
-            rv_git_ancestor_or_same(Repo, RevA),
-            rv_git_head(WR, WorkHead), WorkHead == RevA
+            wrv_git_ancestor_or_same(Repo, RevA),
+            wrv_git_head(WR, WorkHead), WorkHead == RevA
         ->  B = true, D = 'dry-run left target repository at its revision'
         ;   B = false,
             D = 'dry-run closure disagrees with target or work repository evidence'
         )
     ;   B = true, D = 'not a dry run'
     ),
-    rv_add(C0, 'dry_run_evidence', B, D, C1).
+    wrv_add(C0, 'dry_run_evidence', B, D, C1).
 
-rv_git_ancestor_or_same(Repo, Rev) :-
-    rv_git_head(Repo, Head),
+wrv_git_ancestor_or_same(Repo, Rev) :-
+    wrv_git_head(Repo, Head),
     (   Head == Rev
     ->  true
-    ;   rv_git_commit_object(Repo, Rev),
+    ;   wrv_git_commit_object(Repo, Rev),
         codegen_shell_quote(Rev, QRev),
         format(atom(Sub), 'merge-base --is-ancestor ~w HEAD', [QRev]),
-        rv_git_shell(Repo, Sub, Exit, _),
+        wrv_git_shell(Repo, Sub, Exit, _),
         Exit =:= 0
     ).
 
-rv_git_head(Repo, Head) :-
-    rv_git_shell(Repo, 'rev-parse HEAD', Exit, Codes),
+wrv_git_head(Repo, Head) :-
+    wrv_git_shell(Repo, 'rev-parse HEAD', Exit, Codes),
     Exit =:= 0,
     atom_codes(Text0, Codes),
-    catch(rv_trim(Text0, Head), _, fail),
+    catch(wrv_trim(Text0, Head), _, fail),
     atom(Head), Head \== ''.
 
-rv_check_repo_bundle(Dir, C0, C1) :-
-    rv_run_file(Dir, 'report.json', RF),
-    (   rv_read_json(RF, RJ), RJ = json(_)
-    ->  rv_bundle_checks(Dir, RJ, [], BundleChecks),
+wrv_check_repo_bundle(Dir, C0, C1) :-
+    wrv_run_file(Dir, 'report.json', RF),
+    (   wrv_read_json(RF, RJ), RJ = json(_)
+    ->  wrv_bundle_checks(Dir, RJ, [], BundleChecks),
         reverse(BundleChecks, BundleChecksOrd),
-        rv_prefix_append(BundleChecksOrd, 'bundle:', C0, C1)
-    ;   rv_add(C0, 'bundle_report', false,
+        wrv_prefix_append(BundleChecksOrd, 'bundle:', C0, C1)
+    ;   wrv_add(C0, 'bundle_report', false,
                'bundle report.json missing or unreadable', C1)
     ).
 
