@@ -63,7 +63,7 @@ cb_atom(X, A) :-
     ( atom(X) -> A = X
     ; string(X) -> atom_string(A, X)
     ; A = ''
-    ).
+    ), !.
 
 cb_build(Spec, Options, _Out, Plan) :-
     ( Spec = json(_) -> true
@@ -79,7 +79,11 @@ cb_build(Spec, Options, _Out, Plan) :-
     ->  true
     ;   throw(cb_error('campaign requires a non-empty "tasks" list'))
     ),
-    cb_expand_tasks(TasksRaw, Tasks),
+    cb_expand_tasks(TasksRaw, TasksExpanded),
+    cb_names_input(Spec, Options, only, Only),
+    cb_names_input(Spec, Options, skip, Skip),
+    cb_number_tasks(TasksExpanded, 1, Numbered),
+    cb_filter_task_entries(Numbered, Only, Skip, TaskEntries),
     wp_json_get(Spec, repeat, 1, Rep0),
     ( integer(Rep0), Rep0 >= 1 -> RepSpec = Rep0 ; RepSpec = 1 ),
     wp_opt(Options, repeat, none, RepOpt),
@@ -109,28 +113,28 @@ cb_build(Spec, Options, _Out, Plan) :-
         ; throw(cb_error('campaign resume file does not exist')) )
     ;   true
     ),
-    Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile,
-                   ResumeFile).
+    Plan = cb_plan(Name, Repeat, TaskEntries, Review, CacheMode,
+                   BaselineFile, ResumeFile, Only, Skip).
 
 cb_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
 
 cb_run(Plan, Out, T0, Report) :-
-    Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile,
-                   ResumeFile),
+    Plan = cb_plan(Name, Repeat, TaskEntries, Review, CacheMode,
+                   BaselineFile, ResumeFile, Only, Skip),
     cb_load_resume(ResumeFile, PrevRows, _NPrev),
-    cb_run_all(Repeat, Tasks, Review, CacheMode, Out, ResumeFile, PrevRows,
-               Rows),
+    cb_run_all(Repeat, TaskEntries, Review, CacheMode, Out, ResumeFile,
+               PrevRows, Rows),
     length(Rows, TotalTasks),
     cb_count_resumed(Rows, ReusedRows),
     RerunRows is TotalTasks - ReusedRows,
     cb_resume_summary(ResumeFile, PrevRows, TotalTasks, ReusedRows,
                       RerunRows, ResumeJson),
-    cb_task_summaries(Tasks, Rows, Summaries),
+    cb_task_summaries(TaskEntries, Rows, Summaries),
     cb_pairs(Summaries, Pairs),
     cb_totals(Rows, Totals),
     cb_baseline(BaselineFile, Summaries, Totals, BaselineJson),
-    length(Tasks, TaskCount),
+    length(TaskEntries, TaskCount),
     wp_json_get(Totals, passed, 0, Passed),
     wp_json_get(Totals, failed, 0, Failed),
     wp_json_get(Totals, calls, 0, Calls),
@@ -162,6 +166,7 @@ cb_run(Plan, Out, T0, Report) :-
                          failed-Failed, review-RevJ, cache-CacheJ,
                          review_metrics-ReviewMetrics,
                          resume-ResumeJson,
+                         filters-json([only-Only, skip-Skip]),
                          tasks-Summaries, pairs-Pairs,
                          rows-Rows, totals-Totals,
                          baseline-BaselineJson, tokens-TotalTokens,
@@ -250,24 +255,24 @@ cb_task_identity(Task, I, Arm, Kind, Name) :-
         )
     ).
 
-cb_run_all(Repeat, Tasks, Review, CacheMode, Out, ResumeFile, PrevRows,
-           Rows) :-
-    cb_run_repeats(1, Repeat, Tasks, Review, CacheMode, Out,
+cb_run_all(Repeat, TaskEntries, Review, CacheMode, Out, ResumeFile,
+           PrevRows, Rows) :-
+    cb_run_repeats(1, Repeat, TaskEntries, Review, CacheMode, Out,
                    ResumeFile, PrevRows, Rows).
 
 cb_run_repeats(R, Repeat, _, _, _, _, _, _, []) :-
     R > Repeat, !.
-cb_run_repeats(R, Repeat, Tasks, Review, CacheMode, Out,
+cb_run_repeats(R, Repeat, TaskEntries, Review, CacheMode, Out,
                ResumeFile, PrevRows, Rows) :-
-    cb_run_tasks(Tasks, 1, R, Review, CacheMode, Out,
+    cb_run_tasks(TaskEntries, R, Review, CacheMode, Out,
                  ResumeFile, PrevRows, RowsR),
     R1 is R + 1,
-    cb_run_repeats(R1, Repeat, Tasks, Review, CacheMode, Out,
+    cb_run_repeats(R1, Repeat, TaskEntries, Review, CacheMode, Out,
                    ResumeFile, PrevRows, Rest),
     append(RowsR, Rest, Rows).
 
-cb_run_tasks([], _, _, _, _, _, _, _, []).
-cb_run_tasks([Task|Tasks], I, R, Review, CacheMode, Out,
+cb_run_tasks([], _, _, _, _, _, _, []).
+cb_run_tasks([I-Task|Entries], R, Review, CacheMode, Out,
              ResumeFile, PrevRows, [Row|Rows]) :-
     cb_task_identity(Task, I, Arm, Kind, Name),
     cb_task_hash(Task, Hash),
@@ -286,8 +291,7 @@ cb_run_tasks([Task|Tasks], I, R, Review, CacheMode, Out,
                             [I, R, Msg]),
                      throw(cb_error(Why)) )))
     ),
-    I1 is I + 1,
-    cb_run_tasks(Tasks, I1, R, Review, CacheMode, Out,
+    cb_run_tasks(Entries, R, Review, CacheMode, Out,
                  ResumeFile, PrevRows, Rows).
 
 cb_run_task(Task, I, R, TaskOut, Review, CacheMode, Hash, Row) :-
@@ -310,6 +314,62 @@ cb_task_kind(Task, Kind) :-
     ;   Kind = prompt
     ),
     !.
+
+cb_names_input(Spec, Options, Key, Names) :-
+    wp_opt(Options, Key, none, V),
+    (   V == none
+    ->  wp_json_get(Spec, Key, [], V0),
+        cb_names_list(V0, Names)
+    ;   cb_names_list(V, Names)
+    ).
+
+cb_names_list(L, Out) :-
+    (   is_list(L)
+    ->  findall(A,
+                ( member(X, L),
+                  cb_name_atom(X, A),
+                  A \== ''
+                ),
+                Out)
+    ;   ( atom(L) ; string(L) )
+    ->  cb_name_atom(L, A),
+        (   A == ''
+        ->  Out = []
+        ;   atom_string(A, S),
+            split_string(S, ",", " \t", Parts0),
+            findall(P,
+                    ( member(X, Parts0),
+                      atom_string(P, X),
+                      P \== ''
+                    ),
+                    Out)
+        )
+    ;   Out = []
+    ).
+
+cb_name_atom(X, A) :-
+    ( atom(X) -> A = X
+    ; string(X) -> atom_string(A, X)
+    ; A = ''
+    ).
+
+cb_number_tasks([], _, []).
+cb_number_tasks([Task|Tasks], I, [I-Task|Rest]) :-
+    I1 is I + 1,
+    cb_number_tasks(Tasks, I1, Rest).
+
+cb_filter_task_entries(Entries, Only, Skip, Kept) :-
+    findall(I-Task,
+            ( member(I-Task, Entries),
+              once(cb_task_identity(Task, I, _Arm, _Kind, Name)),
+              ( Only == [] -> true ; memberchk(Name, Only) ),
+              \+ memberchk(Name, Skip)
+            ),
+            Kept),
+    (   Kept == []
+    ->  throw(cb_error('campaign has no tasks after only/skip filter'))
+    ;   true
+    ).
 
 cb_expand_tasks([], []).
 cb_expand_tasks([Task|Tasks], Out) :-
@@ -624,11 +684,8 @@ cb_row_json(Row, I, R, Arm, Name, Kind, TaskOut, Pass, RAcceptedJ,
                 completion_tokens-Completion,
                 model_seconds-ModelSec, total_seconds-TotalSec]).
 
-cb_task_summaries(Tasks, Rows, Summaries) :-
-    cb_task_summaries(Tasks, 1, Rows, Summaries).
-
-cb_task_summaries([], _, _, []).
-cb_task_summaries([Task|Tasks], I, Rows, [Summary|Summaries]) :-
+cb_task_summaries([], _, []).
+cb_task_summaries([I-Task|Entries], Rows, [Summary|Summaries]) :-
     findall(Row,
             ( member(Row, Rows),
               wp_json_get(Row, index, 0, RI), RI =:= I
@@ -647,8 +704,7 @@ cb_task_summaries([Task|Tasks], I, Rows, [Summary|Summaries]) :-
                         review_passed_total-0, review_failed_total-0,
                         review_total-0, review_findings-[]])
     ),
-    I1 is I + 1,
-    cb_task_summaries(Tasks, I1, Rows, Summaries).
+    cb_task_summaries(Entries, Rows, Summaries).
 
 cb_summarize_rows(Rows, Name, Kind, I, Summary) :-
     Rows = [First|_],
@@ -992,7 +1048,9 @@ cb_fail_report(Out, T0, Msg, Report) :-
                          error-Msg, tasks-[], rows-[], totals-json([]),
                          review_metrics-json([passed-0, failed-0,
                                               total-0, findings-[]]),
-                         resume- @(null), baseline- @(null), tokens-Zero,
+                         resume- @(null),
+                         filters-json([only-[], skip-[]]),
+                         baseline- @(null), tokens-Zero,
                          wall_seconds-TotalSec, total_seconds-TotalSec,
                          artifacts-json([campaign-'campaign.json'])]),
     wp_write_json_file(Out, 'campaign.json', CampaignJson),

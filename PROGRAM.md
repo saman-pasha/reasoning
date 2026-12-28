@@ -1714,6 +1714,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Unit tests cover review `manifest(true)` accepted/created fields,
   review.json inclusion, sealed manifest verification, and CLI `--manifest`
   output.
+- **Bugyguard campaign task filters (VP-51, 2026-12-28)**: campaigns accept
+  `only` and `skip` task-name filters (list or comma-separated string in the
+  spec, `only(List)`/`skip(List)` workflow options, CLI `--only NAMES` /
+  `--skip NAMES`, endpoint arrays/strings). Filtering happens after pair
+  expansion using the preserved original expanded task index (numbered
+  entries), so summaries/rows keep original indices and resume matching by
+  index still reuses unchanged accepted rows. Campaign JSON/endpoint expose
+  `filters: {only: [...], skip: [...]}`, markdown/CLI print filter context,
+  and an empty filtered task list fails explicitly with `campaign has no
+  tasks after only/skip filter`. Tool version `0.45.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-filters-20261228-041937/`): full
+  two-task campaign returned `ok: true`, `version: 0.45.0`, task_count 2,
+  total_tasks 2, passed 2, filters empty, rows double(index 1) and
+  is_positive(index 2). `only: ['is_positive']` + `resume` full campaign
+  returned `ok: true`, task_count 1/total_tasks 1/passed 1, filters only
+  `['is_positive']`, resume previous_rows 2/reused 1/rerun 0/total_rows 1,
+  row is_positive(index 2, resumed_from full campaign), summary index 2/runs
+  1, and review endpoint accepted 9/9. `skip: ['double']` returned
+  `ok: true`, task_count 1/total 1, row is_positive(index 2), filters skip
+  `['double']`. `only: ['double'], skip: ['double']` returned `ok: false`,
+  error `campaign has no tasks after only/skip filter`. Unit tests cover
+  only/skip filters, preserved indices, filtered review, resume with only,
+  empty-filter refusal, CLI `--only` execution/output/closure, and parser
+  support.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

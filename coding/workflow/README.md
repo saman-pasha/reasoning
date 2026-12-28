@@ -244,8 +244,14 @@ directory exists (reused rows gain `resumed_from`, keep old artifact paths
 and create no new runs); missing, failed or changed tasks rerun. The campaign
 `resume` summary reports `file`, `previous_rows`, `reused`, `rerun` and
 `total_rows` (null without resume); CLI/markdown print the resume counts.
-CLI: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json [--repeat N]
-[--baseline FILE] [--resume FILE] [--no-review] [--out DIR]`; endpoint:
+Task-name filters `only` / `skip` (spec list or comma string, `only(List)`/
+`skip(List)`, CLI `--only NAMES` / `--skip NAMES`, endpoint fields) run a
+subset of expanded tasks while preserving original task indices (rows,
+summaries and resume-by-index stay compatible), report
+`filters: {only, skip}`, print filter context in CLI, and fail explicitly
+when no task remains. CLI: `coding/workflow/bugyguard_bench.pl -- --file
+SUITE.json [--repeat N] [--baseline FILE] [--resume FILE] [--only NAMES]
+[--skip NAMES] [--no-review] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/bench`.
 
 Run history ledger: `coding/workflow/history.pl`
