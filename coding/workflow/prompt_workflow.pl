@@ -211,7 +211,7 @@ wp_repair_ask(Text, Options, Out, TestJson, Outcome) :-
            'You repair the FACT SHEETS of a task from an external test failure. You never write implementation code: reasoning rules build the program from your sheets. Reply with one JSON object only.',
            []),
     format(atom(User),
-           'TEST REPAIR REQUEST~n~nTASK:~n~w~n~nCURRENT REASONING IR (not code):~n~w~n~nTHE EXTERNAL TEST FAILED:~nCOMMAND: ~w~nEXIT: ~w~nOUTPUT TAIL:~n~w~n~nReply with ONE JSON object of method-A plan sheets that makes the task and test pass. Each SHEET has "name", "params", "result", "requires" (a list, usually []), "computation" (ALWAYS an object with "kind", NEVER a bare string), and "examples" (4 to 8 with edge cases). One valid sheet, as an example of the exact JSON shape (not the task): {"functions":[{"name":"double_it","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","requires":[],"computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}. For a formula use {"kind":"formula","value":"FORMULA"}, where FORMULA is a plain string such as "n > 0" or "(n > 0) and ((n rem 2) == 0)". Never write a Prolog term like binary(...); never use % or // (use rem and quot). Facts/formulas/examples only, no code, no markdown.',
+           'TEST REPAIR REQUEST~n~nTASK:~n~w~n~nCURRENT REASONING IR (not code):~n~w~n~nTHE EXTERNAL TEST FAILED:~nCOMMAND: ~w~nEXIT: ~w~nOUTPUT TAIL:~n~w~n~nReply with ONE JSON object of method-A plan sheets that makes the task and test pass. Each SHEET has "name", "params", "result", "requires" (a list, usually []), "computation" (ALWAYS an object with "kind", NEVER a bare string), and "examples" (4 to 8 with edge cases). One valid sheet, as an example of the exact JSON shape (not the task): {"functions":[{"name":"double_it","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","requires":[],"computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}. For a formula use {"kind":"formula","value":"FORMULA"}, where FORMULA is a plain string such as "n > 0" or "(n > 0) and ((n rem 2) == 0)". Never write a Prolog term like binary(...); never use % or // (use rem and quot). Do not invent integer bounds smaller than the task states (such as 32-bit bounds). If the task states bounds, use them in min/max; if the task allows any int, use the full 64-bit signed range and add the int_overflow examples its formula causes at the range ends (or the named error where the task names it). Facts/formulas/examples only, no code, no markdown.',
            [Text, ProgramText, Cmd, Exit, LogTail]),
     (   catch(lv_ask(workflow_test_repair, System, User, Reply0), _, fail),
         atom(Reply0)
@@ -2536,7 +2536,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.55.0').
+wp_tool_version('0.56.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

@@ -293,9 +293,9 @@ review validates the gate agreement. CLI: `coding/workflow/bugyguard_bench.pl
 `POST /v1/bugyguard/bench`.
 
 E-vs-M programming task bank: `coding/workflow/suites/evm_tasks.json`
-contains 28 curated tasks in ascending difficulty — 6 easy, 8 medium, 8 hard,
-6 expert — covering arithmetic, booleans, comparison, number theory,
-bitwise, geometry, logic, strings and lists, each with an E prompt, M prompt,
+contains 30 curated tasks in ascending difficulty — 6 easy, 8 medium, 8 hard,
+6 expert, 2 master — covering arithmetic, booleans, comparison, number theory,
+bitwise, geometry, logic, strings, lists, data structures and databases, each with an E prompt, M prompt,
 4–8 Python assertions and a reference solution.
 `coding/workflow/bench_suite.pl` (`workflow_bench_suite_run/2`) lists/filters
 tasks (`action(list)`, filters `difficulty`, `category`, `id`, `limit`),
@@ -657,6 +657,6 @@ statuses. Its `hardening` section runs a real multi-file Python package task
 through `unittest discover`, review-gated commit, seeded regression
 load/replay, automatic manifest creation/verification, independent review
 and a failing real change that rolls back without moving HEAD. The
-`bench_suite` section checks the 28-task E-vs-M bank list/filters, validates
-all 28 reference solutions, exports a hard pair suite with compilable test
-scripts, and exercises the CLI list/export/validate paths.
+`bench_suite` section checks the 30-task E-vs-M bank list/filters, validates
+all 30 reference solutions, exports hard and master pair suites with
+compilable test scripts, and exercises the CLI list/export/validate paths.

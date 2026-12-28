@@ -582,8 +582,9 @@ equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json
 
 ## Bugyguard benchmark suite route: `POST /v1/bugyguard/suite`
 
-Lists, exports or validates the built-in 28-task E-vs-M programming bank
-(6 easy, 8 medium, 8 hard, 6 expert):
+Lists, exports or validates the built-in 30-task E-vs-M programming bank
+(6 easy, 8 medium, 8 hard, 6 expert, 2 master — including B-Tree and
+MVCC/ACID master tasks):
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
@@ -593,7 +594,7 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
 ```
 
 Body: `action` (`list` default, `export`, `validate`), optional `difficulty`
-(`all` default, `easy`, `medium`, `hard`, `expert`), `category`, `id`,
+(`all` default, `easy`, `medium`, `hard`, `expert`, `master`), `category`, `id`,
 `limit`, `name` (exported campaign name), `repeat` (default 1), `repairs`
 (default 2), and `suite_file` (alternate bank JSON). Reply: `tool:
 bugyguard`, `kind: suite`, `version`, `ok`, `action`, `bank_file`,

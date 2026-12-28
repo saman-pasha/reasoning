@@ -2044,6 +2044,36 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   cover bank listing/filters/distribution/unique ids, all-reference
   validation (28/28), hard-suite export/JSON/test script compilation, and
   CLI list/export/validate outputs.
+- **Bugyguard master-level tasks and E-fact reliability guidance (VP-64,
+  2026-12-28)**: expanded `coding/workflow/suites/evm_tasks.json` from 28
+  to **30 tasks** with difficulty **master** and two comprehensive tasks:
+  `btree_master` (BTree minimum-degree t class with CLRS insert/delete,
+  duplicate/missing handling, sorted keys, height, level-order `to_levels`,
+  and full invariant `validate()`; 28 assertions covering t=2/t=3, split,
+  borrow, merge, delete and empty tree) and `mvcc_acid` (MVCCStore with
+  snapshot isolation, transactions, atomic commit/rollback, write-write
+  conflict detection returning False with no partial writes, copy snapshot,
+  version counter and restore into a new store; 43 assertions). Added
+  `master` to bench_suite difficulty filters, CLI/endpoint docs and tests
+  (distribution now 6 easy, 8 medium, 8 hard, 6 expert, 2 master). Added
+  explicit input ranges to task-bank prompts and strengthened plan/derive/
+  test-repair prompts against invented 32-bit bounds and contradictory
+  `int_overflow` examples: tasks stating bounds must emit min/max or RANGE;
+  unbounded ints use the full 64-bit range and include any overflow examples
+  at its ends. Tool version `0.56.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-master-suite-20261228-060121/`): list
+  difficulty master returned total 30/matched 2/selected 2 with
+  `btree_master` (data_structures, 28 tests) and `mvcc_acid` (databases, 43
+  tests); validate returned validated 30/failed 0 including both master
+  references; export master returned exported 2 pair tasks. Honest
+  reliability note (`~/cocolog-bench/bugyguard-suite-reliability-20261228-055713/`):
+  after adding explicit `Input range` text, a live default-model E `double`
+  still failed at 64-bit edge `int_overflow` because the model omitted the
+  declared min/max; the refined prompt guidance now covers both bounded and
+  unbounded overflow cases, and full bank benchmark runs remain the next
+  validation step. Unit tests cover 30-task distribution/unique ids, 30/30
+  reference validation, master filter/export/test scripts compile, and
+  existing CLI/export paths.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

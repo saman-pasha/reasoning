@@ -10,7 +10,7 @@
 %% Options:
 %%   action(list|export|validate)   action (default list)
 %%   suite_file(File)               task-bank JSON
-%%   difficulty(all|easy|medium|hard|expert)
+%%   difficulty(all|easy|medium|hard|expert|master)
 %%   category(Cat)                  exact category filter
 %%   id(TaskId)                     exact task id filter
 %%   limit(N)                       limit selected tasks (0 = no limit)
@@ -136,8 +136,8 @@ bs_filter_difficulty(X, D) :-
     bs_atom(X, A0),
     downcase_atom(A0, A),
     ( A == '' -> D = all
-    ; memberchk(A, [all, easy, medium, hard, expert]) -> D = A
-    ; throw(bs_error('difficulty must be all, easy, medium, hard or expert'))
+    ; memberchk(A, [all, easy, medium, hard, expert, master]) -> D = A
+    ; throw(bs_error('difficulty must be all, easy, medium, hard, expert or master'))
     ).
 
 bs_norm_filter(X, A) :-
@@ -185,7 +185,7 @@ bs_task(J, task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, Reference)) :-
     wp_json_get(J, id, '', Id00), bs_atom(Id00, Id), Id \== '',
     wp_json_get(J, difficulty, '', D00), bs_atom(D00, D0),
     downcase_atom(D0, Diff),
-    memberchk(Diff, [easy, medium, hard, expert]),
+    memberchk(Diff, [easy, medium, hard, expert, master]),
     wp_json_get(J, category, '', C00), bs_atom(C00, C0),
     downcase_atom(C0, C1), ( C1 == '' -> Cat = '' ; Cat = C0 ),
     wp_json_get(J, prompt, '', P00), bs_atom(P00, Prompt),
