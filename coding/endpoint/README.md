@@ -605,7 +605,8 @@ matching rows, `total_seconds`, `artifacts`, `history_file`
 
 ## Bugyguard regression corpus route: `POST /v1/bugyguard/regressions`
 
-Inspects or clears the persistent failing-acceptance regression store:
+Inspects, clears, replays, exports or imports the persistent failing-acceptance
+regression store:
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/bugyguard/regressions \
@@ -614,19 +615,25 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/regressions \
   -d '{"action":"stats","file":"/path/regressions.jsonl"}'
 ```
 
-Body: `action` (`stats` default, `list`, `clear`, `replay`), optional
-`file` / `regression_file` (default
+Body: `action` (`stats` default, `list`, `clear`, `replay`, `export`,
+`import`), optional `file` / `regression_file` (default
 `~/.local/state/bugyguard/regressions.jsonl` / `BUGYGUARD_REGRESSIONS`),
-`repo`, `task_id`, `limit` (list/replayed records, default 200), and
-`timeout_ms` (replay timeout, default 120000). `action: replay` requires
-`repo` (existing directory) and runs matching stored commands there,
-recording expect/actual exit, pass and log tail per row. Reply: `tool:
-bugyguard`, `kind: regressions`, `version`, `ok`, `action`, `file`,
-`file_exists`, `entries`, `invalid`, `matched`, `removed`, `remaining`,
-`limit`, `timeout_ms`, `replayed`, `replay_passed`, `replay_failed`,
-`replay` rows, `repos`, `tasks`, `records`, `backup_path`,
+`repo`, `task_id`, `limit` (list/replayed records, default 200),
+`timeout_ms` (replay timeout, default 120000), `export_file` (action export:
+write filtered matching JSONL there), and `import_file` (action import: merge
+validated unique JSONL records, backing up an existing store to
+`<file>.bak`). `action: replay` requires `repo` (existing directory) and runs
+matching stored commands there, recording expect/actual exit, pass and log
+tail per row. Reply: `tool: bugyguard`, `kind: regressions`, `version`,
+`ok`, `action`, `file`, `file_exists`, `entries`, `invalid`, `matched`,
+`removed`, `remaining`, `limit`, `timeout_ms`, `replayed`, `replay_passed`,
+`replay_failed`, `replay` rows, `export_file`, `export_exists`, `exported`,
+`import_file`, `import_exists`, `import_scanned`, `imported`,
+`import_duplicates`, `repos`, `tasks`, `records`, `backup_path`,
 `total_seconds`, `artifacts`, `summary_file` (`summary.json`). Clear creates
-`<file>.bak` before rewriting remaining records. CLI equivalent:
+`<file>.bak` before rewriting remaining records; import preserves existing
+bytes and backs up before appending, while invalid transfer inputs fail
+without modifying the store. CLI equivalent:
 `coding/workflow/bugyguard_regressions.pl`.
 
 ## Connect OpenCode

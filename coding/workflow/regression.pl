@@ -293,6 +293,8 @@ workflow_regressions_run(Options, Report) :-
     ( integer(L0), L0 >= 0 -> ( L0 > 2000 -> Limit = 2000 ; Limit = L0 ) ; Limit = 200 ),
     wp_opt(Options, timeout_ms, 120000, TMO),
     ( integer(TMO), TMO > 0 -> Timeout = TMO ; Timeout = 120000 ),
+    wp_opt(Options, export_file, '', Ex0), rg_atom(Ex0, ExportFile),
+    wp_opt(Options, import_file, '', Im0), rg_atom(Im0, ImportFile),
     wp_opt(Options, out, '', Out),
     rg_load_store_full(File, Records, Invalid, ExistsJ, ReadOk),
     length(Records, NTotal),
@@ -301,9 +303,9 @@ workflow_regressions_run(Options, Report) :-
     rg_repos_rows(Matched, RepoRows),
     rg_tasks_rows(Matched, TaskRows),
     (   Action == clear
-    ->  rg_clear_records(File, Records, Matched, Out, Removed, Remaining,
-                         BackupPath)
-    ;   Removed = 0, Remaining = NTotal, BackupPath = ''
+    ->  rg_clear_records(File, Records, Matched, Out, Removed,
+                         BaseRemaining, BaseBackup)
+    ;   Removed = 0, BaseRemaining = NTotal, BaseBackup = ''
     ),
     (   Action == list
     ->  rg_record_rows(Matched, Limit, RecRows)
@@ -326,6 +328,24 @@ workflow_regressions_run(Options, Report) :-
     ;   Replayed = 0, RPassed = 0, RFailed = 0, ReplayRows = [],
         ( ReadOk == true -> Pass = true ; Pass = false )
     ),
+    (   Action == export
+    ->  (   ReadOk == true
+        ->  rg_export_records(Matched, ExportFile, Exported, ExportExistsJ)
+        ;   throw(rg_error('regression store is not readable'))
+        )
+    ;   Exported = 0, ExportExistsJ = @(false)
+    ),
+    (   Action == import
+    ->  (   ReadOk == true
+        ->  rg_import_records(File, ImportFile, Records, ImportScanned,
+                              Imported, ImportDuplicates, ImportExistsJ,
+                              Remaining, BackupPath)
+        ;   throw(rg_error('regression store is not readable'))
+        )
+    ;   ImportScanned = 0, Imported = 0, ImportDuplicates = 0,
+        ImportExistsJ = @(false),
+        Remaining = BaseRemaining, BackupPath = BaseBackup
+    ),
     get_time(T1),
     Total0 is T1 - T0,
     WallSec is round(Total0 * 1000) / 1000,
@@ -338,6 +358,14 @@ workflow_regressions_run(Options, Report) :-
                         timeout_ms-Timeout, replayed-Replayed,
                         replay_passed-RPassed, replay_failed-RFailed,
                         replay-ReplayRows,
+                        export_file-ExportFile,
+                        export_exists-ExportExistsJ,
+                        exported-Exported,
+                        import_file-ImportFile,
+                        import_exists-ImportExistsJ,
+                        import_scanned-ImportScanned,
+                        imported-Imported,
+                        import_duplicates-ImportDuplicates,
                         repos-RepoRows, tasks-TaskRows,
                         records-RecRows, backup_path-BackupPath,
                         total_seconds-WallSec,
@@ -367,8 +395,8 @@ rg_option_file(Options, File) :-
 rg_action(X, A) :-
     rg_atom(X, A0),
     downcase_atom(A0, A),
-    ( memberchk(A, [stats, list, clear, replay]) -> true
-    ; throw(rg_error('action must be stats, list, clear or replay'))
+    ( memberchk(A, [stats, list, clear, replay, export, import]) -> true
+    ; throw(rg_error('action must be stats, list, clear, replay, export or import'))
     ).
 
 rg_replay_records([], _, _, [], 0, 0).
@@ -541,4 +569,129 @@ rg_clear_records(File, Records, Matched, _Out, Removed, Remaining,
                 Lines),
         append(Lines, Codes),
         catch(write_file_from_codes(File, Codes), _, true)
+    ).
+
+
+%% ---- export / import transfer ------------------------------------------
+
+rg_export_records(_Records, '', _Exported, _ExistsJ) :- !,
+    throw(rg_error('export requires export_file')).
+rg_export_records(Records, ExportFile, Exported, ExistsJ) :-
+    length(Records, Exported),
+    wp_ensure_parent_dir(ExportFile),
+    findall(Cs,
+            ( member(R, Records),
+              json_codes(R, C),
+              append(C, [10], Cs)
+            ),
+            LineCodes),
+    append(LineCodes, Codes),
+    (   catch(write_file_from_codes(ExportFile, Codes), _, fail)
+    ->  ( exists_file(ExportFile) -> ExistsJ = @(true) ; ExistsJ = @(false) )
+    ;   throw(rg_error('could not write regression export file'))
+    ).
+
+rg_import_records(_StoreFile, '', _Existing, _Scanned, _Imported,
+                  _Duplicates, _ExistsJ, _Remaining, _BackupPath) :- !,
+    throw(rg_error('import requires import_file')).
+rg_import_records(StoreFile, ImportFile, Existing, Scanned, Imported,
+                  Duplicates, ExistsJ, Remaining, BackupPath) :-
+    (   exists_file(ImportFile)
+    ->  ExistsJ = @(true)
+    ;   throw(rg_error('import file does not exist'))
+    ),
+    (   catch(read_file_to_codes(ImportFile, Codes), _, fail)
+    ->  atom_codes(Atom, Codes),
+        atom_string(Atom, S),
+        split_string(S, "\n", "\r", Raw),
+        rg_parse_import_lines(Raw, [], InRecords, Scanned),
+        (   forall(member(R, InRecords), rg_validate_import_record(R))
+        ->  true
+        ;   throw(rg_error('import file contains invalid regression records'))
+        )
+    ;   throw(rg_error('import file is not readable'))
+    ),
+    rg_record_keys(Existing, Keys0),
+    rg_merge_import(InRecords, Keys0, NewRows, Imported, Duplicates),
+    length(Existing, NExist),
+    Remaining is NExist + Imported,
+    (   Imported =:= 0
+    ->  BackupPath = ''
+    ;   (   exists_file(StoreFile)
+        ->  atom_concat(StoreFile, '.bak', BackupPath),
+            catch(read_file_to_codes(StoreFile, Orig), _, Orig = []),
+            catch(write_file_from_codes(BackupPath, Orig), _, true)
+        ;   BackupPath = ''
+        ),
+        findall(Cs,
+                ( member(NR, NewRows),
+                  json_codes(NR, C),
+                  append(C, [10], Cs)
+                ),
+                LineCodes),
+        append(LineCodes, AppendCodes),
+        wp_ensure_parent_dir(StoreFile),
+        (   catch(append_file_from_codes(StoreFile, AppendCodes), _, fail)
+        ->  true
+        ;   throw(rg_error('could not write regression store'))
+        )
+    ).
+
+rg_parse_import_lines([], Acc, Records, Scanned) :-
+    reverse(Acc, Records),
+    length(Records, Scanned).
+rg_parse_import_lines([Line|Lines], Acc, Records, Scanned) :-
+    rg_line_atom(Line, Atom),
+    (   Atom == ''
+    ->  rg_parse_import_lines(Lines, Acc, Records, Scanned)
+    ;   catch(json_parse(Atom, J), _, fail),
+        J = json(_)
+    ->  rg_parse_import_lines(Lines, [J|Acc], Records, Scanned)
+    ;   throw(rg_error('import file contains invalid JSON records'))
+    ).
+
+rg_validate_import_record(json(Pairs)) :-
+    memberchk(repo-R0, Pairs), rg_import_text(R0, R), R \== '',
+    memberchk(task_id-T0, Pairs), rg_import_text(T0, T), T \== '',
+    memberchk(command-C0, Pairs), rg_import_text(C0, C), C \== '',
+    (   memberchk(expect_exit-E0, Pairs)
+    ->  integer(E0)
+    ;   true
+    ).
+
+rg_import_text(X, A) :-
+    (   atom(X)
+    ->  A = X
+    ;   string(X)
+    ->  atom_string(A, X)
+    ;   fail
+    ),
+    A \== ''.
+
+rg_record_keys(Records, Keys) :-
+    findall(K,
+            ( member(R, Records),
+              rg_record_key(R, K)
+            ),
+            Keys).
+
+rg_record_key(R, key(Repo, Task, Cmd, Expect)) :-
+    wp_json_get(R, repo, '', R0), rg_atom(R0, Repo),
+    wp_json_get(R, task_id, '', T0), rg_atom(T0, Task),
+    wp_json_get(R, command, '', C0), rg_atom(C0, Cmd),
+    wp_json_get(R, expect_exit, 0, E0),
+    ( integer(E0) -> Expect = E0 ; Expect = 0 ).
+
+rg_merge_import([], _, [], 0, 0).
+rg_merge_import([R|Rs], Keys, NewRows, Imported, Duplicates) :-
+    rg_record_key(R, K),
+    (   memberchk(K, Keys)
+    ->  NewRows = NewRest,
+        rg_merge_import(Rs, Keys, NewRest, ImportedRest, DuplicatesRest),
+        Imported = ImportedRest,
+        Duplicates is DuplicatesRest + 1
+    ;   NewRows = [R|NewRest],
+        rg_merge_import(Rs, [K|Keys], NewRest, ImportedRest, DuplicatesRest),
+        Imported is ImportedRest + 1,
+        Duplicates = DuplicatesRest
     ).

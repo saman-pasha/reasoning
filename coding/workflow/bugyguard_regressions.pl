@@ -4,17 +4,22 @@
 %%
 %% Reads the persistent regression JSONL store (default
 %% ~/.local/state/bugyguard/regressions.jsonl, env BUGYGUARD_REGRESSIONS, or
-%% --file) and reports, clears or replays stored failing acceptance checks.
+%% --file) and reports, clears, replays, exports or imports stored failing
+%% acceptance checks.
 %%
 %% Options:
 %%   --file FILE         regression store JSONL
 %%   --repo PATH         filter by repository path; replay target repository
 %%   --task ID           filter by task id
-%%   --action ACTION     stats (default), list, clear or replay
+%%   --action ACTION     stats (default), list, clear, replay, export or import
 %%   --stats             same as --action stats
 %%   --list              same as --action list
 %%   --clear             same as --action clear
 %%   --replay            same as --action replay
+%%   --export            same as --action export
+%%   --import            same as --action import
+%%   --export-file FILE  write matching records to JSONL (export)
+%%   --import-file FILE  merge unique records from JSONL (import)
 %%   --limit N           records shown for list / replayed (200)
 %%   --timeout-ms N      replay command timeout in ms (120000)
 %%   --out DIR           summary artifact directory
@@ -36,7 +41,8 @@ rr_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 rr_main(Args) :-
-    rr_parse(Args, rr_opts(File, Repo, Task, Action, Limit, Timeout, Out0)),
+    rr_parse(Args, rr_opts(File, Repo, Task, Action, Limit, Timeout, Out0,
+                           ExportFile, ImportFile)),
     (   Out0 == ''
     ->  wp_mkdir_p('coding/workflow/runs'),
         get_time(T0), Ti is round(T0),
@@ -46,7 +52,8 @@ rr_main(Args) :-
     wp_ensure_dir(Out),
     ( File == '' -> FOpts = [] ; FOpts = [regression_file(File)] ),
     Options = [out(Out), repo(Repo), task_id(Task), action(Action),
-               limit(Limit), timeout_ms(Timeout)|FOpts],
+               limit(Limit), timeout_ms(Timeout),
+               export_file(ExportFile), import_file(ImportFile)|FOpts],
     catch(workflow_regressions_run(Options, Report), rg_error(Msg),
           throw(rr_usage(Msg))),
     Report = wp_report(Pass, Q, _, _, _, _),
@@ -68,12 +75,31 @@ rr_main(Args) :-
     wp_json_get(Q, replay_failed, 0, ReplayFailed),
     wp_json_get(Q, replay, [], ReplayRows),
     wp_json_get(Q, backup_path, '', BackupPath),
+    wp_json_get(Q, export_file, '', ExportFileOut),
+    (   wp_json_get(Q, export_exists, @(false), @(true))
+    ->  ExportExistsS = yes
+    ;   ExportExistsS = no
+    ),
+    wp_json_get(Q, exported, 0, Exported),
+    wp_json_get(Q, import_file, '', ImportFileOut),
+    (   wp_json_get(Q, import_exists, @(false), @(true))
+    ->  ImportExistsS = yes
+    ;   ImportExistsS = no
+    ),
+    wp_json_get(Q, import_scanned, 0, ImportScanned),
+    wp_json_get(Q, imported, 0, Imported),
+    wp_json_get(Q, import_duplicates, 0, ImportDuplicates),
     rr_bool(Pass, PassS),
     format("tool: bugyguard regressions  pass=~w~n", [PassS]),
     format("file: ~w  exists=~w  action=~w  entries=~w invalid=~w  matched=~w~n",
            [FileOut, ExistsS, ActOut, Entries, Invalid, Matched]),
     format("clear: removed=~w remaining=~w backup=~w~n",
            [Removed, Remaining, BackupPath]),
+    format("export: file=~w exists=~w exported=~w~n",
+           [ExportFileOut, ExportExistsS, Exported]),
+    format("import: file=~w exists=~w scanned=~w imported=~w duplicates=~w~n",
+           [ImportFileOut, ImportExistsS, ImportScanned, Imported,
+            ImportDuplicates]),
     format("replay: replayed=~w passed=~w failed=~w timeout_ms=~w~n",
            [Replayed, ReplayPassed, ReplayFailed, Timeout]),
     forall(member(R, RepoRows),
@@ -119,40 +145,48 @@ rr_bool(@(false), false) :- !.
 rr_bool(X, X).
 
 rr_parse(Args, Opts) :-
-    rr_loop(Args, rr_opts('', '', '', stats, 200, 120000, ''), Opts).
+    rr_loop(Args, rr_opts('', '', '', stats, 200, 120000, '', '', ''), Opts).
 
 rr_loop([], O, O).
-rr_loop(['--file', F|As], rr_opts(_, R, T, A, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, A, L, TM, Out), O).
-rr_loop(['--repo', R0|As], rr_opts(F, _, T, A, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R0, T, A, L, TM, Out), O).
-rr_loop(['--task', T0|As], rr_opts(F, R, _, A, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T0, A, L, TM, Out), O).
-rr_loop(['--action', A0|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
-    ( memberchk(A0, [stats, list, clear, replay]) -> true
-    ; throw(rr_usage('--action: stats, list, clear or replay'))
+rr_loop(['--file', F|As], rr_opts(_, R, T, A, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, TM, Out, EF, IF), O).
+rr_loop(['--repo', R0|As], rr_opts(F, _, T, A, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R0, T, A, L, TM, Out, EF, IF), O).
+rr_loop(['--task', T0|As], rr_opts(F, R, _, A, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T0, A, L, TM, Out, EF, IF), O).
+rr_loop(['--action', A0|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    ( memberchk(A0, [stats, list, clear, replay, export, import]) -> true
+    ; throw(rr_usage('--action: stats, list, clear, replay, export or import'))
     ),
-    rr_loop(As, rr_opts(F, R, T, A0, L, TM, Out), O).
-rr_loop(['--stats'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, stats, L, TM, Out), O).
-rr_loop(['--list'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, list, L, TM, Out), O).
-rr_loop(['--clear'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, clear, L, TM, Out), O).
-rr_loop(['--replay'|As], rr_opts(F, R, T, _, L, TM, Out), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, replay, L, TM, Out), O).
-rr_loop(['--limit', N0|As], rr_opts(F, R, T, A, _, TM, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A0, L, TM, Out, EF, IF), O).
+rr_loop(['--stats'|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, stats, L, TM, Out, EF, IF), O).
+rr_loop(['--list'|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, list, L, TM, Out, EF, IF), O).
+rr_loop(['--clear'|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, clear, L, TM, Out, EF, IF), O).
+rr_loop(['--replay'|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, replay, L, TM, Out, EF, IF), O).
+rr_loop(['--export'|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, export, L, TM, Out, EF, IF), O).
+rr_loop(['--import'|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, import, L, TM, Out, EF, IF), O).
+rr_loop(['--export-file', E0|As], rr_opts(F, R, T, A, L, TM, Out, _, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, TM, Out, E0, IF), O).
+rr_loop(['--import-file', I0|As], rr_opts(F, R, T, A, L, TM, Out, EF, _), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, TM, Out, EF, I0), O).
+rr_loop(['--limit', N0|As], rr_opts(F, R, T, A, _, TM, Out, EF, IF), O) :- !,
     ( atom_number(N0, N), integer(N), N >= 0 -> true
     ; throw(rr_usage('--limit: a non-negative integer'))
     ),
-    rr_loop(As, rr_opts(F, R, T, A, N, TM, Out), O).
-rr_loop(['--timeout-ms', N0|As], rr_opts(F, R, T, A, L, _, Out), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, N, TM, Out, EF, IF), O).
+rr_loop(['--timeout-ms', N0|As], rr_opts(F, R, T, A, L, _, Out, EF, IF), O) :- !,
     ( atom_number(N0, N), integer(N), N > 0 -> true
     ; throw(rr_usage('--timeout-ms: a positive integer'))
     ),
-    rr_loop(As, rr_opts(F, R, T, A, L, N, Out), O).
-rr_loop(['--out', D|As], rr_opts(F, R, T, A, L, TM, _), O) :- !,
-    rr_loop(As, rr_opts(F, R, T, A, L, TM, D), O).
+    rr_loop(As, rr_opts(F, R, T, A, L, N, Out, EF, IF), O).
+rr_loop(['--out', D|As], rr_opts(F, R, T, A, L, TM, _, EF, IF), O) :- !,
+    rr_loop(As, rr_opts(F, R, T, A, L, TM, D, EF, IF), O).
 rr_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(rr_usage(Why)).

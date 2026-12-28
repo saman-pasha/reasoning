@@ -122,10 +122,18 @@ task_id, limit), `action(clear)` removes matching records while saving
 matching stored commands from `repo(Path)` (with optional `task_id`, `limit`,
 `timeout_ms`) recording `replayed`/`replay_passed`/`replay_failed` and
 `replay` rows with expect/exit/pass/log tail (overall pass requires every
-replayed command to match its expected exit). Missing repo/path are explicit
-errors; writes `summary.json`; CLI `coding/workflow/bugyguard_regressions.pl
--- ... [--replay] [--timeout-ms N]`; endpoint
-`POST /v1/bugyguard/regressions`.
+replayed command to match its expected exit). `action(export)` writes
+filtered matching records as JSONL to `export_file` (reporting
+`export_file`/`export_exists`/`exported`); `action(import)` validates
+`import_file` JSONL records atomically, dedupes by `(repo, task_id, command,
+expect_exit)` against existing rows and within the file, appends new records,
+backs up an existing store to `<file>.bak` before changes, and reports
+`import_file`/`import_exists`/`import_scanned`/`imported`/
+`import_duplicates`/`remaining` (repeat import is a no-op). Missing repo/path
+or invalid transfer inputs are explicit errors; writes `summary.json`; CLI
+`coding/workflow/bugyguard_regressions.pl -- ... [--replay]
+[--export|--import --export-file FILE|--import-file FILE] [--timeout-ms N]`;
+endpoint `POST /v1/bugyguard/regressions`.
 `regressions: true` (alias `regression`) enables the persistent regression
 acceptance corpus: stored failing checks for the same repository and task id
 are loaded from `regression_file` (default

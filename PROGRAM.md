@@ -1867,6 +1867,38 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `campaign_resume` passed. Unit tests cover verified manifest reuse/report/
   review, tampered artifact rerun, failed manifest review acceptance, forged
   verified status rejection, and CLI manifest_status output.
+- **Bugyguard regression corpus export/import transfer (VP-57,
+  2026-12-28)**: `workflow_regressions_run/2` adds `action(export)` and
+  `action(import)`. Export writes filtered matching records (repo/task_id,
+  all matches) as JSONL to `export_file` and reports `export_file`,
+  `export_exists`, `exported` (explicit error without/if write fails).
+  Import reads `import_file` JSONL, validates non-empty string repo/task_id/
+  command and optional integer expect_exit atomically, dedupes by
+  `(repo, task_id, command, expect_exit)` against existing rows and within
+  the file, appends new records preserving existing bytes, saves `<file>.bak`
+  before changing an existing store, and reports `import_file`,
+  `import_exists`, `import_scanned`, `imported`, `import_duplicates`,
+  `remaining`; repeating the same import is a no-op with empty backup.
+  Invalid JSON/records, missing file and missing option fail explicitly
+  without touching the store. CLI `bugyguard_regressions.pl` adds
+  `--action export|import`, `--export`, `--import`, `--export-file FILE`,
+  `--import-file FILE` and prints export/import summary lines; endpoint
+  `POST /v1/bugyguard/regressions` accepts the new action/files and returns
+  the new fields. Tool version `0.51.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-regressions-transfer-20261228-044448/`):
+  export repo `/repo/a` returned `ok: true`, `version: 0.51.0`, action
+  export, matched 2/exported 2, export_exists true, 2-line JSONL. Import of
+  4 lines (1 existing duplicate + 2 distinct new + 1 duplicate-in-file)
+  returned `ok: true`, scanned 4/imported 2/duplicates 2, entries 3 to
+  remaining 5, backup `store.jsonl.bak` with 3 original lines, store 5
+  lines; repeating import returned imported 0/duplicates 4/remaining 5 with
+  empty backup; stats after returned entries 5/invalid 0/matched 5; export
+  all returned exported 5/5 lines. Invalid JSON import returned `ok: false`
+  with error containing `import file contains invalid JSON records`. Unit
+  tests cover export filtering/counts/JSONL/errors, import create/idempotent/
+  duplicate-in-file/append/backup/counts/export-all, invalid JSON/missing
+  fields/missing file/missing option leave store intact, and CLI export/
+  import output and summary artifacts.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
