@@ -16,6 +16,7 @@
 :- use_module('coding/workflow/review.pl').
 :- use_module('coding/workflow/patch_apply.pl').
 :- use_module('coding/workflow/patch_batch.pl').
+:- use_module('coding/workflow/bench_suite.pl').
 :- use_module('coding/workflow/campaign.pl').
 :- use_module('coding/workflow/history.pl').
 :- use_module('coding/workflow/regression.pl').
@@ -3756,7 +3757,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.54.0',
+    ResponseJson = json([tool-bugyguard, version-'0.55.0',
                          ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
@@ -3843,7 +3844,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, patch, json([]), PatchOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.54.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.55.0',
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3922,7 +3923,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_read_json(Dir, 'acceptance.json', AcceptanceOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          task_id-TaskId, objective-Objective,
                          repository-Repository,
                          revision_before-RevBefore,
@@ -3976,7 +3977,7 @@ ep_review_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'review failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-review,
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4005,7 +4006,7 @@ ep_review_run(Body, ResponseJson) :-
     ep_code_get(Quality, manifest_file, '', ManifestFile),
     ep_code_get(Quality, manifest_file_count, 0, ManifestCount),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-review, version-'0.54.0',
+    ResponseJson = json([tool-bugyguard, kind-review, version-'0.55.0',
                          ok-PassJ, run-Run, mode-Mode, verdict-Verdict,
                          pass-PassJ, claimed_pass-ClaimedOut,
                          checks-Checks, passed-Passed, failed-Failed,
@@ -4049,7 +4050,7 @@ ep_manifest_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'manifest failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-manifest,
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4099,7 +4100,7 @@ ep_manifest_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [OutDir]),
     ResponseJson = json([tool-bugyguard, kind-manifest,
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          action-ActionOut, root-RootOut,
                          manifest-ManifestOut,
                          manifest_exists-ManifestExists,
@@ -4174,7 +4175,7 @@ ep_notdone_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'notdone failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-notdone,
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4212,7 +4213,7 @@ ep_notdone_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-notdone,
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, file_lines-FileLines,
                          total-Total, matched-Matched, count-Count,
@@ -4266,7 +4267,7 @@ ep_apply_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'apply failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-'patch-apply',
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4306,7 +4307,7 @@ ep_apply_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-apply',
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          source_run-SourceRun, repo-Repo,
                          apply_dir-ApplyDir, workspace-Workspace,
                          dry_run-DryRunOut,
@@ -4354,7 +4355,7 @@ ep_batch_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'batch failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-'patch-batch',
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4397,7 +4398,7 @@ ep_batch_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-batch',
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          source_runs-SourceRuns,
                          source_count-SourceCount, sources-Sources,
                          repo-Repo, apply_dir-ApplyDir, test_dir-TestDir,
@@ -4446,7 +4447,7 @@ ep_bench_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'bench failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-campaign,
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4488,7 +4489,7 @@ ep_bench_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(CampaignFile), '~w/campaign.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-campaign,
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          name-Name, repeat-Repeat,
                          task_count-TaskCount, total_tasks-TotalTasks,
                          passed-Passed, failed-Failed,
@@ -4540,6 +4541,91 @@ ep_bench_names_field(Body, Key, Names) :-
     ;   Names = []
     ).
 
+%% ---- bugyguard benchmark suite route: POST /v1/bugyguard/suite ----
+
+ep_suite_page(Request, Reply) :-
+    catch(ep_suite_handle(Request, Reply), Error,
+          ( format(user_error, "endpoint suite: ~q~n", [Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_suite_handle(Request, Reply) :-
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401,
+                       'Authorization: Bearer TOKEN is required', Reply)
+    ;   Request = request(_, _, _, _, _, BodyCodes),
+        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
+                   json_parse(SafeCodes, Body)), _, fail)
+        ->  ep_suite_body(Request, Body, Reply)
+        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+        )
+    ).
+
+ep_suite_body(Request, Body, Reply) :-
+    catch(( ep_suite_run(Body, ResponseJson),
+            json_codes(ResponseJson, Codes) ),
+          Error,
+          ( format(atom(Message), 'suite failed: ~q', [Error]),
+            json_codes(json([tool-bugyguard, kind-suite,
+                             version-'0.55.0', ok- @(false),
+                             error-Message]), Codes) )),
+    ep_code_reply(Request, 200, Codes, Reply).
+
+ep_suite_run(Body, ResponseJson) :-
+    ep_review_field(Body, action, list, A0), ep_review_atom(A0, Action),
+    ep_review_field(Body, difficulty, all, D0), ep_review_atom(D0, Difficulty),
+    ep_review_field(Body, category, '', C0), ep_review_atom(C0, Category),
+    ep_review_field(Body, id, '', I0), ep_review_atom(I0, Id),
+    ep_review_field(Body, limit, 0, L0),
+    ( integer(L0), L0 >= 0 -> Limit = L0 ; Limit = 0 ),
+    ep_review_field(Body, name, 'bugyguard-evm-suite', N0),
+    ep_review_atom(N0, Name),
+    ep_review_field(Body, repeat, 1, R0),
+    ( integer(R0), R0 >= 1 -> Repeat = R0 ; Repeat = 1 ),
+    ep_review_field(Body, repairs, 2, P0),
+    ( integer(P0), P0 >= 0 -> Repairs = P0 ; Repairs = 2 ),
+    ep_review_field(Body, suite_file, '', F0), ep_review_atom(F0, F1),
+    ( F1 \== '' -> FOpt = [suite_file(F1)] ; FOpt = [] ),
+    ep_restate_backend,
+    ep_code_out_dir(Dir),
+    append(FOpt, [action(Action), difficulty(Difficulty),
+                  category(Category), id(Id), limit(Limit),
+                  name(Name), repeat(Repeat), repairs(Repairs),
+                  out(Dir)], Options),
+    workflow_bench_suite_run(Options, Report),
+    Report = wp_report(Pass, Q, _Usage, _Source, TotalSec, _Out),
+    ep_code_get(Q, action, '', ActionOut),
+    ep_code_get(Q, bank_file, '', BankFile),
+    ep_code_get(Q, difficulty, '', DifficultyOut),
+    ep_code_get(Q, category, '', CategoryOut),
+    ep_code_get(Q, id, '', IdOut),
+    ep_code_get(Q, limit, 0, LimitOut),
+    ep_code_get(Q, total, 0, Total),
+    ep_code_get(Q, matched, 0, Matched),
+    ep_code_get(Q, selected, 0, Selected),
+    ep_code_get(Q, suite_name, '', SuiteName),
+    ep_code_get(Q, suite_file, '', SuiteFileOut),
+    ep_code_get(Q, tests_dir, '', TestsDir),
+    ep_code_get(Q, exported, 0, Exported),
+    ep_code_get(Q, validated, 0, Validated),
+    ep_code_get(Q, failed, -1, Failed),
+    ep_code_get(Q, validation, [], Validation),
+    ep_code_get(Q, tasks, [], Tasks),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    format(atom(SummaryFile), '~w/summary.json', [Dir]),
+    ResponseJson = json([tool-bugyguard, kind-suite,
+                         version-'0.55.0', ok-PassJ,
+                         action-ActionOut, bank_file-BankFile,
+                         difficulty-DifficultyOut,
+                         category-CategoryOut, id-IdOut,
+                         limit-LimitOut, total-Total,
+                         matched-Matched, selected-Selected,
+                         suite_name-SuiteName, suite_file-SuiteFileOut,
+                         tests_dir-TestsDir,
+                         exported-Exported, validated-Validated,
+                         failed-Failed, validation-Validation,
+                         tasks-Tasks, total_seconds-TotalSec,
+                         artifacts-Dir, summary_file-SummaryFile]).
+
 %% ---- bugyguard history ledger route: POST /v1/bugyguard/history -------
 
 ep_history_page(Request, Reply) :-
@@ -4565,7 +4651,7 @@ ep_history_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'history failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-history,
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4628,7 +4714,7 @@ ep_history_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(HistFile), '~w/history.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-history,
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          file-FileOut, file_exists-FileExists,
                          action-ActionOut,
                          scanned-Scanned, entries-Entries,
@@ -4730,7 +4816,7 @@ ep_regressions_body(Request, Body, Reply) :-
           Error,
           ( format(atom(Message), 'regressions failed: ~q', [Error]),
             json_codes(json([tool-bugyguard, kind-regressions,
-                             version-'0.54.0', ok- @(false),
+                             version-'0.55.0', ok- @(false),
                              error-Message]), Codes) )),
     ep_code_reply(Request, 200, Codes, Reply).
 
@@ -4791,7 +4877,7 @@ ep_regressions_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-regressions,
-                         version-'0.54.0', ok-PassJ,
+                         version-'0.55.0', ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, entries-Entries,
                          invalid-Invalid, matched-Matched,
@@ -5179,6 +5265,14 @@ httpd_page('/v1/bugyguard/bench', Request, Reply) :-
     Request = request(options, _, _, _, _, _),
     ep_preflight(Request, Reply).
 httpd_page('/v1/bugyguard/bench', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+
+httpd_page('/v1/bugyguard/suite', Request, Reply) :-
+    Request = request(post, _, _, _, _, _),
+    ep_suite_page(Request, Reply).
+httpd_page('/v1/bugyguard/suite', Request, Reply) :-
+    Request = request(options, _, _, _, _, _),
+    ep_preflight(Request, Reply).
+httpd_page('/v1/bugyguard/suite', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
 
 httpd_page('/v1/bugyguard/history', Request, Reply) :-
     Request = request(post, _, _, _, _, _),

@@ -580,6 +580,32 @@ unique `review_findings`; `campaign.md` lists review findings. Artifacts:
 equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json
 [--repeat N] [--baseline FILE] [--resume FILE] [--min-pass-rate R]`.
 
+## Bugyguard benchmark suite route: `POST /v1/bugyguard/suite`
+
+Lists, exports or validates the built-in 28-task E-vs-M programming bank
+(6 easy, 8 medium, 8 hard, 6 expert):
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"action":"export","difficulty":"easy"}'
+```
+
+Body: `action` (`list` default, `export`, `validate`), optional `difficulty`
+(`all` default, `easy`, `medium`, `hard`, `expert`), `category`, `id`,
+`limit`, `name` (exported campaign name), `repeat` (default 1), `repairs`
+(default 2), and `suite_file` (alternate bank JSON). Reply: `tool:
+bugyguard`, `kind: suite`, `version`, `ok`, `action`, `bank_file`,
+`difficulty`, `category`, `id`, `limit`, `total`, `matched`, `selected`,
+`suite_name`, `suite_file`, `tests_dir`, `exported`, `validated`, `failed`,
+`validation` rows (id/difficulty/category/test_count/pass/exit/log_tail),
+`tasks` rows, `total_seconds`, `artifacts`, `summary_file`. Export writes
+`<artifacts>/suite.json` and `<artifacts>/tests/<id>.py`; pass that suite
+JSON to `POST /v1/bugyguard/bench` or `coding/workflow/bugyguard_bench.pl --
+--file suite.json`. Validate runs each reference implementation against its
+generated Python tests. CLI equivalent: `coding/workflow/bugyguard_suite.pl`.
+
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`
 
 Summarizes the bugyguard run history JSONL file:

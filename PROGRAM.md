@@ -2015,6 +2015,35 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   extra`, no resumed_from rows, review accepted 10/10 with campaign_resume
   passed. Limits and scope decision documented below; tool version remains
   `0.54.0`.
+- **Bugyguard E-vs-M programming task bank (VP-63, 2026-12-28)**: added
+  `coding/workflow/suites/evm_tasks.json` with **28 curated programming
+  tasks** graded **6 easy, 8 medium, 8 hard, 6 expert** (categories
+  arithmetic, boolean, comparison, number_theory, bitwise, geometry, logic,
+  strings, lists), each with an E prompt, explicit M prompt, 4–8 executable
+  Python assertions, and a reference implementation. Added
+  `coding/workflow/bench_suite.pl` (`workflow_bench_suite_run/2`): `list`
+  filters by difficulty/category/id/limit and reports total/matched/selected;
+  `export` writes `<out>/suite.json` (pair tasks with `method: derive`,
+  repairs, `solution.py` path, `m_prompt`, generated `test_cmd`, review/cache/
+  manifest settings), `<out>/tests/<id>.py` and `<out>/summary.json`;
+  `validate` runs every selected task's reference implementation against its
+  generated test script. Added CLI `coding/workflow/bugyguard_suite.pl`
+  (`--action list|export|validate`, `--difficulty`, `--category`, `--id`,
+  `--limit`, `--name`, `--repeat`, `--repairs`, `--out`) and endpoint
+  `POST /v1/bugyguard/suite`. Tool version `0.55.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-suite-20261228-053634/`): list returned
+  `ok: true`, version `0.55.0`, total/matched/selected 28, 28 task rows;
+  validate returned validated 28/failed 0; export all returned exported 28
+  with 28 test scripts copied to `full-suite/`; export sample limit 2 returned
+  double/square pair suite; running that sample through
+  `/v1/bugyguard/bench` with default `bonsai-9b-q2` yielded 3/4 passed
+  (M double/square pass, E square pass with 34/34 cases; E double failed
+  proof/execution because the model sheet invented int_overflow examples at
+  32-bit bounds for the unbounded int formula, a real model-fact reliability
+  failure; review accepted the consistent failed campaign 10/10). Unit tests
+  cover bank listing/filters/distribution/unique ids, all-reference
+  validation (28/28), hard-suite export/JSON/test script compilation, and
+  CLI list/export/validate outputs.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

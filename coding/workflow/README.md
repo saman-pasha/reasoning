@@ -292,6 +292,21 @@ review validates the gate agreement. CLI: `coding/workflow/bugyguard_bench.pl
 [--no-review] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/bench`.
 
+E-vs-M programming task bank: `coding/workflow/suites/evm_tasks.json`
+contains 28 curated tasks in ascending difficulty — 6 easy, 8 medium, 8 hard,
+6 expert — covering arithmetic, booleans, comparison, number theory,
+bitwise, geometry, logic, strings and lists, each with an E prompt, M prompt,
+4–8 Python assertions and a reference solution.
+`coding/workflow/bench_suite.pl` (`workflow_bench_suite_run/2`) lists/filters
+tasks (`action(list)`, filters `difficulty`, `category`, `id`, `limit`),
+exports a ready campaign pair suite (`action(export)` writes
+`<out>/suite.json`, generated `<out>/tests/<id>.py` and `summary.json`), or
+validates reference solutions against generated tests (`action(validate)`).
+CLI `coding/workflow/bugyguard_suite.pl -- --action list|export|validate
+[--difficulty D] [--category C] [--id ID] [--limit N] [--out DIR]`; run an
+exported suite with `coding/workflow/bugyguard_bench.pl -- --file
+<out>/suite.json`; endpoint `POST /v1/bugyguard/suite`.
+
 Run history ledger: `coding/workflow/history.pl`
 (`workflow_history_run/2`) reads the history JSONL file (default
 `~/.local/state/bugyguard/history.jsonl`, env `BUGYGUARD_HISTORY`, or
@@ -641,4 +656,7 @@ their hidden cases, the benchmark runner's summary, and the CLI exit
 statuses. Its `hardening` section runs a real multi-file Python package task
 through `unittest discover`, review-gated commit, seeded regression
 load/replay, automatic manifest creation/verification, independent review
-and a failing real change that rolls back without moving HEAD.
+and a failing real change that rolls back without moving HEAD. The
+`bench_suite` section checks the 28-task E-vs-M bank list/filters, validates
+all 28 reference solutions, exports a hard pair suite with compilable test
+scripts, and exercises the CLI list/export/validate paths.

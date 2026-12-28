@@ -1,0 +1,445 @@
+{
+  "name": "bugyguard-evm-programming-tasks",
+  "version": "1",
+  "description": "Bugyguard E-vs-M programming benchmark task bank from easy to expert.",
+  "tasks": [
+    {
+      "id": "double",
+      "difficulty": "easy",
+      "category": "arithmetic",
+      "prompt": "double(n: int) -> int: twice n.",
+      "m_prompt": "Write a Python function named double that takes an integer n and returns n * 2. Reply with only the Python code.",
+      "entry": "double",
+      "tests": [
+        "assert double(2) == 4",
+        "assert double(-3) == -6",
+        "assert double(0) == 0",
+        "assert double(123456) == 246912"
+      ],
+      "reference": "def double(n):\n    return n * 2\n"
+    },
+    {
+      "id": "square",
+      "difficulty": "easy",
+      "category": "arithmetic",
+      "prompt": "square(n: int) -> int: n times n.",
+      "m_prompt": "Write a Python function named square that takes an integer n and returns n * n. Reply with only the Python code.",
+      "entry": "square",
+      "tests": [
+        "assert square(3) == 9",
+        "assert square(-4) == 16",
+        "assert square(0) == 0",
+        "assert square(100) == 10000"
+      ],
+      "reference": "def square(n):\n    return n * n\n"
+    },
+    {
+      "id": "absolute",
+      "difficulty": "easy",
+      "category": "arithmetic",
+      "prompt": "absolute(n: int) -> int: n when n is zero or positive, and the negation of n when n is negative.",
+      "m_prompt": "Write a Python function named absolute that takes an integer n and returns its absolute value without calling abs. Reply with only the Python code.",
+      "entry": "absolute",
+      "tests": [
+        "assert absolute(0) == 0",
+        "assert absolute(5) == 5",
+        "assert absolute(-5) == 5",
+        "assert absolute(-123) == 123"
+      ],
+      "reference": "def absolute(n):\n    return -n if n < 0 else n\n"
+    },
+    {
+      "id": "is_even",
+      "difficulty": "easy",
+      "category": "boolean",
+      "prompt": "is_even(n: int) -> bool: true when n is even, false otherwise.",
+      "m_prompt": "Write a Python function named is_even that takes an integer n and returns True when n is even, False otherwise. Reply with only the Python code.",
+      "entry": "is_even",
+      "tests": [
+        "assert is_even(2) is True",
+        "assert is_even(3) is False",
+        "assert is_even(0) is True",
+        "assert is_even(-4) is True",
+        "assert is_even(-5) is False"
+      ],
+      "reference": "def is_even(n):\n    return n % 2 == 0\n"
+    },
+    {
+      "id": "is_positive",
+      "difficulty": "easy",
+      "category": "boolean",
+      "prompt": "is_positive(n: int) -> bool: true when n is greater than zero, false otherwise.",
+      "m_prompt": "Write a Python function named is_positive that takes an integer n and returns True when n > 0, False otherwise. Reply with only the Python code.",
+      "entry": "is_positive",
+      "tests": [
+        "assert is_positive(2) is True",
+        "assert is_positive(0) is False",
+        "assert is_positive(-3) is False",
+        "assert is_positive(100) is True"
+      ],
+      "reference": "def is_positive(n):\n    return n > 0\n"
+    },
+    {
+      "id": "max_of_two",
+      "difficulty": "easy",
+      "category": "comparison",
+      "prompt": "max_of_two(a: int, b: int) -> int: the greater of a and b (either one when they are equal).",
+      "m_prompt": "Write a Python function named max_of_two that takes two integers a and b and returns the greater one, without calling max. Reply with only the Python code.",
+      "entry": "max_of_two",
+      "tests": [
+        "assert max_of_two(2, 3) == 3",
+        "assert max_of_two(2, -3) == 2",
+        "assert max_of_two(-1, -5) == -1",
+        "assert max_of_two(7, 7) == 7"
+      ],
+      "reference": "def max_of_two(a, b):\n    return a if a >= b else b\n"
+    },
+    {
+      "id": "factorial",
+      "difficulty": "medium",
+      "category": "number_theory",
+      "prompt": "factorial(n: int) -> int: the factorial of n, the product 1 * 2 * ... * n, where the factorial of 0 is 1; n is at least 0.",
+      "m_prompt": "Write a Python function named factorial that takes an integer n >= 0 and returns n! (with 0! = 1). Reply with only the Python code.",
+      "entry": "factorial",
+      "tests": [
+        "assert factorial(0) == 1",
+        "assert factorial(1) == 1",
+        "assert factorial(5) == 120",
+        "assert factorial(10) == 3628800"
+      ],
+      "reference": "def factorial(n):\n    out = 1\n    for i in range(2, n + 1):\n        out *= i\n    return out\n"
+    },
+    {
+      "id": "fibonacci",
+      "difficulty": "medium",
+      "category": "number_theory",
+      "prompt": "fibonacci(n: int) -> int: the nth Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1; n is at least 0.",
+      "m_prompt": "Write a Python function named fibonacci that takes an integer n >= 0 and returns the nth Fibonacci number with fibonacci(0) = 0 and fibonacci(1) = 1. Reply with only the Python code.",
+      "entry": "fibonacci",
+      "tests": [
+        "assert fibonacci(0) == 0",
+        "assert fibonacci(1) == 1",
+        "assert fibonacci(2) == 1",
+        "assert fibonacci(10) == 55",
+        "assert fibonacci(20) == 6765"
+      ],
+      "reference": "def fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n"
+    },
+    {
+      "id": "power",
+      "difficulty": "medium",
+      "category": "number_theory",
+      "prompt": "power(base: int, exp: int) -> int: base raised to the power exp, where exp is at least 0 and any base to the power 0 is 1.",
+      "m_prompt": "Write a Python function named power that takes integers base and exp >= 0 and returns base ** exp without using the ** operator. Reply with only the Python code.",
+      "entry": "power",
+      "tests": [
+        "assert power(2, 10) == 1024",
+        "assert power(-3, 3) == -27",
+        "assert power(5, 0) == 1",
+        "assert power(0, 5) == 0"
+      ],
+      "reference": "def power(base, exp):\n    out = 1\n    for _ in range(exp):\n        out *= base\n    return out\n"
+    },
+    {
+      "id": "digit_sum",
+      "difficulty": "medium",
+      "category": "number_theory",
+      "prompt": "digit_sum(n: int) -> int: the sum of the decimal digits of n; n is at least 0.",
+      "m_prompt": "Write a Python function named digit_sum that takes an integer n >= 0 and returns the sum of its decimal digits. Reply with only the Python code.",
+      "entry": "digit_sum",
+      "tests": [
+        "assert digit_sum(0) == 0",
+        "assert digit_sum(12345) == 15",
+        "assert digit_sum(999999) == 54",
+        "assert digit_sum(1000) == 1"
+      ],
+      "reference": "def digit_sum(n):\n    total = 0\n    while n > 0:\n        total += n % 10\n        n //= 10\n    return total\n"
+    },
+    {
+      "id": "to_fahrenheit",
+      "difficulty": "medium",
+      "category": "arithmetic",
+      "prompt": "to_fahrenheit(c: float) -> float: the temperature c in degrees Celsius in degrees Fahrenheit.",
+      "m_prompt": "Write a Python function named to_fahrenheit that takes a float c in Celsius and returns the Fahrenheit value. Reply with only the Python code.",
+      "entry": "to_fahrenheit",
+      "tests": [
+        "assert to_fahrenheit(0.0) == 32.0",
+        "assert to_fahrenheit(100.0) == 212.0",
+        "assert to_fahrenheit(-40.0) == -40.0",
+        "assert abs(to_fahrenheit(37.0) - 98.6) < 1e-9"
+      ],
+      "reference": "def to_fahrenheit(c):\n    return c * 9 / 5 + 32\n"
+    },
+    {
+      "id": "leap_year",
+      "difficulty": "medium",
+      "category": "logic",
+      "prompt": "leap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar.",
+      "m_prompt": "Write a Python function named leap_year that takes an integer year y and returns True when y is a Gregorian leap year, False otherwise. Reply with only the Python code.",
+      "entry": "leap_year",
+      "tests": [
+        "assert leap_year(2000) is True",
+        "assert leap_year(1900) is False",
+        "assert leap_year(2024) is True",
+        "assert leap_year(2023) is False",
+        "assert leap_year(1600) is True"
+      ],
+      "reference": "def leap_year(y):\n    return (y % 400 == 0) or (y % 4 == 0 and y % 100 != 0)\n"
+    },
+    {
+      "id": "count_bits",
+      "difficulty": "medium",
+      "category": "bitwise",
+      "prompt": "count_bits(n: int) -> int: how many 1 bits the binary form of n has; n is at least 0.",
+      "m_prompt": "Write a Python function named count_bits that takes an integer n >= 0 and returns the number of 1 bits in its binary representation. Reply with only the Python code.",
+      "entry": "count_bits",
+      "tests": [
+        "assert count_bits(0) == 0",
+        "assert count_bits(7) == 3",
+        "assert count_bits(255) == 8",
+        "assert count_bits(1024) == 1"
+      ],
+      "reference": "def count_bits(n):\n    count = 0\n    while n > 0:\n        count += n & 1\n        n >>= 1\n    return count\n"
+    },
+    {
+      "id": "is_prime",
+      "difficulty": "medium",
+      "category": "number_theory",
+      "prompt": "is_prime(n: int) -> bool: true when n is a prime number; numbers less than 2 are not prime.",
+      "m_prompt": "Write a Python function named is_prime that takes an integer n and returns True when n is prime, False otherwise. Reply with only the Python code.",
+      "entry": "is_prime",
+      "tests": [
+        "assert is_prime(2) is True",
+        "assert is_prime(3) is True",
+        "assert is_prime(17) is True",
+        "assert is_prime(97) is True",
+        "assert is_prime(0) is False",
+        "assert is_prime(1) is False",
+        "assert is_prime(9) is False",
+        "assert is_prime(91) is False"
+      ],
+      "reference": "def is_prime(n):\n    if n < 2:\n        return False\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return False\n        d += 1\n    return True\n"
+    },
+    {
+      "id": "triangle_kind",
+      "difficulty": "hard",
+      "category": "geometry",
+      "prompt": "triangle_kind(a: int, b: int, c: int) -> int: 0 when the lengths make no triangle (a length not positive, or one length not less than the sum of the other two), 1 for equilateral, 2 for isosceles, 3 for scalene.",
+      "m_prompt": "Write a Python function named triangle_kind that takes three integers a, b, c and returns 0 for no triangle, 1 for equilateral, 2 for isosceles, 3 for scalene. Reply with only the Python code.",
+      "entry": "triangle_kind",
+      "tests": [
+        "assert triangle_kind(3, 3, 3) == 1",
+        "assert triangle_kind(3, 3, 5) == 2",
+        "assert triangle_kind(5, 3, 3) == 2",
+        "assert triangle_kind(3, 4, 5) == 3",
+        "assert triangle_kind(1, 2, 3) == 0",
+        "assert triangle_kind(0, 1, 1) == 0"
+      ],
+      "reference": "def triangle_kind(a, b, c):\n    if a <= 0 or b <= 0 or c <= 0:\n        return 0\n    if a + b <= c or a + c <= b or b + c <= a:\n        return 0\n    if a == b == c:\n        return 1\n    if a == b or a == c or b == c:\n        return 2\n    return 3\n"
+    },
+    {
+      "id": "reverse_string",
+      "difficulty": "hard",
+      "category": "strings",
+      "prompt": "reverse_string(s: string) -> string: the characters of s in the opposite order.",
+      "m_prompt": "Write a Python function named reverse_string that takes a string s and returns it reversed. Reply with only the Python code.",
+      "entry": "reverse_string",
+      "tests": [
+        "assert reverse_string('abc') == 'cba'",
+        "assert reverse_string('') == ''",
+        "assert reverse_string('a') == 'a'",
+        "assert reverse_string('héllo') == 'olléh'",
+        "assert reverse_string('日本😀') == '😀本日'"
+      ],
+      "reference": "def reverse_string(s):\n    return s[::-1]\n"
+    },
+    {
+      "id": "count_vowels",
+      "difficulty": "hard",
+      "category": "strings",
+      "prompt": "count_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.",
+      "m_prompt": "Write a Python function named count_vowels that takes a string s and counts its vowel characters aeiouAEIOU. Reply with only the Python code.",
+      "entry": "count_vowels",
+      "tests": [
+        "assert count_vowels('Hello World') == 3",
+        "assert count_vowels('') == 0",
+        "assert count_vowels('AEIOUaeiou') == 10",
+        "assert count_vowels('rhythm') == 0",
+        "assert count_vowels('éa') == 1"
+      ],
+      "reference": "def count_vowels(s):\n    return sum(1 for ch in s if ch in 'aeiouAEIOU')\n"
+    },
+    {
+      "id": "is_palindrome",
+      "difficulty": "hard",
+      "category": "strings",
+      "prompt": "is_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).",
+      "m_prompt": "Write a Python function named is_palindrome that takes a string s and returns True when it reads the same forwards and backwards, exact characters. Reply with only the Python code.",
+      "entry": "is_palindrome",
+      "tests": [
+        "assert is_palindrome('racecar') is True",
+        "assert is_palindrome('abba') is True",
+        "assert is_palindrome('ab') is False",
+        "assert is_palindrome('') is True",
+        "assert is_palindrome('a') is True",
+        "assert is_palindrome('Aa') is False"
+      ],
+      "reference": "def is_palindrome(s):\n    return s == s[::-1]\n"
+    },
+    {
+      "id": "word_count",
+      "difficulty": "hard",
+      "category": "strings",
+      "prompt": "word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space character.",
+      "m_prompt": "Write a Python function named word_count that takes a string s and counts runs of non-space characters separated by spaces. Reply with only the Python code.",
+      "entry": "word_count",
+      "tests": [
+        "assert word_count('hello world') == 2",
+        "assert word_count('') == 0",
+        "assert word_count('  a  b  ') == 2",
+        "assert word_count('one') == 1",
+        "assert word_count(' ') == 0"
+      ],
+      "reference": "def word_count(s):\n    return len([w for w in s.split(' ') if w])\n"
+    },
+    {
+      "id": "digital_root",
+      "difficulty": "hard",
+      "category": "number_theory",
+      "prompt": "digital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left; n is at least 0.",
+      "m_prompt": "Write a Python function named digital_root that takes an integer n >= 0 and repeatedly sums its digits until one digit remains. Reply with only the Python code.",
+      "entry": "digital_root",
+      "tests": [
+        "assert digital_root(0) == 0",
+        "assert digital_root(9) == 9",
+        "assert digital_root(38) == 2",
+        "assert digital_root(123456789) == 9"
+      ],
+      "reference": "def digital_root(n):\n    while n >= 10:\n        total = 0\n        while n > 0:\n            total += n % 10\n            n //= 10\n        n = total\n    return n\n"
+    },
+    {
+      "id": "reverse_digits",
+      "difficulty": "hard",
+      "category": "number_theory",
+      "prompt": "reverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order, with leading zeroes dropped; n is at least 0.",
+      "m_prompt": "Write a Python function named reverse_digits that takes an integer n >= 0 and returns its decimal digits reversed as an integer (1200 -> 21). Reply with only the Python code.",
+      "entry": "reverse_digits",
+      "tests": [
+        "assert reverse_digits(1200) == 21",
+        "assert reverse_digits(12345) == 54321",
+        "assert reverse_digits(0) == 0",
+        "assert reverse_digits(7) == 7"
+      ],
+      "reference": "def reverse_digits(n):\n    out = 0\n    while n > 0:\n        out = out * 10 + n % 10\n        n //= 10\n    return out\n"
+    },
+    {
+      "id": "collatz_steps",
+      "difficulty": "hard",
+      "category": "number_theory",
+      "prompt": "collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one; n is at least 1.",
+      "m_prompt": "Write a Python function named collatz_steps that takes an integer n >= 1 and returns the number of Collatz steps to reach 1. Reply with only the Python code.",
+      "entry": "collatz_steps",
+      "tests": [
+        "assert collatz_steps(1) == 0",
+        "assert collatz_steps(6) == 8",
+        "assert collatz_steps(7) == 16",
+        "assert collatz_steps(27) == 111"
+      ],
+      "reference": "def collatz_steps(n):\n    steps = 0\n    while n != 1:\n        if n % 2 == 0:\n            n //= 2\n        else:\n            n = 3 * n + 1\n        steps += 1\n    return steps\n"
+    },
+    {
+      "id": "caesar",
+      "difficulty": "expert",
+      "category": "strings",
+      "prompt": "caesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is, and k may be negative or large.",
+      "m_prompt": "Write a Python function named caesar that takes a string s and integer k and shifts ASCII letters a-z/A-Z by k positions modulo 26, leaving all other characters unchanged; k may be negative. Reply with only the Python code.",
+      "entry": "caesar",
+      "tests": [
+        "assert caesar('abc', 1) == 'bcd'",
+        "assert caesar('xyz', 3) == 'abc'",
+        "assert caesar('Hello, World!', 13) == 'Uryyb, Jbeyq!'",
+        "assert caesar('abc', -1) == 'zab'",
+        "assert caesar('abc', 26) == 'abc'"
+      ],
+      "reference": "def caesar(s, k):\n    out = []\n    for ch in s:\n        if 'a' <= ch <= 'z':\n            out.append(chr((ord(ch) - 97 + k) % 26 + 97))\n        elif 'A' <= ch <= 'Z':\n            out.append(chr((ord(ch) - 65 + k) % 26 + 65))\n        else:\n            out.append(ch)\n    return ''.join(out)\n"
+    },
+    {
+      "id": "to_binary",
+      "difficulty": "expert",
+      "category": "strings",
+      "prompt": "to_binary(n: int) -> string: the binary digits of n, with no leading zero and \"0\" for 0; n is at least 0.",
+      "m_prompt": "Write a Python function named to_binary that takes an integer n >= 0 and returns its binary representation as a string without using bin(). Reply with only the Python code.",
+      "entry": "to_binary",
+      "tests": [
+        "assert to_binary(0) == '0'",
+        "assert to_binary(5) == '101'",
+        "assert to_binary(255) == '11111111'",
+        "assert to_binary(1024) == '10000000000'"
+      ],
+      "reference": "def to_binary(n):\n    if n == 0:\n        return '0'\n    digits = []\n    while n > 0:\n        digits.append(str(n % 2))\n        n //= 2\n    return ''.join(reversed(digits))\n"
+    },
+    {
+      "id": "count_primes",
+      "difficulty": "expert",
+      "category": "number_theory",
+      "prompt": "count_primes(n: int) -> int: how many prime numbers are less than n, for n from 0 to 1000.",
+      "m_prompt": "Write a Python function named count_primes that takes an integer n between 0 and 1000 and returns how many primes are strictly less than n. Reply with only the Python code.",
+      "entry": "count_primes",
+      "tests": [
+        "assert count_primes(10) == 4",
+        "assert count_primes(2) == 0",
+        "assert count_primes(3) == 1",
+        "assert count_primes(100) == 25",
+        "assert count_primes(0) == 0",
+        "assert count_primes(1000) == 168"
+      ],
+      "reference": "def count_primes(n):\n    count = 0\n    for x in range(2, n):\n        prime = True\n        d = 2\n        while d * d <= x:\n            if x % d == 0:\n                prime = False\n                break\n            d += 1\n        if prime:\n            count += 1\n    return count\n"
+    },
+    {
+      "id": "smallest_divisor",
+      "difficulty": "expert",
+      "category": "number_theory",
+      "prompt": "smallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly; n is at least 2.",
+      "m_prompt": "Write a Python function named smallest_divisor that takes an integer n >= 2 and returns the smallest divisor greater than 1. Reply with only the Python code.",
+      "entry": "smallest_divisor",
+      "tests": [
+        "assert smallest_divisor(15) == 3",
+        "assert smallest_divisor(17) == 17",
+        "assert smallest_divisor(2) == 2",
+        "assert smallest_divisor(49) == 7"
+      ],
+      "reference": "def smallest_divisor(n):\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return d\n        d += 1\n    return n\n"
+    },
+    {
+      "id": "second_largest",
+      "difficulty": "expert",
+      "category": "lists",
+      "prompt": "second_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs; xs has at least two different values.",
+      "m_prompt": "Write a Python function named second_largest that takes a list of integers with at least two distinct values and returns the second-largest distinct value. Reply with only the Python code.",
+      "entry": "second_largest",
+      "tests": [
+        "assert second_largest([3, 1, 4, 1, 5]) == 4",
+        "assert second_largest([5, 5, 4]) == 4",
+        "assert second_largest([-1, -9223372036854775808]) == -9223372036854775808",
+        "assert second_largest([2, 2, 1]) == 1"
+      ],
+      "reference": "def second_largest(xs):\n    largest = max(xs)\n    return max(x for x in xs if x < largest)\n"
+    },
+    {
+      "id": "merge_sorted",
+      "difficulty": "expert",
+      "category": "lists",
+      "prompt": "merge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and b together in ascending order, where a and b are each already ascending; equal values stay twice.",
+      "m_prompt": "Write a Python function named merge_sorted that merges two ascending integer lists into one ascending list, keeping duplicates, without using sorted(). Reply with only the Python code.",
+      "entry": "merge_sorted",
+      "tests": [
+        "assert merge_sorted([1, 4, 9], [2, 3, 10]) == [1, 2, 3, 4, 9, 10]",
+        "assert merge_sorted([], []) == []",
+        "assert merge_sorted([1, 1], [1]) == [1, 1, 1]",
+        "assert merge_sorted([-5, 0], []) == [-5, 0]",
+        "assert merge_sorted([1, 2], [1, 2]) == [1, 1, 2, 2]"
+      ],
+      "reference": "def merge_sorted(a, b):\n    out = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i]); i += 1\n        else:\n            out.append(b[j]); j += 1\n    out.extend(a[i:]); out.extend(b[j:])\n    return out\n"
+    }
+  ]
+}
