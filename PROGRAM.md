@@ -1557,6 +1557,35 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   case-insensitive query, select by query/id/index, missing selection,
   missing selector, missing file, CLI list/select/error, and repository task
   selection-derived prompt/objective with review.
+- **Bugyguard independent campaign review (VP-45, 2026-12-28)**:
+  `workflow_review_run/3` adds mode `campaign` when a run directory has
+  `campaign.json`. Checks: `campaign_json`; `campaign_pass` (pass flag,
+  totals/passed/failed, accepted count, task_count*repeat=totals);
+  `campaign_rows` (`rows.jsonl` equals rows and each row shape/artifact dir/
+  accepted-review arithmetic); `campaign_reviews` (per-run `review.json`
+  verdict/pass/passed/failed/total/findings agree with row review fields,
+  M/skipped rows require zeros/empty and accepted=pass);
+  `campaign_summaries` (each task summary index/arm/name/kind/runs/
+  passed_runs/pass_at_1/calls/tokens/seconds/avg/review totals/findings
+  agree with rows); `campaign_totals` (totals fields, review counts/findings
+  and top-level `review_metrics` agree with rows); `campaign_pairs` (E/M
+  pass/runs/tokens/time and deltas agree with summaries); `campaign_resume`
+  (resume summary file/reused/rerun/total_rows agree with `resumed_from`
+  rows); `campaign_artifacts` (`campaign.json`, `campaign.md`, `rows.jsonl`
+  present). Tool version `0.39.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-review-20261228-035348/`): review of
+  a supplied-sheet campaign returned `ok: true`, `version: 0.39.0`, `mode:
+  campaign`, `verdict: accepted`, `passed: 9`, `failed: 0`,
+  `claimed_pass: true`, all nine campaign checks passed, `review.json`
+  written. Tampered `pass: false` campaign copy -> rejected 8/1,
+  `claimed_pass: false`, `campaign_pass: false`, finding `campaign_pass...`;
+  tampered `totals.calls + 1` copy -> rejected 8/1, `campaign_totals: false`;
+  consistent failing campaign review returned `ok: true`, `verdict:
+  accepted`, `claimed_pass: false`, `failed: 0`, `campaign_pass: true`,
+  `campaign_reviews: true`. Unit tests cover genuine smoke campaign review
+  (9 checks), tampered pass flag rejection/restore, inner `review.json`
+  tamper rejection/restore, consistent failed campaign acceptance, and pair
+  campaign review (`campaign_pairs`/`campaign_reviews`).
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

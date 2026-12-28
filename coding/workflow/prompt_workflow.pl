@@ -2536,7 +2536,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.38.0').
+wp_tool_version('0.39.0').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),

@@ -320,7 +320,12 @@ source review artifact, batch source reviews/evidence, regression corpus
 artifact, dry-run preview evidence (target/clone revisions, paths and
 untouched target), applied files against
 source workspace content, tests, acceptance, rollback and real git commit
-evidence. The review writes `review.json`
+evidence. Campaign runs (`campaign.json` present) use mode `campaign` and
+check `campaign_pass`, `campaign_rows` (`rows.jsonl` equality and row
+shape/artifact/review arithmetic), `campaign_reviews` (row review fields vs
+each run's `review.json`), `campaign_summaries`, `campaign_totals` and
+`review_metrics`, `campaign_pairs` (E/M deltas), `campaign_resume`
+(`resumed_from` rows vs resume counts) and `campaign_artifacts`. The review writes `review.json`
 (`mode`, `verdict: accepted|rejected`, `claimed_pass`, per-check results,
 counts, findings) and can be invoked with `coding/workflow/bugyguard_review.pl
 -- --run DIR [--out FILE]`; a failed check or a failed run yields `rejected`

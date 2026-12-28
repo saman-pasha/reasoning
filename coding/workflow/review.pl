@@ -2,8 +2,9 @@
 %%
 %% workflow_review_run(+RunDir, +Options, -Report)
 %%
-%% Reads a completed run's evidence (repo task closure, bundle report or
-%% single prompt report), checks that reported passes agree with artifacts,
+%% Reads a completed run's evidence (repo task closure, campaign closure,
+%% bundle report, patch batch/apply closure or single prompt report), checks
+%% that reported passes agree with artifacts,
 %% task evidence, acceptance logs, generated/workspace files and git commits,
 %% writes review.json (default RunDir/review.json, or out_file(File)), and
 %% returns wp_report(Accepted, QualityJson, ZeroUsage, review, Seconds, RunDir).
@@ -128,6 +129,18 @@ rv_review_dir(Dir, Mode, Checks, ClaimedB) :-
                 wp_json_get(TaskJ, pass, @(false), PassJ),
                 rv_bool_term(PassJ, ClaimedB)
             ;   rv_add([], 'task_json', false, 'task.json unreadable', Checks),
+                ClaimedB = false
+            )
+        ;   rv_run_file(Dir, 'campaign.json', CampFile),
+            exists_file(CampFile)
+        ->  Mode = campaign,
+            (   rv_read_json(CampFile, CampJ), CampJ = json(_)
+            ->  rv_add([], 'campaign_json', true, 'campaign closure read', C1),
+                rv_campaign_checks(Dir, CampJ, C1, Checks),
+                wp_json_get(CampJ, pass, @(false), PassJ),
+                rv_bool_term(PassJ, ClaimedB)
+            ;   rv_add([], 'campaign_json', false,
+                       'campaign.json unreadable', Checks),
                 ClaimedB = false
             )
         ;   rv_run_file(Dir, 'report.json', RepFile),
@@ -511,6 +524,411 @@ rv_check_apply_artifacts(Dir, C0, C1) :-
     ;   B = false, atomic_list_concat(Problems, '; ', D)
     ),
     rv_add(C0, 'apply_artifacts', B, D, C1).
+
+%% ---- campaign checks ----------------------------------------------------
+
+rv_campaign_checks(Dir, CJ, C0, C1) :-
+    rv_check_campaign_pass(CJ, C0, C2),
+    rv_check_campaign_rows(Dir, CJ, C2, C3),
+    rv_check_campaign_reviews(CJ, C3, C4),
+    rv_check_campaign_summaries(CJ, C4, C5),
+    rv_check_campaign_totals(CJ, C5, C6),
+    rv_check_campaign_pairs(CJ, C6, C7),
+    rv_check_campaign_resume(CJ, C7, C8),
+    rv_check_campaign_artifacts(Dir, C8, C1).
+
+rv_check_campaign_pass(CJ, C0, C1) :-
+    wp_json_get(CJ, pass, @(false), PassJ),
+    wp_json_get(CJ, total_tasks, -1, Total),
+    wp_json_get(CJ, passed, -1, Passed),
+    wp_json_get(CJ, failed, -1, Failed),
+    wp_json_get(CJ, task_count, -1, TaskCount),
+    wp_json_get(CJ, repeat, -1, Repeat),
+    wp_json_get(CJ, rows, [], Rows),
+    is_list(Rows), length(Rows, NRows),
+    findall(1, ( member(R, Rows),
+                 wp_json_get(R, accepted, @(false), @(true)) ), AccL),
+    length(AccL, NAcc),
+    (   integer(Total), integer(Passed), integer(Failed),
+        integer(TaskCount), integer(Repeat),
+        Total =:= NRows, Total > 0,
+        Passed =:= NAcc, Failed =:= Total - Passed,
+        Total =:= TaskCount * Repeat,
+        ( PassJ == @(true) -> Failed =:= 0 ; Failed > 0 )
+    ->  B = true, D = 'campaign pass flag, totals and row counts agree'
+    ;   B = false, D = 'campaign pass flag, totals or row counts disagree'
+    ),
+    rv_add(C0, 'campaign_pass', B, D, C1).
+
+rv_check_campaign_rows(Dir, CJ, C0, C1) :-
+    rv_run_file(Dir, 'rows.jsonl', RF),
+    wp_json_get(CJ, rows, [], Rows),
+    (   rv_camp_read_jsonl(RF, JsonlRows),
+        JsonlRows == Rows,
+        is_list(Rows), Rows \== [],
+        forall(member(Row, Rows), rv_camp_row_shape(Row))
+    ->  B = true, D = 'campaign rows agree with rows.jsonl and row shapes'
+    ;   B = false, D = 'campaign rows missing, mismatched, or malformed'
+    ),
+    rv_add(C0, 'campaign_rows', B, D, C1).
+
+rv_check_campaign_reviews(CJ, C0, C1) :-
+    wp_json_get(CJ, rows, [], Rows),
+    is_list(Rows), Rows \== [],
+    (   forall(member(Row, Rows), rv_camp_row_review_ok(Row))
+    ->  B = true, D = 'campaign reviews agree with per-run review.json artifacts'
+    ;   B = false, D = 'campaign review rows missing or disagree with review.json'
+    ),
+    rv_add(C0, 'campaign_reviews', B, D, C1).
+
+rv_check_campaign_summaries(CJ, C0, C1) :-
+    wp_json_get(CJ, tasks, [], Summaries),
+    wp_json_get(CJ, task_count, -1, TaskCount),
+    wp_json_get(CJ, rows, [], Rows),
+    is_list(Summaries), is_list(Rows),
+    length(Summaries, NSum),
+    (   integer(TaskCount), NSum =:= TaskCount,
+        forall(member(S, Summaries), rv_camp_summary_ok(S, Rows))
+    ->  B = true, D = 'campaign task summaries agree with rows'
+    ;   B = false, D = 'campaign task summaries missing or disagree with rows'
+    ),
+    rv_add(C0, 'campaign_summaries', B, D, C1).
+
+rv_check_campaign_totals(CJ, C0, C1) :-
+    wp_json_get(CJ, totals, json([]), Totals),
+    wp_json_get(CJ, rows, [], Rows),
+    wp_json_get(CJ, review_metrics, json([]), RevMetrics),
+    is_list(Rows),
+    (   rv_camp_totals_ok(Totals, Rows),
+        rv_camp_review_metrics_ok(RevMetrics, Totals)
+    ->  B = true, D = 'campaign totals and review metrics agree with rows'
+    ;   B = false, D = 'campaign totals or review metrics disagree with rows'
+    ),
+    rv_add(C0, 'campaign_totals', B, D, C1).
+
+rv_check_campaign_pairs(CJ, C0, C1) :-
+    wp_json_get(CJ, pairs, [], Pairs),
+    wp_json_get(CJ, tasks, [], Summaries),
+    (   is_list(Pairs), is_list(Summaries),
+        forall(member(Pair, Pairs), rv_camp_pair_ok(Pair, Summaries))
+    ->  B = true, D = 'campaign E/M pair summaries agree with task summaries'
+    ;   B = false, D = 'campaign E/M pair summaries missing or disagree'
+    ),
+    rv_add(C0, 'campaign_pairs', B, D, C1).
+
+rv_check_campaign_resume(CJ, C0, C1) :-
+    wp_json_get(CJ, resume, @(null), ResJ),
+    wp_json_get(CJ, rows, [], Rows),
+    is_list(Rows),
+    (   ResJ == @(null)
+    ->  B = true, D = 'campaign did not resume'
+    ;   ResJ = json(_),
+        wp_json_get(ResJ, file, '', F0), rv_atom_or_empty(F0, F),
+        wp_json_get(ResJ, previous_rows, -1, Prev),
+        wp_json_get(ResJ, reused, -1, Reused),
+        wp_json_get(ResJ, rerun, -1, Rerun),
+        wp_json_get(ResJ, total_rows, -1, Total),
+        atom(F), F \== '', exists_file(F),
+        integer(Prev), Prev >= 0,
+        integer(Reused), Reused >= 0,
+        integer(Rerun), Rerun >= 0,
+        integer(Total), length(Rows, NRows), Total =:= NRows,
+        findall(1,
+                ( member(R, Rows),
+                  wp_json_get(R, resumed_from, '', RF0),
+                  rv_atom_or_empty(RF0, RF),
+                  RF == F
+                ),
+                ResumedL),
+        length(ResumedL, NResumed),
+        Reused =:= NResumed,
+        Rerun =:= NRows - NResumed,
+        Prev >= NResumed
+    ->  B = true, D = 'campaign resume summary agrees with resumed rows'
+    ;   B = false, D = 'campaign resume summary missing or disagrees'
+    ),
+    rv_add(C0, 'campaign_resume', B, D, C1).
+
+rv_check_campaign_artifacts(Dir, C0, C1) :-
+    findall(Problem,
+            ( member(N, ['campaign.json', 'campaign.md', 'rows.jsonl']),
+              rv_run_file(Dir, N, File),
+              ( exists_file(File) -> Problem = none
+              ; format(atom(Problem), 'missing ~w', [N]) ),
+              Problem \== none
+            ),
+            Problems),
+    (   Problems == []
+    ->  B = true, D = 'campaign artifact files present'
+    ;   B = false, atomic_list_concat(Problems, '; ', D)
+    ),
+    rv_add(C0, 'campaign_artifacts', B, D, C1).
+
+rv_camp_read_jsonl(File, Rows) :-
+    catch(read_file_to_codes(File, Codes), _, fail),
+    atom_codes(A, Codes), atom_string(A, S),
+    split_string(S, "\n", "\r", Raw),
+    rv_camp_parse_jsonl(Raw, Rows).
+
+rv_camp_parse_jsonl([], []).
+rv_camp_parse_jsonl([Line|Lines], Rows) :-
+    ( string(Line) -> atom_string(LA, Line) ; atom(LA, Line) ),
+    (   LA == ''
+    ->  Rows = Rest,
+        rv_camp_parse_jsonl(Lines, Rest)
+    ;   catch(json_parse(LA, J), _, fail),
+        J = json(_)
+    ->  Rows = [J|Rest],
+        rv_camp_parse_jsonl(Lines, Rest)
+    ;   fail
+    ).
+
+rv_camp_row_shape(Row) :-
+    Row = json(_),
+    wp_json_get(Row, index, -1, Idx), integer(Idx), Idx > 0,
+    wp_json_get(Row, repeat, -1, Rep), integer(Rep), Rep > 0,
+    wp_json_get(Row, arm, '', Arm0), rv_atom_or_empty(Arm0, Arm),
+    memberchk(Arm, [e, m]),
+    wp_json_get(Row, kind, '', K0), rv_atom_or_empty(K0, Kind),
+    atom(Kind), Kind \== '',
+    wp_json_get(Row, name, '', N0), rv_atom_or_empty(N0, Name),
+    atom(Name), Name \== '',
+    wp_json_get(Row, artifacts, '', A0), rv_atom_or_empty(A0, Art),
+    atom(Art), Art \== '', exists_directory(Art),
+    wp_json_get(Row, pass, @(false), PassJ), rv_bool_term(PassJ, PassB),
+    wp_json_get(Row, accepted, @(false), AccJ), rv_bool_term(AccJ, AccB),
+    wp_json_get(Row, review_verdict, '', V0), rv_atom_or_empty(V0, Verdict),
+    atom(Verdict),
+    wp_json_get(Row, review_pass, @(false), RPJ), rv_bool_term(RPJ, RevPassB),
+    wp_json_get(Row, review_failed, -1, RF), integer(RF), RF >= 0,
+    wp_json_get(Row, review_passed, -1, RP), integer(RP), RP >= 0,
+    wp_json_get(Row, review_total, -1, RT), integer(RT), RT =:= RF + RP,
+    wp_json_get(Row, review_findings, [], Findings), is_list(Findings),
+    (   AccB == true -> PassB == true ; true ),
+    (   Arm == m
+    ->  Verdict == not_applicable, RevPassB == true,
+        RF =:= 0, RP =:= 0, Findings == [], AccB == PassB
+    ;   Verdict == skipped
+    ->  RevPassB == true, RF =:= 0, RP =:= 0, Findings == [],
+        AccB == PassB
+    ;   Verdict == accepted
+    ->  RevPassB == true, AccB == PassB
+    ;   Verdict == rejected
+    ->  RevPassB == false, AccB == false
+    ;   fail
+    ).
+
+rv_camp_row_review_ok(Row) :-
+    wp_json_get(Row, arm, '', Arm0), rv_atom_or_empty(Arm0, Arm),
+    wp_json_get(Row, review_verdict, '', V0), rv_atom_or_empty(V0, Verdict),
+    wp_json_get(Row, artifacts, '', A0), rv_atom_or_empty(A0, Art),
+    (   Arm == m ; memberchk(Verdict, [skipped, not_applicable])
+    ->  true
+    ;   rv_run_file(Art, 'review.json', RF),
+        exists_file(RF),
+        rv_read_json(RF, RJ), RJ = json(_),
+        wp_json_get(RJ, verdict, '', RV0), rv_atom_or_empty(RV0, RV),
+        RV == Verdict,
+        wp_json_get(RJ, failed, -1, RFailed),
+        wp_json_get(Row, review_failed, -2, RowFailed),
+        RFailed =:= RowFailed,
+        wp_json_get(RJ, passed, -1, RPassed),
+        wp_json_get(Row, review_passed, -2, RowPassed),
+        RPassed =:= RowPassed,
+        wp_json_get(RJ, total_checks, -1, RTotal),
+        wp_json_get(Row, review_total, -2, RowTotal),
+        RTotal =:= RowTotal,
+        wp_json_get(RJ, findings, [], RFindings),
+        wp_json_get(Row, review_findings, [], RowFindings),
+        RFindings == RowFindings,
+        wp_json_get(RJ, pass, @(false), RJPassJ),
+        rv_bool_term(RJPassJ, RJPassB),
+        wp_json_get(Row, review_pass, @(false), RowRJPassJ),
+        rv_bool_term(RowRJPassJ, RowRJPassB),
+        RJPassB == RowRJPassB,
+        ( Verdict == accepted -> RJPassB == true ; RJPassB == false )
+    ).
+
+rv_camp_summary_ok(S, Rows) :-
+    S = json(_),
+    wp_json_get(S, index, -1, Idx), integer(Idx),
+    findall(Row,
+            ( member(Row, Rows),
+              wp_json_get(Row, index, -1, RI), RI =:= Idx
+            ),
+            Sub),
+    Sub \== [],
+    Sub = [First|_],
+    length(Sub, Runs),
+    wp_json_get(S, runs, -1, SRuns), SRuns =:= Runs,
+    wp_json_get(S, arm, e, SArm0), rv_atom_or_empty(SArm0, SArm),
+    wp_json_get(First, arm, e, FArm0), rv_atom_or_empty(FArm0, FArm),
+    SArm == FArm,
+    wp_json_get(S, name, '', SName0), rv_atom_or_empty(SName0, SName),
+    wp_json_get(First, name, '', FName0), rv_atom_or_empty(FName0, FName),
+    SName == FName,
+    wp_json_get(S, kind, '', SKind0), rv_atom_or_empty(SKind0, SKind),
+    wp_json_get(First, kind, '', FKind0), rv_atom_or_empty(FKind0, FKind),
+    SKind == FKind,
+    findall(1, ( member(R, Sub),
+                 wp_json_get(R, accepted, @(false), @(true)) ), PL),
+    length(PL, PassedRuns),
+    wp_json_get(S, passed_runs, -1, SPassed), SPassed =:= PassedRuns,
+    wp_json_get(First, accepted, @(false), FirstAcc),
+    wp_json_get(S, pass_at_1, @(false), SPass1J), SPass1J == FirstAcc,
+    rv_camp_check_sum_field(Sub, S, calls, exact),
+    rv_camp_check_sum_field(Sub, S, prompt_tokens, exact),
+    rv_camp_check_sum_field(Sub, S, completion_tokens, exact),
+    rv_camp_check_sum_field(Sub, S, model_seconds, close),
+    rv_camp_check_sum_field(Sub, S, total_seconds, close),
+    rv_camp_check_sum_field(Sub, S, review_passed, review_passed_total, exact),
+    rv_camp_check_sum_field(Sub, S, review_failed, review_failed_total, exact),
+    rv_camp_check_sum_field(Sub, S, review_total, review_total, exact),
+    rv_camp_findings(Sub, Findings),
+    wp_json_get(S, review_findings, [], SFindings),
+    SFindings == Findings,
+    wp_json_get(S, total_seconds, 0, STotal),
+    wp_json_get(S, avg_seconds, 0, SAvg),
+    ExpectedAvg is round((STotal / Runs) * 1000) / 1000,
+    rv_camp_close(ExpectedAvg, SAvg).
+
+rv_camp_check_sum_field(Rows, Obj, Key, Kind) :-
+    rv_camp_check_sum_field(Rows, Obj, Key, Key, Kind).
+rv_camp_check_sum_field(Rows, Obj, Key, OutKey, Kind) :-
+    rv_camp_sum(Rows, Key, Expected),
+    wp_json_get(Obj, OutKey, -1, Actual),
+    (   Kind == close
+    ->  rv_camp_close(Expected, Actual)
+    ;   Expected =:= Actual
+    ).
+
+rv_camp_totals_ok(Totals, Rows) :-
+    Totals = json(_),
+    length(Rows, Total),
+    findall(1, ( member(R, Rows),
+                 wp_json_get(R, accepted, @(false), @(true)) ), PL),
+    length(PL, Passed),
+    Failed is Total - Passed,
+    wp_json_get(Totals, total_tasks, -1, TTotal), TTotal =:= Total,
+    wp_json_get(Totals, passed, -1, TPassed), TPassed =:= Passed,
+    wp_json_get(Totals, failed, -1, TFailed), TFailed =:= Failed,
+    rv_camp_check_totals_field(Rows, Totals, calls, exact),
+    rv_camp_check_totals_field(Rows, Totals, prompt_tokens, exact),
+    rv_camp_check_totals_field(Rows, Totals, completion_tokens, exact),
+    rv_camp_check_totals_field(Rows, Totals, model_seconds, close),
+    rv_camp_check_totals_field(Rows, Totals, total_seconds, close),
+    rv_camp_check_totals_field(Rows, Totals, cases_right, exact),
+    rv_camp_check_totals_field(Rows, Totals, cases_total, exact),
+    rv_camp_check_totals_field(Rows, Totals, examples, exact),
+    rv_camp_check_totals_field(Rows, Totals, edge_cases, exact),
+    rv_camp_check_totals_field(Rows, Totals, random_cases, exact),
+    rv_camp_check_totals_field(Rows, Totals, repairs_used, exact),
+    rv_camp_check_totals_field(Rows, Totals, review_passed, exact),
+    rv_camp_check_totals_field(Rows, Totals, review_failed, exact),
+    rv_camp_check_totals_field(Rows, Totals, review_total, exact),
+    rv_camp_findings(Rows, Findings),
+    wp_json_get(Totals, review_findings, [], TFindings),
+    TFindings == Findings.
+
+rv_camp_check_totals_field(Rows, Totals, Key, Kind) :-
+    rv_camp_sum(Rows, Key, Expected),
+    wp_json_get(Totals, Key, -1, Actual),
+    ( Kind == close -> rv_camp_close(Expected, Actual)
+    ; Expected =:= Actual
+    ).
+
+rv_camp_review_metrics_ok(RM, Totals) :-
+    RM = json(_), Totals = json(_),
+    wp_json_get(RM, passed, -1, RP),
+    wp_json_get(Totals, review_passed, -2, TP), RP =:= TP,
+    wp_json_get(RM, failed, -1, RF),
+    wp_json_get(Totals, review_failed, -2, TF), RF =:= TF,
+    wp_json_get(RM, total, -1, RT),
+    wp_json_get(Totals, review_total, -2, TT), RT =:= TT,
+    wp_json_get(RM, findings, [], RFind),
+    wp_json_get(Totals, review_findings, [], TFind),
+    RFind == TFind.
+
+rv_camp_pair_ok(Pair, Summaries) :-
+    Pair = json(_),
+    wp_json_get(Pair, name, '', Name0), rv_atom_or_empty(Name0, Name),
+    findall(E,
+            ( member(E, Summaries),
+              wp_json_get(E, arm, e, e),
+              wp_json_get(E, name, '', EN0), rv_atom_or_empty(EN0, EN),
+              EN == Name
+            ),
+            Es),
+    Es = [E|_],
+    findall(M,
+            ( member(M, Summaries),
+              wp_json_get(M, arm, e, m),
+              wp_json_get(M, name, '', MN0), rv_atom_or_empty(MN0, MN),
+              MN == Name
+            ),
+            Ms),
+    Ms = [M|_],
+    wp_json_get(E, pass_at_1, @(false), EP1),
+    wp_json_get(Pair, e_pass_at_1, @(false), PP1), PP1 == EP1,
+    wp_json_get(M, pass_at_1, @(false), MP1),
+    wp_json_get(Pair, m_pass_at_1, @(false), PM1), PM1 == MP1,
+    rv_camp_sum([E], passed_runs, EPassed),
+    wp_json_get(Pair, e_passed_runs, -1, PEP), PEP =:= EPassed,
+    rv_camp_sum([M], passed_runs, MPassed),
+    wp_json_get(Pair, m_passed_runs, -1, PMP), PMP =:= MPassed,
+    wp_json_get(Pair, passed_runs_delta, 0, PPassD),
+    PPassD =:= MPassed - EPassed,
+    rv_camp_check_pair_metric(E, M, Pair, calls, exact),
+    rv_camp_check_pair_metric(E, M, Pair, prompt_tokens, exact),
+    rv_camp_check_pair_metric(E, M, Pair, completion_tokens, exact),
+    rv_camp_check_pair_metric(E, M, Pair, model_seconds, close),
+    rv_camp_check_pair_metric(E, M, Pair, total_seconds, close).
+
+rv_camp_check_pair_metric(E, M, Pair, Key, Kind) :-
+    rv_camp_sum([E], Key, EV),
+    rv_camp_sum([M], Key, MV),
+    atom_concat('e_', Key, EKey),
+    atom_concat('m_', Key, MKey),
+    atom_concat(Key, '_delta', DKey),
+    wp_json_get(Pair, EKey, -1, PE),
+    wp_json_get(Pair, MKey, -1, PM),
+    wp_json_get(Pair, DKey, -1, PD),
+    ( Kind == close -> rv_camp_close(EV, PE), rv_camp_close(MV, PM)
+    ; EV =:= PE, MV =:= PM
+    ),
+    ExpectedD is MV - EV,
+    ( Kind == close -> rv_camp_close(ExpectedD, PD)
+    ; ExpectedD =:= PD
+    ).
+
+rv_camp_sum(Rows, Key, Total) :-
+    findall(V,
+            ( member(R, Rows),
+              wp_json_get(R, Key, 0, V),
+              number(V)
+            ),
+            Vs),
+    rv_camp_sum_list(Vs, 0, Total).
+
+rv_camp_sum_list([], Acc, Acc).
+rv_camp_sum_list([V|Vs], Acc, Total) :-
+    Acc1 is Acc + V,
+    rv_camp_sum_list(Vs, Acc1, Total).
+
+rv_camp_findings(Rows, Findings) :-
+    findall(F,
+            ( member(R, Rows),
+              wp_json_get(R, review_findings, [], Fs),
+              is_list(Fs),
+              member(F, Fs),
+              atom(F), F \== ''
+            ),
+            Fs0),
+    sort(Fs0, Findings).
+
+rv_camp_close(A, B) :-
+    number(A), number(B),
+    abs(A - B) < 0.01.
 
 %% ---- prompt checks ------------------------------------------------------
 
