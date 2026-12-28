@@ -2126,6 +2126,73 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   campaign review accepted 10/10 and report generation produced E/M metrics
   and failure rows. This is the first full difficulty batch evidence and the
   next work is fixing those two E fact failures before medium/hard batches.
+- **Bugyguard E fact reliability safeguards (VP-67, 2026-12-28)**: fixed the
+  two easy-batch E failures. `derive.pl` now drops model-supplied facts whose
+  numeric arguments lie outside a declared parameter `RANGE` before sheet
+  validation (so repaired `int_overflow` facts invented past a stated min/max
+  no longer contradict the range); derive/plan prompts explicitly forbid
+  Python's `A if C else B` ternary and require `if C then A else B`; the
+  derive prompt now shows a bounded `RANGE` example. Tool version `0.59.0`.
+  Live endpoint rerun
+  (`~/cocolog-bench/bugyguard-suite-easy-fix-20261228-062155/`) on E/M
+  `double` + `max_of_two`: 4/4 rows passed, campaign pass true, report E 2/2
+  and M 2/2 (failures 0), review accepted 10/10. E `double` passed 17/17
+  cases in 1 call (26.83 s, 2318 prompt + 722 completion tokens); E
+  `max_of_two` passed 30/30 cases in 2 calls (57.22 s, 5053 + 1680 tokens);
+  M rows passed 1/1 each. A full easy batch rerun
+  (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-062357/`) then passed
+  11/12 rows (E 5/6, M 6/6); the remaining E `max_of_two` failure was a
+  model-written `RANGE:` line carrying both parameters (`a is from ... to ....
+  b is from ... to ...`), which the single-range reader rejected. Fixed by
+  splitting `RANGE:` lines on `. ` into segments before reading each range
+  (`dv_range_segments/2`). A further easy batch
+  (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-062953/`) again
+  passed 11/12; E `max_of_two` failed because the derive prompt's indented
+  template prose (`only where the question asks for it`) was echoed into the
+  answer and because the repair used `else` instead of `otherwise`. Fixed the
+  derive prompt to put all instructions in prose with no indented template
+  lines and added `else` as an accepted `otherwise` synonym; targeted live
+  rerun (`~/cocolog-bench/bugyguard-suite-easy-maxfix-20261228-063629/`) on
+  E/M `max_of_two` passed 2/2 (E 28/28 cases, 2 calls, 65.16 s; M 1/1; review
+  10/10; report E 1/1 M 1/1). Unit tests cover derive/plan prompt warnings,
+  bounded range example, out-of-range model-fact filtering, multi-parameter
+  RANGE line splitting, `else` conditionals and the absence of indented
+  template prose. A further full batch
+  (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-063755/`) showed E
+  `max_of_two` deriving an invalid `H is ...` line after the prompt's
+  parenthetical H example; inference then produced a loop that passed the old
+  four assertions but failed on negative odd `b`. Fixed by removing the H
+  syntax example, stating never to write H, adding a concrete conditional
+  example (`max_of_two(a, b) is a when a >= b, and b otherwise`), accepting
+  Python `A if C else B` as a conditional in `dv_form`, and strengthening the
+  bank's `max_of_two` tests with negative/mixed-sign assertions. Targeted live
+  rerun (`~/cocolog-bench/bugyguard-suite-easy-maxfix-20261228-064629/`)
+  passed E in one call (31/31 cases, 38.20 s, 2477 prompt + 911 completion
+  tokens) and M 1/1, review 10/10, report 1/1. Another full easy batch
+  (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-064728/`) passed 11/12
+  with only E `is_even` failing on `%`/`mod` notation and copied arithmetic
+  fact arguments (`0 - 1`, `2^31 - 1`). Fixed by normalizing `%` and `mod` to
+  `rem` in the model adapter, removing arithmetic expressions from the derive
+  prompt's edge-value list, explicitly forbidding arithmetic expressions in
+  FACT arguments, and accepting `true when C`/`false when C` as boolean
+  conditionals. Targeted live rerun
+  (`~/cocolog-bench/bugyguard-suite-is_even-fix-20261228-065327/`) passed E
+  (20/20 cases, 2 calls, 40.69 s) and M (1/1), review 10/10, report 1/1. A
+  further batch (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-065459/`)
+  passed 11/12; E `max_of_two` had a correct model definition but inference
+  replaced it with a loop that agreed on the 24 sampled inputs and was wrong
+  on mixed-sign edges caught by external tests. `dv_reason` now keeps a
+  valid model definition when inference agrees instead of replacing it.
+  Also accepted `A when C else B` without a comma and comma-separated
+  multi-parameter RANGE segments; targeted live rerun
+  (`~/cocolog-bench/bugyguard-suite-max_of_two-fix-20261228-070424/`) passed
+  E/M 2/2 (E 35/35 cases, 3 calls, 104.26 s; M 1/1; review 10/10; report 1/1).
+  Regression tests cover keeping the valid model definition, mixed-sign
+  execution, `when/else` syntax and comma-separated range lines. Final full
+  easy batch (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-070707/`):
+  12/12 rows passed, E 6/6 (pass rate 1.0), M 6/6 (pass rate 1.0), every E
+  task solved in 1 call with proof+execution pass, review accepted 10/10,
+  report rows 12 with zero failures (210.90 s campaign).
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

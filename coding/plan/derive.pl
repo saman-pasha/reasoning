@@ -758,7 +758,7 @@ dv_reason(C0, Fs0, Known, NE, Tried, C, Fs, Tried1, Log0, Log1) :-
             dv_helpers_known(C0, CiLine, Known, KnownH),
             catch(dv_agree(Ci, C0, KnownH, Diff), error(_, _), Diff = 'the two definitions could not be run side by side'),
             (   Diff == none
-            ->  Use = reasoning
+            ->  Use = keep_model
             ;   dv_concept_faults(C0, Known, NE, Holdout, MFs), MFs \== []
             ->  Use = reasoning
             ;   Use = model(Diff)
@@ -774,6 +774,8 @@ dv_reason(C0, Fs0, Known, NE, Tried, C, Fs, Tried1, Log0, Log1) :-
             findall(round(helper(HN), []), member(c(HN, _, _, _), Hcs), HRs),
             ( Hcs == [] -> Tried1 = Tried01 ; Tried1 = ['$helpers'-Hcs|Tried01] ),
             append(Log0, [round(infer(N), [])|HRs], Log1)
+        ;   Use == keep_model
+        ->  C = C0, Fs = Fs0, Tried1 = Tried, Log1 = Log0
         ;   Use = model(D),
             C = C0, Fs = Fs0, Tried1 = Tried,
             append(Log0, [round(infer(N), [D])], Log1)
@@ -1843,7 +1845,10 @@ dv_read(Reply, W, Known, C, Faults, Lifted) :-
             ;   N \== N0, memberchk(c(N, _, _, _), Known)
             ->  format(atom(F2), 'SIGNATURE: ~w is a concept known already; give the task\'s function a name of its own', [N]), Faults = [F2], Lifted = []
             ;   dv_definition_line(Tagged, Line0),
-                findall(Fr, ( member(range-T, Tagged), dv_range(T, Ps, Fr) ), Rs),
+                findall(Fr, ( member(range-T, Tagged),
+                              dv_range_segments(T, Segs),
+                              member(Seg, Segs),
+                              dv_range(Seg, Ps, Fr) ), Rs),
                 findall(Fr, ( member(Fr, Rs), Fr \= range(_, _, _) ), F4),
                 findall(Fr, ( member(Fr, Rs), Fr = range(_, _, _) ), Ranges),
                 (   Line0 == ''
@@ -1858,7 +1863,8 @@ dv_read(Reply, W, Known, C, Faults, Lifted) :-
                 findall(Rq, ( member(Rq, Rq0), Rq = refuses(_, _) ), Requires),
                 findall(Fa, ( member(fact-T, Tagged), dv_fact(T, N, Fa) ), Fa0),
                 findall(Fa, ( member(Fa, Fa0), Fa \= fact(_, _, _), Fa \== other ), F6),
-                findall(Fa, ( member(Fa, Fa0), Fa = fact(N, _, _) ), Facts),
+                findall(Fa, ( member(Fa, Fa0), Fa = fact(N, _, _) ), FactsRaw),
+                dv_filter_range_facts(FactsRaw, Ps, Ranges, Facts),
                 length(Facts, NF),
                 (   Ar == 0
                 ->  ( NF < 1 -> format(atom(F7), 'FACT: give the fact of ~w, its one value', [N]), F8 = [F7] ; F8 = [] )
@@ -1878,6 +1884,27 @@ dv_read(Reply, W, Known, C, Faults, Lifted) :-
     ).
 
 dv_self(N, N/_).
+
+%% Facts outside a numeric parameter's declared RANGE are dropped from the
+%% model's answer (e.g. invented int_overflow facts past a stated min/max).
+dv_filter_range_facts([], _, _, []).
+dv_filter_range_facts([F|Fs], Ps, Ranges, Out) :-
+    (   F = fact(_, Args, _),
+        dv_args_in_ranges(Args, Ps, Ranges)
+    ->  Out = [F|Rest]
+    ;   Out = Rest
+    ),
+    dv_filter_range_facts(Fs, Ps, Ranges, Rest).
+
+dv_args_in_ranges([], [], _).
+dv_args_in_ranges([A|As], [P-T|Ps], Ranges) :-
+    (   memberchk(T, [int, float]),
+        memberchk(range(P, Lo, Hi), Ranges),
+        number(Lo), number(Hi)
+    ->  number(A), A >= Lo, A =< Hi
+    ;   true
+    ),
+    dv_args_in_ranges(As, Ps, Ranges).
 
 %% ---- a case that writes out the outcomes at the range's end (since 2.24.5)
 %%
@@ -2451,6 +2478,23 @@ dv_form(R, json([kind-Kind, var-V, from-A, to-B, where-C]), [A, B, C]) :-
     dv_find_top(R1, Q, C1, R2), !,
     dv_range_of(R2, V, A, B0),
     dv_e(B0, B), dv_e(C1, C).
+dv_form(R, json([kind-formula, value-E]), [C]) :-
+    dv_starts(R, 'true when ', C0),
+    \+ dv_find_top(C0, ' for every ', _, _),
+    \+ dv_find_top(C0, ' for some ', _, _),
+    dv_e(C0, C),
+    format(atom(E), '(if ~w then (true) else (false))', [C]).
+dv_form(R, json([kind-formula, value-E]), [C]) :-
+    dv_starts(R, 'false when ', C0),
+    \+ dv_find_top(C0, ' for every ', _, _),
+    \+ dv_find_top(C0, ' for some ', _, _),
+    dv_e(C0, C),
+    format(atom(E), '(if ~w then (false) else (true))', [C]).
+dv_form(R, json([kind-formula, value-E]), [C, A, B]) :-
+    dv_find_top(R, ' if ', A0, R1),
+    dv_find_top(R1, ' else ', C0, B0),
+    dv_e(C0, C), dv_e(A0, A), dv_e(B0, B),
+    format(atom(E), '(if ~w then (~w) else (~w))', [C, A, B]).
 dv_form(R, json([kind-formula, value-E]), [E]) :-
     \+ dv_find_top(R, ' when ', _, _),
     dv_e(R, E).
@@ -2461,6 +2505,12 @@ dv_form(R, json([kind-formula, value-E]), [E]) :-
 %% start, the least's value if there is none). A case's condition is after
 %% its LAST `when' at the top level, as a value may be `true when C for
 %% every v ...'.
+dv_cases(R, [V-C], Else) :-
+    dv_find_top(R, ' when ', _, _),
+    \+ dv_find_top(R, ',', _, _),
+    dv_find_top(R, ' else ', Right0, Else0),
+    dv_find_top(Right0, ' when ', V0, C0),
+    dv_trim(V0, V), dv_trim(C0, C), dv_trim(Else0, Else).
 dv_cases(R, Cases, Else) :-
     dv_find_top(R, ' when ', _, _),
     dv_split_top(R, ',', Parts0),
@@ -2468,8 +2518,11 @@ dv_cases(R, Cases, Else) :-
     append(Cases0, [Last0], Parts),
     Cases0 \== [],
     (   dv_starts(Last0, 'and ', L1) -> true ; L1 = Last0 ),
-    dv_find_top(L1, ' otherwise', E0, Tail), dv_trim(Tail, ''),
-    dv_trim(E0, Else),
+    (   dv_starts(L1, 'else ', E1)
+    ->  dv_trim(E1, Else)
+    ;   dv_find_top(L1, ' otherwise', E0, Tail), dv_trim(Tail, ''),
+        dv_trim(E0, Else)
+    ),
     maplist(dv_case_texts, Cases0, Cases).
 
 dv_join_parts([], []).
@@ -2628,6 +2681,34 @@ dv_builtin(N) :-
                   code, substring, char, str, int]).
 
 %% `p is from A to B.', `p is at least A.', `p is at most B.'
+%% A RANGE line may hold several `P is from A to B.' ranges separated by
+%% `. `; split it into those segments before reading each one.
+dv_range_segments(T0, Segs) :-
+    atom_codes(T0, Cs),
+    dv_split_range_codes(Cs, [], Raw),
+    findall(Seg,
+            ( member(R, Raw),
+              atom_codes(S0, R),
+              dv_trim(S0, Seg),
+              Seg \== ''
+            ),
+            Segs).
+
+dv_split_range_codes([], Acc, [Part]) :- !,
+    reverse(Acc, Part).
+dv_split_range_codes([C, D|Cs], Acc, [Part|Rest]) :-
+    C =:= 0'.,
+    ( D =:= 32 ; D =:= 9 ; D =:= 10 ; D =:= 13 ), !,
+    reverse(Acc, Part),
+    dv_split_range_codes(Cs, [], Rest).
+dv_split_range_codes([C, D|Cs], Acc, [Part|Rest]) :-
+    C =:= 0',,
+    ( D =:= 32 ; D =:= 9 ; D =:= 10 ; D =:= 13 ), !,
+    reverse(Acc, Part),
+    dv_split_range_codes(Cs, [], Rest).
+dv_split_range_codes([C|Cs], Acc, Out) :-
+    dv_split_range_codes(Cs, [C|Acc], Out).
+
 dv_range(T0, Ps, R) :-
     dv_strip_dot(T0, T),
     (   dv_find_top(T, ' is ', P0, R0),
@@ -2778,25 +2859,21 @@ derive_prompt(System) :-
 dv_prompt_lines(1, [
 'You answer questions about the MEANING of one concept at a time, for a task that a program is to do. You do not write code and you do not design the program: rules read your definitions, find the other concepts that each one uses, ask you about each of those in turn, and write the code.',
 '',
-'Answer with these lines and nothing else, each line beginning with its tag:',
+'Answer with these lines and nothing else, each line beginning with its tag. Give SIGNATURE: name(param: TYPE, ...) -> TYPE only where the question asks for it. Give one DEFINITION: line, in one of the forms below. Give one RANGE: param is from A to B. line for each numeric parameter whose values the task limits (for a string or a list, A and B are its least and greatest length); give none where the task allows any value of the type. Give a REFUSES: it raises NAME when CONDITION. line for each kind of input that the concept refuses, in the order they are tested, before the definition. Give 6 to 10 FACT: lines for the function that the task asks for, 3 to 6 for another concept; each argument and value as JSON: a string in double quotes, a list in square brackets, true, false. Give OUTCOME: lines only where the question asks for the outcomes of some calls, one line for each such call, in its order. Where an answer is about several concepts, write a CONCEPT: name line before the lines of each concept: the concepts a question asks about, then each new concept that their definitions name, with its own lines, and so on until every concept named is defined. Do not repeat any sentence of these instructions in your answer: every line you write must be one of these tagged lines:',
 'SIGNATURE: name(param: TYPE, ...) -> TYPE',
-'    only where the question asks for it',
 'DEFINITION: the concept\'s definition, in one of the forms below',
 'RANGE: param is from A to B.',
-'    one line for each parameter whose values the task limits (for a string or a list, A and B are its least and greatest length); none where the task allows any value of the type',
 'REFUSES: it raises NAME when CONDITION.',
-'    one line for each kind of input that the concept refuses, in the order they are tested, before the definition',
-'FACT: name(arg, ...) is VALUE.    or    FACT: name(arg, ...) raises NAME.',
-'    6 to 10 facts for the function that the task asks for, 3 to 6 for another concept; each argument and value as JSON: a string in double quotes, a list in square brackets, true, false',
-'OUTCOME: name(arg, ...) is VALUE.    or    OUTCOME: name(arg, ...) raises NAME.',
-'    only where the question asks for the outcomes of some calls: one line for each such call, in its order',
+'FACT: name(arg, ...) is VALUE.',
+'FACT: name(arg, ...) raises NAME.',
+'OUTCOME: name(arg, ...) is VALUE.',
+'OUTCOME: name(arg, ...) raises NAME.',
 'CONCEPT: name',
-'    before the lines of each concept where an answer is about several: the concepts a question asks about, then each new concept that their definitions name, with its own lines, and so on until every concept named is defined',
 ''
     ]).
 
 dv_prompt_lines(2, [
-'THE FORMS OF A DEFINITION. H is the head, the name and the parameters as in the signature: name(a, b).',
+'THE FORMS OF A DEFINITION. H is the head, the name and the parameters as in the signature: name(a, b). Write the concept\'s actual name and parameters instead of H; never write the letter H in your answer.',
 'H is E.',
 'H is E1 when C1, E2 when C2, and E3 otherwise.',
 '    each of E1, E2 and E3 can also be one of the forms below, without H is: 0 when n < 2, and the number of v from 2 to n such that C otherwise',
@@ -2819,7 +2896,7 @@ dv_prompt_lines(3, [
 'E, C, A, B and S are FORMULAS: numbers (a point or an exponent makes a float), true, false, strings in single quotes (\'abc\', with \\\' for a quote and \\\\ for a backslash), lists in square brackets ([1, 2, 3]), the parameters, the variable, the states, + - * /, quot, rem, == != < <= > >=, and, or, not, parentheses, abs(x), float(x), trunc(x), the string and list calls below, and calls of concepts. Write no apostrophe outside a string.',
 'These English words may stand for signs: is greater than, is less than, is at least, is at most, is equal to, is not, is, plus, minus, times.',
 '/ always gives a float. quot is an int division that truncates toward zero. rem is its remainder, with the sign of the left side. trunc makes a float an int, toward zero.',
-'A value can be: if C then A else B, in brackets.',
+'A value can be: if C then A else B, in brackets. Never write Python\'s `A if C else B`; write `if C then A else B`. For example: max_of_two(a, b) is a when a >= b, and b otherwise.',
 'Do not use // % = && || ! ** or calls of min or max.',
 '',
 'A CONCEPT THAT A DEFINITION NEEDS: write it as a call, name(args), with a new name of lower-case words joined by _ that says what it is (count_divisors(n), tree_height(nodes, i)). Define it in the same answer, after a line CONCEPT: name, with its own lines (SIGNATURE, DEFINITION, its facts); the rules ask about a concept only where an answer does not define it. A concept that is known already keeps its name and its meaning. A concept must not have the name of a call of the formulas (len, get, set, insert, append, remove, sublist, abs, float, trunc, code, substring, char, str, int), and must not call itself.',
@@ -2832,12 +2909,13 @@ dv_prompt_lines(4, [
 'LISTS: [a, b, c] is a list, and [] is the empty list. All the elements of a list have one type. xs[i] (or get(xs, i)) is the element at index i, from 0. len(xs) is the number of elements. set(xs, i, v) is xs with the element at index i made v. insert(xs, i, v) is xs with v put at index i. append(xs, v) is xs with v put last. remove(xs, i) is xs without the element at index i. sublist(xs, i, j) is the elements from index i to index j, i included and j not. Each raises index_error for an index outside the list. a + b is list b after list a. == and != compare two lists. No call changes a list: each gives a new list.',
 'A TREE or a graph is a list of nodes: each node is a list, and a node refers to another node by its index in the list of nodes. Keep one representation of a structure in all its concepts: the known concepts show it.',
 '',
-'THE CHECK: the rules run each function on the edges of its ranges (the ends, and values such as 0, -1, 2^31 and 2^63 - 1 inside them; for a string or a list, the empty one, short ones, and the first fact\'s made as long as the ends). Each such input must give its outcome within a million steps; for a range of large numbers, a definition that halves or divides, not one that counts through the range. An int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number of the function that the task asks for must be in a fact, where the task means it.',
-'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition, and the rules also find definitions from the facts themselves, so give facts that tell the concept apart from a near one: small inputs and larger ones, not only the smallest. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises.',
+'THE CHECK: the rules run each function on the edges of its ranges (the ends, and values such as 0, -1, 2147483648 and 9223372036854775807 inside them; for a string or a list, the empty one, short ones, and the first fact\'s made as long as the ends). Each such input must give its outcome within a million steps; for a range of large numbers, a definition that halves or divides, not one that counts through the range. An int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number of the function that the task asks for must be in a fact, where the task means it.',
+'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition, and the rules also find definitions from the facts themselves, so give facts that tell the concept apart from a near one: small inputs and larger ones, not only the smallest. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises. Write every FACT argument and value as a plain JSON number, string or list (for example -1 or 999999999), never an arithmetic expression such as 0 - 1 or 2^31 - 1.',
 '',
-'An example answer for double(n: int) -> int (write your own values, not this one):',
+'An example answer for double(n: int) -> int with the range -100 to 100 (write your own values, not this one):',
 'SIGNATURE: double(n: int) -> int',
 'DEFINITION: double(n) is n * 2.',
+'RANGE: n is from -100 to 100.',
 'FACT: double(0) is 0.',
 'FACT: double(3) is 6.',
 'Write only tagged lines: no code, no markdown fences, one DEFINITION line using exactly the forms above, and JSON values in every FACT (double-quoted strings, square-bracket lists).'

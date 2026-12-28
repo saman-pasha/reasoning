@@ -470,6 +470,8 @@ pls_norm_codes([33, 61|Cs], none, [33,61|Out]) :- !,
     pls_norm_codes(Cs, none, Out).
 pls_norm_codes([33|Cs], none, Out) :- !,
     append([32,110,111,116,32], Rest, Out), pls_norm_codes(Cs, none, Rest).
+pls_norm_codes([37|Cs], none, Out) :- !,
+    append([32,114,101,109,32], Rest, Out), pls_norm_codes(Cs, none, Rest).
 pls_norm_codes([C|Cs], none, Out) :-
     pls_word_code(C), !,
     pls_norm_take([C|Cs], W, Rest),
@@ -491,6 +493,9 @@ pls_norm_word(W, Rest, Out) :-
         append(T0, [41], Pre),
         append(Pre, Out1, Out),
         pls_norm_codes(R, none, Out1)
+    ;   W == [109,111,100]
+    ->  append([32,114,101,109,32], Out1, Out),
+        pls_norm_codes(Rest, none, Out1)
     ;   W == [84,114,117,101]
     ->  append([116,114,117,101], Out1, Out),
         pls_norm_codes(Rest, none, Out1)

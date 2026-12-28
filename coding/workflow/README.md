@@ -640,7 +640,22 @@ using supplied sheets or model-extracted facts, plus small multi-file Python
 package hardening. Arbitrary large features, open-ended prose/cost tasks and
 whole-repository refactors remain outside proven scope. Default-model
 free-form derivation works on simple bounded prompts but can need fact
-repairs; supplied sheets/offline mode is the deterministic path. Independent
+repairs; supplied sheets/offline mode is the deterministic path. Model facts
+outside a declared numeric parameter `RANGE` are dropped before sheet
+validation, a `RANGE` line may carry several `P is from A to B.` segments
+separated by `. ` or `, ` (one per parameter), `else` is accepted as a synonym
+for `otherwise` in conditional definitions (with or without a comma), Python
+`A if C else B` is read as a conditional, `true when C`/`false when C` are
+read as boolean conditionals, and `%`/`mod` are normalized to `rem` in the
+model adapter. A valid model definition is kept even when the reasoning's
+inference search agrees on sampled inputs (inference is only used when the
+model's definition does not read, names unknown concepts, or fails its
+facts). Derive/plan prompts require
+`if C then A else B`, avoid indented template prose and arithmetic expressions
+the model might echo, clarify that H in the forms means the actual head,
+forbid arithmetic expressions in FACT arguments, and include a concrete
+conditional example and a bounded-range example to avoid contradictory
+overflow or syntax faults. Independent
 review checks artifacts, closure, tests/acceptance, regressions and manifests,
 not semantic compliance with an unexpressed requirement. Endpoint requests
 are sequential and campaigns run sequentially; resume recovery reuses sealed
