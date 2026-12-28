@@ -192,6 +192,19 @@ task patches in order with a `task` index on each row; repository task closure,
 charter and quality carry the bundle patch; CLI output prints the patch path.
 Runs without `write_dir` write a disabled empty patch artifact.
 
+Artifact manifest: `coding/workflow/manifest.pl` (`workflow_manifest_run/2`)
+computes recursive sorted SHA-256/size rows for an artifact directory
+(excluding the manifest itself). `action(create)` writes `manifest.json`
+(default `<dir>/manifest.json` or `manifest(File)`) with tool/kind/version/
+root/created/algorithm/file_count/total_bytes/files; `action(list)` prints
+current rows without writing a manifest; `action(verify)` compares current
+files against the manifest and reports `verified`/`missing`/`changed`/`extra`
+counts and path lists (`pass` false with explicit error on any mismatch,
+missing manifest or missing directory). Writes `summary.json` when `out(Dir)`
+is set. CLI: `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
+[--manifest FILE] [--create|--verify|--list] [--out DIR]`; endpoint:
+`POST /v1/bugyguard/manifest`.
+
 Benchmark campaigns: `coding/workflow/campaign.pl`
 (`workflow_campaign_run/3`) runs a JSON suite of prompt, repo-task, model-only
 (`kind: m`) and paired E/M (`kind: pair`, expanded to an E prompt task plus an

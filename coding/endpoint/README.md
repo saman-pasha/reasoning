@@ -344,6 +344,33 @@ bundle/task/git/test/rollback evidence; dry runs keep the work clone under
 `work/repo` for independent review, and gated runs write `review.json`. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
+## Bugyguard artifact manifest route: `POST /v1/bugyguard/manifest`
+
+Creates, lists or verifies SHA-256 artifact manifests:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/manifest \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"run":"/path/to/run","action":"create"}'
+```
+
+Body: `run` or `dir` (artifact directory), optional `manifest` (default
+`<dir>/manifest.json`), `action` (`verify` default, `create`, `list`).
+`create` writes manifest JSON (`tool`, `kind`, `version`, `root`, `created`,
+`algorithm: sha256`, `file_count`, `total_bytes`, `files` rows with `path`/
+`bytes`/`sha256`) excluding the manifest itself; `list` computes current
+rows without writing; `verify` compares current files and reports
+`verified`, `missing`, `changed`, `extra`, `missing_files`, `changed_files`,
+`extra_files`, `manifest_exists`, `error` and `ok` (false on mismatch or
+missing manifest/dir). Reply: `tool: bugyguard`, `kind: manifest`, `version`,
+`ok`, `action`, `root`, `manifest`, `manifest_exists`, `file_count`,
+`total_bytes`, `verified`, `missing`, `changed`, `extra`, the three path
+lists, `files` (list action), `error`, `total_seconds`, `artifacts`,
+`manifest_file`, `summary_file` (`summary.json`). CLI equivalent:
+`coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
+[--manifest FILE] [--create|--verify|--list] [--out DIR]`.
+
 ## Bugyguard NOTDONE board route: `POST /v1/bugyguard/notdone`
 
 Lists or selects items from a repository NOTDONE board:

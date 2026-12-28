@@ -1586,6 +1586,37 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   (9 checks), tampered pass flag rejection/restore, inner `review.json`
   tamper rejection/restore, consistent failed campaign acceptance, and pair
   campaign review (`campaign_pairs`/`campaign_reviews`).
+- **Bugyguard artifact manifest create/list/verify (VP-46, 2026-12-28)**:
+  new `workflow_manifest_run/2` (`coding/workflow/manifest.pl`) inspects an
+  artifact directory (`dir`/`run`), computes recursive sorted SHA-256/size
+  rows (excluding the manifest file itself) and supports `action(list)`
+  (current files without writing a manifest), `action(create)` (writes
+  `manifest.json` at `<dir>/manifest.json` or custom `manifest(File)` with
+  tool/kind/version/root/created/algorithm/file_count/total_bytes/files),
+  and `action(verify)` (compares directory against manifest, reporting
+  `verified`, `missing`, `changed`, `extra` counts and path lists; pass
+  fails explicitly on changed/missing/extra/missing/invalid manifest).
+  Writes `summary.json` when `out(Dir)` is set; missing dir/action errors
+  return structured failure. Exposed as CLI `bugyguard_manifest.pl --
+  [--run DIR|--dir DIR] [--manifest FILE] [--create|--verify|--list]
+  [--out DIR]` and endpoint `POST /v1/bugyguard/manifest`. Tool version
+  `0.40.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-manifest-20261228-035615/`): list returned
+  `ok: true`, `version: 0.40.0`, `kind: manifest`, action list, file_count
+  2/total_bytes 14, `manifest_exists: false`, rows `a.txt` (6 bytes, 64-char
+  sha) and `sub/b.json` (8 bytes); create returned `ok: true`,
+  `manifest_exists: true`, wrote `run/manifest.json` (algorithm sha256,
+  2 files, 14 bytes) and summary artifact; verify unmodified returned
+  `ok: true`, verified 2/missing 0/changed 0/extra 0; changed `a.txt`
+  returned `ok: false`, verified 1/changed 1, changed_files `['a.txt']`,
+  error `manifest verification failed: 0 missing, 1 changed, 0 extra`;
+  deleted `sub/b.json` returned `ok: false`, missing 1,
+  missing_files `['sub/b.json']`; extra file returned `ok: false`, extra 1,
+  extra_files `['extra.txt']`, verified 2; missing manifest path returned
+  `ok: false`, manifest_exists false, error `manifest does not exist`.
+  Unit tests cover list/create/verify, manifest JSON rows, summary artifact,
+  changed/missing/extra detection and restore, missing manifest, default
+  path self-exclusion, and CLI create/verify/tamper exit statuses.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
