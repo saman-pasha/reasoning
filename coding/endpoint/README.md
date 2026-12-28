@@ -307,8 +307,10 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/task \
 
 Body: `id`, `objective`, `repo` (must be a git repository), `test_cmd`, and
 either `prompt` or a non-empty `tasks` list; optional `write_dir`, `revision`
-(expected HEAD; mismatch fails before edits), `select` + `notdone_file`
-(extract matching NOTDONE item), task options (`name`, `method`, `repairs`,
+(expected HEAD; mismatch fails before edits), `select`/`notdone_select`
+(substring), `select_id` (board SHA-256 id) or `select_index` (1-based board
+item) + `notdone_file` (extract matching NOTDONE item with id/index/title
+metadata and query descriptor), task options (`name`, `method`, `repairs`,
 `targets`, `charter`, `sheets`, `paths`, `replace`, `embed`, reasoning/edge
 budgets), `acceptance` (list of command strings or named `{cmd, expect_exit}`
 checks), `commit_message`, `rollback_on_failure`, `dry_run` / `patch_only`,

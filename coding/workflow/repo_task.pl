@@ -17,6 +17,7 @@
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/review.pl').
 :- use_module('coding/workflow/regression.pl').
+:- use_module('coding/workflow/notdone.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -665,12 +666,26 @@ rt_build(Spec, Options, Out, Id, ObjIn, Repo, DryRun,
     rt_spec_atom(Spec, select, '', Sel0),
     rt_spec_atom(Spec, notdone_select, '', Sel1),
     ( Sel0 == '' -> SelQ = Sel1 ; SelQ = Sel0 ),
-    (   SelQ == ''
+    rt_spec_atom(Spec, select_id, '', SelId),
+    wp_json_get(Spec, select_index, 0, SelIdxRaw),
+    ( integer(SelIdxRaw), SelIdxRaw > 0 -> SelIdx = SelIdxRaw ; SelIdx = 0 ),
+    (   SelQ == '', SelId == '', SelIdx =:= 0
     ->  Selection = @(null)
     ;   rt_spec_atom(Spec, notdone_file, 'NOTDONE.md', NDF0),
         rt_resolve_under(Repo, NDF0, NDFile),
-        rt_need(rt_select_notdone(NDFile, SelQ, Selection),
-                'NOTDONE selection was not found')
+        (   SelId \== ''
+        ->  rt_need(rt_select_notdone_selector(NDFile,
+                                               sel(SelQ, SelId, 0),
+                                               Selection),
+                    'NOTDONE selection was not found')
+        ;   SelIdx > 0
+        ->  rt_need(rt_select_notdone_selector(NDFile,
+                                               sel(SelQ, '', SelIdx),
+                                               Selection),
+                    'NOTDONE selection was not found')
+        ;   rt_need(rt_select_notdone(NDFile, SelQ, Selection),
+                    'NOTDONE selection was not found')
+        )
     ),
     rt_effective_objective(ObjIn, Selection, Obj),
     rt_need(Obj \== '', 'task requires "objective" or a prompt'),
@@ -1174,6 +1189,24 @@ rt_lines(Atom, Lines) :-
     findall(A, ( member(X, Raw), atom_string(A, X), A \== '' ), Lines).
 
 %% ---- NOTDONE selection ------------------------------------------------
+
+rt_select_notdone_selector(File, sel(Query, Id, Idx), Selection) :-
+    ndr_select_item(File, sel(Query, Id, Idx), Item),
+    wp_json_get(Item, index, 0, Index),
+    wp_json_get(Item, id, '', ItemId),
+    wp_json_get(Item, line, 0, Line),
+    wp_json_get(Item, lines, 0, Count),
+    wp_json_get(Item, title, '', Title0), rt_atom(Title0, Title),
+    wp_json_get(Item, text, '', Text0), rt_atom(Text0, Text),
+    (   Query \== ''
+    ->  QueryOut = Query
+    ;   Id \== ''
+    ->  format(atom(QueryOut), 'id:~w', [Id])
+    ;   format(atom(QueryOut), 'index:~w', [Idx])
+    ),
+    Selection = json([file-File, query-QueryOut, matched- @(true),
+                      line-Line, lines-Count, text-Text,
+                      id-ItemId, index-Index, title-Title]).
 
 rt_select_notdone(File, Needle0, json([file-File, query-Needle,
                                        matched- @(true), line-Index,

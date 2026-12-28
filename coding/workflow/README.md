@@ -166,7 +166,11 @@ when unmatched or when no selector is given. Summary fields include `file`,
 with `select` may omit `objective` and `prompt`: the selected item text is
 used as the effective objective/prompt for the task bundle (works offline
 with supplied sheets), and selection evidence remains in `selection.json`,
-closure and review `selection_artifact`.
+closure and review `selection_artifact`. Specs also accept `select_id`
+(SHA-256 item id from the board) and `select_index` (1-based item number),
+resolved through the board parser; selection evidence adds `id`, `index`
+and `title` and records a nonempty query descriptor (`id:<hash>` or
+`index:<n>`). Missing selectors fail with `NOTDONE selection was not found`.
 
 Task bundles: `coding/workflow/bugyguard_tasks.pl -- --file bundle.json`
 runs a JSON `{"tasks":[{"prompt":..., "name":..., "charter":..., "sheets":...,

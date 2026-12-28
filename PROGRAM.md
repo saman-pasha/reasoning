@@ -1640,6 +1640,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `notes.txt` restored review accepted 10/10 with `manifest_artifact: true`.
   Unit tests cover verify ignore paths, manifest-less review unchanged,
   manifest review acceptance, extra-file rejection, and restore acceptance.
+- **Bugyguard NOTDONE board id/index selection in repository tasks (VP-48,
+  2026-12-28)**: repository task specs accept `select_id` (board SHA-256 id)
+  and `select_index` (1-based board item number) in addition to substring
+  `select`/`notdone_select`; `notdone.pl` exposes pure
+  `ndr_select_item/3`, and repository tasks resolve selectors through
+  `rt_select_notdone_selector/3`, recording selection evidence with
+  `id`, `index`, `title`, `line`, `lines`, `text` and a nonempty query
+  descriptor (`id:<hash>` / `index:<n>`) while still supporting prompt/
+  objective fallback from the selected item. Missing/corrupt selectors fail
+  with `NOTDONE selection was not found`. Tool version `0.42.0`. Live
+  endpoint check
+  (`~/cocolog-bench/bugyguard-notdone-selectors-20261228-040053/`): board
+  list returned three items with ids; `POST /v1/bugyguard/task` with
+  `select_id` of item 2 (no objective/prompt), supplied double sheets and
+  `dry_run: true` returned `ok: true`, `version: 0.42.0`, `kind: repo-task`,
+  selection id matching item 2/index 2/query `id:<hash>`/matched true,
+  objective containing Selected double task, 1/1 tasks, test pass,
+  target_unchanged true, review accepted 37/37 with `selection_artifact`.
+  `select_index: 3` returned `ok: true`, selection id matching item 3/index
+  3/query `index:3`, objective containing Other task, test pass and review
+  accepted 37/37. Missing `select_id: deadbeef` returned `ok: false`,
+  error `NOTDONE selection was not found`, target HEAD unchanged, clean and
+  file absent. Unit tests cover select_id/select_index fallback tasks,
+  selection metadata, review acceptance and missing select_id failure.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

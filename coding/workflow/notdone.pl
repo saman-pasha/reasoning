@@ -131,6 +131,18 @@ ndr_resolve_file(FileOpt, Repo, File) :-
     ;   throw(nd_error('notdone requires file or repo'))
     ).
 
+%% ndr_select_item(+File, +sel(Query, Id, Index), -Item)
+%% Pure helper for repository task board selection by query/id/index.
+ndr_select_item(File, sel(Query0, Id0, Index0), Item) :-
+    ndr_atom(Query0, Query),
+    ndr_atom(Id0, Id),
+    ( integer(Index0), Index0 >= 0 -> Index = Index0 ; Index = 0 ),
+    ndr_read_file(File, _ExistsJ, ReadOk, Lines, _Error),
+    ReadOk == true,
+    ndr_parse_items(Lines, 1, 1, Items),
+    ndr_filter_items(Items, Query, Id, Index, Matched),
+    Matched = [Item|_].
+
 ndr_read_file(File, ExistsJ, ReadOk, Lines, Error) :-
     (   exists_file(File)
     ->  ExistsJ = true,
