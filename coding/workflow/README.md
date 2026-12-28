@@ -270,10 +270,15 @@ recent rows. Optional filters `kind(K)`, `repo(R)`, `task_id(T)`/`task(T)`,
 `dry_run(Bool)`, `pass(Bool)`, `since(Ts)`, `until(Ts)` filter valid entries
 before aggregation and report `scanned`, matching `entries`, `filtered_out`
 and active `filters`; recent rows follow the filtered set. Writes
-`history.json`. CLI: `coding/workflow/bugyguard_history.pl -- [--file FILE]
-[--out DIR] [--limit N] [--kind KIND] [--repo PATH] [--task ID]
-[--dry-run|--not-dry-run] [--pass|--fail] [--since TS] [--until TS]`;
-endpoint: `POST /v1/bugyguard/history`. Repository task runs
+`history.json`. `action(clear)` removes valid entries matching the active
+filters, saves the original bytes to `<file>.bak`, preserves non-matching
+valid entries and invalid lines, and reports `removed`, `remaining`,
+`remaining_lines` and `backup_path` (no-match/missing-file are no-ops). CLI:
+`coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
+[--limit N] [--kind KIND] [--repo PATH] [--task ID]
+[--dry-run|--not-dry-run] [--pass|--fail] [--since TS] [--until TS]
+[--action stats|clear|--stats|--clear]`; endpoint:
+`POST /v1/bugyguard/history`. Repository task runs
 append a `kind: repo-task` history record (task id, objective, dry-run/test/
 acceptance/review/repair/regression/git/tokens/seconds); prompt history
 records `kind: prompt`.

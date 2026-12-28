@@ -1765,6 +1765,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   stopped_early false, rows bad(index1 false) and double(index2 true);
   summaries both runs1. Unit tests cover fail-fast stop/flags/summaries/
   review, default non-fail-fast two rows, and CLI parser --fail-fast.
+- **Bugyguard history ledger clear with filters and backup (VP-53,
+  2026-12-28)**: `workflow_history_run/2` accepts `action(stats)` (default)
+  and `action(clear)`: clear applies the existing kind/repo/task/dry_run/
+  pass/since/until filters to valid JSONL entries, removes matching entries,
+  writes `<file>.bak` with the original bytes, preserves non-matching valid
+  entries and invalid lines, and reports `action`, `removed`, `remaining`
+  (valid entries left), `remaining_lines`, and `backup_path`; no matches is
+  a no-op with empty backup, and missing files clear as empty. Summary
+  artifact/response carry the same fields. CLI `bugyguard_history.pl` adds
+  `--action stats|clear`, `--stats`, `--clear` and prints
+  `action: ... removed=... remaining=... remaining_lines=... backup=...`;
+  endpoint `POST /v1/bugyguard/history` accepts `action` and returns
+  `action/removed/remaining/remaining_lines/backup_path`. Tool version
+  `0.47.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-history-clear-20261228-042646/`): synthetic
+  5-valid + 1-invalid store cleared with `action: clear, kind: prompt`
+  returned `ok: true`, `version: 0.47.0`, `kind: history`, entries 2,
+  invalid 1, removed 2, remaining 3, remaining_lines 4, backup_path
+  `history.jsonl.bak`, original backup 6 lines, rewritten store 4 lines,
+  summary `history.json` written. Subsequent stats returned entries 3,
+  invalid 1, removed 0, remaining 3, passed 1/failed 2, dry_runs 2/1/1.
+  Repeating clear on prompt returned `ok: true`, removed 0, remaining 3,
+  remaining_lines 4, empty backup; clearing a missing file returned
+  `ok: true`, file_exists false, removed 0, backup empty. Unit tests cover
+  filtered clear/counts/backup/original lines/invalid preservation, stats
+  after clear, no-match no-op, missing-file no-op, CLI clear output/artifact.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

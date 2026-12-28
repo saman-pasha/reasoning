@@ -22,6 +22,9 @@
 %%   --fail              only failed entries
 %%   --since TS          only entries with ts >= TS
 %%   --until TS          only entries with ts <= TS
+%%   --action ACTION     stats (default) or clear matching entries
+%%   --stats             same as --action stats
+%%   --clear             same as --action clear (with <file>.bak backup)
 %%
 %% Exit 0 when the history file was read (a missing file is an empty history).
 
@@ -40,7 +43,7 @@ bh_error(E) :-
 
 bh_main(Args) :-
     bh_parse(Args, bh_opts(File, Out0, Limit, Kind, Repo, Task,
-                            Dry, PassFilter, Since, Until)),
+                            Dry, PassFilter, Since, Until, Action)),
     (   Out0 == ''
     ->  wp_mkdir_p('coding/workflow/runs'),
         get_time(T0), Ti is round(T0),
@@ -53,7 +56,7 @@ bh_main(Args) :-
     ( File == '' -> FOpts = FOpts0
     ; FOpts = [history_file(File)|FOpts0]
     ),
-    append([out(Out), limit(Limit)], FOpts, Options),
+    append([out(Out), limit(Limit), action(Action)], FOpts, Options),
     workflow_history_run(Options, Report),
     Report = wp_report(Pass, Q, _, _, TotalSec, _Out),
     wp_json_get(Q, file, '', FileOut),
@@ -64,6 +67,11 @@ bh_main(Args) :-
     wp_json_get(Q, entries, 0, Entries),
     wp_json_get(Q, filtered_out, 0, FilteredOut),
     wp_json_get(Q, invalid, 0, Invalid),
+    wp_json_get(Q, action, '', ActionOut),
+    wp_json_get(Q, removed, 0, Removed),
+    wp_json_get(Q, remaining, 0, Remaining),
+    wp_json_get(Q, remaining_lines, 0, RemainingLines),
+    wp_json_get(Q, backup_path, '', BackupPath),
     wp_json_get(Q, passed, 0, Passed),
     wp_json_get(Q, failed, 0, Failed),
     wp_json_get(Q, pass_rate, 0, PassRate),
@@ -95,6 +103,8 @@ bh_main(Args) :-
     format("tool: bugyguard history  pass=~w~n", [PassS]),
     format("file: ~w  exists=~w  entries=~w invalid=~w  passed=~w failed=~w~n",
            [FileOut, ExistsS, Entries, Invalid, Passed, Failed]),
+    format("action: ~w  removed=~w remaining=~w remaining_lines=~w backup=~w~n",
+           [ActionOut, Removed, Remaining, RemainingLines, BackupPath]),
     format("filters: kind=~w repo=~w task=~w dry_run=~w pass=~w since=~w until=~w~n",
            [Kind, Repo, Task, Dry, PassFilter, Since, Until]),
     format("scope: scanned=~w matched=~w filtered_out=~w pass_rate=~w~n",
@@ -153,48 +163,57 @@ bh_bool(X, X).
 
 bh_parse(Args, Opts) :-
     bh_loop(Args, bh_opts('', '', 10, '', '', '',
-                           none, none, none, none), Opts).
+                           none, none, none, none, stats), Opts).
 
 bh_loop([], O, O).
-bh_loop(['--file', F|As], bh_opts(_, Out, L, K, R, T, D, P, S, U), O) :- !,
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U), O).
-bh_loop(['--out', D|As], bh_opts(F, _, L, K, R, T, D2, P, S, U), O) :- !,
-    bh_loop(As, bh_opts(F, D, L, K, R, T, D2, P, S, U), O).
-bh_loop(['--limit', N0|As], bh_opts(F, Out, _, K, R, T, D, P, S, U), O) :- !,
+bh_loop(['--file', F|As], bh_opts(_, Out, L, K, R, T, D, P, S, U, A), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A), O).
+bh_loop(['--out', D|As], bh_opts(F, _, L, K, R, T, D2, P, S, U, A), O) :- !,
+    bh_loop(As, bh_opts(F, D, L, K, R, T, D2, P, S, U, A), O).
+bh_loop(['--limit', N0|As], bh_opts(F, Out, _, K, R, T, D, P, S, U, A), O) :- !,
     ( atom_number(N0, N), integer(N), N >= 0 -> true
     ; throw(bh_usage('--limit: a non-negative integer'))
     ),
-    bh_loop(As, bh_opts(F, Out, N, K, R, T, D, P, S, U), O).
-bh_loop(['--kind', K0|As], bh_opts(F, Out, L, _, R, T, D, P, S, U), O) :- !,
+    bh_loop(As, bh_opts(F, Out, N, K, R, T, D, P, S, U, A), O).
+bh_loop(['--kind', K0|As], bh_opts(F, Out, L, _, R, T, D, P, S, U, A), O) :- !,
     bh_atom_arg(K0, K),
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U), O).
-bh_loop(['--repo', R0|As], bh_opts(F, Out, L, K, _, T, D, P, S, U), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A), O).
+bh_loop(['--repo', R0|As], bh_opts(F, Out, L, K, _, T, D, P, S, U, A), O) :- !,
     bh_atom_arg(R0, R),
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U), O).
-bh_loop(['--task', T0|As], bh_opts(F, Out, L, K, R, _, D, P, S, U), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A), O).
+bh_loop(['--task', T0|As], bh_opts(F, Out, L, K, R, _, D, P, S, U, A), O) :- !,
     bh_atom_arg(T0, T),
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U), O).
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A), O).
 bh_loop(['--task-id', T0|As], bh_opts(F, Out, L, K, R, _, D, P, S, U), O) :- !,
     bh_atom_arg(T0, T),
     bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U), O).
-bh_loop(['--dry-run'|As], bh_opts(F, Out, L, K, R, T, _, P, S, U), O) :- !,
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, true, P, S, U), O).
-bh_loop(['--not-dry-run'|As], bh_opts(F, Out, L, K, R, T, _, P, S, U), O) :- !,
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, false, P, S, U), O).
-bh_loop(['--pass'|As], bh_opts(F, Out, L, K, R, T, D, _, S, U), O) :- !,
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, true, S, U), O).
-bh_loop(['--fail'|As], bh_opts(F, Out, L, K, R, T, D, _, S, U), O) :- !,
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, false, S, U), O).
-bh_loop(['--since', N0|As], bh_opts(F, Out, L, K, R, T, D, P, _, U), O) :- !,
+bh_loop(['--dry-run'|As], bh_opts(F, Out, L, K, R, T, _, P, S, U, A), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, true, P, S, U, A), O).
+bh_loop(['--not-dry-run'|As], bh_opts(F, Out, L, K, R, T, _, P, S, U, A), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, false, P, S, U, A), O).
+bh_loop(['--pass'|As], bh_opts(F, Out, L, K, R, T, D, _, S, U, A), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, true, S, U, A), O).
+bh_loop(['--fail'|As], bh_opts(F, Out, L, K, R, T, D, _, S, U, A), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, false, S, U, A), O).
+bh_loop(['--since', N0|As], bh_opts(F, Out, L, K, R, T, D, P, _, U, A), O) :- !,
     ( atom_number(N0, N), number(N) -> true
     ; throw(bh_usage('--since: a number'))
     ),
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, N, U), O).
-bh_loop(['--until', N0|As], bh_opts(F, Out, L, K, R, T, D, P, S, _), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, N, U, A), O).
+bh_loop(['--until', N0|As], bh_opts(F, Out, L, K, R, T, D, P, S, _, A), O) :- !,
     ( atom_number(N0, N), number(N) -> true
     ; throw(bh_usage('--until: a number'))
     ),
-    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, N), O).
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, N, A), O).
+bh_loop(['--action', A0|As], bh_opts(F, Out, L, K, R, T, D, P, S, U, _), O) :- !,
+    ( memberchk(A0, [stats, clear]) -> A = A0
+    ; throw(bh_usage('--action: stats or clear'))
+    ),
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A), O).
+bh_loop(['--stats'|As], bh_opts(F, Out, L, K, R, T, D, P, S, U, _), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, stats), O).
+bh_loop(['--clear'|As], bh_opts(F, Out, L, K, R, T, D, P, S, U, _), O) :- !,
+    bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, clear), O).
 bh_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(bh_usage(Why)).

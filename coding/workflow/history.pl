@@ -22,6 +22,8 @@ workflow_history_run(Options, Report) :-
     hist_resolve_file(Options, File),
     wp_opt(Options, limit, 10, Limit0),
     ( integer(Limit0), Limit0 >= 0 -> Limit = min(Limit0, 1000) ; Limit = 10 ),
+    wp_opt(Options, action, stats, Action0),
+    hist_action(Action0, Action),
     wp_opt(Options, out, '', Out),
     hist_resolve_filter(Options, Filter),
     Filter = hist_filter(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil),
@@ -45,7 +47,18 @@ workflow_history_run(Options, Report) :-
     hist_sum_simple(Infos, regressions_recorded, RegRecorded),
     hist_recent_rows(Infos, Limit, RecentRows),
     ( Exists == @(true) -> ExistsJ = @(true) ; ExistsJ = @(false) ),
-    ( ReadOk == true -> Pass = true ; Pass = false ),
+    (   Action == clear
+    ->  (   ReadOk == true
+        ->  hist_clear_file(File, Filter, Removed, Remaining,
+                            RemainingLines, BackupPath, ClearOk)
+        ;   Removed = 0, Remaining = 0, RemainingLines = 0,
+            BackupPath = '', ClearOk = false
+        ),
+        ( ReadOk == true, ClearOk == true -> Pass = true ; Pass = false )
+    ;   Removed = 0, Remaining = NValid, RemainingLines = 0,
+        BackupPath = '',
+        ( ReadOk == true -> Pass = true ; Pass = false )
+    ),
     wp_bool_json(Pass, PassJ),
     hist_filter_json(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil,
                      FiltersJ),
@@ -53,8 +66,12 @@ workflow_history_run(Options, Report) :-
     Total0 is T1 - T0,
     WallSec is round(Total0 * 1000) / 1000,
     SummaryJson = json([tool-bugyguard, kind-history, pass-PassJ, file-File,
-                        file_exists-ExistsJ, scanned-Scanned,
+                        file_exists-ExistsJ, action-Action,
+                        scanned-Scanned,
                         entries-NValid, filtered_out-FilteredOut,
+                        removed-Removed, remaining-Remaining,
+                        remaining_lines-RemainingLines,
+                        backup_path-BackupPath,
                         invalid-Invalid, passed-Passed, failed-Failed,
                         pass_rate-PassRate,
                         filters-FiltersJ,
@@ -83,6 +100,68 @@ workflow_history_run(Options, Report) :-
     ),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     Report = wp_report(Pass, SummaryJson, Zero, history, WallSec, Out).
+
+hist_action(X, A) :-
+    hist_norm_atom(X, A0),
+    downcase_atom(A0, A),
+    ( memberchk(A, [stats, clear]) -> true
+    ; throw(hist_error('action must be stats or clear'))
+    ).
+
+hist_clear_file(File, _Filter, 0, 0, 0, '', true) :-
+    \+ exists_file(File), !.
+hist_clear_file(File, Filter, Removed, Remaining, RemainingLines,
+                BackupPath, Pass) :-
+    catch(read_file_to_codes(File, OrigCodes), _, fail),
+    atom_codes(OrigAtom, OrigCodes),
+    atom_string(OrigAtom, OrigStr),
+    split_string(OrigStr, "\n", "\r", Raw0),
+    findall(Line,
+            ( member(X, Raw0),
+              string(X),
+              atom_string(Line, X),
+              Line \== ''
+            ),
+            Lines),
+    hist_clear_lines(Lines, Filter, Kept, Removed, Remaining),
+    length(Kept, RemainingLines),
+    (   Removed =:= 0
+    ->  BackupPath = '',
+        Pass = true
+    ;   atom_concat(File, '.bak', BackupPath),
+        catch(write_file_from_codes(BackupPath, OrigCodes), _, fail),
+        findall(Cs,
+                ( member(L, Kept),
+                  atom_codes(L, LC),
+                  append(LC, [10], Cs)
+                ),
+                LineCodes),
+        append(LineCodes, OutCodes),
+        (   catch(write_file_from_codes(File, OutCodes), _, fail)
+        ->  Pass = true
+        ;   Pass = false
+        )
+    ).
+
+hist_clear_lines([], _, [], 0, 0).
+hist_clear_lines([Line|Lines], Filter, Kept, Removed, Remaining) :-
+    (   catch(json_parse(Line, J), _, fail),
+        J = json(_)
+    ->  (   hist_entry_matches(J, Filter)
+        ->  Kept = KeptRest,
+            hist_clear_lines(Lines, Filter, KeptRest, R1, Rem1),
+            Removed is R1 + 1,
+            Remaining = Rem1
+        ;   Kept = [Line|KeptRest],
+            hist_clear_lines(Lines, Filter, KeptRest, R1, Rem1),
+            Removed = R1,
+            Remaining is Rem1 + 1
+        )
+    ;   Kept = [Line|KeptRest],
+        hist_clear_lines(Lines, Filter, KeptRest, R1, Rem1),
+        Removed = R1,
+        Remaining = Rem1
+    ).
 
 hist_resolve_filter(Options, hist_filter(Kind, Repo, Task, Dry, Pass,
                                          Since, Until)) :-

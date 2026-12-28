@@ -572,8 +572,11 @@ Body: optional `file` (history JSONL; default
 (recent rows, default 10), and filters `kind` (prompt, repo-task,
 patch-apply, patch-batch, bundle, campaign...), `repo`, `task_id`/`task`,
 `dry_run` (bool), `pass` or `failed` (bool), `since` and `until` (Unix
-timestamp bounds). Reply: `tool: bugyguard`, `kind: history`, `version`,
-`ok`, `file`, `file_exists`, `scanned` (valid entries before filters),
+timestamp bounds), and `action` (`stats` default or `clear` matching
+entries with `<file>.bak` backup while preserving nonmatching/invalid lines).
+Reply: `tool: bugyguard`, `kind: history`, `version`,
+`ok`, `file`, `file_exists`, `action`, `removed`, `remaining`,
+`remaining_lines`, `backup_path`, `scanned` (valid entries before filters),
 `entries` (matching entries), `filtered_out`, `invalid`, `passed`, `failed`,
 `pass_rate`, `filters` (active filter values, null when unset), `dry_runs`
 (`total`/`passed`/`failed`), `metrics` (calls/prompt_tokens/
@@ -583,7 +586,7 @@ matching rows, `total_seconds`, `artifacts`, `history_file`
 (`history.json`). CLI equivalent: `coding/workflow/bugyguard_history.pl --
 [--file FILE] [--out DIR] [--limit N] [--kind KIND] [--repo PATH]
 [--task ID] [--dry-run|--not-dry-run] [--pass|--fail] [--since TS]
-[--until TS]`.
+[--until TS] [--action stats|clear|--stats|--clear]`.
 
 ## Bugyguard regression corpus route: `POST /v1/bugyguard/regressions`
 
