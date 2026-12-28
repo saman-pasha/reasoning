@@ -6,8 +6,12 @@
 %% ~/.local/state/bugyguard/history.jsonl, env BUGYGUARD_HISTORY, or
 %% history_file(File); off disables reading) and summarizes entries by kind:
 %% pass/fail counts, calls/prompt/completion tokens, model and total seconds,
-%% cache status counts, sources, review/repair/regression totals and recent
-%% rows. Writes history.json when out(Dir) is given.
+%% cache status counts, sources, review/repair/regression totals, dry-run
+%% totals, pass rate and recent rows. Optional filters kind(K), repo(R),
+%% task_id(T)/task(T), dry_run(Bool), pass(Bool), since(Ts), until(Ts) narrow
+%% the ledger before aggregation and report scanned/entries/filtered_out,
+%% active filters and filtered metrics. Writes history.json when out(Dir) is
+%% given.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(json)).
@@ -19,14 +23,21 @@ workflow_history_run(Options, Report) :-
     wp_opt(Options, limit, 10, Limit0),
     ( integer(Limit0), Limit0 >= 0 -> Limit = min(Limit0, 1000) ; Limit = 10 ),
     wp_opt(Options, out, '', Out),
-    hist_load(File, Entries, Invalid, Exists, ReadOk),
+    hist_resolve_filter(Options, Filter),
+    Filter = hist_filter(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil),
+    hist_load(File, AllEntries, Invalid, Exists, ReadOk),
+    length(AllEntries, Scanned),
+    hist_filter_entries(AllEntries, Filter, Entries),
     hist_infos(Entries, Infos),
     length(Infos, NValid),
+    FilteredOut is Scanned - NValid,
     hist_pass_counts(Infos, Passed, Failed),
+    hist_pass_rate(Passed, Failed, PassRate),
     hist_metrics(Infos, Calls, Prompt, Completion, ModelSec, TotalSec),
     hist_cache_rows(Infos, CacheRows),
     hist_source_rows(Infos, SourceRows),
     hist_kind_rows(Infos, KindRows),
+    hist_dry_run_counts(Entries, DryTotal, DryPassed, DryFailed),
     hist_review_counts(Infos, _ReviewRows, Req, Acc, Rej),
     hist_sum_simple(Infos, repairs, RepUsed),
     hist_sum_simple(Infos, regressions_loaded, RegLoaded),
@@ -36,12 +47,17 @@ workflow_history_run(Options, Report) :-
     ( Exists == @(true) -> ExistsJ = @(true) ; ExistsJ = @(false) ),
     ( ReadOk == true -> Pass = true ; Pass = false ),
     wp_bool_json(Pass, PassJ),
+    hist_filter_json(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil,
+                     FiltersJ),
     get_time(T1),
     Total0 is T1 - T0,
     WallSec is round(Total0 * 1000) / 1000,
     SummaryJson = json([tool-bugyguard, kind-history, pass-PassJ, file-File,
-                        file_exists-ExistsJ, entries-NValid,
+                        file_exists-ExistsJ, scanned-Scanned,
+                        entries-NValid, filtered_out-FilteredOut,
                         invalid-Invalid, passed-Passed, failed-Failed,
+                        pass_rate-PassRate,
+                        filters-FiltersJ,
                         metrics-json([calls-Calls,
                                       prompt_tokens-Prompt,
                                       completion_tokens-Completion,
@@ -49,6 +65,9 @@ workflow_history_run(Options, Report) :-
                                       total_seconds-TotalSec]),
                         cache-CacheRows, sources-SourceRows,
                         kinds-KindRows,
+                        dry_runs-json([total-DryTotal,
+                                       passed-DryPassed,
+                                       failed-DryFailed]),
                         review-json([requested-Req, accepted-Acc,
                                      rejected-Rej]),
                         repairs-json([used-RepUsed]),
@@ -64,6 +83,133 @@ workflow_history_run(Options, Report) :-
     ),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     Report = wp_report(Pass, SummaryJson, Zero, history, WallSec, Out).
+
+hist_resolve_filter(Options, hist_filter(Kind, Repo, Task, Dry, Pass,
+                                         Since, Until)) :-
+    wp_opt(Options, kind, '', K0), hist_norm_atom(K0, Kind0),
+    ( Kind0 == '' -> Kind = '' ; hist_norm_atom(Kind0, Kind) ),
+    wp_opt(Options, repo, '', R0), hist_norm_atom(R0, Repo),
+    wp_opt(Options, task_id, '', T0), hist_norm_atom(T0, TA),
+    wp_opt(Options, task, '', T1), hist_norm_atom(T1, TB),
+    ( TA \== '' -> Task = TA ; Task = TB ),
+    hist_filter_bool_opt(Options, dry_run, Dry),
+    hist_filter_bool_opt(Options, pass, Pass),
+    hist_filter_num_opt(Options, since, Since),
+    hist_filter_num_opt(Options, until, Until).
+
+hist_norm_atom(X, A) :-
+    (   atom(X) -> A = X
+    ;   string(X) -> atom_string(A, X)
+    ;   X == @(null) -> A = ''
+    ;   A = ''
+    ).
+
+hist_filter_bool_opt(Options, Key, Value) :-
+    wp_opt(Options, Key, none, V),
+    (   V == none
+    ->  Value = any
+    ;   hist_bool_term(V, B) -> Value = B
+    ;   Value = any
+    ).
+
+hist_filter_num_opt(Options, Key, Value) :-
+    wp_opt(Options, Key, none, V),
+    (   V == none
+    ->  Value = none
+    ;   number(V) -> Value = V
+    ;   catch(atom_number(V, N), _, fail), number(N) -> Value = N
+    ;   Value = none
+    ).
+
+hist_bool_term(@(true), true) :- !.
+hist_bool_term(@(false), false) :- !.
+hist_bool_term(true, true) :- !.
+hist_bool_term(false, false) :- !.
+hist_bool_term('true', true) :- !.
+hist_bool_term('false', false) :- !.
+
+hist_filter_entries([], _, []).
+hist_filter_entries([J|Js], Filter, Out) :-
+    (   hist_entry_matches(J, Filter)
+    ->  Out = [J|Rest],
+        hist_filter_entries(Js, Filter, Rest)
+    ;   hist_filter_entries(Js, Filter, Out)
+    ).
+
+hist_entry_matches(J, hist_filter(FKind, FRepo, FTask, FDry, FPass,
+                                  FSince, FUntil)) :-
+    hist_entry_kind(J, Kind),
+    ( FKind == '' -> true ; Kind == FKind ),
+    (   FRepo == ''
+    ->  true
+    ;   wp_json_get(J, repo, '', R0),
+        hist_norm_atom(R0, Repo),
+        Repo == FRepo
+    ),
+    (   FTask == ''
+    ->  true
+    ;   hist_task_label(J, Label),
+        Label == FTask
+    ),
+    (   FDry == any
+    ->  true
+    ;   hist_entry_bool(J, dry_run, DryB),
+        DryB == FDry
+    ),
+    (   FPass == any
+    ->  true
+    ;   hist_entry_bool(J, pass, PassB),
+        PassB == FPass
+    ),
+    (   FSince == none
+    ->  true
+    ;   wp_json_get(J, ts, 0, Ts0), number(Ts0), Ts0 >= FSince
+    ),
+    (   FUntil == none
+    ->  true
+    ;   wp_json_get(J, ts, 0, Ts1), number(Ts1), Ts1 =< FUntil
+    ).
+
+hist_entry_kind(J, Kind) :-
+    wp_json_get(J, kind, '', K0),
+    hist_norm_atom(K0, K),
+    ( K == '' -> Kind = prompt ; Kind = K ).
+
+hist_entry_bool(J, Key, B) :-
+    wp_json_get(J, Key, @(false), V),
+    ( hist_bool_term(V, B0) -> B = B0 ; B = false ).
+
+hist_dry_run_counts(Entries, Total, Passed, Failed) :-
+    findall(1, ( member(J, Entries), hist_entry_bool(J, dry_run, true) ), DL),
+    length(DL, Total),
+    findall(1,
+            ( member(J, Entries),
+              hist_entry_bool(J, dry_run, true),
+              hist_entry_bool(J, pass, true)
+            ),
+            PL),
+    length(PL, Passed),
+    Failed is Total - Passed.
+
+hist_pass_rate(Passed, Failed, Rate) :-
+    N is Passed + Failed,
+    ( N > 0 -> Rate is round((Passed / N) * 10000) / 10000 ; Rate = 0 ).
+
+hist_filter_json(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil,
+                 json([kind-FKind, repo-FRepo, task_id-FTask,
+                       dry_run-DryJ, pass-PassJ,
+                       since-SinceJ, until-UntilJ])) :-
+    hist_opt_bool_json(FDry, DryJ),
+    hist_opt_bool_json(FPass, PassJ),
+    hist_opt_num_json(FSince, SinceJ),
+    hist_opt_num_json(FUntil, UntilJ).
+
+hist_opt_bool_json(any, @(null)) :- !.
+hist_opt_bool_json(true, @(true)) :- !.
+hist_opt_bool_json(false, @(false)) :- !.
+
+hist_opt_num_json(none, @(null)) :- !.
+hist_opt_num_json(N, N) :- number(N).
 
 hist_resolve_file(Options, File) :-
     wp_opt(Options, history_file, '', FileOpt),

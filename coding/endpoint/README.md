@@ -494,15 +494,22 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/history \
 ```
 
 Body: optional `file` (history JSONL; default
-`~/.local/state/bugyguard/history.jsonl` / `BUGYGUARD_HISTORY`) and `limit`
-(recent rows, default 10). Reply: `tool: bugyguard`, `kind: history`,
-`version`, `ok`, `file`, `file_exists`, `entries`, `invalid`, `passed`,
-`failed`, `metrics` (calls/prompt_tokens/completion_tokens/model_seconds/
-total_seconds), `cache` and `sources` counts, `kinds` aggregates,
-`review`, `repairs`, `regressions`, `recent` rows, `total_seconds`,
-`artifacts`, `history_file` (`history.json`). CLI equivalent:
-`coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
-[--limit N]`.
+`~/.local/state/bugyguard/history.jsonl` / `BUGYGUARD_HISTORY`), `limit`
+(recent rows, default 10), and filters `kind` (prompt, repo-task,
+patch-apply, patch-batch, bundle, campaign...), `repo`, `task_id`/`task`,
+`dry_run` (bool), `pass` or `failed` (bool), `since` and `until` (Unix
+timestamp bounds). Reply: `tool: bugyguard`, `kind: history`, `version`,
+`ok`, `file`, `file_exists`, `scanned` (valid entries before filters),
+`entries` (matching entries), `filtered_out`, `invalid`, `passed`, `failed`,
+`pass_rate`, `filters` (active filter values, null when unset), `dry_runs`
+(`total`/`passed`/`failed`), `metrics` (calls/prompt_tokens/
+completion_tokens/model_seconds/total_seconds), `cache` and `sources`
+counts, `kinds` aggregates, `review`, `repairs`, `regressions`, `recent`
+matching rows, `total_seconds`, `artifacts`, `history_file`
+(`history.json`). CLI equivalent: `coding/workflow/bugyguard_history.pl --
+[--file FILE] [--out DIR] [--limit N] [--kind KIND] [--repo PATH]
+[--task ID] [--dry-run|--not-dry-run] [--pass|--fail] [--since TS]
+[--until TS]`.
 
 ## Bugyguard regression corpus route: `POST /v1/bugyguard/regressions`
 

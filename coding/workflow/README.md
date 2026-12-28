@@ -200,9 +200,15 @@ Run history ledger: `coding/workflow/history.pl`
 `history_file`/`--file`) and summarizes entries, invalid lines, pass/fail,
 calls/prompt/completion tokens, model/total seconds, cache/source counts,
 per-kind aggregates (with averages/cache hits), review/repair/regression
-totals and recent rows. Writes `history.json`. CLI:
-`coding/workflow/bugyguard_history.pl -- [--file FILE] [--out DIR]
-[--limit N]`; endpoint: `POST /v1/bugyguard/history`. Repository task runs
+totals, pass rate, dry-run totals (`dry_runs` total/passed/failed) and
+recent rows. Optional filters `kind(K)`, `repo(R)`, `task_id(T)`/`task(T)`,
+`dry_run(Bool)`, `pass(Bool)`, `since(Ts)`, `until(Ts)` filter valid entries
+before aggregation and report `scanned`, matching `entries`, `filtered_out`
+and active `filters`; recent rows follow the filtered set. Writes
+`history.json`. CLI: `coding/workflow/bugyguard_history.pl -- [--file FILE]
+[--out DIR] [--limit N] [--kind KIND] [--repo PATH] [--task ID]
+[--dry-run|--not-dry-run] [--pass|--fail] [--since TS] [--until TS]`;
+endpoint: `POST /v1/bugyguard/history`. Repository task runs
 append a `kind: repo-task` history record (task id, objective, dry-run/test/
 acceptance/review/repair/regression/git/tokens/seconds); prompt history
 records `kind: prompt`.

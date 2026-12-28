@@ -1439,6 +1439,37 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   including `dry_run_evidence`/`review_gate_artifact`/`batch_evidence`.
   Unit tests cover gated commit/revision/closure/review, rejected gate
   rollback/no commit, dry-run gate composition and CLI review output.
+- **Bugyguard history filtering, pass rate and dry-run metrics (VP-41,
+  2026-12-28)**: `workflow_history_run/2` accepts filters `kind(K)`,
+  `repo(R)`, `task_id(T)`/`task(T)`, `dry_run(Bool)`, `pass(Bool)`,
+  `since(Ts)` and `until(Ts)`; filtering runs over valid history entries
+  before aggregation. Summary now reports `scanned`, matching `entries`,
+  `filtered_out`, `pass_rate`, active `filters` (`kind`, `repo`, `task_id`,
+  `dry_run`, `pass`, `since`, `until`; null unset booleans/ranges), and
+  `dry_runs` totals (`total`/`passed`/`failed`) alongside existing counts,
+  metrics, kinds, review/repair/regression totals and recent rows (recent
+  reflects filtered entries). CLI `bugyguard_history.pl` adds `--kind`,
+  `--repo`, `--task`/`--task-id`, `--dry-run`/`--not-dry-run`,
+  `--pass`/`--fail`, `--since`, `--until` and prints filters/scope/pass
+  rate/dry-run totals; endpoint `POST /v1/bugyguard/history` accepts body
+  fields `kind`, `repo`, `task_id`/`task`, `dry_run`, `pass`/`failed`,
+  `since`, `until` and returns `scanned`, `entries`, `filtered_out`,
+  `pass_rate`, `filters`, `dry_runs`. Tool version `0.35.0`. Live endpoint
+  check (`~/cocolog-bench/bugyguard-history-filter-20261228-033703/`):
+  synthetic ledger with 5 valid + 1 invalid entry returned default `ok:
+  true`, `version: 0.35.0`, `scanned: 5`, `entries: 5`, `filtered_out: 0`,
+  `passed: 2`, `failed: 3`, `pass_rate: 0.4`, `dry_runs: {total: 2, passed:
+  1, failed: 1}`, empty/null filters. Kind `repo-task` + `dry_run` + `pass`
+  returned scanned 5/entries 1/filtered_out 4, passed 1, pass_rate 1, dry
+  runs 1/1/0, recent `[('repo-task','B-1',true)]`; repo `/repo/a` gave
+  entries 2/filtered_out 3/pass_rate 0.5/dry runs 1/1/0; combined
+  `patch-batch` + `/repo/b` + `B-BATCH` + `dry_run` + `pass: false` gave
+  entries 1/filtered_out 4/failed 1/pass_rate 0/dry runs 1/0/1; `since: 200,
+  until: 400` gave entries 3/filtered_out 2/passed 1/failed 2; `failed:
+  true` gave entries 3/filtered_out 2/failed 3/dry runs 1/0/1 with filter
+  `pass: false`. Unit tests cover default scope/rate/dry-run counts, kind,
+  repo, task, dry-run, pass/fail, time range, combined filters, filtered
+  recent rows, filtered CLI and history.json.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
