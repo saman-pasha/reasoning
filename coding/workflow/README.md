@@ -215,9 +215,15 @@ rows and is reported as `ignored`. Writes `summary.json` when `out(Dir)` is
 set. Independent review detects `<run>/manifest.json` when present and adds
 `manifest_artifact`, verifying with `ignore(['review.json'])` so review's own
 output does not count as an extra file; runs without a manifest keep the
-existing check set. CLI: `coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
-[--manifest FILE] [--create|--verify|--list] [--out DIR]`; endpoint:
-`POST /v1/bugyguard/manifest`.
+existing check set. Repository tasks, patch apply, patch batch and campaigns
+accept `manifest: true` in their spec/body (or workflow `manifest(true)`) to
+automatically create `<out>/manifest.json` after all artifacts exist; report
+quality carries `manifest: {created, file, file_count}`, endpoint replies
+include top-level `manifest`, and CLIs print a manifest line. Prompt/bundle
+runs can be sealed with `review --manifest`. CLI:
+`coding/workflow/bugyguard_manifest.pl -- [--run DIR|--dir DIR]
+[--manifest FILE] [--ignore PATH] [--create|--verify|--list] [--out DIR]`;
+endpoint: `POST /v1/bugyguard/manifest`.
 
 Benchmark campaigns: `coding/workflow/campaign.pl`
 (`workflow_campaign_run/3`) runs a JSON suite of prompt, repo-task, model-only

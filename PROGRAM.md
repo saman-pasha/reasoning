@@ -1791,6 +1791,30 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `ok: true`, file_exists false, removed 0, backup empty. Unit tests cover
   filtered clear/counts/backup/original lines/invalid preservation, stats
   after clear, no-match no-op, missing-file no-op, CLI clear output/artifact.
+- **Bugyguard automatic artifact manifests for workflows (VP-54,
+  2026-12-28)**: repository tasks, patch apply, patch batch and campaigns
+  accept `manifest: true` in the spec/body (or `manifest(true)` workflow
+  option). A shared `workflow_manifest_attach/5` runs after the workflow
+  finishes all artifacts (including review-gate closures) and creates
+  `<out>/manifest.json` over the output directory; the final report quality
+  gets `manifest: {created, file, file_count}`. Endpoint routes for task,
+  apply, batch and bench return top-level `manifest`; CLIs task/apply/batch/
+  bench print `manifest: file=... files=N`. Review detects the manifest and
+  adds `manifest_artifact` (review.json ignored). Prompt/bundle runs remain
+  sealable via `review --manifest`. Tool version `0.48.0`. Live endpoint
+  check (`~/cocolog-bench/bugyguard-workflow-manifest-20261228-043024/`):
+  repo task dry-run with `manifest: true` returned `ok: true`, `version:
+  0.48.0`, `kind: repo-task`, top-level and quality manifest created true,
+  file exists with 60 files; review accepted 38/38 with `manifest_artifact:
+  true`. Apply dry-run with `manifest: true` returned `ok: true`, version
+  `0.48.0`, `kind: patch-apply`, manifest created true/40 files, target HEAD
+  unchanged/clean; review accepted 16/16 with `manifest_artifact: true`.
+  Campaign `manifest: true` returned `ok: true`, version `0.48.0`, `kind:
+  campaign`, manifest created true/22 files; manifest verify returned `ok:
+  true`, verified 22/missing 0/changed 0/extra 0; review accepted 10/10 with
+  `manifest_artifact: true`. Unit tests cover repo task manifest, apply
+  manifest/review check, batch dry-run manifest/review check, campaign
+  option manifest/review check.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

@@ -109,6 +109,46 @@ mf_do(Options, Out, T0, Report) :-
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     Report = wp_report(Pass, SummaryJson, Zero, manifest, WallSec, Out).
 
+%% ---- workflow auto-manifest glue --------------------------------------
+%%
+%% workflow_manifest_attach(+Spec, +Options, +Out, +Report0, -Report)
+%% If Spec "manifest" or Options manifest(true) is set, creates manifest.json
+%% in Out over the completed artifacts and adds a manifest summary
+%% ({created,file,file_count}) to the report quality (in memory/API reply).
+
+workflow_manifest_requested(Spec, Options, Enabled) :-
+    (   Spec = json(_), wp_json_get(Spec, manifest, false, SV)
+    ->  wm_bool(SV, S)
+    ;   S = false
+    ),
+    wp_opt(Options, manifest, none, OV),
+    (   OV == none -> Enabled = S
+    ;   wm_bool(OV, Enabled)
+    ).
+
+wm_bool(@(true), true) :- !.
+wm_bool(@(false), false) :- !.
+wm_bool(true, true) :- !.
+wm_bool(false, false) :- !.
+wm_bool('true', true) :- !.
+wm_bool('false', false) :- !.
+wm_bool(_, false).
+
+workflow_manifest_attach(Spec, Options, Out, R0, R) :-
+    (   Out \== '', workflow_manifest_requested(Spec, Options, true)
+    ->  workflow_manifest_run([dir(Out), action(create)], MR),
+        MR = wp_report(MPass, MQ, _, _, _, _),
+        ( MPass == true -> CreatedJ = @(true) ; CreatedJ = @(false) ),
+        wp_json_get(MQ, manifest, '', ManFile),
+        wp_json_get(MQ, file_count, 0, FileCount),
+        R0 = wp_report(Pass, Q0, Usage, Src, Sec, _),
+        wp_json_replace(Q0, manifest,
+                        json([created-CreatedJ, file-ManFile,
+                              file_count-FileCount]), Q1),
+        R = wp_report(Pass, Q1, Usage, Src, Sec, Out)
+    ;   R = R0
+    ).
+
 mf_fail_report(Out, T0, Msg, Report) :-
     get_time(T1),
     Total0 is T1 - T0,

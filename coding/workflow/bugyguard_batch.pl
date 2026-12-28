@@ -67,6 +67,7 @@ pbt_main(Args) :-
     wp_json_get(RegJ, loaded, 0, RegLoaded),
     wp_json_get(RegJ, added, 0, RegAdded),
     wp_json_get(RegJ, recorded, 0, RegRecorded),
+    wp_json_get(Q, manifest, @(null), ManifestField),
     wp_json_get(Q, source_review, json([]), SrcRevJ),
     wp_json_get(Q, source_review_required, @(false), SrcReqJ),
     wp_json_get(SrcRevJ, verdict, skipped, SrcVerdict),
@@ -102,6 +103,12 @@ pbt_main(Args) :-
            [SrcReqS, SrcVerdict]),
     format("regressions: loaded=~w added=~w recorded=~w~n",
            [RegLoaded, RegAdded, RegRecorded]),
+    (   ManifestField = json(_)
+    ->  wp_json_get(ManifestField, file, '', ManFile),
+        wp_json_get(ManifestField, file_count, 0, ManFiles),
+        format("manifest: file=~w files=~w~n", [ManFile, ManFiles])
+    ;   true
+    ),
     (   ReviewPresent == yes
     ->  format("review: accepted=~w verdict=~w~n",
                [ReviewAccS, ReviewVerdict])

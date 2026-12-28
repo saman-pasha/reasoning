@@ -24,6 +24,7 @@
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/repo_task.pl').
 :- use_module('coding/workflow/review.pl').
+:- use_module('coding/workflow/manifest.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -40,11 +41,12 @@ workflow_campaign_run(Spec, Options, Report) :-
     ;   Plan = error('campaign preparation failed')
     ),
     (   Plan = error(Err)
-    ->  cb_fail_report(Out, T0, Err, Report)
-    ;   catch(cb_run(Plan, Out, T0, Report), E,
+    ->  cb_fail_report(Out, T0, Err, ReportIn)
+    ;   catch(cb_run(Plan, Out, T0, ReportIn), E,
               ( cb_error_text(E, Err2),
-                cb_fail_report(Out, T0, Err2, Report) ))
+                cb_fail_report(Out, T0, Err2, ReportIn) ))
     ),
+    workflow_manifest_attach(Spec, Options, Out, ReportIn, Report),
     cb_history_append(Options, Report, Out).
 
 cb_out_dir(Options, Out) :-

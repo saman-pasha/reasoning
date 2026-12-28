@@ -69,6 +69,7 @@ cb_cli_main(Args) :-
     wp_json_get(Q, totals, json([]), Totals),
     wp_json_get(Q, pairs, [], Pairs),
     wp_json_get(Q, resume, @(null), ResumeOut),
+    wp_json_get(Q, manifest, @(null), ManifestField),
     wp_json_get(Q, fail_fast, @(false), FFJ),
     wp_json_get(Q, stopped_early, @(false), StopJ),
     wp_json_get(Q, review_metrics, json([]), RevMetrics),
@@ -115,6 +116,12 @@ cb_cli_main(Args) :-
              format("pair: ~w E=~w M=~w passed_delta=~w calls_delta=~w~n",
                     [PN, PEPS, PMPS, PPD, PCD])
            )),
+    (   ManifestField = json(_)
+    ->  wp_json_get(ManifestField, file, '', ManFile),
+        wp_json_get(ManifestField, file_count, 0, ManFiles),
+        format("manifest: file=~w files=~w~n", [ManFile, ManFiles])
+    ;   true
+    ),
     (   ResumeOut == @(null)
     ->  true
     ;   wp_json_get(ResumeOut, file, '', ResumeFile),

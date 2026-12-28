@@ -25,6 +25,7 @@
 :- use_module('coding/workflow/repo_task.pl').
 :- use_module('coding/workflow/review.pl').
 :- use_module('coding/workflow/regression.pl').
+:- use_module('coding/workflow/manifest.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -39,11 +40,12 @@ workflow_patch_apply(Spec, Options, Report) :-
     ;   Plan = error('patch apply preparation failed')
     ),
     (   Plan = error(Err)
-    ->  pa_fail_report(Out, T0, Err, Report)
-    ;   catch(pa_run_plan(Plan, Out, T0, Report), E,
+    ->  pa_fail_report(Out, T0, Err, ReportIn)
+    ;   catch(pa_run_plan(Plan, Out, T0, ReportIn), E,
               ( pa_error_text(E, Err2),
-                pa_fail_report(Out, T0, Err2, Report) ))
+                pa_fail_report(Out, T0, Err2, ReportIn) ))
     ),
+    workflow_manifest_attach(Spec, Options, Out, ReportIn, Report),
     pa_history_append(Options, Report, Out).
 
 pa_out_dir(Options, Out) :-

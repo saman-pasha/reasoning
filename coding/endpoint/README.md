@@ -321,7 +321,8 @@ commit until independent closure review accepts; reject with no commit and
 optional rollback on failure), `regressions` / `regression` with
 `regression_file` (load/replay stored failing acceptance checks for the same
 repo/task id and record new failures in the persistent JSONL regression
-store).
+store), and `manifest: true` (create `<artifacts>/manifest.json` after all
+artifacts and return top-level `manifest` with `created`/`file`/`file_count`).
 A dry run requires a clean target repository, clones it under
 `<artifacts>/work/repo`, runs the bundle/tests/acceptance there without
 committing, and leaves the target repository untouched; closure and quality
@@ -332,7 +333,7 @@ target repository root or under `patch_apply_dir`. Reply: `tool: bugyguard`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
 `rolled_back`, `git_committed`, `git`, `patch`, `repairs`, `regressions`,
-`review`, `dry_run`,
+`manifest` (when requested), `review`, `dry_run`,
 `target_unchanged`, `work_repo`, `workspace`, `target_workspace`,
 `patch_apply_dir`, `charter`, `discovery`,
 `acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
@@ -451,8 +452,9 @@ review before touching the target; false bypasses and records it skipped),
 `timeout_ms`, `revision`, `dry_run` / `preview` (apply/test inside an
 isolated clone under `ARTIFACTS/work/repo`, no commit, target untouched),
 `review_gate` / `review` (defer commit until independent apply-closure review
-accepts; reject with no commit and optional rollback on failure), and
-`regressions` / `regression` with
+accepts; reject with no commit and optional rollback on failure), `manifest:
+true` (create `<artifacts>/manifest.json` and return top-level `manifest`),
+and `regressions` / `regression` with
 `regression_file` and optional `task_id` (load/replay stored failing checks
 for the target repo/task id and record new failures in the persistent JSONL
 regression store). The route snapshots touched files under `backup/`, runs
@@ -465,7 +467,8 @@ commits on success, and rolls back on failure when requested. Reply:
 `branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
 `test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
 `git_committed`, `source_review`, `source_review_required`, `regressions`,
-`review`, `error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
+`manifest` (when requested), `review`, `error`, `quality`, `tokens`,
+`total_seconds`, `artifacts`.
 Artifacts include `apply.json`, `report.json`, `source-review.json`,
 `regressions.json`, `tests.json`, `acceptance.json`, `git.json`,
 `rollback.json`, `backup.json`, `patch.json`, `changes.patch`, `work/` for
@@ -493,7 +496,9 @@ must pass independent review); optional `test_cmd`, `test_dir`,
 `acceptance`, `commit_message`, `rollback_on_failure`, `dry_run`/`preview`,
 `review_gate`/`review` (defer the combined commit until independent
 batch-closure review accepts; reject with no commit and optional rollback),
-`timeout_ms`, `revision`, `regressions`/`regression`, `regression_file` and
+`manifest: true` (create `<artifacts>/manifest.json`, return top-level
+`manifest`), `timeout_ms`, `revision`, `regressions`/`regression`,
+`regression_file` and
 `task_id`. Each source patch is applied sequentially in a staging clone to
 prove composition; the combined patch is applied once to the target with
 all-file backup/rollback. Reply: `tool: bugyguard`, `kind: patch-batch`,
@@ -504,8 +509,8 @@ all-file backup/rollback. Reply: `tool: bugyguard`, `kind: patch-batch`,
 `branch_before`/`branch_after`, `files`, `applied`, `verified`, `test_pass`,
 `test`, `acceptance`, `acceptance_pass`, `rolled_back`, `rollback`, `git`,
 `git_committed`, `source_review`, `source_review_required`, `regressions`,
-`review` (gate summary when review-gated), `error`, `quality`, `tokens`,
-`total_seconds`, `artifacts`.
+`manifest` (when requested), `review` (gate summary when review-gated),
+`error`, `quality`, `tokens`, `total_seconds`, `artifacts`.
 Artifacts include `apply.json`, `report.json`, `source-review.json`,
 `source-review-N.json`, `sources.json`, `regressions.json`, `tests.json`,
 `tests.log`, `acceptance.json`, `git.json`, `rollback.json`, `backup.json`,
@@ -533,7 +538,9 @@ with matching index/repeat/arm/kind/name/task_hash and existing artifacts
 are reused and marked `resumed_from`, failed/changed/missing tasks rerun),
 optional `only` / `skip` task-name filters (arrays or comma-separated
 strings; original expanded task indices are preserved), optional `fail_fast`
-boolean (stop after first rejected task row), and non-empty `tasks`:
+boolean (stop after first rejected task row), optional `manifest: true`
+(create `<artifacts>/manifest.json` and return top-level `manifest`), and
+non-empty `tasks`:
 `kind: prompt` (prompt/method/sheets/paths/targets/
 budgets), `kind: repo-task` (repository task spec fields), `kind: m`
 (model-only arm: prompt/m_prompt, language, path, test_cmd, optional
@@ -548,7 +555,8 @@ task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 `findings`), `totals`, `baseline` (matched tasks and per-task/aggregate
 deltas including `review_failed` or null), `resume` (`file`, `previous_rows`,
 `reused`, `rerun`, `total_rows` or null), `filters` (`only`/`skip` lists),
-`fail_fast`, `stopped_early`, `expected_tasks`, `error`, `tokens`,
+`fail_fast`, `stopped_early`, `expected_tasks`, `manifest` (when requested),
+`error`, `tokens`,
 `total_seconds`, `artifacts` and `campaign_file`. Task summaries also carry
 `review_passed_total`, `review_failed_total`, `review_total` and sorted
 unique `review_findings`; `campaign.md` lists review findings. Artifacts:

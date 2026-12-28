@@ -18,6 +18,7 @@
 :- use_module('coding/workflow/review.pl').
 :- use_module('coding/workflow/regression.pl').
 :- use_module('coding/workflow/notdone.pl').
+:- use_module('coding/workflow/manifest.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -28,7 +29,7 @@ workflow_repo_task_run(Spec, Options, Report) :-
     wp_ensure_dir(Out),
     rt_prepare(Spec, Options, Out, Prep),
     (   Prep = prep_error(Id, Obj, Repo, DryJ, Error)
-    ->  rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report)
+    ->  rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, ReportIn)
     ;   Prep = prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                    BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
                    RunInfo, RepairTotal),
@@ -59,10 +60,11 @@ workflow_repo_task_run(Spec, Options, Report) :-
         ->  rt_review_gate(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                            BundleJson, Selection, DiscoveryJson,
                            AcceptanceJson, GitBefore, BQ, TotalUsage,
-                           RunInfo, TStart, Pass, Report)
-        ;   Report = Report0
+                           RunInfo, TStart, Pass, ReportIn)
+        ;   ReportIn = Report0
         )
     ),
+    workflow_manifest_attach(Spec, Options, Out, ReportIn, Report),
     rt_repo_history_append(Options, Report, Out).
 
 rt_repo_history_append(Options, Report, Out) :-
