@@ -191,9 +191,16 @@ counts/sorted findings; totals sum quality, tokens, time, repairs and review
 counts/findings; top-level `review_metrics` mirrors review totals. Outputs
 `campaign.json`, `campaign.md` (with a `Review findings:` list),
 `rows.jsonl` and per-run artifacts under `runs/`; a baseline gives per-task
-and aggregate pass/tokens/seconds/cases/review_failed deltas. CLI:
-`coding/workflow/bugyguard_bench.pl -- --file SUITE.json [--repeat N]
-[--baseline FILE] [--no-review] [--out DIR]`; endpoint:
+and aggregate pass/tokens/seconds/cases/review_failed deltas. Rows carry a
+SHA-256 `task_hash` of the task spec. `resume` / `resume(File)` / `--resume
+FILE` reuses accepted passing rows from a previous `campaign.json` when
+`(index, repeat, arm, kind, name, task_hash)` match and their artifact
+directory exists (reused rows gain `resumed_from`, keep old artifact paths
+and create no new runs); missing, failed or changed tasks rerun. The campaign
+`resume` summary reports `file`, `previous_rows`, `reused`, `rerun` and
+`total_rows` (null without resume); CLI/markdown print the resume counts.
+CLI: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json [--repeat N]
+[--baseline FILE] [--resume FILE] [--no-review] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/bench`.
 
 Run history ledger: `coding/workflow/history.pl`

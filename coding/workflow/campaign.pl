@@ -17,7 +17,9 @@
 %% and per-run artifacts under runs/. Task summaries, totals and top-level
 %% review_metrics aggregate review passed/failed/total and findings. An
 %% optional baseline campaign.json yields per-task and aggregate deltas
-%% including review_failed_delta.
+%% including review_failed_delta. resume(File) or spec "resume" reuses
+%% accepted rows from a previous campaign with matching task_hash/index/repeat
+%% and reruns missing, failed or changed tasks.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/repo_task.pl').
@@ -26,7 +28,7 @@
 :- use_module(library(os)).
 :- use_module(library(process)).
 
-:- discontiguous cb_run_kind/8.
+:- discontiguous cb_run_kind/9.
 
 workflow_campaign_run(Spec, Options, Report) :-
     get_time(T0),
@@ -97,19 +99,37 @@ cb_build(Spec, Options, _Out, Plan) :-
         ; throw(cb_error('campaign baseline file does not exist')) )
     ;   true
     ),
-    Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile).
+    wp_json_get(Spec, resume, '', ResumeSpec0),
+    cb_atom(ResumeSpec0, ResumeSpec),
+    wp_opt(Options, resume, '', ResumeOpt0),
+    cb_atom(ResumeOpt0, ResumeOpt),
+    ( ResumeOpt \== '' -> ResumeFile = ResumeOpt ; ResumeFile = ResumeSpec ),
+    (   ResumeFile \== ''
+    ->  ( exists_file(ResumeFile) -> true
+        ; throw(cb_error('campaign resume file does not exist')) )
+    ;   true
+    ),
+    Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile,
+                   ResumeFile).
 
 cb_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
 
 cb_run(Plan, Out, T0, Report) :-
-    Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile),
-    cb_run_all(Repeat, Tasks, Review, CacheMode, Out, Rows),
+    Plan = cb_plan(Name, Repeat, Tasks, Review, CacheMode, BaselineFile,
+                   ResumeFile),
+    cb_load_resume(ResumeFile, PrevRows, _NPrev),
+    cb_run_all(Repeat, Tasks, Review, CacheMode, Out, ResumeFile, PrevRows,
+               Rows),
+    length(Rows, TotalTasks),
+    cb_count_resumed(Rows, ReusedRows),
+    RerunRows is TotalTasks - ReusedRows,
+    cb_resume_summary(ResumeFile, PrevRows, TotalTasks, ReusedRows,
+                      RerunRows, ResumeJson),
     cb_task_summaries(Tasks, Rows, Summaries),
     cb_pairs(Summaries, Pairs),
     cb_totals(Rows, Totals),
     cb_baseline(BaselineFile, Summaries, Totals, BaselineJson),
-    length(Rows, TotalTasks),
     length(Tasks, TaskCount),
     wp_json_get(Totals, passed, 0, Passed),
     wp_json_get(Totals, failed, 0, Failed),
@@ -141,6 +161,7 @@ cb_run(Plan, Out, T0, Report) :-
                          total_tasks-TotalTasks, passed-Passed,
                          failed-Failed, review-RevJ, cache-CacheJ,
                          review_metrics-ReviewMetrics,
+                         resume-ResumeJson,
                          tasks-Summaries, pairs-Pairs,
                          rows-Rows, totals-Totals,
                          baseline-BaselineJson, tokens-TotalTokens,
@@ -155,33 +176,123 @@ cb_run(Plan, Out, T0, Report) :-
     Report = wp_report(AllPass, CampaignJson, TotalTokens, campaign,
                        WallSec, Out).
 
-cb_run_all(Repeat, Tasks, Review, CacheMode, Out, Rows) :-
-    cb_run_repeats(1, Repeat, Tasks, Review, CacheMode, Out, Rows).
+cb_load_resume('', [], 0) :- !.
+cb_load_resume(File, Rows, N) :-
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, BaseJ), BaseJ = json(_) ), _, fail)
+    ->  true
+    ;   throw(cb_error('campaign resume file is not readable JSON'))
+    ),
+    wp_json_get(BaseJ, rows, [], Rows0),
+    ( is_list(Rows0) -> Rows = Rows0 ; Rows = [] ),
+    length(Rows, N).
 
-cb_run_repeats(R, Repeat, _, _, _, _, []) :-
+cb_count_resumed(Rows, N) :-
+    findall(1,
+            ( member(R, Rows),
+              wp_json_get(R, resumed_from, none, V),
+              V \== none
+            ),
+            L),
+    length(L, N).
+
+cb_resume_summary('', [], _Total, _Reused, _Rerun, @(null)) :- !.
+cb_resume_summary(File, PrevRows, Total, Reused, Rerun,
+                  json([file-File, previous_rows-NPrev,
+                        reused-Reused, rerun-Rerun, total_rows-Total])) :-
+    length(PrevRows, NPrev).
+
+cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash, ResumeFile, Row) :-
+    member(PRow, PrevRows),
+    wp_json_get(PRow, index, 0, RI), RI =:= I,
+    wp_json_get(PRow, repeat, 0, RR), RR =:= R,
+    wp_json_get(PRow, arm, e, RA0), cb_atom(RA0, RA), RA == Arm,
+    wp_json_get(PRow, kind, '', RK0), cb_atom(RK0, RK), RK == Kind,
+    wp_json_get(PRow, name, '', RN0), cb_atom(RN0, RN), RN == Name,
+    wp_json_get(PRow, task_hash, '', RH0), cb_atom(RH0, RH),
+    RH == Hash,
+    wp_json_get(PRow, accepted, @(false), AccJ), AccJ == @(true),
+    wp_json_get(PRow, pass, @(false), PassJ), PassJ == @(true),
+    wp_json_get(PRow, artifacts, '', Art0), cb_atom(Art0, Art),
+    Art \== '', exists_directory(Art),
+    wp_json_replace(PRow, resumed_from, ResumeFile, Row),
+    !.
+
+cb_task_hash(Task, Hash) :-
+    catch(( json_codes(Task, Codes), atom_codes(Text, Codes),
+            sha_hash(sha256, Text, H0) ), _, fail),
+    cb_atom(H0, Hash),
+    Hash \== '',
+    !.
+cb_task_hash(_Task, '').
+
+cb_task_identity(Task, I, Arm, Kind, Name) :-
+    cb_task_kind(Task, Kind),
+    (   Kind == m
+    ->  Arm = m,
+        wp_json_get(Task, name, '', N0), cb_atom(N0, N1),
+        ( N1 \== '' -> Name = N1
+        ; format(atom(Name), 'm-task-~d', [I]) )
+    ;   Kind == 'repo-task'
+    ->  Arm = e,
+        wp_json_get(Task, id, '', Id0), cb_atom(Id0, Id),
+        ( Id \== '' -> Name = Id
+        ; format(atom(Name), 'task-~d', [I]) )
+    ;   Arm = e,
+        wp_json_get(Task, name, '', N0), cb_atom(N0, N1),
+        (   N1 \== ''
+        ->  Name = N1
+        ;   wp_json_get(Task, prompt, '', P0), cb_atom(P0, Prompt),
+            (   catch(dv_task_signature(Prompt, sig(F, _, _)), _, fail)
+            ->  Name = F
+            ;   Name = task
+            )
+        )
+    ).
+
+cb_run_all(Repeat, Tasks, Review, CacheMode, Out, ResumeFile, PrevRows,
+           Rows) :-
+    cb_run_repeats(1, Repeat, Tasks, Review, CacheMode, Out,
+                   ResumeFile, PrevRows, Rows).
+
+cb_run_repeats(R, Repeat, _, _, _, _, _, _, []) :-
     R > Repeat, !.
-cb_run_repeats(R, Repeat, Tasks, Review, CacheMode, Out, Rows) :-
-    cb_run_tasks(Tasks, 1, R, Review, CacheMode, Out, RowsR),
+cb_run_repeats(R, Repeat, Tasks, Review, CacheMode, Out,
+               ResumeFile, PrevRows, Rows) :-
+    cb_run_tasks(Tasks, 1, R, Review, CacheMode, Out,
+                 ResumeFile, PrevRows, RowsR),
     R1 is R + 1,
-    cb_run_repeats(R1, Repeat, Tasks, Review, CacheMode, Out, Rest),
+    cb_run_repeats(R1, Repeat, Tasks, Review, CacheMode, Out,
+                   ResumeFile, PrevRows, Rest),
     append(RowsR, Rest, Rows).
 
-cb_run_tasks([], _, _, _, _, _, []).
-cb_run_tasks([Task|Tasks], I, R, Review, CacheMode, Out, [Row|Rows]) :-
-    format(atom(Sub), 'runs/run-~d/task-~d', [R, I]),
-    wp_file(Out, Sub, TaskOut),
-    wp_ensure_dir(TaskOut),
-    once(catch(cb_run_task(Task, I, R, TaskOut, Review, CacheMode, Row), E,
-               ( cb_error_text(E, Msg),
-                 format(atom(Why), 'task ~d run ~d failed to run: ~w',
-                        [I, R, Msg]),
-                 throw(cb_error(Why)) ))),
+cb_run_tasks([], _, _, _, _, _, _, _, []).
+cb_run_tasks([Task|Tasks], I, R, Review, CacheMode, Out,
+             ResumeFile, PrevRows, [Row|Rows]) :-
+    cb_task_identity(Task, I, Arm, Kind, Name),
+    cb_task_hash(Task, Hash),
+    (   ResumeFile \== '',
+        catch(cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash,
+                            ResumeFile, ResumedRow), _, fail)
+    ->  Row = ResumedRow
+    ;   format(atom(Sub), 'runs/run-~d/task-~d', [R, I]),
+        wp_file(Out, Sub, TaskOut),
+        wp_ensure_dir(TaskOut),
+        once(catch(cb_run_task(Task, I, R, TaskOut, Review, CacheMode,
+                               Hash, Row), E,
+                   ( cb_error_text(E, Msg),
+                     format(atom(Why),
+                            'task ~d run ~d failed to run: ~w',
+                            [I, R, Msg]),
+                     throw(cb_error(Why)) )))
+    ),
     I1 is I + 1,
-    cb_run_tasks(Tasks, I1, R, Review, CacheMode, Out, Rows).
+    cb_run_tasks(Tasks, I1, R, Review, CacheMode, Out,
+                 ResumeFile, PrevRows, Rows).
 
-cb_run_task(Task, I, R, TaskOut, Review, CacheMode, Row) :-
+cb_run_task(Task, I, R, TaskOut, Review, CacheMode, Hash, Row) :-
     cb_task_kind(Task, Kind),
-    cb_run_kind(Kind, Task, I, R, TaskOut, Review, CacheMode, Row).
+    cb_run_kind(Kind, Task, I, R, TaskOut, Review, CacheMode, Hash, Row).
 
 cb_task_kind(Task, Kind) :-
     wp_json_get(Task, kind, '', K0),
@@ -240,7 +351,7 @@ cb_pair_m_path(Task, Language, Path) :-
     ;   Path = 'solution.py'
     ).
 
-cb_run_kind(prompt, Task, I, R, TaskOut, Review, CacheMode, Row) :-
+cb_run_kind(prompt, Task, I, R, TaskOut, Review, CacheMode, Hash, Row) :-
     wp_json_get(Task, prompt, '', P0),
     cb_atom(P0, Prompt),
     ( Prompt \== '' -> true ; throw(cb_error('campaign prompt task needs "prompt"')) ),
@@ -253,10 +364,10 @@ cb_run_kind(prompt, Task, I, R, TaskOut, Review, CacheMode, Row) :-
                    RFailed, RPassed, RTotal, RFindings, Accepted),
     cb_prompt_metrics(Q, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP, CStatus, RepUsed),
     cb_row_json(Row, I, R, e, Name, prompt, TaskOut, Pass, RAccepted,
-                RVerdict, RFailed, RPassed, RTotal, RFindings, Accepted,
-                Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
-                @(true), CStatus, Source, RepUsed).
-cb_run_kind('repo-task', Task, I, R, TaskOut, Review, CacheMode, Row) :-
+                RVerdict, RFailed, RPassed, RTotal, RFindings, Hash,
+                Accepted, Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP,
+                WP, TP, @(true), CStatus, Source, RepUsed).
+cb_run_kind('repo-task', Task, I, R, TaskOut, Review, CacheMode, Hash, Row) :-
     workflow_repo_task_run(Task,
         [out(TaskOut), history_file(off), cache(CacheMode)], PR),
     PR = wp_report(Pass, Q, Usage, Source, TotalSec, _Out),
@@ -269,9 +380,9 @@ cb_run_kind('repo-task', Task, I, R, TaskOut, Review, CacheMode, Row) :-
     wp_json_get(Q, cache, json([]), CacheJ0),
     wp_json_get(CacheJ0, status, none, CStatus),
     cb_row_json(Row, I, R, e, Name, 'repo-task', TaskOut, Pass, RAccepted,
-                RVerdict, RFailed, RPassed, RTotal, RFindings, Accepted,
-                Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
-                AccPass, CStatus, Source, RepUsed).
+                RVerdict, RFailed, RPassed, RTotal, RFindings, Hash,
+                Accepted, Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP,
+                WP, TP, AccPass, CStatus, Source, RepUsed).
 
 cb_prompt_task_options(Task, Opts0, Opts) :-
     wp_strip_options(Opts0, [test_cmd, test_timeout], Opts1),
@@ -282,7 +393,7 @@ cb_prompt_task_options(Task, Opts0, Opts) :-
     append(Opts1, TCO, O1),
     append(O1, TTO, Opts).
 
-cb_run_kind(m, Task, I, R, TaskOut, _Review, _CacheMode, Row) :-
+cb_run_kind(m, Task, I, R, TaskOut, _Review, _CacheMode, Hash, Row) :-
     wp_json_get(Task, name, '', N0), cb_atom(N0, Name0),
     ( Name0 == '' -> format(atom(Name), 'm-task-~d', [I]) ; Name = Name0 ),
     wp_json_get(Task, prompt, '', P0), cb_atom(P0, Prompt),
@@ -347,7 +458,7 @@ cb_run_kind(m, Task, I, R, TaskOut, _Review, _CacheMode, Row) :-
                 proof_pass- @(false), execution_pass- @(false),
                 workspace_pass- @(true), test_pass-TestPassJ,
                 acceptance_pass- @(true), cache_status-off,
-                source-model_only, repairs_used-0,
+                source-model_only, repairs_used-0, task_hash-Hash,
                 have_reply-HaveJ, code_chars-CodeChars,
                 calls-Calls, prompt_tokens-PromptTokens,
                 completion_tokens-CompletionTokens,
@@ -488,7 +599,7 @@ cb_sum_list([V|Vs], Acc, Total) :-
     cb_sum_list(Vs, Acc1, Total).
 
 cb_row_json(Row, I, R, Arm, Name, Kind, TaskOut, Pass, RAcceptedJ,
-            RVerdict, RFailed, RPassed, RTotal, RFindings, Accepted,
+            RVerdict, RFailed, RPassed, RTotal, RFindings, Hash, Accepted,
             Usage, TotalSec, CR, CT, Ex, Ed, Ra, PP, EP, WP, TP,
             AccPass, CacheStatus, Source, RepUsed) :-
     wp_json_get(Usage, calls, 0, Calls),
@@ -498,7 +609,7 @@ cb_row_json(Row, I, R, Arm, Name, Kind, TaskOut, Pass, RAcceptedJ,
     wp_bool_json(Pass, PassJ),
     wp_bool_json(Accepted, AcceptedJ),
     Row = json([index-I, repeat-R, arm-Arm, name-Name, kind-Kind,
-                artifacts-TaskOut, pass-PassJ,
+                task_hash-Hash, artifacts-TaskOut, pass-PassJ,
                 review_verdict-RVerdict, review_pass-RAcceptedJ,
                 review_failed-RFailed, review_passed-RPassed,
                 review_total-RTotal, review_findings-RFindings,
@@ -855,8 +966,18 @@ cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson) :-
                 BLines),
         atomic_list_concat(['\nReview findings:\n'|BLines], FindingsText)
     ),
+    wp_json_get(CampaignJson, resume, @(null), ResumeMdJ),
+    (   ResumeMdJ == @(null)
+    ->  ResumeText = ''
+    ;   wp_json_get(ResumeMdJ, file, '', RFile),
+        wp_json_get(ResumeMdJ, reused, 0, RReused),
+        wp_json_get(ResumeMdJ, rerun, 0, RRerun),
+        format(atom(ResumeText),
+               '~nResumed from ~w: reused ~w row(s), reran ~w row(s).~n',
+               [RFile, RReused, RRerun])
+    ),
     append([Header, TableHdr], Lines, Part1),
-    append(Part1, [PairText, BaseText, FindingsText], Parts),
+    append(Part1, [PairText, BaseText, ResumeText, FindingsText], Parts),
     atomic_list_concat(Parts, Text),
     atom_codes(Text, Codes),
     wp_file(Out, 'campaign.md', File),
@@ -871,7 +992,7 @@ cb_fail_report(Out, T0, Msg, Report) :-
                          error-Msg, tasks-[], rows-[], totals-json([]),
                          review_metrics-json([passed-0, failed-0,
                                               total-0, findings-[]]),
-                         baseline- @(null), tokens-Zero,
+                         resume- @(null), baseline- @(null), tokens-Zero,
                          wall_seconds-TotalSec, total_seconds-TotalSec,
                          artifacts-json([campaign-'campaign.json'])]),
     wp_write_json_file(Out, 'campaign.json', CampaignJson),

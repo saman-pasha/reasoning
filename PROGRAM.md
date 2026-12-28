@@ -1496,6 +1496,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `campaign.md` includes `Review findings:` bullets. Unit tests cover row
   review counts/findings, accepted/failing summaries, totals,
   top-level metrics, baseline delta, markdown findings and CLI output.
+- **Bugyguard campaign resume and retry (VP-43, 2026-12-28)**: campaigns
+  accept `resume` (spec field or `resume(File)` option / CLI `--resume FILE`)
+  pointing to a previous `campaign.json`. Every row now records a SHA-256
+  `task_hash` of its task spec; rows from the previous campaign are reused
+  only when `(index, repeat, arm, kind, name, task_hash)` match, the previous
+  row was `accepted` and `pass`, and its artifact directory still exists.
+  Reused rows get `resumed_from` and keep their previous artifact paths
+  without creating new run artifacts; missing, failed or changed tasks rerun.
+  Campaign JSON and endpoint reply add a `resume` summary (`file`,
+  `previous_rows`, `reused`, `rerun`, `total_rows`) or null; `campaign.md`
+  adds a resumed line; CLI prints a `resume:` line; missing resume files fail
+  preparation. Tool version `0.37.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-resume-20261228-034519/`): initial
+  good+bad campaign returned `ok: false`, version `0.37.0`, `resume: null`,
+  passed 1/failed 1. Resuming with the same tasks returned `ok: false`,
+  `resume: {file: first campaign.json, previous_rows: 2, reused: 1,
+  rerun: 1, total_rows: 2}`; good row had `resumed_from` first campaign and
+  old artifacts, no new `runs/run-1/task-1`; bad row had no `resumed_from`
+  and reran under new run dir; markdown had `Resumed from ... reused 1
+  row(s), reran 1 row(s)`. Resuming with the bad sheet fixed reused good and
+  reran bad -> `ok: true`, passed 2/failed 0, resume reused 1/rerun 1,
+  `review_metrics {passed: 30, failed: 0, total: 30, findings: []}`.
+  Resuming that all-pass campaign again returned `ok: true`, resume reused
+  2/rerun 0, both rows `resumed_from` fixed campaign and no new `runs/`.
+  Unit tests cover hashes, resume-all, mixed changed/unchanged, failed-fix
+  rerun, missing-file refusal, markdown/CLI output and parser update.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

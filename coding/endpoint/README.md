@@ -466,6 +466,9 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/bench \
 
 Body: `name`, `repeat` (default 1), `review` (default true), `cache`
 (default false), optional `baseline` (path to a previous `campaign.json`),
+optional `resume` (path to a previous `campaign.json`; accepted passing rows
+with matching index/repeat/arm/kind/name/task_hash and existing artifacts
+are reused and marked `resumed_from`, failed/changed/missing tasks rerun),
 and non-empty `tasks`: `kind: prompt` (prompt/method/sheets/paths/targets/
 budgets), `kind: repo-task` (repository task spec fields), `kind: m`
 (model-only arm: prompt/m_prompt, language, path, test_cmd, optional
@@ -478,12 +481,14 @@ task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 (per-run metrics, review counts/findings and artifacts, including M
 `have_reply`/`code_chars`), `review_metrics` (`passed`, `failed`, `total`,
 `findings`), `totals`, `baseline` (matched tasks and per-task/aggregate
-deltas including `review_failed` or null), `error`, `tokens`,
+deltas including `review_failed` or null), `resume` (`file`, `previous_rows`,
+`reused`, `rerun`, `total_rows` or null), `error`, `tokens`,
 `total_seconds`, `artifacts` and `campaign_file`. Task summaries also carry
 `review_passed_total`, `review_failed_total`, `review_total` and sorted
 unique `review_findings`; `campaign.md` lists review findings. Artifacts:
 `campaign.json`, `campaign.md`, `rows.jsonl`, `runs/run-R/task-I/`. CLI
-equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json`.
+equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json
+[--repeat N] [--baseline FILE] [--resume FILE]`.
 
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`
 
