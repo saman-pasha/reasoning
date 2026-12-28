@@ -606,6 +606,20 @@ It writes `<out>/<lang>/result.json` and `<out>/summary.json`. The E
 counterpart is `tools/plan/bench.pl --method plan --repairs 2 TASK`, which
 plans one IR and reports cases right for Cocolog, Python and C.
 
+## Limits and scope
+
+Bugyguard is proven for bounded function prompts and bounded repository tasks
+using supplied sheets or model-extracted facts, plus small multi-file Python
+package hardening. Arbitrary large features, open-ended prose/cost tasks and
+whole-repository refactors remain outside proven scope. Default-model
+free-form derivation works on simple bounded prompts but can need fact
+repairs; supplied sheets/offline mode is the deterministic path. Independent
+review checks artifacts, closure, tests/acceptance, regressions and manifests,
+not semantic compliance with an unexpressed requirement. Endpoint requests
+are sequential and campaigns run sequentially; resume recovery reuses sealed
+verified rows and reruns after manifest failure. Current release keeps this
+bounded scope rather than expanding to Cicilang or open-ended large features.
+
 ## Tests
 
 ```sh

@@ -1986,6 +1986,35 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   test all true, generated `is_even.py` and passed external Python checks
   for 2->true, 3->false, 0->true, -4->true, -5->false. Evidence:
   `~/cocolog-bench/bugyguard-default-model-20261228-050948/`.
+- **Bugyguard repeated E-vs-M benchmark and recovery proof (VP-62,
+  2026-12-28)**: ran a repeated live E-vs-M campaign with default
+  `bonsai-9b-q2` over three prompts (`is_even`, `square`, `double`), method
+  derive (no supplied sheets, repairs 2, cache false), repeat 2, review on,
+  manifest on: 12/12 rows passed (E 6/6 accepted, M 6/6), campaign pass_rate
+  1, independent review accepted 10/10, manifest sealed. E rows had
+  knowledge_source model, reasoning proof/execution/workspace/test true and
+  29/29, 29/29, 31/31 cases; M rows were direct model code with 1/1 test
+  case. Pair deltas (M-E, negative = E more) were: is_even calls -4,
+  prompt_tokens -7820, completion_tokens -2554, model_seconds -71.169;
+  square calls -6, prompt -9422, completion -2450, model -221.729;
+  double calls -2, prompt -4628, completion -753, model -95.452. Total
+  tokens 22,250 prompt + 8,919 completion, 467.4 s wall (repeat-2 rows hit
+  the endpoint reply cache for model outputs and reported 0 tokens on those
+  rows). Honest result: on these tiny tasks E costs more model work than M
+  but supplies compiler-generated code, proof/execution/edge evidence and
+  review artifacts. Evidence:
+  `~/cocolog-bench/bugyguard-evm-repeated-20261228-051352/`. Also ran
+  failure/interruption/resume and tamper-recovery live evidence
+  (`~/cocolog-bench/bugyguard-recovery-20261228-052207/`): initial sealed
+  campaign with one good+one bad task failed 1 passed/1 failed, review
+  accepted 10/10 consistent failure; resume after fixing bad task reused 1
+  unchanged row and reran 1, `manifest_status: verified`, manifest 37 files,
+  review accepted 10/10 with campaign_resume passed; after tampering one old
+  artifact, resume reused 0 and reran 2, `manifest_status: failed`,
+  manifest_error `manifest verification failed: 0 missing, 1 changed, 0
+  extra`, no resumed_from rows, review accepted 10/10 with campaign_resume
+  passed. Limits and scope decision documented below; tool version remains
+  `0.54.0`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
@@ -2039,9 +2068,40 @@ restatement name-collision bug is fixed, and a real multi-file Python package
 task passed unittest discovery, review-gated commit, regression load/replay,
 manifest sealing/verification, independent review and failed-change rollback
 with live endpoint evidence. Default-model free-form was revalidated on
-`is_even` (VP-61) and earlier `is_positive`; still open from this assessment:
-repeated E-vs-M benchmark evidence, interruption/tamper recovery proof and
-documented limits.
+`is_even` (VP-61) and earlier `is_positive`. Repeated E-vs-M campaign
+evidence (three prompts, repeat 2, 12/12 pass, review accepted 10/10) and
+failure/interruption/resume plus tamper-recovery proof are recorded in VP-62.
+All items from this assessment are therefore addressed; see the scope and
+limits decision below.
+
+### Bugyguard limits and scope decision (2026-12-28)
+
+- **Bounded task scope**: bugyguard is validated for function-sized prompts
+  and bounded repository tasks with supplied sheets or model-extracted facts;
+  arbitrary large features, open-ended prose tasks, cost estimates and
+  whole-repository refactors are outside the proven scope.
+- **Model reliability**: default `bonsai-9b-q2` works on simple bounded
+  prompts (`is_positive`, `is_even` and the VP-62 campaign); complex prompts
+  can require fact repairs. Supplied-sheet/offline paths remain the most
+  reliable and deterministic mode. Model effort stays low.
+- **Evidence scope**: VP-62 used small bounded prompts; E spent more model
+  tokens/time than M there, so it does not prove Goal A cost efficiency on
+  nontrivial tasks. It shows reasoning-owned implementation, proof/execution/
+  edge-case coverage and independent review artifacts. Repeats can reuse the
+  endpoint reply cache, so raw token comparisons must count fresh vs cached
+  rows.
+- **Repository scope**: the real-repository hardening proof is a small
+  multi-file Python package with a real `unittest` suite; large multi-language
+  repositories and Cicilang changes are not yet proven.
+- **Verification scope**: independent review verifies artifact/closure
+  consistency, real git/test/acceptance evidence, regressions and manifests;
+  it is not a substitute for human semantic review of requirements.
+- **Concurrency/execution**: the endpoint runs one request at a time and
+  campaigns run tasks sequentially; interruption recovery is resume-based,
+  not mid-request restart.
+- **Decision**: keep the bounded scope for this release; do not expand to
+  Cicilang or open-ended large features until repeated nontrivial E-vs-M
+  benchmarks show a repeatable quality/cost advantage over M.
 
 ### First vertical-slice task charter — B-VS1
 
