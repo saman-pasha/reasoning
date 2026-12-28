@@ -1841,6 +1841,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   threshold met/unmet counts and review, markdown gate, tampered min rate
   rejection, invalid spec refusal, CLI `--min-pass-rate` exit 0/1 plus gate
   output, and parser option.
+- **Bugyguard campaign resume manifest verification (VP-56, 2026-12-28)**:
+  campaign resume checks the sibling `<resume-dir>/manifest.json` when
+  present before reusing any row: verifies it with `review.json` ignored and
+  records `resume` fields `manifest`, `manifest_status`
+  (`verified`/`missing`/`failed`), `manifest_error` and
+  `manifest_file_count`. Verified manifests allow reuse, missing manifests
+  preserve legacy artifact-directory reuse, and failed manifests force every
+  row to rerun with no `resumed_from` marker. CLI resume output prints
+  `manifest_status=...` plus `resume_manifest_error: ...` when failed;
+  markdown reports the resume manifest; independent campaign review
+  (`campaign_resume`) validates the new fields/counts, re-verifies the
+  previous manifest for `verified` rows, and rejects forged verified status
+  when the previous manifest fails verification. Tool version `0.50.0`. Live
+  endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-resume-manifest-20261228-043921/`):
+  sealed campaign manifest created true/22 files, review accepted 10/10;
+  resume from it returned `ok: true`, `version: 0.50.0`, reused 1/rerun 0,
+  `manifest_status: verified`, `manifest_file_count: 22`, manifest_error '',
+  row `resumed_from` set, review accepted 10/10 with `campaign_resume`
+  passed. After tampering one old artifact, resume returned `ok: true`,
+  version `0.50.0`, reused 0/rerun 1, `manifest_status: failed`,
+  manifest_error `manifest verification failed: 0 missing, 1 changed, 0
+  extra`, row without `resumed_from`; review accepted 10/10 with
+  `campaign_resume` passed. Unit tests cover verified manifest reuse/report/
+  review, tampered artifact rerun, failed manifest review acceptance, forged
+  verified status rejection, and CLI manifest_status output.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

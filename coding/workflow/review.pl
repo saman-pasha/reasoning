@@ -745,11 +745,49 @@ rv_check_campaign_resume(CJ, C0, C1) :-
         length(ResumedL, NResumed),
         Reused =:= NResumed,
         Rerun =:= NRows - NResumed,
-        Prev >= NResumed
-    ->  B = true, D = 'campaign resume summary agrees with resumed rows'
-    ;   B = false, D = 'campaign resume summary missing or disagrees'
+        Prev >= NResumed,
+        rv_camp_resume_manifest_ok(ResJ, F, Reused)
+    ->  B = true, D = 'campaign resume summary and manifest evidence agree'
+    ;   B = false, D = 'campaign resume summary or manifest evidence disagrees'
     ),
     rv_add(C0, 'campaign_resume', B, D, C1).
+
+rv_camp_resume_manifest_ok(ResJ, File, Reused) :-
+    (   rv_json_has(ResJ, manifest_status)
+    ->  wp_json_get(ResJ, manifest_status, '', MS0),
+        rv_atom_or_empty(MS0, MS),
+        memberchk(MS, [verified, missing, failed]),
+        wp_json_get(ResJ, manifest, '', MF0),
+        rv_atom_or_empty(MF0, MF),
+        wp_json_get(ResJ, manifest_error, '', ME0),
+        rv_atom_or_empty(ME0, ME),
+        wp_json_get(ResJ, manifest_file_count, -1, MFC),
+        integer(MFC), MFC >= 0,
+        (   MS == verified
+        ->  atom(MF), MF \== '', exists_file(MF),
+            rv_camp_resume_manifest_verify(File, MF, CurCount),
+            CurCount =:= MFC,
+            ME == ''
+        ;   MS == missing
+        ->  MFC =:= 0,
+            ME == ''
+        ;   Reused =:= 0,
+            atom(ME), ME \== ''
+        )
+    ;   true
+    ).
+
+rv_camp_resume_manifest_verify(File, ManFile, Count) :-
+    (   catch(file_directory_name(File, Dir0), _, fail)
+    ->  rv_atom_or_empty(Dir0, Dir)
+    ;   Dir = '.'
+    ),
+    catch(( workflow_manifest_run(
+                [dir(Dir), manifest(ManFile), action(verify),
+                 ignore(['review.json'])], MR),
+            MR = wp_report(MPass, MQ, _, _, _, _) ), _, fail),
+    MPass == true,
+    wp_json_get(MQ, file_count, 0, Count).
 
 rv_check_campaign_artifacts(Dir, C0, C1) :-
     findall(Problem,

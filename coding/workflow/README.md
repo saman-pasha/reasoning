@@ -247,9 +247,16 @@ SHA-256 `task_hash` of the task spec. `resume` / `resume(File)` / `--resume
 FILE` reuses accepted passing rows from a previous `campaign.json` when
 `(index, repeat, arm, kind, name, task_hash)` match and their artifact
 directory exists (reused rows gain `resumed_from`, keep old artifact paths
-and create no new runs); missing, failed or changed tasks rerun. The campaign
-`resume` summary reports `file`, `previous_rows`, `reused`, `rerun` and
-`total_rows` (null without resume); CLI/markdown print the resume counts.
+and create no new runs); missing, failed or changed tasks rerun. When the
+resumed campaign has a sibling `manifest.json`, it is verified first with
+`review.json` ignored: `verified` allows reuse, `missing` preserves legacy
+directory-based reuse, and `failed` forces every row to rerun without a
+`resumed_from` marker. The campaign `resume` summary reports `file`,
+`previous_rows`, `reused`, `rerun`, `total_rows`, `manifest`,
+`manifest_status` (`verified`/`missing`/`failed`), `manifest_error` and
+`manifest_file_count` (null without resume); CLI/markdown print the resume
+counts and manifest status, and campaign review (`campaign_resume`) validates
+the summary, re-verifies verified manifests, and rejects forged status.
 Task-name filters `only` / `skip` (spec list or comma string, `only(List)`/
 `skip(List)`, CLI `--only NAMES` / `--skip NAMES`, endpoint fields) run a
 subset of expanded tasks while preserving original task indices (rows,

@@ -535,7 +535,9 @@ Body: `name`, `repeat` (default 1), `review` (default true), `cache`
 (default false), optional `baseline` (path to a previous `campaign.json`),
 optional `resume` (path to a previous `campaign.json`; accepted passing rows
 with matching index/repeat/arm/kind/name/task_hash and existing artifacts
-are reused and marked `resumed_from`, failed/changed/missing tasks rerun),
+are reused and marked `resumed_from`, failed/changed/missing tasks rerun;
+when a sibling `manifest.json` exists it is verified with `review.json`
+ignored first, and a failed manifest forces all rows to rerun),
 optional `only` / `skip` task-name filters (arrays or comma-separated
 strings; original expanded task indices are preserved), optional `fail_fast`
 boolean (stop after first rejected task row), optional `min_pass_rate`
@@ -557,7 +559,9 @@ task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 `have_reply`/`code_chars`), `review_metrics` (`passed`, `failed`, `total`,
 `findings`), `totals`, `baseline` (matched tasks and per-task/aggregate
 deltas including `review_failed` or null), `resume` (`file`, `previous_rows`,
-`reused`, `rerun`, `total_rows` or null), `filters` (`only`/`skip` lists),
+`reused`, `rerun`, `total_rows`, `manifest`, `manifest_status`,
+`manifest_error`, `manifest_file_count` or null), `filters` (`only`/`skip`
+lists),
 `fail_fast`, `stopped_early`, `expected_tasks`, `manifest` (when requested),
 `error`, `tokens`,
 `total_seconds`, `artifacts` and `campaign_file`. Task summaries also carry

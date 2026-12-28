@@ -19,7 +19,10 @@
 %% optional baseline campaign.json yields per-task and aggregate deltas
 %% including review_failed_delta. resume(File) or spec "resume" reuses
 %% accepted rows from a previous campaign with matching task_hash/index/repeat
-%% and reruns missing, failed or changed tasks. min_pass_rate (0..1, default
+%% and reruns missing, failed or changed tasks. When the resumed campaign has
+%% a sibling manifest.json it is verified (review.json ignored) before any row
+%% reuse: valid manifests allow reuse, missing manifests keep legacy reuse,
+%% and failed manifests force every row to rerun. min_pass_rate (0..1, default
 %% 1) lets a complete campaign pass when passed/total meets the rate; a
 %% fail-fast stopped campaign always fails.
 
@@ -155,13 +158,16 @@ cb_run(Plan, Out, T0, Report) :-
                    BaselineFile, ResumeFile, Only, Skip, FailFast,
                    MinPassRate),
     cb_load_resume(ResumeFile, PrevRows, _NPrev),
+    cb_resume_manifest(ResumeFile, PrevRows, ActivePrevRows,
+                       ManStatus, ManFile, ManError, ManCount),
     cb_run_all(Repeat, TaskEntries, Review, CacheMode, Out, ResumeFile,
-               PrevRows, FailFast, Rows, StoppedEarly),
+               ActivePrevRows, FailFast, Rows, StoppedEarly),
     length(Rows, TotalTasks),
     cb_count_resumed(Rows, ReusedRows),
     RerunRows is TotalTasks - ReusedRows,
     cb_resume_summary(ResumeFile, PrevRows, TotalTasks, ReusedRows,
-                      RerunRows, ResumeJson),
+                      RerunRows, ManStatus, ManFile, ManError, ManCount,
+                      ResumeJson),
     cb_task_summaries(TaskEntries, Rows, Summaries),
     cb_pairs(Summaries, Pairs),
     cb_totals(Rows, Totals),
@@ -247,10 +253,41 @@ cb_count_resumed(Rows, N) :-
             L),
     length(L, N).
 
-cb_resume_summary('', [], _Total, _Reused, _Rerun, @(null)) :- !.
+cb_resume_manifest('', [], [], missing, '', '', 0) :- !.
+cb_resume_manifest(File, PrevRows, ActiveRows, Status, ManFile, Error,
+                   Count) :-
+    (   catch(file_directory_name(File, Dir0), _, fail)
+    ->  cb_atom(Dir0, Dir)
+    ;   Dir = '.'
+    ),
+    wp_file(Dir, 'manifest.json', ManFile),
+    (   exists_file(ManFile)
+    ->  (   catch(( workflow_manifest_run(
+                        [dir(Dir), manifest(ManFile), action(verify),
+                         ignore(['review.json'])], MR),
+                    MR = wp_report(MPass, MQ, _, _, _, _) ), _, fail)
+        ->  wp_json_get(MQ, file_count, 0, Count),
+            (   MPass == true
+            ->  Status = verified, ActiveRows = PrevRows, Error = ''
+            ;   Status = failed, ActiveRows = [],
+                wp_json_get(MQ, error, 'manifest verification failed', Err0),
+                cb_atom(Err0, Error)
+            )
+        ;   Status = failed, ActiveRows = [], Count = 0,
+            Error = 'manifest verification failed'
+        )
+    ;   Status = missing, ActiveRows = PrevRows, Count = 0, Error = ''
+    ).
+
+cb_resume_summary('', [], _Total, _Reused, _Rerun,
+                  _MS, _MF, _ME, _MC, @(null)) :- !.
 cb_resume_summary(File, PrevRows, Total, Reused, Rerun,
+                  ManStatus, ManFile, ManError, ManCount,
                   json([file-File, previous_rows-NPrev,
-                        reused-Reused, rerun-Rerun, total_rows-Total])) :-
+                        reused-Reused, rerun-Rerun, total_rows-Total,
+                        manifest-ManFile, manifest_status-ManStatus,
+                        manifest_error-ManError,
+                        manifest_file_count-ManCount])) :-
     length(PrevRows, NPrev).
 
 cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash, ResumeFile, Row) :-
@@ -1085,9 +1122,11 @@ cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson) :-
     ;   wp_json_get(ResumeMdJ, file, '', RFile),
         wp_json_get(ResumeMdJ, reused, 0, RReused),
         wp_json_get(ResumeMdJ, rerun, 0, RRerun),
+        wp_json_get(ResumeMdJ, manifest_status, missing, RManStatus),
+        wp_json_get(ResumeMdJ, manifest_file_count, 0, RManCount),
         format(atom(ResumeText),
-               '~nResumed from ~w: reused ~w row(s), reran ~w row(s).~n',
-               [RFile, RReused, RRerun])
+               '~nResumed from ~w: reused ~w row(s), reran ~w row(s). Resume manifest: ~w (~w files).~n',
+               [RFile, RReused, RRerun, RManStatus, RManCount])
     ),
     append([Header, TableHdr], Lines, Part1),
     append(Part1, [PairText, BaseText, ResumeText, FindingsText], Parts),

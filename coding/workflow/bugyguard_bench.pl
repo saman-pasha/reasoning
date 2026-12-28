@@ -4,7 +4,8 @@
 %%
 %% SUITE.json is read by workflow_campaign_run/3: name, repeat, review,
 %% cache, optional baseline (previous campaign.json), optional resume
-%% (previous campaign.json whose accepted matching rows are reused) and tasks
+%% (previous campaign.json whose accepted matching rows are reused when its
+%% sibling manifest.json verifies or is absent) and tasks
 %% (prompt or repo-task specs). Writes campaign.json, campaign.md, rows.jsonl
 %% and per-run artifacts under runs/; prints aggregate quality, tokens, time
 %% and review metrics.
@@ -134,8 +135,14 @@ cb_cli_main(Args) :-
         wp_json_get(ResumeOut, previous_rows, 0, PrevRowsN),
         wp_json_get(ResumeOut, reused, 0, ReusedN),
         wp_json_get(ResumeOut, rerun, 0, RerunN),
-        format("resume: file=~w previous_rows=~w reused=~w rerun=~w~n",
-               [ResumeFile, PrevRowsN, ReusedN, RerunN])
+        wp_json_get(ResumeOut, manifest_status, missing, ResManStatus),
+        format("resume: file=~w previous_rows=~w reused=~w rerun=~w manifest_status=~w~n",
+               [ResumeFile, PrevRowsN, ReusedN, RerunN, ResManStatus]),
+        wp_json_get(ResumeOut, manifest_error, '', ResManError),
+        ( ResManError \== '' ->
+            format("resume_manifest_error: ~w~n", [ResManError])
+        ; true
+        )
     ),
     format("review: passed=~w failed=~w total=~w findings=~w~n",
            [RevPassed, RevFailed, RevTotal, NRevFindings]),
