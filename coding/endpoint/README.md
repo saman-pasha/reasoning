@@ -538,7 +538,9 @@ with matching index/repeat/arm/kind/name/task_hash and existing artifacts
 are reused and marked `resumed_from`, failed/changed/missing tasks rerun),
 optional `only` / `skip` task-name filters (arrays or comma-separated
 strings; original expanded task indices are preserved), optional `fail_fast`
-boolean (stop after first rejected task row), optional `manifest: true`
+boolean (stop after first rejected task row), optional `min_pass_rate`
+number 0..1 (default 1; complete campaigns pass when passed/total meets the
+rate, stopped fail-fast campaigns still fail), optional `manifest: true`
 (create `<artifacts>/manifest.json` and return top-level `manifest`), and
 non-empty `tasks`:
 `kind: prompt` (prompt/method/sheets/paths/targets/
@@ -547,7 +549,8 @@ budgets), `kind: repo-task` (repository task spec fields), `kind: m`
 system/test_timeout), or `kind: pair` (expanded to an E prompt task and an M
 task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 `kind: campaign`, `version`, `ok`, `name`,
-`repeat`, `task_count`, `total_tasks`, `passed`, `failed`, `tasks` summaries
+`repeat`, `task_count`, `total_tasks`, `passed`, `failed`, `pass_rate`,
+`min_pass_rate`, `tasks` summaries
 (runs/passed_runs/pass_at_1/arm/review_verdict/tokens/seconds), `pairs`
 (E-vs-M pass/token/time deltas for matching task names), `rows`
 (per-run metrics, review counts/findings and artifacts, including M
@@ -562,7 +565,7 @@ deltas including `review_failed` or null), `resume` (`file`, `previous_rows`,
 unique `review_findings`; `campaign.md` lists review findings. Artifacts:
 `campaign.json`, `campaign.md`, `rows.jsonl`, `runs/run-R/task-I/`. CLI
 equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json
-[--repeat N] [--baseline FILE] [--resume FILE]`.
+[--repeat N] [--baseline FILE] [--resume FILE] [--min-pass-rate R]`.
 
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`
 

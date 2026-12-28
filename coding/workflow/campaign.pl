@@ -19,7 +19,9 @@
 %% optional baseline campaign.json yields per-task and aggregate deltas
 %% including review_failed_delta. resume(File) or spec "resume" reuses
 %% accepted rows from a previous campaign with matching task_hash/index/repeat
-%% and reruns missing, failed or changed tasks.
+%% and reruns missing, failed or changed tasks. min_pass_rate (0..1, default
+%% 1) lets a complete campaign pass when passed/total meets the rate; a
+%% fail-fast stopped campaign always fails.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/repo_task.pl').
@@ -89,6 +91,7 @@ cb_build(Spec, Options, _Out, Plan) :-
     cb_spec_bool(Spec, fail_fast, false, FF0),
     wp_opt(Options, fail_fast, none, FFOpt),
     ( FFOpt == none -> FailFast = FF0 ; rt_bool(FFOpt, FailFast) ),
+    cb_min_pass_rate(Spec, Options, MinPassRate),
     wp_json_get(Spec, repeat, 1, Rep0),
     ( integer(Rep0), Rep0 >= 1 -> RepSpec = Rep0 ; RepSpec = 1 ),
     wp_opt(Options, repeat, none, RepOpt),
@@ -119,14 +122,38 @@ cb_build(Spec, Options, _Out, Plan) :-
     ;   true
     ),
     Plan = cb_plan(Name, Repeat, TaskEntries, Review, CacheMode,
-                   BaselineFile, ResumeFile, Only, Skip, FailFast).
+                   BaselineFile, ResumeFile, Only, Skip, FailFast,
+                   MinPassRate).
+
+cb_min_pass_rate(Spec, Options, Rate) :-
+    wp_opt(Options, min_pass_rate, none, OptV),
+    (   OptV == none
+    ->  wp_json_get(Spec, min_pass_rate, 1, Raw)
+    ;   Raw = OptV
+    ),
+    cb_norm_rate(Raw, Rate).
+
+cb_norm_rate(Raw, Rate) :-
+    cb_rate_number(Raw, N),
+    number(N), N >= 0, N =< 1, !,
+    Rate is round(N * 10000) / 10000.
+cb_norm_rate(_, _) :-
+    throw(cb_error('min_pass_rate must be a number between 0 and 1')).
+
+cb_rate_number(N, N) :- number(N), !.
+cb_rate_number(X, N) :-
+    ( atom(X) -> atom_number(X, N)
+    ; string(X) -> atom_string(X, A), atom_number(A, N)
+    ; fail
+    ), !.
 
 cb_spec_bool(Spec, Key, Default, B) :-
     ( rt_present(Spec, Key, V) -> rt_bool(V, B) ; B = Default ).
 
 cb_run(Plan, Out, T0, Report) :-
     Plan = cb_plan(Name, Repeat, TaskEntries, Review, CacheMode,
-                   BaselineFile, ResumeFile, Only, Skip, FailFast),
+                   BaselineFile, ResumeFile, Only, Skip, FailFast,
+                   MinPassRate),
     cb_load_resume(ResumeFile, PrevRows, _NPrev),
     cb_run_all(Repeat, TaskEntries, Review, CacheMode, Out, ResumeFile,
                PrevRows, FailFast, Rows, StoppedEarly),
@@ -156,7 +183,8 @@ cb_run(Plan, Out, T0, Report) :-
     get_time(T1),
     Wall0 is T1 - T0,
     WallSec is round(Wall0 * 1000) / 1000,
-    (   TotalTasks > 0, Passed =:= TotalTasks
+    cb_pass_rate(Passed, TotalTasks, PassRate),
+    (   StoppedEarly == false, TotalTasks > 0, PassRate >= MinPassRate
     ->  AllPass = true
     ;   AllPass = false
     ),
@@ -172,7 +200,9 @@ cb_run(Plan, Out, T0, Report) :-
                          pass-PassJ, repeat-Repeat, task_count-TaskCount,
                          expected_tasks-ExpectedTasks,
                          total_tasks-TotalTasks, passed-Passed,
-                         failed-Failed, review-RevJ, cache-CacheJ,
+                         failed-Failed, pass_rate-PassRate,
+                         min_pass_rate-MinPassRate,
+                         review-RevJ, cache-CacheJ,
                          fail_fast-FFJ, stopped_early-StopJ,
                          review_metrics-ReviewMetrics,
                          resume-ResumeJson,
@@ -190,6 +220,12 @@ cb_run(Plan, Out, T0, Report) :-
     cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson),
     Report = wp_report(AllPass, CampaignJson, TotalTokens, campaign,
                        WallSec, Out).
+
+cb_pass_rate(Passed, Total, Rate) :-
+    (   Total > 0
+    ->  Rate is round((Passed / Total) * 10000) / 10000
+    ;   Rate = 0
+    ).
 
 cb_load_resume('', [], 0) :- !.
 cb_load_resume(File, Rows, N) :-
@@ -978,10 +1014,13 @@ cb_write_markdown(Out, CampaignJson, Summaries, Totals, BaselineJson) :-
     wp_json_get(Totals, review_failed, 0, RevFailed),
     wp_json_get(Totals, review_findings, [], RevFindings),
     length(RevFindings, NRevFindings),
+    wp_json_get(CampaignJson, pass_rate, 0, PassRateMd),
+    wp_json_get(CampaignJson, min_pass_rate, 1, MinRateMd),
     format(atom(Header),
-           '# Bugyguard campaign: ~w~n~npass: ~w  tasks: ~w (passed ~w, failed ~w)~ncalls: ~w  prompt_tokens: ~w  completion_tokens: ~w  model_seconds: ~ws  total_seconds: ~ws~nreview: passed=~w failed=~w findings=~w~n~n',
-           [Name, PassS, Total, Passed, Failed, Calls, Prompt, Completion,
-            ModelSec, TotalSec, RevPassed, RevFailed, NRevFindings]),
+           '# Bugyguard campaign: ~w~n~npass: ~w  pass_rate: ~w  min_pass_rate: ~w  tasks: ~w (passed ~w, failed ~w)~ncalls: ~w  prompt_tokens: ~w  completion_tokens: ~w  model_seconds: ~ws  total_seconds: ~ws~nreview: passed=~w failed=~w findings=~w~n~n',
+           [Name, PassS, PassRateMd, MinRateMd, Total, Passed, Failed,
+            Calls, Prompt, Completion, ModelSec, TotalSec, RevPassed,
+            RevFailed, NRevFindings]),
     format(atom(TableHdr),
            '| task | kind | runs | passed | pass@1 | calls | prompt | completion | model_s | total_s | review |~n|---|---|---|---|---|---|---|---|---|---|---|~n',
            []),
@@ -1068,6 +1107,7 @@ cb_fail_report(Out, T0, Msg, Report) :-
                                               total-0, findings-[]]),
                          resume- @(null),
                          filters-json([only-[], skip-[]]),
+                         pass_rate-0, min_pass_rate-1,
                          fail_fast- @(false), stopped_early- @(false),
                          expected_tasks-0,
                          baseline- @(null), tokens-Zero,
@@ -1088,11 +1128,15 @@ cb_history_append(Options, Report, Out) :-
         wp_json_get(Q, total_tasks, 0, Total),
         wp_json_get(Q, passed, 0, Passed),
         wp_json_get(Q, failed, 0, Failed),
+        wp_json_get(Q, pass_rate, 0, PassRateH),
+        wp_json_get(Q, min_pass_rate, 1, MinRateH),
         wp_bool_json(Pass, PJ),
         json_codes(json([ts-Now, tool-bugyguard, kind-campaign,
                          version-Version, pass-PJ, name-Name,
                          repeat-Repeat, total_tasks-Total,
                          passed-Passed, failed-Failed,
+                         pass_rate-PassRateH,
+                         min_pass_rate-MinRateH,
                          tokens-Usage, seconds-TotalSec,
                          artifacts-Out]), Codes),
         append(Codes, [10], Cs),

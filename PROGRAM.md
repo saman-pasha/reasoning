@@ -1815,6 +1815,32 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `manifest_artifact: true`. Unit tests cover repo task manifest, apply
   manifest/review check, batch dry-run manifest/review check, campaign
   option manifest/review check.
+- **Bugyguard campaign minimum pass-rate gate (VP-55, 2026-12-28)**:
+  campaigns accept `min_pass_rate` (number 0..1, default 1; spec field,
+  workflow option `min_pass_rate(R)`, CLI `--min-pass-rate R`, endpoint
+  field). Results report `pass_rate = round(passed/total, 4)` and
+  `min_pass_rate`; campaign pass is true when not stopped early and
+  `pass_rate >= min_pass_rate` (default preserves all-rows-accepted behavior;
+  a fail-fast stopped campaign always fails). Invalid values fail explicitly
+  with `min_pass_rate must be a number between 0 and 1`. Markdown header,
+  CLI `gate: pass_rate=... min_pass_rate=...` line and campaign history
+  record carry the rates; endpoint returns top-level `pass_rate`/
+  `min_pass_rate`. Independent campaign review (`campaign_pass`) recomputes
+  the rate and validates pass/gate agreement (legacy campaigns missing the
+  fields default to rate from rows and min 1). Tool version `0.49.0`. Live
+  endpoint check
+  (`~/cocolog-bench/bugyguard-campaign-pass-rate-20261228-043512/`):
+  `bad_double`+`double` supplied-sheet campaign with `min_pass_rate: 0.5`
+  returned `ok: true`, `version: 0.49.0`, `kind: campaign`, passed 1/failed
+  1, pass_rate 0.5, min_pass_rate 0.5; review accepted 9/9 with
+  `claimed_pass: true` and `campaign_pass` passed. Same tasks with
+  `min_pass_rate: 0.75` returned `ok: false`, pass_rate 0.5, min_pass_rate
+  0.75; review accepted 9/9 with `claimed_pass: false` and `campaign_pass`
+  passed. `min_pass_rate: 1.5` returned `ok: false`, error `min_pass_rate
+  must be a number between 0 and 1`. Unit tests cover default rate fields,
+  threshold met/unmet counts and review, markdown gate, tampered min rate
+  rejection, invalid spec refusal, CLI `--min-pass-rate` exit 0/1 plus gate
+  output, and parser option.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

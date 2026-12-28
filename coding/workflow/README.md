@@ -259,10 +259,15 @@ when no task remains. `fail_fast: true` / `fail_fast(true)` / CLI
 `--fail-fast` / endpoint `fail_fast` stops after the first rejected task row,
 reporting `fail_fast`, `stopped_early`, `expected_tasks = task_count*repeat`
 and zero-run summaries for unrun tasks; campaign review accepts these stopped
-campaigns as internally consistent. CLI: `coding/workflow/bugyguard_bench.pl
+campaigns as internally consistent. `min_pass_rate` (number 0..1, default 1;
+spec field, workflow option, CLI `--min-pass-rate`, endpoint field) lets a
+complete campaign pass when `pass_rate = round(passed/total, 4)` meets the
+threshold; results record `pass_rate` and `min_pass_rate`, a fail-fast
+stopped campaign still fails, invalid values fail explicitly, and campaign
+review validates the gate agreement. CLI: `coding/workflow/bugyguard_bench.pl
 -- --file SUITE.json [--repeat N] [--baseline FILE] [--resume FILE]
-[--only NAMES] [--skip NAMES] [--fail-fast] [--no-review] [--out DIR]`;
-endpoint:
+[--only NAMES] [--skip NAMES] [--fail-fast] [--min-pass-rate R]
+[--no-review] [--out DIR]`; endpoint:
 `POST /v1/bugyguard/bench`.
 
 Run history ledger: `coding/workflow/history.pl`

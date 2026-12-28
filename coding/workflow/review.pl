@@ -603,6 +603,21 @@ rv_check_campaign_pass(CJ, C0, C1) :-
     findall(1, ( member(R, Rows),
                  wp_json_get(R, accepted, @(false), @(true)) ), AccL),
     length(AccL, NAcc),
+    (   integer(Total), integer(Passed), Total > 0
+    ->  ExpectedRate is round((Passed / Total) * 10000) / 10000
+    ;   ExpectedRate = 0
+    ),
+    (   rv_camp_pass_rate(CJ, ExpectedRate, PassRate),
+        rv_camp_min_rate(CJ, MinRate)
+    ->  RateOk = true
+    ;   PassRate = ExpectedRate, MinRate = 1, RateOk = false
+    ),
+    (   StopB == false, ExpectedRate >= MinRate
+    ->  ExpectedPass = true
+    ;   ExpectedPass = false
+    ),
+    rv_bool_term(PassJ, PassB),
+    ( PassB == ExpectedPass -> PassAgree = true ; PassAgree = false ),
     (   integer(Total), integer(Passed), integer(Failed),
         integer(TaskCount), integer(Repeat),
         Expected is TaskCount * Repeat,
@@ -617,11 +632,32 @@ rv_check_campaign_pass(CJ, C0, C1) :-
             LastAccB == false
         ;   Total =:= Expected
         ),
-        ( PassJ == @(true) -> Failed =:= 0 ; Failed > 0 )
-    ->  B = true, D = 'campaign pass flag, totals and row counts agree'
-    ;   B = false, D = 'campaign pass flag, totals or row counts disagree'
+        RateOk == true,
+        PassAgree == true
+    ->  B = true, D = 'campaign pass flag, pass rate, totals and row counts agree'
+    ;   B = false, D = 'campaign pass flag, pass rate, totals or row counts disagree'
     ),
     rv_add(C0, 'campaign_pass', B, D, C1).
+
+rv_camp_pass_rate(CJ, ExpectedRate, PassRate) :-
+    (   rv_json_has(CJ, pass_rate)
+    ->  wp_json_get(CJ, pass_rate, -1, P),
+        number(P),
+        abs(P - ExpectedRate) =< 0.00005,
+        PassRate = P
+    ;   PassRate = ExpectedRate
+    ).
+
+rv_camp_min_rate(CJ, MinRate) :-
+    (   rv_json_has(CJ, min_pass_rate)
+    ->  wp_json_get(CJ, min_pass_rate, -1, M),
+        number(M), M >= 0, M =< 1,
+        MinRate is round(M * 10000) / 10000
+    ;   MinRate = 1
+    ).
+
+rv_json_has(json(Pairs), Key) :-
+    memberchk(Key-_, Pairs).
 
 rv_check_campaign_rows(Dir, CJ, C0, C1) :-
     rv_run_file(Dir, 'rows.jsonl', RF),
