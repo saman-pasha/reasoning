@@ -2096,6 +2096,36 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   campaign report summary/counts, ordered difficulty/category/task rows,
   failure row/findings, unmatched absence, report files/summary, and CLI
   report output/report files.
+- **Bugyguard benchmark suite end-to-end run action (VP-66, 2026-12-28)**:
+  `workflow_bench_suite_run/2` adds `action(run)`: exports selected tasks/tests,
+  runs the campaign through `workflow_campaign_run` with optional
+  `resume(File)` / `fail_fast(Bool)` / `review(Bool)` / `cache(Bool)` /
+  `manifest(Bool)`, then generates `campaign.json`, `report.json`,
+  `report.md`, refreshed `manifest.json` over final artifacts and
+  `summary.json`. Task-bank JSON entries may optionally set `method`
+  (`derive` default or `plan`) and `sheets` for supplied-sheet E tasks, so
+  deterministic E runs can be mixed with M model calls. CLI
+  `bugyguard_suite.pl` adds `--action run|--run`, `--resume FILE` and
+  `--fail-fast`; endpoint `POST /v1/bugyguard/suite` accepts `resume`/
+  `resume_file`, `fail_fast`, `review`, `cache`, `manifest` and returns report
+  fields/files plus `campaign_file`. Tool version `0.58.0`. Unit tests run
+  action run end-to-end with a supplied-sheet E task and stubbed M codegen:
+  exported 1, campaign 2 rows E/M passed, report rows 2, campaign/report/
+  markdown/suite/summary files written and final manifest verifies. Live
+  endpoint action run check
+  (`~/cocolog-bench/bugyguard-suite-run-20261228-061901/`): custom bank with
+  one supplied-sheet E `double` task and real default-model M `double`
+  returned `ok: true`, `version: 0.58.0`, action run, exported 1,
+  campaign_name run-live, campaign_pass true, report_rows 2, E 1/1, M 1/1,
+  pass rates 1; suite/campaign/report JSON/markdown files written and
+  independent review accepted 10/10 (10.36 s). Also ran a live easy-difficulty
+  batch (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-061112/`):
+  12 rows across `double`, `square`, `absolute`, `is_even`, `is_positive`,
+  `max_of_two`; 10/12 passed (E 4/6, pass rate 0.6667; M 6/6, pass rate 1);
+  failures were E `double` and E `max_of_two` (model-derived fact faults);
+  campaign review accepted 10/10 and report generation produced E/M metrics
+  and failure rows. This is the first full difficulty batch evidence and the
+  next work is fixing those two E fact failures before medium/hard batches.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

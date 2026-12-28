@@ -8,8 +8,13 @@
 %% scripts, or validates every task's reference solution against its tests.
 %%
 %% Options:
-%%   action(list|export|validate|report)   action (default list)
+%%   action(list|export|validate|report|run)   action (default list)
 %%   campaign(File)                 campaign.json or campaign_file(File) for report
+%%   resume(File)                   resume campaign file for run
+%%   fail_fast(Bool)                stop campaign on first failure (run)
+%%   review(Bool)                   campaign review (default true)
+%%   cache(Bool)                    campaign cache (default false)
+%%   manifest(Bool)                 seal run artifacts manifest (default true)
 %%   suite_file(File)               task-bank JSON
 %%   difficulty(all|easy|medium|hard|expert|master)
 %%   category(Cat)                  exact category filter
@@ -26,6 +31,7 @@
 %% Report source is suite.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/campaign.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -56,6 +62,13 @@ workflow_bench_suite_run(Options, Report) :-
     wp_opt(Options, campaign, '', Camp0), bs_atom(Camp0, CampA),
     wp_opt(Options, campaign_file, '', CampB0), bs_atom(CampB0, CampB),
     ( CampA \== '' -> CampFile = CampA ; CampFile = CampB ),
+    wp_opt(Options, resume, '', Res0), bs_atom(Res0, ResA),
+    wp_opt(Options, resume_file, '', ResB0), bs_atom(ResB0, ResB),
+    ( ResA \== '' -> ResumeFile = ResA ; ResumeFile = ResB ),
+    bs_option_bool(Options, fail_fast, false, FailFast),
+    bs_option_bool(Options, review, true, ReviewB),
+    bs_option_bool(Options, cache, false, CacheB),
+    bs_option_bool(Options, manifest, true, ManifestB),
     bs_load_bank(AbsFile, _BankName, Tasks),
     length(Tasks, TotalTasks),
     findall(T, ( member(T, Tasks), bs_task_matches(T, Diff, Cat, Id) ), Matched),
@@ -85,6 +98,51 @@ workflow_bench_suite_run(Options, Report) :-
                         unmatched-Unmatched, report_file-ReportFile,
                         markdown_file-MarkdownFile],
         Pass = true
+    ;   Action == run
+    ->  bs_ensure_out(OutOpt, 'suite-run', Out0),
+        bs_abs(Out0, OutAbs),
+        Out = OutAbs,
+        wp_ensure_dir(OutAbs),
+        wp_file(OutAbs, 'tests', TestsDir),
+        wp_ensure_dir(TestsDir),
+        bs_export_pairs(Selected, OutAbs, Repairs, ExportTasks, ExportRows),
+        wp_file(OutAbs, 'suite.json', SuiteFile),
+        bs_bool_json(ReviewB, ReviewJ),
+        bs_bool_json(CacheB, CacheJ),
+        bs_bool_json(ManifestB, ManifestJ),
+        SuiteJson = json([name-SuiteName, repeat-Repeat,
+                          review-ReviewJ, cache-CacheJ,
+                          manifest-ManifestJ, tasks-ExportTasks]),
+        wp_write_json_file(OutAbs, 'suite.json', SuiteJson),
+        wp_file(OutAbs, 'campaign.json', CampaignFile),
+        COpts0 = [out(OutAbs), history_file(off)],
+        ( ResumeFile \== '' -> append(COpts0, [resume(ResumeFile)], COpts1)
+        ; COpts1 = COpts0
+        ),
+        ( FailFast == true -> append(COpts1, [fail_fast(true)], COpts)
+        ; COpts = COpts1
+        ),
+        workflow_campaign_run(SuiteJson, COpts, CReport),
+        CReport = wp_report(CPass, _CQ, _CUsage, _CSrc, _CSec, _COut),
+        bs_report(Selected, Tasks, CampaignFile, OutAbs, OutAbs,
+                  CampAbs, CampName, CampPass, TotalRows,
+                  ERows, MRows, EPassed, MPassed, EAccepted, MAccepted,
+                  ERate, MRate, DiffRows, CatRows, RepTasks, Failures,
+                  Unmatched, ReportFile, MarkdownFile),
+        Exported = SelectedN, Validated = 0, Failed = 0,
+        ValidationRows = [], TestDirOut = TestsDir,
+        SuiteFileOut = SuiteFile, RowsOut = ExportRows,
+        ReportFields = [campaign_file-CampAbs, campaign_name-CampName,
+                        campaign_pass-CampPass, report_rows-TotalRows,
+                        e_rows-ERows, m_rows-MRows,
+                        e_passed-EPassed, m_passed-MPassed,
+                        e_accepted-EAccepted, m_accepted-MAccepted,
+                        e_pass_rate-ERate, m_pass_rate-MRate,
+                        difficulties-DiffRows, categories-CatRows,
+                        report_tasks-RepTasks, failures-Failures,
+                        unmatched-Unmatched, report_file-ReportFile,
+                        markdown_file-MarkdownFile],
+        Pass = CPass
     ;   ReportFields = [],
         (   Action == export
         ->  bs_ensure_out(OutOpt, 'suite', Out0),
@@ -152,15 +210,29 @@ workflow_bench_suite_run(Options, Report) :-
     ;   wp_ensure_dir(Out),
         wp_write_json_file(Out, 'summary.json', SummaryJson)
     ),
+    (   Action == run, ManifestB == true
+    ->  workflow_manifest_run([dir(Out), action(create)], _)
+    ;   true
+    ),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     Report = wp_report(Pass, SummaryJson, Zero, suite, WallSec, Out).
 
 bs_action(X, A) :-
     bs_atom(X, A0),
     downcase_atom(A0, A),
-    ( memberchk(A, [list, export, validate, report]) -> true
-    ; throw(bs_error('action must be list, export, validate or report'))
+    ( memberchk(A, [list, export, validate, report, run]) -> true
+    ; throw(bs_error('action must be list, export, validate, report or run'))
     ).
+
+bs_option_bool(Options, Key, Default, B) :-
+    wp_opt(Options, Key, Default, V),
+    ( memberchk(V, [@(true), true, on, yes, 'true']) -> B = true
+    ; memberchk(V, [@(false), false, off, no, 'false']) -> B = false
+    ; B = Default
+    ).
+
+bs_bool_json(B, J) :-
+    ( B == true -> J = @(true) ; J = @(false) ).
 
 bs_filter_difficulty(X, D) :-
     bs_atom(X, A0),
@@ -200,17 +272,18 @@ bs_load_bank(File, Name, Tasks) :-
     ( NT =:= N0T -> true
     ; throw(bs_error('benchmark task bank has an invalid task entry'))
     ),
-    findall(Id, ( member(task(Id,_,_,_,_,_,_,_), Tasks) ), Ids),
+    findall(Id, ( member(task(Id,_,_,_,_,_,_,_,_,_), Tasks) ), Ids),
     sort(Ids, Unique),
     length(Ids, NIds), length(Unique, NUnique),
     ( NIds =:= NUnique -> true
     ; throw(bs_error('benchmark task bank has duplicate task ids'))
     ),
-    forall(member(task(Id,D,C,P,MP,E,T,R), Tasks),
+    forall(member(task(Id,D,C,P,MP,E,T,R,M,Sh), Tasks),
            ( D \== '', C \== '', P \== '', MP \== '', E \== '',
-             T \== [], R \== '' )).
+             T \== [], R \== '', memberchk(M, [derive, plan]),
+             ( Sh == none ; Sh = json(_) ) )).
 
-bs_task(J, task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, Reference)) :-
+bs_task(J, task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, Reference, Method, Sheets)) :-
     J = json(_),
     wp_json_get(J, id, '', Id00), bs_atom(Id00, Id), Id \== '',
     wp_json_get(J, difficulty, '', D00), bs_atom(D00, D0),
@@ -227,9 +300,14 @@ bs_task(J, task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, Reference)) :-
     length(Tests0, NT0), length(Tests, NT),
     ( NT =:= NT0 -> true ; fail ),
     wp_json_get(J, reference, '', R00), bs_atom(R00, Reference),
-    Reference \== ''.
+    Reference \== '',
+    wp_json_get(J, method, derive, M00), bs_atom(M00, M0),
+    downcase_atom(M0, Method),
+    memberchk(Method, [derive, plan]),
+    wp_json_get(J, sheets, none, Sheets),
+    ( Sheets == none -> true ; Sheets = json(_) ).
 
-bs_task_matches(task(Id, Diff, Cat, _, _, _, _, _), FD, FC, FI) :-
+bs_task_matches(task(Id, Diff, Cat, _, _, _, _, _, _, _), FD, FC, FI) :-
     ( FD == all -> true ; Diff == FD ),
     downcase_atom(Cat, CatL),
     ( FC == '' -> true ; CatL == FC ),
@@ -242,7 +320,7 @@ bs_limit_tasks(Tasks, N, Out) :-
 bs_limit_tasks(Tasks, _, Tasks).
 
 bs_task_rows([], []).
-bs_task_rows([task(Id,D,C,P,MP,E,Ts,R)|Rest],
+bs_task_rows([task(Id,D,C,P,MP,E,Ts,R,_M,_Sh)|Rest],
              [Row|Rows]) :-
     length(Ts, N),
     ( R == '' -> HasRef = @(false) ; HasRef = @(true) ),
@@ -262,7 +340,8 @@ bs_export_pairs([Task|Rest], OutAbs, Repairs, [Pair|Pairs], [Row|Rows]) :-
     bs_export_task(Task, OutAbs, Repairs, Pair, Row),
     bs_export_pairs(Rest, OutAbs, Repairs, Pairs, Rows).
 
-bs_export_task(task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, _Ref),
+bs_export_task(task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, _Ref,
+                    Method, Sheets),
                OutAbs, Repairs, Pair, Row) :-
     wp_file(OutAbs, 'tests', TestsDir),
     wp_ensure_dir(TestsDir),
@@ -273,11 +352,15 @@ bs_export_task(task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, _Ref),
     codegen_shell_quote(TestAbs, QTest),
     format(atom(TestCmd), 'python3 -B ~w', [QTest]),
     length(Tests, N),
-    Pair = json([kind-pair, name-Id, difficulty-Diff,
+    BasePairs = [kind-pair, name-Id, difficulty-Diff,
                  category-Cat, prompt-Prompt,
-                 method-derive, repairs-Repairs,
+                 method-Method, repairs-Repairs,
                  targets-[python], paths-json([python-'solution.py']),
-                 m_prompt-MPrompt, test_cmd-TestCmd, language-python]),
+                 m_prompt-MPrompt, test_cmd-TestCmd, language-python],
+    ( Sheets == none -> AllPairs = BasePairs
+    ; append(BasePairs, [sheets-Sheets], AllPairs)
+    ),
+    Pair = json(AllPairs),
     Row = json([id-Id, difficulty-Diff, category-Cat, entry-Entry,
                 test_count-N, test_file-TestAbs, test_cmd-TestCmd]).
 
@@ -289,7 +372,8 @@ bs_write_test_script(File, Entry, Tests) :-
     atom_codes(Script, Codes),
     write_file_from_codes(File, Codes).
 
-bs_validate_task(task(Id, Diff, Cat, _P, _MP, Entry, Tests, Ref),
+bs_validate_task(task(Id, Diff, Cat, _P, _MP, Entry, Tests, Ref,
+                      _Method, _Sheets),
                  ValidateRoot, Row) :-
     wp_file(ValidateRoot, Id, Dir),
     wp_ensure_dir(Dir),
@@ -466,9 +550,9 @@ bs_load_campaign(File0, Abs, Campaign) :-
     ).
 
 bs_bank_has(Tasks, Name) :-
-    member(task(Id,_,_,_,_,_,_,_), Tasks),
+    member(task(Id,_,_,_,_,_,_,_,_,_), Tasks),
     downcase_atom(Id, I), downcase_atom(Name, N), I == N.
-bs_report_bank_info(task(Id,Diff,Cat,_,_,_,_,_), Name, Id, Diff, Cat) :-
+bs_report_bank_info(task(Id,Diff,Cat,_,_,_,_,_,_,_), Name, Id, Diff, Cat) :-
     downcase_atom(Id, I), downcase_atom(Name, N), I == N.
 bs_report_row(RowJ, Tasks, RRow) :-
     RowJ = json(_),

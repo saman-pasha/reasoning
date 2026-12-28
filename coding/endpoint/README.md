@@ -593,16 +593,18 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
   -d '{"action":"export","difficulty":"easy"}'
 ```
 
-Body: `action` (`list` default, `export`, `validate`, `report`), optional
-`difficulty` (`all` default, `easy`, `medium`, `hard`, `expert`, `master`),
-`category`, `id`, `limit`, `name` (exported campaign name), `repeat`
-(default 1), `repairs` (default 2), `suite_file` (alternate bank JSON), and
-`campaign` / `campaign_file` (campaign.json for `report`). Reply: `tool:
-bugyguard`, `kind: suite`, `version`, `ok`, `action`, `bank_file`,
-`difficulty`, `category`, `id`, `limit`, `total`, `matched`, `selected`,
-`suite_name`, `suite_file`, `tests_dir`, `exported`, `validated`, `failed`,
-`validation` rows (id/difficulty/category/test_count/pass/exit/log_tail),
-`tasks` rows, report fields for `action: report` (`campaign_name`,
+Body: `action` (`list` default, `export`, `validate`, `report`, `run`),
+optional `difficulty` (`all` default, `easy`, `medium`, `hard`, `expert`,
+`master`), `category`, `id`, `limit`, `name` (exported campaign name),
+`repeat` (default 1), `repairs` (default 2), `suite_file` (alternate bank
+JSON), `campaign` / `campaign_file` (campaign.json for `report`),
+`resume`/`resume_file`, `fail_fast`, `review`, `cache` and `manifest` for
+`run`. Reply: `tool: bugyguard`, `kind: suite`, `version`, `ok`, `action`,
+`bank_file`, `difficulty`, `category`, `id`, `limit`, `total`, `matched`,
+`selected`, `suite_name`, `suite_file`, `tests_dir`, `exported`,
+`validated`, `failed`, `validation` rows
+(id/difficulty/category/test_count/pass/exit/log_tail), `tasks` rows, report
+fields for `action: report` or `run` (`campaign_file`, `campaign_name`,
 `campaign_pass`, `report_rows`, `e_rows`, `m_rows`, `e_passed`, `m_passed`,
 `e_accepted`, `m_accepted`, `e_pass_rate`, `m_pass_rate`, `difficulties`,
 `categories`, `report_tasks`, `failures`, `unmatched`, `report_file`,
@@ -612,7 +614,8 @@ JSON to `POST /v1/bugyguard/bench` or `coding/workflow/bugyguard_bench.pl --
 --file suite.json`. Validate runs each reference implementation against its
 generated Python tests. Report joins a campaign.json to bank difficulty/
 category and writes `<artifacts>/report.json` and `report.md` with per-
-difficulty/category/task E-vs-M metrics and failure findings. CLI equivalent:
+difficulty/category/task E-vs-M metrics and failure findings. Run chains
+export + campaign + report + manifest refresh in one call. CLI equivalent:
 `coding/workflow/bugyguard_suite.pl`.
 
 ## Bugyguard history ledger route: `POST /v1/bugyguard/history`

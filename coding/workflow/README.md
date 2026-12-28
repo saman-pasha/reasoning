@@ -301,17 +301,23 @@ bitwise, geometry, logic, strings, lists, data structures and databases, each wi
 tasks (`action(list)`, filters `difficulty`, `category`, `id`, `limit`),
 exports a ready campaign pair suite (`action(export)` writes
 `<out>/suite.json`, generated `<out>/tests/<id>.py` and `summary.json`),
-validates reference solutions against generated tests (`action(validate)`), or
+validates reference solutions against generated tests (`action(validate)`),
 analyzes a completed campaign (`action(report)` with `campaign(File)`): joins
 campaign rows to bank difficulty/category, reports E/M runs/passes/rates and
 token/time deltas by difficulty, category and task, lists failures with
 review findings and unmatched names, and writes `<out>/report.json`,
-`<out>/report.md` and `summary.json`.
-CLI `coding/workflow/bugyguard_suite.pl -- --action list|export|validate|report
+`<out>/report.md` and `summary.json`; or runs the whole pipeline in one step
+(`action(run)`): exports selected tasks, runs the campaign with optional
+`resume(File)`/`fail_fast(Bool)`/`review(Bool)`/`cache(Bool)`/`manifest(Bool)`,
+then writes report JSON/markdown/summary and refreshes the manifest over the
+final artifacts. Task-bank JSON entries may optionally set `method` (`derive`
+default or `plan`) and `sheets` for supplied-sheet E tasks.
+CLI `coding/workflow/bugyguard_suite.pl -- --action list|export|validate|report|run
 [--difficulty D] [--category C] [--id ID] [--limit N] [--campaign FILE]
-[--out DIR]`; run an exported suite with
+[--resume FILE] [--fail-fast] [--out DIR]`; run an exported suite with
 `coding/workflow/bugyguard_bench.pl -- --file <out>/suite.json`; endpoint
-`POST /v1/bugyguard/suite` accepts `campaign`/`campaign_file` for report.
+`POST /v1/bugyguard/suite` accepts `campaign`/`campaign_file`,
+`resume`/`resume_file`, `fail_fast`, `review`, `cache` and `manifest`.
 
 Run history ledger: `coding/workflow/history.pl`
 (`workflow_history_run/2`) reads the history JSONL file (default
@@ -665,5 +671,6 @@ load/replay, automatic manifest creation/verification, independent review
 and a failing real change that rolls back without moving HEAD. The
 `bench_suite` section checks the 30-task E-vs-M bank list/filters, validates
 all 30 reference solutions, exports hard and master pair suites with
-compilable test scripts, exercises campaign report aggregation and exercises
-the CLI list/export/validate/report paths.
+compilable test scripts, exercises campaign report aggregation and the full
+export+campaign+report+manifest run action with a supplied-sheet task and
+stubbed M code, and exercises the CLI list/export/validate/report paths.
