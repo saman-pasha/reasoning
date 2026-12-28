@@ -150,6 +150,24 @@ repository root with `git apply`, or under `patch_apply_dir` for a
 subdirectory workspace.
 `POST /v1/bugyguard/task` is the endpoint route.
 
+NOTDONE board and selection intake: `coding/workflow/notdone.pl`
+(`workflow_notdone_run/2`) parses top-level `-`/`*` items plus indented
+continuation lines from a NOTDONE markdown file (`file(File)` or
+`repo(Repo)` -> `NOTDONE.md`), each with `index`, SHA-256 `id`, physical
+`line`, `lines`, `title` and `text`. `action(list)` lists items with optional
+case-insensitive `query` filter, `id`/`index` and `limit`;
+`action(select)` selects by `query`, `id` or `index` and fails explicitly
+when unmatched or when no selector is given. Summary fields include `file`,
+`file_exists`, `file_lines`, `total`, `matched`, `count`, `items`,
+`selected`, `error` and `summary.json`. CLI:
+`coding/workflow/bugyguard_notdone.pl -- [--repo PATH|--file FILE]
+[--list|--select] [--query TEXT] [--index N] [--id HASH] [--limit N]
+[--out DIR]`; endpoint: `POST /v1/bugyguard/notdone`. Repository task specs
+with `select` may omit `objective` and `prompt`: the selected item text is
+used as the effective objective/prompt for the task bundle (works offline
+with supplied sheets), and selection evidence remains in `selection.json`,
+closure and review `selection_artifact`.
+
 Task bundles: `coding/workflow/bugyguard_tasks.pl -- --file bundle.json`
 runs a JSON `{"tasks":[{"prompt":..., "name":..., "charter":..., "sheets":...,
 "method":..., "targets":..., "replace":..., "embed":...}, ...]}` list with

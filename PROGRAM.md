@@ -1522,6 +1522,41 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   2/rerun 0, both rows `resumed_from` fixed campaign and no new `runs/`.
   Unit tests cover hashes, resume-all, mixed changed/unchanged, failed-fix
   rerun, missing-file refusal, markdown/CLI output and parser update.
+- **Bugyguard NOTDONE board and selection-driven repo task intake (VP-44,
+  2026-12-28)**: new `workflow_notdone_run/2`
+  (`coding/workflow/notdone.pl`) parses top-level `-`/`*` NOTDONE markdown
+  items plus indented continuation lines, assigning each item a 1-based
+  `index`, SHA-256 `id`, physical `line`, `lines`, `title` and `text`.
+  `action(list)` lists items with optional case-insensitive `query` filter,
+  `id`/`index` selector and `limit`; `action(select)` selects by `query`,
+  `id` or `index` (failing explicitly when unmatched or when no selector is
+  given). Summary/report fields include `file`, `file_exists`, `file_lines`,
+  `total`, `matched`, `count`, `items`, `selected`, `error`, `summary.json`;
+  missing files return structured failure. Exposed as CLI
+  `bugyguard_notdone.pl -- [--repo PATH|--file FILE] [--list|--select]
+  [--query TEXT] [--index N] [--id HASH] [--limit N] [--out DIR]` and
+  endpoint `POST /v1/bugyguard/notdone`. Repository task specs may now omit
+  `objective` and `prompt` when `select` matches a NOTDONE item: the selected
+  item text becomes the task objective/prompt supplied to the task bundle
+  (with supplied sheets/charter offline), while selection evidence remains in
+  `selection.json`/closure/review. Tool version `0.38.0`. Live endpoint check
+  (`~/cocolog-bench/bugyguard-notdone-board-20261228-035005/`): board list
+  returned `ok: true`, `version: 0.38.0`, `kind: notdone`, file_lines 6,
+  total/matched/count 3/3/3 with items indices 1/2/3 at lines 1/4/6, ids and
+  summary file; case-insensitive query `DOUBLE` matched 2 items; select by
+  query `other` returned item index 3, select by id returned item 1, select
+  by index 2 returned the selected double task; unmatched query returned
+  `ok: false`, `error: NOTDONE selection was not found`; select without
+  selector returned `ok: false`, `error: select requires query, id or
+  index`. Endpoint repo task without objective/prompt using `select:
+  Selected double task`, supplied double sheets and `dry_run: true` returned
+  `ok: true`, `version: 0.38.0`, task_id `B-BOARD-LIVE`, objective and
+  selection text containing the item, 1/1 tasks, test pass, target unchanged
+  HEAD/clean/file absent, patch file `src/double.py`; review accepted 37/37
+  including `selection_artifact`. Unit tests cover board parsing, limits,
+  case-insensitive query, select by query/id/index, missing selection,
+  missing selector, missing file, CLI list/select/error, and repository task
+  selection-derived prompt/objective with review.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

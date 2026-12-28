@@ -640,7 +640,7 @@ rt_request_dry_run(Spec, Options, DryRun) :-
     wp_opt(Options, dry_run, none, DryOpt),
     ( DryOpt == none -> DryRun = Dry1 ; rt_bool(DryOpt, DryRun) ).
 
-rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
+rt_build(Spec, Options, Out, Id, ObjIn, Repo, DryRun,
          prep(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
               BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
               RunInfo, RepairTotal)) :-
@@ -662,6 +662,17 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
                 'dry_run requires a clean repository working tree')
     ;   true
     ),
+    rt_spec_atom(Spec, select, '', Sel0),
+    rt_spec_atom(Spec, notdone_select, '', Sel1),
+    ( Sel0 == '' -> SelQ = Sel1 ; SelQ = Sel0 ),
+    (   SelQ == ''
+    ->  Selection = @(null)
+    ;   rt_spec_atom(Spec, notdone_file, 'NOTDONE.md', NDF0),
+        rt_resolve_under(Repo, NDF0, NDFile),
+        rt_need(rt_select_notdone(NDFile, SelQ, Selection),
+                'NOTDONE selection was not found')
+    ),
+    rt_effective_objective(ObjIn, Selection, Obj),
     rt_need(Obj \== '', 'task requires "objective" or a prompt'),
     rt_spec_atom(Spec, test_cmd, '', TestCmd),
     rt_need(TestCmd \== '', 'task requires "test_cmd"'),
@@ -673,17 +684,7 @@ rt_build(Spec, Options, Out, Id, Obj, Repo, DryRun,
     rt_setup_run_workspace(DryRun, Repo, Out, TargetWriteDir,
                            WriteDir, WorkRepo, ApplyDir),
     rt_spec_atom(Spec, commit_message, '', CommitMsg),
-    rt_spec_atom(Spec, select, '', Sel0),
-    rt_spec_atom(Spec, notdone_select, '', Sel1),
-    ( Sel0 == '' -> SelQ = Sel1 ; SelQ = Sel0 ),
-    (   SelQ == ''
-    ->  Selection = @(null)
-    ;   rt_spec_atom(Spec, notdone_file, 'NOTDONE.md', NDF0),
-        rt_resolve_under(Repo, NDF0, NDFile),
-        rt_need(rt_select_notdone(NDFile, SelQ, Selection),
-                'NOTDONE selection was not found')
-    ),
-    rt_bundle_json(Spec, BundleJson),
+    rt_bundle_json(Spec, Obj, Selection, BundleJson),
     rt_spec_timeout(Spec, Timeout),
     rt_acceptance_checks(Spec, ExtraChecks0),
     catch(rg_setup(Spec, Options, Repo, Id, TestCmd, ExtraChecks0,
@@ -778,7 +779,17 @@ rt_objective(Obj0, Prompt, Spec, Obj) :-
     ;   Obj = ''
     ).
 
-rt_bundle_json(Spec, BundleJson) :-
+rt_effective_objective(ObjIn, _Selection, Obj) :-
+    ObjIn \== '', !,
+    Obj = ObjIn.
+rt_effective_objective('', Selection, Obj) :-
+    Selection = json(_),
+    wp_json_get(Selection, text, '', T0),
+    rt_atom(T0, Obj),
+    Obj \== ''.
+rt_effective_objective('', _, '').
+
+rt_bundle_json(Spec, Obj, Selection, BundleJson) :-
     wp_json_get(Spec, tasks, [], Tasks),
     (   is_list(Tasks), Tasks \== [],
         forall(member(T, Tasks), T = json(_))
@@ -787,6 +798,9 @@ rt_bundle_json(Spec, BundleJson) :-
         rt_atom(P0, Prompt),
         Prompt \== ''
     ->  BundleJson = json([tasks-[Spec]])
+    ;   Selection = json(_), Obj \== ''
+    ->  wp_json_replace(Spec, prompt, Obj, Spec1),
+        BundleJson = json([tasks-[Spec1]])
     ;   throw(rt_error('task needs "prompt" or a non-empty "tasks" list'))
     ).
 

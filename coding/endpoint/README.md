@@ -344,6 +344,31 @@ bundle/task/git/test/rollback evidence; dry runs keep the work clone under
 `work/repo` for independent review, and gated runs write `review.json`. The CLI equivalent is
 `coding/workflow/bugyguard_task.pl -- --file TASK.json`.
 
+## Bugyguard NOTDONE board route: `POST /v1/bugyguard/notdone`
+
+Lists or selects items from a repository NOTDONE board:
+
+```sh
+curl -s http://127.0.0.1:8787/v1/bugyguard/notdone \
+  -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"repo":"/path/to/repo","action":"list"}'
+```
+
+Body: `file` or `repo` (uses `<repo>/NOTDONE.md`), `action` (`list` default
+or `select`), optional case-insensitive `query`, `id` (item SHA-256),
+`index` (1-based), and `limit` (list default 200). Items include `index`,
+`id`, `line`, `lines`, `title`, `text`; `select` requires `query`, `id` or
+`index` and returns the first match as `selected`/`items` or fails explicitly
+when unmatched. Reply: `tool: bugyguard`, `kind: notdone`, `version`, `ok`,
+`action`, `file`, `file_exists`, `file_lines`, `total`, `matched`, `count`,
+`limit`, `query`, `id`, `index`, `items`, `selected`, `error`,
+`total_seconds`, `artifacts`, `summary_file` (`summary.json`). CLI equivalent:
+`coding/workflow/bugyguard_notdone.pl -- [--repo PATH|--file FILE]
+[--list|--select] [--query TEXT] [--index N] [--id HASH] [--limit N]
+[--out DIR]`. Repository task specs with `select` may omit `objective` and
+`prompt`; the selected item text becomes the effective task prompt/objective.
+
 ## Bugyguard independent review route: `POST /v1/bugyguard/review`
 
 Reviews a completed run directory (prompt, bundle, repository task or patch
