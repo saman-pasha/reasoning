@@ -1,0 +1,33 @@
+==== btree_levels 15:57:14
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 32000
+reason live: a reply the limit cut part way (it stopped: length); asking once more with max_tokens 32000
+DONE btree_levels pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 16:27:35
+==== calculate 16:27:35
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 32000
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 32000
+DONE calculate pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 16:45:42
+==== compound 16:45:42
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+DONE compound pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 16:48:18
+==== is_prime 16:48:18
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 32000
+DONE is_prime pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 16:53:10

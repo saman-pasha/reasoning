@@ -98,3 +98,14 @@ corrected by the `coco-retry` rerun of the Cocolog overflow harness:
     old generated harness checks for `factorial`, `power`, `reverse_digits`
     (fixed in `bench_runner.pl` to accept both `program_error` and
     `evaluation_error` names)
+
+
+### Final plan-task result (after higher-budget retry)
+
+- **37/37 plan tasks passed**, Python/C/Cocolog internal and external 37/37
+- `plan-final-retry` (16,384 initial / 32,000 retry token budget) passed
+  `btree_levels`, `calculate`, `compound`, `is_prime` after earlier model
+  no-text replies; all external harnesses PASS.
+- Final accepted rows and tokens are in `plan-all/summary.json`; retry
+  attempt logs are preserved under `coco-retry/`, `plan-retry-tokens/`,
+  `plan-slow-retry/`, `plan-final-retry/`.

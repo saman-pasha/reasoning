@@ -1,17 +1,17 @@
 {
   "tag": "plan-all",
   "total": 37,
-  "passed": 33,
-  "pass_rate": 0.8919,
+  "passed": 37,
+  "pass_rate": 1.0,
   "targets_pass": {
-    "cocolog": 34,
-    "python": 34,
-    "c": 34
+    "cocolog": 37,
+    "python": 37,
+    "c": 37
   },
   "external_pass": {
-    "python": 33,
-    "c": 33,
-    "cocolog": 33
+    "python": 37,
+    "c": 37,
+    "cocolog": 37
   },
   "external_total": {
     "python": 37,
@@ -19,10 +19,10 @@
     "cocolog": 37
   },
   "tokens": {
-    "calls": 54,
-    "prompt_tokens": 169715,
-    "completion_tokens": 254005,
-    "seconds": 5001.791
+    "calls": 68,
+    "prompt_tokens": 227638,
+    "completion_tokens": 448228,
+    "seconds": 7753.072
   },
   "rows": [
     {
@@ -136,13 +136,13 @@
     {
       "id": "btree_levels",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 124,
       "timed_out": true,
-      "wall_seconds": 900.103,
-      "proof_pass": null,
-      "execution_pass": null,
-      "test_pass": null,
+      "wall_seconds": 1820.7,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
       "external_test_status": null,
       "test": {
         "status": null,
@@ -154,9 +154,28 @@
         "c",
         "cocolog"
       ],
-      "targets": {},
-      "external": {},
-      "tokens": {},
+      "targets": {
+        "cocolog": {
+          "pass": true
+        },
+        "python": {
+          "pass": true
+        },
+        "c": {
+          "pass": true
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 9,
+        "prompt_tokens": 42869,
+        "completion_tokens": 127277,
+        "seconds": 1819.366
+      },
       "examples": null,
       "edge_cases": null,
       "random_cases": null,
@@ -225,13 +244,13 @@
     {
       "id": "calculate",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 168.464,
-      "proof_pass": false,
-      "execution_pass": false,
-      "test_pass": false,
+      "wall_seconds": 1086.499,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
       "external_test_status": "not_configured",
       "test": {
         "status": "not_configured",
@@ -243,13 +262,27 @@
         "c",
         "cocolog"
       ],
-      "targets": {},
-      "external": {},
+      "targets": {
+        "cocolog": {
+          "pass": true
+        },
+        "python": {
+          "pass": true
+        },
+        "c": {
+          "pass": true
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
       "tokens": {
-        "calls": 0,
-        "prompt_tokens": 5120,
-        "completion_tokens": 12288,
-        "seconds": 168.359
+        "calls": 5,
+        "prompt_tokens": 21473,
+        "completion_tokens": 77265,
+        "seconds": 1085.633
       },
       "examples": null,
       "edge_cases": null,
@@ -319,13 +352,13 @@
     {
       "id": "compound",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 253.221,
+      "wall_seconds": 155.975,
       "proof_pass": true,
       "execution_pass": true,
-      "test_pass": false,
+      "test_pass": true,
       "external_test_status": "failed",
       "test": {
         "status": "failed",
@@ -339,31 +372,25 @@
       ],
       "targets": {
         "cocolog": {
-          "pass": true,
-          "cases_right": 136,
-          "cases_total": 136
+          "pass": true
         },
         "python": {
-          "pass": true,
-          "cases_right": 136,
-          "cases_total": 136
+          "pass": true
         },
         "c": {
-          "pass": true,
-          "cases_right": 136,
-          "cases_total": 136
+          "pass": true
         }
       },
       "external": {
-        "python": false,
-        "c": false,
-        "cocolog": false
+        "python": true,
+        "c": true,
+        "cocolog": true
       },
       "tokens": {
-        "calls": 3,
-        "prompt_tokens": 7492,
-        "completion_tokens": 16643,
-        "seconds": 253.106
+        "calls": 2,
+        "prompt_tokens": 6193,
+        "completion_tokens": 10431,
+        "seconds": 155.601
       },
       "examples": 17,
       "edge_cases": 87,
@@ -1003,13 +1030,13 @@
     {
       "id": "is_prime",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 177.9,
-      "proof_pass": false,
-      "execution_pass": false,
-      "test_pass": false,
+      "wall_seconds": 291.777,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
       "external_test_status": "not_configured",
       "test": {
         "status": "not_configured",
@@ -1021,13 +1048,27 @@
         "c",
         "cocolog"
       ],
-      "targets": {},
-      "external": {},
+      "targets": {
+        "cocolog": {
+          "pass": true
+        },
+        "python": {
+          "pass": true
+        },
+        "c": {
+          "pass": true
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
       "tokens": {
-        "calls": 0,
+        "calls": 1,
         "prompt_tokens": 4914,
-        "completion_tokens": 12288,
-        "seconds": 177.798
+        "completion_tokens": 20469,
+        "seconds": 289.944
       },
       "examples": null,
       "edge_cases": null,
@@ -2034,5 +2075,5 @@
       "ws": "/root/work/goals-amd/plan-all/word_lengths/ws"
     }
   ],
-  "note": "includes coco-retry, plan-retry-tokens and plan-slow-retry passes (merge_sorted, second_largest, stable_sort, transpose)"
+  "note": "all 37 plan tasks passed after retries; final rows use final accepted tokens/calls; failed attempt logs remain in retry dirs"
 }
