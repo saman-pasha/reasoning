@@ -33,3 +33,11 @@ repo-task final review gate verdict, NOTDONE '*' selection parity, semantic
 probe types for nested lists, semantic acceptance non-empty checks, diff temp
 cleanup, manifest sha256 algorithm check, and safe task/contract IDs. Full
 workflow suite rerun: **GREEN, 0 failures, 1,307 ok checks**.
+
+## C and Cocolog class backends
+
+`coding/workflow/class_libraries_c/` implements BTree and MVCCStore in C
+(ctypes adapters), and `coding/workflow/class_libraries_cocolog/` implements
+them in Cocolog behind persistent JSON-line adapters. The Cocolog runner
+`coding/workflow/goals-amd/class_backend_runner.pl` runs the exact master test
+blocks: **6/6 backend-task rows, 225/225 test blocks, model calls 0**.

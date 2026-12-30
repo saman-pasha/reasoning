@@ -1,0 +1,68 @@
+[backend=cocolog]
+[task=btree_master]
+[cmd] cd "/root/work/goals-amd/class-backends-work/cocolog_btree_master" && COCOLOG_LIBRARY=/root/work:/root/work/cocolog/library python3 -B test.py 2>&1
+[build_exit=0]
+[test_exit=0]
+[result=PASS]
+--- build/test output ---
+BLOCK 0 start
+BLOCK 0 ok
+BLOCK 1 start
+BLOCK 1 ok
+BLOCK 2 start
+BLOCK 2 ok
+BLOCK 3 start
+BLOCK 3 ok
+BLOCK 4 start
+BLOCK 4 ok
+BLOCK 5 start
+BLOCK 5 ok
+BLOCK 6 start
+BLOCK 6 ok
+BLOCK 7 start
+BLOCK 7 ok
+BLOCK 8 start
+BLOCK 8 ok
+BLOCK 9 start
+BLOCK 9 ok
+BLOCK 10 start
+BLOCK 10 ok
+BLOCK 11 start
+BLOCK 11 ok
+BLOCK 12 start
+BLOCK 12 ok
+BLOCK 13 start
+BLOCK 13 ok
+BLOCK 14 start
+BLOCK 14 ok
+BLOCK 15 start
+BLOCK 15 ok
+BLOCK 16 start
+BLOCK 16 ok
+BLOCK 17 start
+BLOCK 17 ok
+BLOCK 18 start
+BLOCK 18 ok
+BLOCK 19 start
+BLOCK 19 ok
+BLOCK 20 start
+BLOCK 20 ok
+BLOCK 21 start
+BLOCK 21 ok
+BLOCK 22 start
+BLOCK 22 ok
+BLOCK 23 start
+BLOCK 23 ok
+BLOCK 24 start
+BLOCK 24 ok
+BLOCK 25 start
+BLOCK 25 ok
+BLOCK 26 start
+BLOCK 26 ok
+BLOCK 27 start
+BLOCK 27 ok
+BLOCK 28 start
+BLOCK 28 ok
+BLOCK 29 start
+BLOCK 29 ok
+class ok

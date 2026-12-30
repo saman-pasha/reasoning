@@ -761,3 +761,11 @@ for the master class tasks (`BTree`, `MVCCStore`), run the bank tests with
 zero model calls, and write per-task `solution.py`, `test.py`, `test.log`,
 `result.json`, plus `rows.jsonl`, `summary.json` and `report.md`.
 `master-all` evidence: 2/2 passed (30 B-tree tests, 45 MVCC tests), model calls 0.
+
+Class backends: `coding/workflow/class_libraries_c/` (C shared-library sources +
+ctypes adapters) and `coding/workflow/class_libraries_cocolog/` (Cocolog
+predicates behind persistent JSON-line adapters) implement the `BTree` and
+`MVCCStore` class contracts. Validate with
+`cocolog -s coding/workflow/goals-amd/class_backend_runner.pl --`; evidence in
+`coding/workflow/goals-amd/class-backends/` (6/6 rows, 225/225 tests, model
+calls 0).

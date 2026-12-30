@@ -1,0 +1,1 @@
+{"id":"mvcc_acid","entry":"MVCCStore","backend":"cocolog","language":"cocolog","source":"coding/workflow/class_libraries_cocolog/mvcc.pl","tests":45,"passed_tests":45,"pass":true,"exit":0,"log":"coding/workflow/goals-amd/class-backends/logs/cocolog_mvcc_acid.log"}
