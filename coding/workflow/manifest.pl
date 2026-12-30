@@ -266,14 +266,17 @@ mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
     ( is_list(MRows0), integer(MCount), integer(MTotal) -> true
     ; throw(mf_error('manifest file list or counts are malformed'))
     ),
-    mf_filter_rows(MRows0, Ignore, MRows, MFN, MFT),
+    mf_filter_rows(MRows0, Ignore, MRows, _MFN, _MFT),
     mf_scan(Root, Man, ActualRows0, _AN, _AT),
-    mf_filter_rows(ActualRows0, Ignore, ActualRows, AFN, AFT),
+    mf_filter_rows(ActualRows0, Ignore, ActualRows, _AFN, _AFT),
     mf_compare_rows(MRows, ActualRows, Verified, Missing, Changed, Extra,
                     MissingRows, ChangedRows, ExtraRows),
     FileCount = MCount,
     TotalBytes = MTotal,
-    ( MCount =:= MFN, MTotal =:= MFT, AFN =:= MCount, AFT =:= MTotal
+    length(MRows0, DeclN),
+    findall(B, (member(MR, MRows0), wp_json_get(MR, bytes, 0, B)), DeclBs),
+    sum_list(DeclBs, DeclBytes),
+    ( MCount =:= DeclN, MTotal =:= DeclBytes
     -> CountsOk = true
     ; CountsOk = false
     ),
@@ -282,8 +285,8 @@ mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
     ;   Pass = false,
         ( CountsOk == false ->
             format(atom(Error),
-                   'manifest verification failed: counts disagree (declared ~w/~w, rows ~w/~w, actual ~w/~w)',
-                   [MCount, MTotal, MFN, MFT, AFN, AFT])
+                   'manifest verification failed: counts disagree (declared ~w/~w, rows ~w/~w)',
+                   [MCount, MTotal, DeclN, DeclBytes])
         ; format(atom(Error),
                'manifest verification failed: ~w missing, ~w changed, ~w extra',
                [Missing, Changed, Extra])
