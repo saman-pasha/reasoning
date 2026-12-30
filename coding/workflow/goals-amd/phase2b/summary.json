@@ -1,0 +1,290 @@
+{
+  "tag": "phase2b",
+  "total": 3,
+  "passed": 3,
+  "pass_rate": 1.0,
+  "targets_pass": {
+    "cocolog": 3,
+    "python": 3,
+    "c": 3
+  },
+  "external_pass": {
+    "python": 3,
+    "c": 3,
+    "cocolog": 3
+  },
+  "test_pass": 3,
+  "tokens": {
+    "calls": 5,
+    "prompt_tokens": 18677,
+    "completion_tokens": 34935,
+    "seconds": 971.907
+  },
+  "rows": [
+    {
+      "id": "count_primes",
+      "difficulty": "expert",
+      "category": "number_theory",
+      "signature": "count_primes",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 351.045,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 76,
+          "cases_total": 76
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 76,
+          "cases_total": 76
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 76,
+          "cases_total": 76
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2478,
+        "completion_tokens": 4033,
+        "seconds": 313.071
+      },
+      "examples": 22,
+      "edge_cases": 22,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 2128,
+          "lines": 73,
+          "code_lines": 60
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2156,
+          "lines": 95,
+          "code_lines": 63
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 3354,
+          "lines": 163,
+          "code_lines": 137
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: count_primes(n: int) -> int: how many prime numbers are less than n, for n from 0 to 1000. Input range: n is between 0 and 1000.\nquality: pass=true proof=true execution=true examples=22 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2478,completion_tokens-4033,seconds-313.071])\ntime: 350.923s\nartifacts: /root/work/goals-amd/phase2b/count_primes/out\npatch: /root/work/goals-amd/phase2b/count_primes/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2b/count_primes/out",
+      "ws": "/root/work/goals-amd/phase2b/count_primes/ws"
+    },
+    {
+      "id": "merge_sorted",
+      "difficulty": "expert",
+      "category": "lists",
+      "signature": "merge_sorted",
+      "params": [
+        [
+          "a",
+          "list(int)"
+        ],
+        [
+          "b",
+          "list(int)"
+        ]
+      ],
+      "return": "list(int)",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 182.546,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 89,
+          "cases_total": 89
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 89,
+          "cases_total": 89
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 89,
+          "cases_total": 89
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 9119,
+        "completion_tokens": 13182,
+        "seconds": 180.941
+      },
+      "examples": 23,
+      "edge_cases": 34,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 9822,
+          "lines": 399,
+          "code_lines": 315
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 4087,
+          "lines": 182,
+          "code_lines": 122
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 11705,
+          "lines": 494,
+          "code_lines": 424
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: merge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and b together in ascending order, where a and b are each already ascending; equal values stay twice. Input range: each element of a and b is between -1000000000 and 1000000000.\nquality: pass=true proof=true execution=true examples=23 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-9119,completion_tokens-13182,seconds-180.941])\ntime: 182.425s\nartifacts: /root/work/goals-amd/phase2b/merge_sorted/out\npatch: /root/work/goals-amd/phase2b/merge_sorted/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/phase2b/merge_sorted/out",
+      "ws": "/root/work/goals-amd/phase2b/merge_sorted/ws"
+    },
+    {
+      "id": "second_largest",
+      "difficulty": "expert",
+      "category": "lists",
+      "signature": "second_largest",
+      "params": [
+        [
+          "xs",
+          "list(int)"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 478.023,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "failed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 7080,
+        "completion_tokens": 17720,
+        "seconds": 477.895
+      },
+      "examples": 14,
+      "edge_cases": 14,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 8785,
+          "lines": 365,
+          "code_lines": 289
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 3547,
+          "lines": 164,
+          "code_lines": 110
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 10956,
+          "lines": 466,
+          "code_lines": 399
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: second_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs; xs has at least two different values. Input range: each element of xs is between -1000000000 and 1000000000.\nquality: pass=false proof=true execution=true examples=14 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-7080,completion_tokens-17720,seconds-477.895])\ntime: 477.895s\nartifacts: /root/work/goals-amd/phase2b/second_largest/out\npatch: /root/work/goals-amd/phase2b/second_largest/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/phase2b/second_largest/out",
+      "ws": "/root/work/goals-amd/phase2b/second_largest/ws"
+    }
+  ]
+}

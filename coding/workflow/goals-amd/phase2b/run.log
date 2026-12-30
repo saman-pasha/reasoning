@@ -1,0 +1,27 @@
+RUN count_primes (expert)
+DONE count_primes pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=351.045s
+RUN second_largest (expert)
+DONE second_largest pass=False targets={'cocolog': True, 'python': True, 'c': True} test=False ext={'python': False, 'c': False, 'cocolog': False} wall=478.023s
+RUN merge_sorted (expert)
+DONE merge_sorted pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': False, 'cocolog': False} wall=182.546s
+{
+  "total": 3,
+  "passed": 2,
+  "pass_rate": 0.6667,
+  "targets_pass": {
+    "cocolog": 3,
+    "python": 3,
+    "c": 3
+  },
+  "external_pass": {
+    "python": 2,
+    "c": 1,
+    "cocolog": 1
+  },
+  "tokens": {
+    "calls": 5,
+    "prompt_tokens": 18677,
+    "completion_tokens": 34935,
+    "seconds": 971.907
+  }
+}

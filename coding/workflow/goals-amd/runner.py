@@ -30,6 +30,7 @@ MODEL = "deepseek-v41-flash-1214"
 URL = "http://127.0.0.1:8080/v1/chat/completions"
 
 SCALAR = {"int", "bool", "float"}
+HARNESS_TYPES = {"int", "bool", "float", "string"}
 
 
 def norm_type(t):
@@ -39,7 +40,7 @@ def norm_type(t):
 
 
 def parse_signature(prompt):
-    m = re.match(r"^([a-zA-Z_][a-zA-Z0-9_]*)\(([^)]*)\)\s*->\s*([^:]+):", prompt.strip())
+    m = re.match(r"^([a-zA-Z_][a-zA-Z0-9_]*)\((.*)\)\s*->\s*([^:]+):", prompt.strip())
     if not m:
         return None
     name = m.group(1)
@@ -105,19 +106,78 @@ def py_repr(v):
     return repr(v)
 
 
+def c_string_expr(v):
+    cps = [ord(ch) for ch in v]
+    if not cps:
+        return "((PG_str){0, NULL})"
+    arr = ",".join(str(c) for c in cps)
+    return f"((PG_str){{{len(cps)}, (const int32_t[]){{{arr}}}}})"
+
+def c_int_literal(v):
+    if v == -9223372036854775808:
+        return "INT64_MIN"
+    if v == 9223372036854775807:
+        return "INT64_MAX"
+    return f"((int64_t){v}LL)"
+
 def c_val(v, typ):
     if typ == "bool":
         return "true" if v else "false"
     if typ == "int":
-        return f"((int64_t){v}LL)"
+        return c_int_literal(v)
     if typ == "float":
         return f"((double){repr(float(v))})"
+    if typ == "string":
+        return c_string_expr(v)
+    m = re.fullmatch(r"list\((.+)\)", typ)
+    if m:
+        return c_list_expr(v, m.group(1))
     raise ValueError(typ)
+
+def c_pgval(v, typ):
+    if typ == "int":
+        return f"((PG_val){{.i={c_int_literal(v)}}})"
+    if typ == "float":
+        return f"((PG_val){{.f=((double){repr(float(v))})}})"
+    if typ == "bool":
+        return f"((PG_val){{.b={'true' if v else 'false'}}})"
+    if typ == "string":
+        return f"((PG_val){{.s={c_string_expr(v)}}})"
+    m = re.fullmatch(r"list\((.+)\)", typ)
+    if m:
+        return f"((PG_val){{.l={c_list_expr(v, m.group(1))}}})"
+    raise ValueError(typ)
+
+def c_list_expr(vals, elem_type):
+    if not vals:
+        return "((PG_list){0, NULL})"
+    arr = ",".join(c_pgval(x, elem_type) for x in vals)
+    return f"PG_list_of({len(vals)}, (const PG_val[]){{{arr}}})"
+
+def c_type_tag(typ):
+    if typ == "int": return "i"
+    if typ == "float": return "f"
+    if typ == "bool": return "b"
+    if typ == "string": return "s"
+    m = re.fullmatch(r"list\((.+)\)", typ)
+    if m: return "l" + c_type_tag(m.group(1))
+    raise ValueError(typ)
+
+def is_harness_type(typ):
+    if typ in HARNESS_TYPES: return True
+    m = re.fullmatch(r"list\((.+)\)", typ)
+    return bool(m and is_harness_type(m.group(1)))
 
 
 def c_harness(sig, cases):
     entry, params, ret = sig
+    uses_str = ("string" in ret) or any("string" in t for _, t in params)
     lines = ['#include "solution.c"', '#include <stdio.h>', '#include <math.h>', '#include <setjmp.h>', '#ifndef ENTRY', '#define ENTRY entry', '#endif', '']
+    if uses_str:
+        lines += ['static int str_eq(PG_str a, int64_t n, const int32_t *c) {',
+                  '    if (a.n != n) return 0;',
+                  '    for (int64_t i = 0; i < n; i++) if (a.c[i] != c[i]) return 0;',
+                  '    return 1;', '}', '']
     lines.append('int main(void) {')
     lines.append('    jmp_buf jb; PG_handler = &jb;')
     lines.append('    if (setjmp(jb)) { fprintf(stderr, "unexpected raise: %s\\n", PG_raised ? PG_raised : "?"); return 2; }')
@@ -130,6 +190,13 @@ def c_harness(sig, cases):
             cond = f"fabs((double)({call}) - (double){repr(float(exp))}) > 1e-6"
         elif ret == "bool":
             cond = f"(({call}) ? true : false) != {'true' if exp else 'false'}"
+        elif ret == "string":
+            cps = [ord(ch) for ch in exp]
+            arr = ",".join(str(c) for c in cps) if cps else "0"
+            cond = f"!str_eq({call}, {len(cps)}, (const int32_t[]){{{arr}}})"
+        elif re.fullmatch(r"list\((.+)\)", ret):
+            elem = re.fullmatch(r"list\((.+)\)", ret).group(1)
+            cond = f"!PG_leq({call}, {c_list_expr(exp, elem)}, \"{c_type_tag(elem)}\")"
         else:
             cond = f"({call}) != {c_val(exp, ret)}"
         lines.append(f'    if ({cond}) {{ fprintf(stderr, "case {i} failed\\n"); bad = 1; }}')
@@ -144,6 +211,11 @@ def coco_value(v):
         return "true" if v else "false"
     if isinstance(v, float):
         return repr(v)
+    if isinstance(v, str):
+        esc = v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+        return '"' + esc + '"'
+    if isinstance(v, list):
+        return "[" + ",".join(coco_value(x) for x in v) + "]"
     return str(v)
 
 
@@ -163,6 +235,8 @@ def coco_harness(sig, cases):
             cmp = f"{rv} == {coco_value(exp)}"
         elif ret == "float":
             cmp = f"abs({rv} - {coco_value(exp)}) < 1e-6"
+        elif ret == "string" or ret.startswith("list("):
+            cmp = f"{rv} = {coco_value(exp)}"
         else:
             cmp = f"{rv} =:= {coco_value(exp)}"
         checks.append(f"({goal}, {cmp})")
@@ -183,7 +257,7 @@ def prepare_workspace(ws, task, sig, cases):
     py = "import os, sys\nsys.path.insert(0, os.getcwd())\nfrom solution import %s\n%s\n" % (entry, tests)
     write_all(os.path.join(ws, "test.py"), py)
     external = ["python"]
-    if sig and all(t in SCALAR for _, t in sig[1]) and sig[2] in SCALAR:
+    if sig and all(is_harness_type(t) for _, t in sig[1]) and is_harness_type(sig[2]):
         ch = c_harness(sig, cases)
         write_all(os.path.join(ws, "c_test.c"), ch)
         coh = coco_harness(sig, cases)
@@ -203,7 +277,7 @@ if [ -f c_test.c ]; then
     cfn=$(python3 - <<'PYC'
 import re
 s=open("solution.c").read()
-c=[x for x in re.findall(r"\\b(?:int64_t|bool|double|char\\s*\\*)\\s+([A-Za-z_]\\w*)\\s*\\(", s) if not x.startswith("PG_")]
+c=[x for x in re.findall(r"\\b(?:int64_t|bool|double|PG_str|char\\s*\\*)\\s+([A-Za-z_]\\w*)\\s*\\(", s) if not x.startswith("PG_")]
 print(c[-1] if c else "$entry")
 PYC
 )
