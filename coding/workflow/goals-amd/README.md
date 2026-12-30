@@ -43,3 +43,24 @@ Together the function bank is **28/28** for Cocolog, Python and C, with
 independent external harnesses for all three languages. The 2 master
 class-API tasks (`btree_master`, `mvcc_acid`) remain outside the function
 charter/derive path.
+
+## E vs M — all 28 function tasks, three languages
+
+M baseline: one direct model call per (task, language), same AMD model/effort.
+The C harness bugs found while auditing M (hex-escape greediness, missing list
+initializer commas) were fixed, and stored M C sources were re-tested; final M
+numbers below are after those harness fixes. `m_runner.py` is the baseline
+driver; `compare.py` joins E and M evidence.
+
+| arm | Python | C | Cocolog |
+|---|---|---|---|
+| E (model facts only; reasoning writes all 3 targets per task) | 28/28 | 28/28 | 28/28 |
+| M (model-only, one call per language) | 28/28 | 27/28 | 3/28 |
+
+- E: 32 calls, 97,175 prompt + 117,796 completion tokens, 2,296.3 s wall
+- M: 84 calls, 8,887 prompt + 191,744 completion tokens, 4,642.7 s wall
+- E total tokens 214,971 vs M 200,631 (E ~7% more tokens on this function
+  bank because its fact-sheet prompts are larger), while E finishes in about
+  half the wall time and is correct in all 3 languages; M fails 1 C task
+  (Unicode byte-reversal of `reverse_string`) and 25/28 Cocolog cells
+  (model syntax failures, empty code / output-limit exhaustion, timeouts).

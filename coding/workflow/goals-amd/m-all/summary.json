@@ -1,0 +1,1618 @@
+{
+  "tag": "m-all",
+  "total": 84,
+  "passed": 58,
+  "pass_by_lang": {
+    "python": 28,
+    "c": 27,
+    "cocolog": 3
+  },
+  "total_by_lang": {
+    "python": 28,
+    "c": 28,
+    "cocolog": 28
+  },
+  "tokens": {
+    "prompt_tokens": 8887,
+    "completion_tokens": 191744,
+    "wall_seconds": 4642.696999999999
+  },
+  "rows": [
+    {
+      "id": "absolute",
+      "lang": "c",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.253,
+      "tokens": {
+        "prompt_tokens": 122,
+        "completion_tokens": 130
+      },
+      "code_lines": 3,
+      "code_chars": 64,
+      "prompt": "Write a C11 implementation of this task:\n\nabsolute(n: int) -> int: n when n is zero or positive, and the negation of n when n is negative. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_absolute(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 63,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/absolute/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "absolute",
+      "lang": "cocolog",
+      "difficulty": "easy",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 96.514,
+      "tokens": {
+        "prompt_tokens": 118,
+        "completion_tokens": 6588
+      },
+      "code_lines": 6,
+      "code_chars": 114,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nabsolute(n: int) -> int: n when n is zero or positive, and the negation of n when n is negative. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_absolute(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 113,
+      "log": "FAIL buggy_absolute(0,_G195),_G195=:=0\n",
+      "ws": "/root/work/goals-amd/m-all/absolute/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "absolute",
+      "lang": "python",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.075,
+      "tokens": {
+        "prompt_tokens": 73,
+        "completion_tokens": 49
+      },
+      "code_lines": 2,
+      "code_chars": 48,
+      "prompt": "Write a Python function named absolute that takes an integer n and returns its absolute value without calling abs. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
+      "reply_chars": 47,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/absolute/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "caesar",
+      "lang": "c",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 6.651,
+      "tokens": {
+        "prompt_tokens": 161,
+        "completion_tokens": 525
+      },
+      "code_lines": 24,
+      "code_chars": 750,
+      "prompt": "Write a C11 implementation of this task:\n\ncaesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is, and k may be negative or large. Input range: k is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nconst char * bugy_caesar(const char * s, int64_t k)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 749,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/caesar/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "caesar",
+      "lang": "cocolog",
+      "difficulty": "expert",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 131.597,
+      "tokens": {
+        "prompt_tokens": 154,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ncaesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is, and k may be negative or large. Input range: k is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_caesar(s, k, Return) where Return is string.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/caesar/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "caesar",
+      "lang": "python",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.141,
+      "tokens": {
+        "prompt_tokens": 94,
+        "completion_tokens": 275
+      },
+      "code_lines": 12,
+      "code_chars": 316,
+      "prompt": "Write a Python function named caesar that takes a string s and integer k and shifts ASCII letters a-z/A-Z by k positions modulo 26, leaving all other characters unchanged; k may be negative. Reply with only the Python code. Assume k is between -1000000000 and 1000000000.",
+      "reply_chars": 315,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/caesar/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "collatz_steps",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.456,
+      "tokens": {
+        "prompt_tokens": 141,
+        "completion_tokens": 167
+      },
+      "code_lines": 13,
+      "code_chars": 252,
+      "prompt": "Write a C11 implementation of this task:\n\ncollatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one; n is at least 1. Input range: n is between 1 and 100000.\n\nUse this exact ABI and function name:\nint64_t bugy_collatz_steps(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 251,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/collatz_steps/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "collatz_steps",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 119.348,
+      "tokens": {
+        "prompt_tokens": 137,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ncollatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one; n is at least 1. Input range: n is between 1 and 100000.\n\nUse this exact predicate name and shape:\nbuggy_collatz_steps(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/collatz_steps/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "collatz_steps",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.433,
+      "tokens": {
+        "prompt_tokens": 78,
+        "completion_tokens": 167
+      },
+      "code_lines": 9,
+      "code_chars": 173,
+      "prompt": "Write a Python function named collatz_steps that takes an integer n >= 1 and returns the number of Collatz steps to reach 1. Reply with only the Python code. Assume n is between 1 and 100000.",
+      "reply_chars": 172,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/collatz_steps/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "count_bits",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.772,
+      "tokens": {
+        "prompt_tokens": 126,
+        "completion_tokens": 181
+      },
+      "code_lines": 9,
+      "code_chars": 197,
+      "prompt": "Write a C11 implementation of this task:\n\ncount_bits(n: int) -> int: how many 1 bits the binary form of n has; n is at least 0. Input range: n is between 0 and 1000000000000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_count_bits(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 196,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/count_bits/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "count_bits",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 120.728,
+      "tokens": {
+        "prompt_tokens": 122,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ncount_bits(n: int) -> int: how many 1 bits the binary form of n has; n is at least 0. Input range: n is between 0 and 1000000000000000000.\n\nUse this exact predicate name and shape:\nbuggy_count_bits(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/count_bits/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "count_bits",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.166,
+      "tokens": {
+        "prompt_tokens": 82,
+        "completion_tokens": 126
+      },
+      "code_lines": 2,
+      "code_chars": 48,
+      "prompt": "Write a Python function named count_bits that takes an integer n >= 0 and returns the number of 1 bits in its binary representation. Reply with only the Python code. Assume n is between 0 and 1000000000000000000.",
+      "reply_chars": 47,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/count_bits/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "count_primes",
+      "lang": "c",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 5.436,
+      "tokens": {
+        "prompt_tokens": 121,
+        "completion_tokens": 460
+      },
+      "code_lines": 17,
+      "code_chars": 415,
+      "prompt": "Write a C11 implementation of this task:\n\ncount_primes(n: int) -> int: how many prime numbers are less than n, for n from 0 to 1000. Input range: n is between 0 and 1000.\n\nUse this exact ABI and function name:\nint64_t bugy_count_primes(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 414,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/count_primes/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "count_primes",
+      "lang": "cocolog",
+      "difficulty": "expert",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 101.601,
+      "tokens": {
+        "prompt_tokens": 117,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ncount_primes(n: int) -> int: how many prime numbers are less than n, for n from 0 to 1000. Input range: n is between 0 and 1000.\n\nUse this exact predicate name and shape:\nbuggy_count_primes(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/count_primes/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "count_primes",
+      "lang": "python",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 5.934,
+      "tokens": {
+        "prompt_tokens": 79,
+        "completion_tokens": 479
+      },
+      "code_lines": 10,
+      "code_chars": 267,
+      "prompt": "Write a Python function named count_primes that takes an integer n between 0 and 1000 and returns how many primes are strictly less than n. Reply with only the Python code. Assume n is between 0 and 1000.",
+      "reply_chars": 266,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/count_primes/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "count_vowels",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.843,
+      "tokens": {
+        "prompt_tokens": 117,
+        "completion_tokens": 202
+      },
+      "code_lines": 15,
+      "code_chars": 391,
+      "prompt": "Write a C11 implementation of this task:\n\ncount_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.\n\nUse this exact ABI and function name:\nint64_t bugy_count_vowels(const char * s)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 390,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/count_vowels/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "count_vowels",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 119.823,
+      "tokens": {
+        "prompt_tokens": 113,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ncount_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.\n\nUse this exact predicate name and shape:\nbuggy_count_vowels(s, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/count_vowels/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "count_vowels",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 0.662,
+      "tokens": {
+        "prompt_tokens": 62,
+        "completion_tokens": 53
+      },
+      "code_lines": 2,
+      "code_chars": 66,
+      "prompt": "Write a Python function named count_vowels that takes a string s and counts its vowel characters aeiouAEIOU. Reply with only the Python code.",
+      "reply_chars": 79,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/count_vowels/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "digit_sum",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.51,
+      "tokens": {
+        "prompt_tokens": 122,
+        "completion_tokens": 254
+      },
+      "code_lines": 9,
+      "code_chars": 168,
+      "prompt": "Write a C11 implementation of this task:\n\ndigit_sum(n: int) -> int: the sum of the decimal digits of n; n is at least 0. Input range: n is between 0 and 1000000000000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_digit_sum(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 167,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/digit_sum/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "digit_sum",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 104.839,
+      "tokens": {
+        "prompt_tokens": 118,
+        "completion_tokens": 7607
+      },
+      "code_lines": 8,
+      "code_chars": 155,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ndigit_sum(n: int) -> int: the sum of the decimal digits of n; n is at least 0. Input range: n is between 0 and 1000000000000000000.\n\nUse this exact predicate name and shape:\nbuggy_digit_sum(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 154,
+      "log": "FAIL buggy_digit_sum(0,_G195),_G195=:=0\nERROR: /root/work/goals-amd/m-all/digit_sum/cocolog/ws/solution.pl:8:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_digit_sum/2\n",
+      "ws": "/root/work/goals-amd/m-all/digit_sum/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "digit_sum",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.071,
+      "tokens": {
+        "prompt_tokens": 77,
+        "completion_tokens": 69
+      },
+      "code_lines": 2,
+      "code_chars": 57,
+      "prompt": "Write a Python function named digit_sum that takes an integer n >= 0 and returns the sum of its decimal digits. Reply with only the Python code. Assume n is between 0 and 1000000000000000000.",
+      "reply_chars": 56,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/digit_sum/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "digital_root",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.112,
+      "tokens": {
+        "prompt_tokens": 129,
+        "completion_tokens": 131
+      },
+      "code_lines": 7,
+      "code_chars": 132,
+      "prompt": "Write a C11 implementation of this task:\n\ndigital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left; n is at least 0. Input range: n is between 0 and 1000000000000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_digital_root(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 131,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/digital_root/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "digital_root",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 73.168,
+      "tokens": {
+        "prompt_tokens": 125,
+        "completion_tokens": 5000
+      },
+      "code_lines": 7,
+      "code_chars": 140,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ndigital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left; n is at least 0. Input range: n is between 0 and 1000000000000000000.\n\nUse this exact predicate name and shape:\nbuggy_digital_root(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 139,
+      "log": "FAIL buggy_digital_root(0,_G195),_G195=:=0\nERROR: /root/work/goals-amd/m-all/digital_root/cocolog/ws/solution.pl:7:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_digital_root/2\n",
+      "ws": "/root/work/goals-amd/m-all/digital_root/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "digital_root",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.756,
+      "tokens": {
+        "prompt_tokens": 78,
+        "completion_tokens": 103
+      },
+      "code_lines": 2,
+      "code_chars": 65,
+      "prompt": "Write a Python function named digital_root that takes an integer n >= 0 and repeatedly sums its digits until one digit remains. Reply with only the Python code. Assume n is between 0 and 1000000000000000000.",
+      "reply_chars": 78,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/digital_root/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "double",
+      "lang": "c",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 9.278,
+      "tokens": {
+        "prompt_tokens": 107,
+        "completion_tokens": 112
+      },
+      "code_lines": 3,
+      "code_chars": 74,
+      "prompt": "Write a C11 implementation of this task:\n\ndouble(n: int) -> int: twice n. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_double(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 73,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/double/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "double",
+      "lang": "cocolog",
+      "difficulty": "easy",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 87.773,
+      "tokens": {
+        "prompt_tokens": 103,
+        "completion_tokens": 4422
+      },
+      "code_lines": 3,
+      "code_chars": 67,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ndouble(n: int) -> int: twice n. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_double(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 66,
+      "log": "FAIL buggy_double(2,_G195),_G195=:=4\nERROR: /root/work/goals-amd/m-all/double/cocolog/ws/solution.pl:3:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_double/2\n",
+      "ws": "/root/work/goals-amd/m-all/double/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "double",
+      "lang": "python",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.678,
+      "tokens": {
+        "prompt_tokens": 71,
+        "completion_tokens": 56
+      },
+      "code_lines": 2,
+      "code_chars": 32,
+      "prompt": "Write a Python function named double that takes an integer n and returns n * 2. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
+      "reply_chars": 31,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/double/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "factorial",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.233,
+      "tokens": {
+        "prompt_tokens": 133,
+        "completion_tokens": 161
+      },
+      "code_lines": 8,
+      "code_chars": 168,
+      "prompt": "Write a C11 implementation of this task:\n\nfactorial(n: int) -> int: the factorial of n, the product 1 * 2 * ... * n, where the factorial of 0 is 1; n is at least 0. Input range: n is between 0 and 20.\n\nUse this exact ABI and function name:\nint64_t bugy_factorial(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 167,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/factorial/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "factorial",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 92.319,
+      "tokens": {
+        "prompt_tokens": 129,
+        "completion_tokens": 6225
+      },
+      "code_lines": 6,
+      "code_chars": 132,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nfactorial(n: int) -> int: the factorial of n, the product 1 * 2 * ... * n, where the factorial of 0 is 1; n is at least 0. Input range: n is between 0 and 20.\n\nUse this exact predicate name and shape:\nbuggy_factorial(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 131,
+      "log": "cocolog ok\n",
+      "ws": "/root/work/goals-amd/m-all/factorial/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "factorial",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.392,
+      "tokens": {
+        "prompt_tokens": 74,
+        "completion_tokens": 118
+      },
+      "code_lines": 5,
+      "code_chars": 101,
+      "prompt": "Write a Python function named factorial that takes an integer n >= 0 and returns n! (with 0! = 1). Reply with only the Python code. Assume n is between 0 and 20.",
+      "reply_chars": 100,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/factorial/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "fibonacci",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.515,
+      "tokens": {
+        "prompt_tokens": 129,
+        "completion_tokens": 261
+      },
+      "code_lines": 14,
+      "code_chars": 264,
+      "prompt": "Write a C11 implementation of this task:\n\nfibonacci(n: int) -> int: the nth Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1; n is at least 0. Input range: n is between 0 and 92.\n\nUse this exact ABI and function name:\nint64_t bugy_fibonacci(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 263,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/fibonacci/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "fibonacci",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "model_error:timed out",
+      "wall_seconds": 600.1,
+      "tokens": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nfibonacci(n: int) -> int: the nth Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1; n is at least 0. Input range: n is between 0 and 92.\n\nUse this exact predicate name and shape:\nbuggy_fibonacci(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/fibonacci/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "fibonacci",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.498,
+      "tokens": {
+        "prompt_tokens": 84,
+        "completion_tokens": 78
+      },
+      "code_lines": 7,
+      "code_chars": 126,
+      "prompt": "Write a Python function named fibonacci that takes an integer n >= 0 and returns the nth Fibonacci number with fibonacci(0) = 0 and fibonacci(1) = 1. Reply with only the Python code. Assume n is between 0 and 92.",
+      "reply_chars": 125,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/fibonacci/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "is_even",
+      "lang": "c",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.046,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 188
+      },
+      "code_lines": 3,
+      "code_chars": 98,
+      "prompt": "Write a C11 implementation of this task:\n\nis_even(n: int) -> bool: true when n is even, false otherwise. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nbool bugy_is_even(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 97,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/is_even/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "is_even",
+      "lang": "cocolog",
+      "difficulty": "easy",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 98.66,
+      "tokens": {
+        "prompt_tokens": 112,
+        "completion_tokens": 7018
+      },
+      "code_lines": 3,
+      "code_chars": 72,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nis_even(n: int) -> bool: true when n is even, false otherwise. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_is_even(n, Return) where Return is bool.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 71,
+      "log": "FAIL buggy_is_even(2,_G195),_G195==true\nERROR: /root/work/goals-amd/m-all/is_even/cocolog/ws/solution.pl:3:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_is_even/2\n",
+      "ws": "/root/work/goals-amd/m-all/is_even/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "is_even",
+      "lang": "python",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.092,
+      "tokens": {
+        "prompt_tokens": 77,
+        "completion_tokens": 50
+      },
+      "code_lines": 2,
+      "code_chars": 38,
+      "prompt": "Write a Python function named is_even that takes an integer n and returns True when n is even, False otherwise. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
+      "reply_chars": 37,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/is_even/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "is_palindrome",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.428,
+      "tokens": {
+        "prompt_tokens": 116,
+        "completion_tokens": 251
+      },
+      "code_lines": 23,
+      "code_chars": 452,
+      "prompt": "Write a C11 implementation of this task:\n\nis_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).\n\nUse this exact ABI and function name:\nbool bugy_is_palindrome(const char * s)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 451,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/is_palindrome/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "is_palindrome",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 123.11,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nis_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).\n\nUse this exact predicate name and shape:\nbuggy_is_palindrome(s, Return) where Return is bool.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/is_palindrome/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "is_palindrome",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.217,
+      "tokens": {
+        "prompt_tokens": 66,
+        "completion_tokens": 55
+      },
+      "code_lines": 2,
+      "code_chars": 46,
+      "prompt": "Write a Python function named is_palindrome that takes a string s and returns True when it reads the same forwards and backwards, exact characters. Reply with only the Python code.",
+      "reply_chars": 45,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/is_palindrome/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "is_positive",
+      "lang": "c",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.745,
+      "tokens": {
+        "prompt_tokens": 116,
+        "completion_tokens": 101
+      },
+      "code_lines": 3,
+      "code_chars": 97,
+      "prompt": "Write a C11 implementation of this task:\n\nis_positive(n: int) -> bool: true when n is greater than zero, false otherwise. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nbool bugy_is_positive(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 96,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/is_positive/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "is_positive",
+      "lang": "cocolog",
+      "difficulty": "easy",
+      "pass": false,
+      "stage": "model_error:timed out",
+      "wall_seconds": 600.02,
+      "tokens": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nis_positive(n: int) -> bool: true when n is greater than zero, false otherwise. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_is_positive(n, Return) where Return is bool.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/is_positive/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "is_positive",
+      "lang": "python",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 0.841,
+      "tokens": {
+        "prompt_tokens": 78,
+        "completion_tokens": 26
+      },
+      "code_lines": 2,
+      "code_chars": 37,
+      "prompt": "Write a Python function named is_positive that takes an integer n and returns True when n > 0, False otherwise. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
+      "reply_chars": 36,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/is_positive/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "is_prime",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.917,
+      "tokens": {
+        "prompt_tokens": 116,
+        "completion_tokens": 204
+      },
+      "code_lines": 9,
+      "code_chars": 276,
+      "prompt": "Write a C11 implementation of this task:\n\nis_prime(n: int) -> bool: true when n is a prime number; numbers less than 2 are not prime. Input range: n is between 0 and 1000000.\n\nUse this exact ABI and function name:\nbool bugy_is_prime(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 275,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/is_prime/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "is_prime",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 118.093,
+      "tokens": {
+        "prompt_tokens": 114,
+        "completion_tokens": 8067
+      },
+      "code_lines": 7,
+      "code_chars": 144,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nis_prime(n: int) -> bool: true when n is a prime number; numbers less than 2 are not prime. Input range: n is between 0 and 1000000.\n\nUse this exact predicate name and shape:\nbuggy_is_prime(n, Return) where Return is bool.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 356,
+      "log": "FAIL buggy_is_prime(2,_G195),_G195==true\nERROR: /root/work/goals-amd/m-all/is_prime/cocolog/ws/solution.pl:7:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_is_prime/2\n",
+      "ws": "/root/work/goals-amd/m-all/is_prime/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "is_prime",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.706,
+      "tokens": {
+        "prompt_tokens": 72,
+        "completion_tokens": 114
+      },
+      "code_lines": 11,
+      "code_chars": 204,
+      "prompt": "Write a Python function named is_prime that takes an integer n and returns True when n is prime, False otherwise. Reply with only the Python code. Assume n is between 0 and 1000000.",
+      "reply_chars": 203,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/is_prime/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "leap_year",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.013,
+      "tokens": {
+        "prompt_tokens": 113,
+        "completion_tokens": 131
+      },
+      "code_lines": 4,
+      "code_chars": 140,
+      "prompt": "Write a C11 implementation of this task:\n\nleap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar. Input range: y is between 1 and 9999.\n\nUse this exact ABI and function name:\nbool bugy_leap_year(int64_t y)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 139,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/leap_year/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "leap_year",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 56.767,
+      "tokens": {
+        "prompt_tokens": 111,
+        "completion_tokens": 4106
+      },
+      "code_lines": 3,
+      "code_chars": 114,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nleap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar. Input range: y is between 1 and 9999.\n\nUse this exact predicate name and shape:\nbuggy_leap_year(y, Return) where Return is bool.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 113,
+      "log": "FAIL buggy_leap_year(2000,_G195),_G195==true\nERROR: /root/work/goals-amd/m-all/leap_year/cocolog/ws/solution.pl:3:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_leap_year/2\n",
+      "ws": "/root/work/goals-amd/m-all/leap_year/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "leap_year",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.417,
+      "tokens": {
+        "prompt_tokens": 76,
+        "completion_tokens": 92
+      },
+      "code_lines": 2,
+      "code_chars": 75,
+      "prompt": "Write a Python function named leap_year that takes an integer year y and returns True when y is a Gregorian leap year, False otherwise. Reply with only the Python code. Assume y is between 1 and 9999.",
+      "reply_chars": 74,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/leap_year/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "max_of_two",
+      "lang": "c",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 130.712,
+      "tokens": {
+        "prompt_tokens": 132,
+        "completion_tokens": 155
+      },
+      "code_lines": 4,
+      "code_chars": 99,
+      "prompt": "Write a C11 implementation of this task:\n\nmax_of_two(a: int, b: int) -> int: the greater of a and b (either one when they are equal). Input range: a and b are between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_max_of_two(int64_t a, int64_t b)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 98,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/max_of_two/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "max_of_two",
+      "lang": "cocolog",
+      "difficulty": "easy",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 196.894,
+      "tokens": {
+        "prompt_tokens": 125,
+        "completion_tokens": 5322
+      },
+      "code_lines": 2,
+      "code_chars": 107,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nmax_of_two(a: int, b: int) -> int: the greater of a and b (either one when they are equal). Input range: a and b are between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_max_of_two(a, b, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 106,
+      "log": "FAIL buggy_max_of_two(2,3,_G196),_G196=:=3\n",
+      "ws": "/root/work/goals-amd/m-all/max_of_two/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "max_of_two",
+      "lang": "python",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 54.903,
+      "tokens": {
+        "prompt_tokens": 80,
+        "completion_tokens": 54
+      },
+      "code_lines": 4,
+      "code_chars": 66,
+      "prompt": "Write a Python function named max_of_two that takes two integers a and b and returns the greater one, without calling max. Reply with only the Python code. Assume a and b are between -1000000000 and 1000000000.",
+      "reply_chars": 65,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/max_of_two/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "merge_sorted",
+      "lang": "c",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 11.006,
+      "tokens": {
+        "prompt_tokens": 174,
+        "completion_tokens": 763
+      },
+      "code_lines": 31,
+      "code_chars": 870,
+      "prompt": "Write a C11 implementation of this task:\n\nmerge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and b together in ascending order, where a and b are each already ascending; equal values stay twice. Input range: each element of a and b is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t *bugy_merge_sorted(const int64_t *a, int64_t a_n, const int64_t *b, int64_t b_n, int64_t *out_n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 869,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/merge_sorted/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "merge_sorted",
+      "lang": "cocolog",
+      "difficulty": "expert",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 121.573,
+      "tokens": {
+        "prompt_tokens": 144,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nmerge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and b together in ascending order, where a and b are each already ascending; equal values stay twice. Input range: each element of a and b is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_merge_sorted(a, b, Return) where Return is list(int).\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/merge_sorted/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "merge_sorted",
+      "lang": "python",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.384,
+      "tokens": {
+        "prompt_tokens": 85,
+        "completion_tokens": 170
+      },
+      "code_lines": 17,
+      "code_chars": 380,
+      "prompt": "Write a Python function named merge_sorted that merges two ascending integer lists into one ascending list, keeping duplicates, without using sorted(). Reply with only the Python code. Assume each element of a and b is between -1000000000 and 1000000000.",
+      "reply_chars": 379,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/merge_sorted/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "power",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 72.719,
+      "tokens": {
+        "prompt_tokens": 144,
+        "completion_tokens": 804
+      },
+      "code_lines": 9,
+      "code_chars": 224,
+      "prompt": "Write a C11 implementation of this task:\n\npower(base: int, exp: int) -> int: base raised to the power exp, where exp is at least 0 and any base to the power 0 is 1. Input range: base is between -1000 and 1000 and exp is between 0 and 10.\n\nUse this exact ABI and function name:\nint64_t bugy_power(int64_t base, int64_t exp)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 223,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/power/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "power",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 340.671,
+      "tokens": {
+        "prompt_tokens": 137,
+        "completion_tokens": 6575
+      },
+      "code_lines": 15,
+      "code_chars": 298,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\npower(base: int, exp: int) -> int: base raised to the power exp, where exp is at least 0 and any base to the power 0 is 1. Input range: base is between -1000 and 1000 and exp is between 0 and 10.\n\nUse this exact predicate name and shape:\nbuggy_power(base, exp, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 297,
+      "log": "FAIL buggy_power(2,10,_G196),_G196=:=1024\nERROR: /root/work/goals-amd/m-all/power/cocolog/ws/solution.pl:3:8: Syntax error: Operator expected\nERROR: /root/work/goals-amd/m-all/power/cocolog/ws/solution.pl:11:8: Syntax error: Operator expected\nERROR: '<meta-call>'/1: Unknown procedure: buggy_power/3\n",
+      "ws": "/root/work/goals-amd/m-all/power/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "power",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 11.805,
+      "tokens": {
+        "prompt_tokens": 84,
+        "completion_tokens": 129
+      },
+      "code_lines": 5,
+      "code_chars": 103,
+      "prompt": "Write a Python function named power that takes integers base and exp >= 0 and returns base ** exp without using the ** operator. Reply with only the Python code. Assume base is between -1000 and 1000 and exp is between 0 and 10.",
+      "reply_chars": 102,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/power/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "reverse_digits",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.968,
+      "tokens": {
+        "prompt_tokens": 132,
+        "completion_tokens": 210
+      },
+      "code_lines": 9,
+      "code_chars": 193,
+      "prompt": "Write a C11 implementation of this task:\n\nreverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order, with leading zeroes dropped; n is at least 0. Input range: n is between 0 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_reverse_digits(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 192,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/reverse_digits/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "reverse_digits",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 94.878,
+      "tokens": {
+        "prompt_tokens": 128,
+        "completion_tokens": 6216
+      },
+      "code_lines": 10,
+      "code_chars": 292,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nreverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order, with leading zeroes dropped; n is at least 0. Input range: n is between 0 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_reverse_digits(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 291,
+      "log": "cocolog ok\n",
+      "ws": "/root/work/goals-amd/m-all/reverse_digits/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "reverse_digits",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.5,
+      "tokens": {
+        "prompt_tokens": 82,
+        "completion_tokens": 82
+      },
+      "code_lines": 2,
+      "code_chars": 52,
+      "prompt": "Write a Python function named reverse_digits that takes an integer n >= 0 and returns its decimal digits reversed as an integer (1200 -> 21). Reply with only the Python code. Assume n is between 0 and 1000000000.",
+      "reply_chars": 51,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/reverse_digits/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "reverse_string",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 11.856,
+      "tokens": {
+        "prompt_tokens": 97,
+        "completion_tokens": 829
+      },
+      "code_lines": 15,
+      "code_chars": 392,
+      "prompt": "Write a C11 implementation of this task:\n\nreverse_string(s: string) -> string: the characters of s in the opposite order.\n\nUse this exact ABI and function name:\nconst char * bugy_reverse_string(const char * s)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 391,
+      "log": "case 4 failed\ncase 5 failed\n",
+      "ws": "/root/work/goals-amd/m-all/reverse_string/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "reverse_string",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 122.198,
+      "tokens": {
+        "prompt_tokens": 93,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nreverse_string(s: string) -> string: the characters of s in the opposite order.\n\nUse this exact predicate name and shape:\nbuggy_reverse_string(s, Return) where Return is string.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/reverse_string/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "reverse_string",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 0.461,
+      "tokens": {
+        "prompt_tokens": 54,
+        "completion_tokens": 35
+      },
+      "code_lines": 2,
+      "code_chars": 42,
+      "prompt": "Write a Python function named reverse_string that takes a string s and returns it reversed. Reply with only the Python code.",
+      "reply_chars": 41,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/reverse_string/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "second_largest",
+      "lang": "c",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 4.935,
+      "tokens": {
+        "prompt_tokens": 144,
+        "completion_tokens": 385
+      },
+      "code_lines": 20,
+      "code_chars": 536,
+      "prompt": "Write a C11 implementation of this task:\n\nsecond_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs; xs has at least two different values. Input range: each element of xs is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_second_largest(const int64_t *xs, int64_t xs_n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 535,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/second_largest/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "second_largest",
+      "lang": "cocolog",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 78.137,
+      "tokens": {
+        "prompt_tokens": 133,
+        "completion_tokens": 5474
+      },
+      "code_lines": 17,
+      "code_chars": 563,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nsecond_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs; xs has at least two different values. Input range: each element of xs is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_second_largest(xs, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 562,
+      "log": "cocolog ok\nWarning: /root/work/goals-amd/m-all/second_largest/cocolog/ws/solution.pl:6:\nWarning:    Singleton variables: [Second]\n",
+      "ws": "/root/work/goals-amd/m-all/second_largest/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "second_largest",
+      "lang": "python",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.859,
+      "tokens": {
+        "prompt_tokens": 84,
+        "completion_tokens": 123
+      },
+      "code_lines": 10,
+      "code_chars": 349,
+      "prompt": "Write a Python function named second_largest that takes a list of integers with at least two distinct values and returns the second-largest distinct value. Reply with only the Python code. Assume each element of xs is between -1000000000 and 1000000000.",
+      "reply_chars": 362,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/second_largest/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "smallest_divisor",
+      "lang": "c",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.844,
+      "tokens": {
+        "prompt_tokens": 126,
+        "completion_tokens": 292
+      },
+      "code_lines": 12,
+      "code_chars": 240,
+      "prompt": "Write a C11 implementation of this task:\n\nsmallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly; n is at least 2. Input range: n is between 2 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_smallest_divisor(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 239,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/smallest_divisor/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "smallest_divisor",
+      "lang": "cocolog",
+      "difficulty": "expert",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 118.967,
+      "tokens": {
+        "prompt_tokens": 122,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nsmallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly; n is at least 2. Input range: n is between 2 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_smallest_divisor(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/smallest_divisor/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "smallest_divisor",
+      "lang": "python",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.395,
+      "tokens": {
+        "prompt_tokens": 76,
+        "completion_tokens": 279
+      },
+      "code_lines": 9,
+      "code_chars": 165,
+      "prompt": "Write a Python function named smallest_divisor that takes an integer n >= 2 and returns the smallest divisor greater than 1. Reply with only the Python code. Assume n is between 2 and 1000000000.",
+      "reply_chars": 164,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/smallest_divisor/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "square",
+      "lang": "c",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.586,
+      "tokens": {
+        "prompt_tokens": 108,
+        "completion_tokens": 82
+      },
+      "code_lines": 4,
+      "code_chars": 74,
+      "prompt": "Write a C11 implementation of this task:\n\nsquare(n: int) -> int: n times n. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact ABI and function name:\nint64_t bugy_square(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 73,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/square/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "square",
+      "lang": "cocolog",
+      "difficulty": "easy",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 86.073,
+      "tokens": {
+        "prompt_tokens": 104,
+        "completion_tokens": 5721
+      },
+      "code_lines": 2,
+      "code_chars": 48,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nsquare(n: int) -> int: n times n. Input range: n is between -1000000000 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_square(n, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 47,
+      "log": "FAIL buggy_square(3,_G195),_G195=:=9\n",
+      "ws": "/root/work/goals-amd/m-all/square/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "square",
+      "lang": "python",
+      "difficulty": "easy",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.678,
+      "tokens": {
+        "prompt_tokens": 70,
+        "completion_tokens": 52
+      },
+      "code_lines": 2,
+      "code_chars": 32,
+      "prompt": "Write a Python function named square that takes an integer n and returns n * n. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
+      "reply_chars": 31,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/square/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "to_binary",
+      "lang": "c",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 4.893,
+      "tokens": {
+        "prompt_tokens": 129,
+        "completion_tokens": 365
+      },
+      "code_lines": 15,
+      "code_chars": 397,
+      "prompt": "Write a C11 implementation of this task:\n\nto_binary(n: int) -> string: the binary digits of n, with no leading zero and \"0\" for 0; n is at least 0. Input range: n is between 0 and 1000000000.\n\nUse this exact ABI and function name:\nconst char * bugy_to_binary(int64_t n)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 396,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/to_binary/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "to_binary",
+      "lang": "cocolog",
+      "difficulty": "expert",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 104.313,
+      "tokens": {
+        "prompt_tokens": 125,
+        "completion_tokens": 7162
+      },
+      "code_lines": 14,
+      "code_chars": 316,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nto_binary(n: int) -> string: the binary digits of n, with no leading zero and \"0\" for 0; n is at least 0. Input range: n is between 0 and 1000000000.\n\nUse this exact predicate name and shape:\nbuggy_to_binary(n, Return) where Return is string.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 315,
+      "log": "FAIL buggy_to_binary(5,_G208),_G208=\"101\"\nERROR: /root/work/goals-amd/m-all/to_binary/cocolog/ws/solution.pl:6:3: Syntax error: Operator expected\nERROR: /root/work/goals-amd/m-all/to_binary/cocolog/ws/solution.pl:12:3: Syntax error: Operator expected\n",
+      "ws": "/root/work/goals-amd/m-all/to_binary/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "to_binary",
+      "lang": "python",
+      "difficulty": "expert",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.879,
+      "tokens": {
+        "prompt_tokens": 78,
+        "completion_tokens": 122
+      },
+      "code_lines": 8,
+      "code_chars": 166,
+      "prompt": "Write a Python function named to_binary that takes an integer n >= 0 and returns its binary representation as a string without using bin(). Reply with only the Python code. Assume n is between 0 and 1000000000.",
+      "reply_chars": 165,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/to_binary/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "to_fahrenheit",
+      "lang": "c",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.13,
+      "tokens": {
+        "prompt_tokens": 115,
+        "completion_tokens": 132
+      },
+      "code_lines": 4,
+      "code_chars": 94,
+      "prompt": "Write a C11 implementation of this task:\n\nto_fahrenheit(c: float) -> float: the temperature c in degrees Celsius in degrees Fahrenheit. Input range: c is between -1000000.0 and 1000000.0.\n\nUse this exact ABI and function name:\ndouble bugy_to_fahrenheit(double c)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 93,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/to_fahrenheit/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "to_fahrenheit",
+      "lang": "cocolog",
+      "difficulty": "medium",
+      "pass": false,
+      "stage": "test_fail",
+      "wall_seconds": 65.664,
+      "tokens": {
+        "prompt_tokens": 115,
+        "completion_tokens": 4774
+      },
+      "code_lines": 3,
+      "code_chars": 89,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nto_fahrenheit(c: float) -> float: the temperature c in degrees Celsius in degrees Fahrenheit. Input range: c is between -1000000.0 and 1000000.0.\n\nUse this exact predicate name and shape:\nbuggy_to_fahrenheit(c, Return) where Return is float.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 88,
+      "log": "FAIL buggy_to_fahrenheit(0.0,_G195),abs(_G195-32.0)<1.0e-6\nERROR: /root/work/goals-amd/m-all/to_fahrenheit/cocolog/ws/solution.pl:3:1: Syntax error: Unexpected end of file\nERROR: '<meta-call>'/1: Unknown procedure: buggy_to_fahrenheit/2\n",
+      "ws": "/root/work/goals-amd/m-all/to_fahrenheit/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "to_fahrenheit",
+      "lang": "python",
+      "difficulty": "medium",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 1.402,
+      "tokens": {
+        "prompt_tokens": 76,
+        "completion_tokens": 72
+      },
+      "code_lines": 2,
+      "code_chars": 54,
+      "prompt": "Write a Python function named to_fahrenheit that takes a float c in Celsius and returns the Fahrenheit value. Reply with only the Python code. Assume c is between -1000000.0 and 1000000.0.",
+      "reply_chars": 53,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/to_fahrenheit/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "triangle_kind",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 3.014,
+      "tokens": {
+        "prompt_tokens": 171,
+        "completion_tokens": 219
+      },
+      "code_lines": 12,
+      "code_chars": 317,
+      "prompt": "Write a C11 implementation of this task:\n\ntriangle_kind(a: int, b: int, c: int) -> int: 0 when the lengths make no triangle (a length not positive, or one length not less than the sum of the other two), 1 for equilateral, 2 for isosceles, 3 for scalene. Input range: a, b and c are between -1000 and 1000.\n\nUse this exact ABI and function name:\nint64_t bugy_triangle_kind(int64_t a, int64_t b, int64_t c)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 316,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/triangle_kind/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "triangle_kind",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 119.672,
+      "tokens": {
+        "prompt_tokens": 161,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\ntriangle_kind(a: int, b: int, c: int) -> int: 0 when the lengths make no triangle (a length not positive, or one length not less than the sum of the other two), 1 for equilateral, 2 for isosceles, 3 for scalene. Input range: a, b and c are between -1000 and 1000.\n\nUse this exact predicate name and shape:\nbuggy_triangle_kind(a, b, c, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/triangle_kind/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "triangle_kind",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.304,
+      "tokens": {
+        "prompt_tokens": 96,
+        "completion_tokens": 166
+      },
+      "code_lines": 10,
+      "code_chars": 246,
+      "prompt": "Write a Python function named triangle_kind that takes three integers a, b, c and returns 0 for no triangle, 1 for equilateral, 2 for isosceles, 3 for scalene. Reply with only the Python code. Assume a, b and c are between -1000 and 1000.",
+      "reply_chars": 245,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/triangle_kind/python/ws",
+      "file": "solution.py"
+    },
+    {
+      "id": "word_count",
+      "lang": "c",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 4.384,
+      "tokens": {
+        "prompt_tokens": 108,
+        "completion_tokens": 309
+      },
+      "code_lines": 17,
+      "code_chars": 344,
+      "prompt": "Write a C11 implementation of this task:\n\nword_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space character.\n\nUse this exact ABI and function name:\nint64_t bugy_word_count(const char * s)\n\nReply with only the complete C source code (no main function, no markdown fences).",
+      "reply_chars": 343,
+      "log": "c ok\n",
+      "ws": "/root/work/goals-amd/m-all/word_count/c/ws",
+      "file": "solution.c"
+    },
+    {
+      "id": "word_count",
+      "lang": "cocolog",
+      "difficulty": "hard",
+      "pass": false,
+      "stage": "empty_code",
+      "wall_seconds": 122.152,
+      "tokens": {
+        "prompt_tokens": 104,
+        "completion_tokens": 8192
+      },
+      "code_lines": 0,
+      "code_chars": 0,
+      "prompt": "Write a Cocolog predicate implementing this task:\n\nword_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space character.\n\nUse this exact predicate name and shape:\nbuggy_word_count(s, Return) where Return is int.\nReply with only the Cocolog source code (no markdown fences).",
+      "reply_chars": 0,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/word_count/cocolog/ws",
+      "file": "solution.pl"
+    },
+    {
+      "id": "word_count",
+      "lang": "python",
+      "difficulty": "hard",
+      "pass": true,
+      "stage": "ok",
+      "wall_seconds": 2.141,
+      "tokens": {
+        "prompt_tokens": 60,
+        "completion_tokens": 157
+      },
+      "code_lines": 2,
+      "code_chars": 45,
+      "prompt": "Write a Python function named word_count that takes a string s and counts runs of non-space characters separated by spaces. Reply with only the Python code.",
+      "reply_chars": 44,
+      "log": "",
+      "ws": "/root/work/goals-amd/m-all/word_count/python/ws",
+      "file": "solution.py"
+    }
+  ]
+}

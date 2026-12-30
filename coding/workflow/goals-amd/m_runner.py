@@ -107,9 +107,8 @@ def c_str_literal(s):
         elif ch == '\r': out.append('\\r')
         elif ch == '\t': out.append('\\t')
         elif 32 <= b < 127: out.append(ch)
-        else: out.append("\\x%02x" % b)
+        else: out.append("\\%03o" % b)
     return '"' + "".join(out) + '"'
-
 
 def c_arg(v, typ):
     if typ == "int":
@@ -143,7 +142,7 @@ def c_call(task, sig, cases):
                     raise ValueError("unsupported list param " + typ)
                 arrname = "a%d_%d" % (i, li)
                 if val:
-                    lines.append("    int64_t %s[] = {%s};" % (arrname, " ".join(str(x) for x in val)))
+                    lines.append("    int64_t %s[] = {%s};" % (arrname, ",".join(str(x) for x in val)))
                     call_args += [arrname, str(len(val))]
                 else:
                     call_args += ["NULL", "0"]
@@ -157,7 +156,7 @@ def c_call(task, sig, cases):
                 raise ValueError("unsupported list return " + ret)
             lines.append("    int64_t outn%d = -1;" % i)
             lines.append("    int64_t *got%d = %s(%s, &outn%d);" % (i, fn, ", ".join(call_args), i))
-            lines.append("    int64_t exp%d[] = {%s};" % (i, " ".join(str(x) for x in exp) if exp else "0"))
+            lines.append("    int64_t exp%d[] = {%s};" % (i, ",".join(str(x) for x in exp) if exp else "0"))
             lines.append("    if (outn%d != %d || memcmp(got%d, exp%d, sizeof(int64_t)*%d) != 0) { fprintf(stderr, \"case %d failed\\n\"); bad = 1; }"
                          % (i, len(exp), i, i, len(exp), i))
         elif ret == "string":

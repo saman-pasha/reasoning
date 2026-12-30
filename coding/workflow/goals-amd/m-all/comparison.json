@@ -1,0 +1,1146 @@
+{
+  "tag": "m-all",
+  "tasks": 28,
+  "e_pass_by_lang": {
+    "python": 28,
+    "c": 28,
+    "cocolog": 28
+  },
+  "m_pass_by_lang": {
+    "python": 28,
+    "c": 27,
+    "cocolog": 3
+  },
+  "e_tokens": {
+    "prompt_tokens": 97175,
+    "completion_tokens": 117796,
+    "seconds": 2245.5159999999996
+  },
+  "m_tokens_three_lang": {
+    "prompt_tokens": 8887,
+    "completion_tokens": 191744,
+    "seconds": 4642.696999999999
+  },
+  "rows": [
+    {
+      "id": "absolute",
+      "difficulty": "easy",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2470,
+        "completion_tokens": 200,
+        "seconds": 2.927
+      },
+      "e_wall": 3.341,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.075,
+          "prompt_tokens": 73,
+          "completion_tokens": 49
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.253,
+          "prompt_tokens": 122,
+          "completion_tokens": 130
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 96.514,
+          "prompt_tokens": 118,
+          "completion_tokens": 6588
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 313,
+        "completion_tokens": 6767,
+        "seconds": 99.842
+      }
+    },
+    {
+      "id": "caesar",
+      "difficulty": "expert",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 5072,
+        "completion_tokens": 9479,
+        "seconds": 139.491
+      },
+      "e_wall": 139.954,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.141,
+          "prompt_tokens": 94,
+          "completion_tokens": 275
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 6.651,
+          "prompt_tokens": 161,
+          "completion_tokens": 525
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 131.597,
+          "prompt_tokens": 154,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 409,
+        "completion_tokens": 8992,
+        "seconds": 141.389
+      }
+    },
+    {
+      "id": "collatz_steps",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2501,
+        "completion_tokens": 3007,
+        "seconds": 42.81
+      },
+      "e_wall": 43.234,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.433,
+          "prompt_tokens": 78,
+          "completion_tokens": 167
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.456,
+          "prompt_tokens": 141,
+          "completion_tokens": 167
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 119.348,
+          "prompt_tokens": 137,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 356,
+        "completion_tokens": 8526,
+        "seconds": 124.237
+      }
+    },
+    {
+      "id": "count_bits",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2483,
+        "completion_tokens": 3404,
+        "seconds": 50.493
+      },
+      "e_wall": 50.952,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.166,
+          "prompt_tokens": 82,
+          "completion_tokens": 126
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.772,
+          "prompt_tokens": 126,
+          "completion_tokens": 181
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 120.728,
+          "prompt_tokens": 122,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 330,
+        "completion_tokens": 8499,
+        "seconds": 125.666
+      }
+    },
+    {
+      "id": "count_primes",
+      "difficulty": "expert",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2478,
+        "completion_tokens": 4033,
+        "seconds": 313.071
+      },
+      "e_wall": 351.045,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 5.934,
+          "prompt_tokens": 79,
+          "completion_tokens": 479
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 5.436,
+          "prompt_tokens": 121,
+          "completion_tokens": 460
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 101.601,
+          "prompt_tokens": 117,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 317,
+        "completion_tokens": 9131,
+        "seconds": 112.971
+      }
+    },
+    {
+      "id": "count_vowels",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2486,
+        "completion_tokens": 2080,
+        "seconds": 29.491
+      },
+      "e_wall": 29.914,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 0.662,
+          "prompt_tokens": 62,
+          "completion_tokens": 53
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.843,
+          "prompt_tokens": 117,
+          "completion_tokens": 202
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 119.823,
+          "prompt_tokens": 113,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 292,
+        "completion_tokens": 8447,
+        "seconds": 123.32799999999999
+      }
+    },
+    {
+      "id": "digit_sum",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2474,
+        "completion_tokens": 1152,
+        "seconds": 15.371
+      },
+      "e_wall": 15.797,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.071,
+          "prompt_tokens": 77,
+          "completion_tokens": 69
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.51,
+          "prompt_tokens": 122,
+          "completion_tokens": 254
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 104.839,
+          "prompt_tokens": 118,
+          "completion_tokens": 7607
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 317,
+        "completion_tokens": 7930,
+        "seconds": 110.42
+      }
+    },
+    {
+      "id": "digital_root",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2481,
+        "completion_tokens": 1441,
+        "seconds": 30.379
+      },
+      "e_wall": 30.768,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.756,
+          "prompt_tokens": 78,
+          "completion_tokens": 103
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.112,
+          "prompt_tokens": 129,
+          "completion_tokens": 131
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 73.168,
+          "prompt_tokens": 125,
+          "completion_tokens": 5000
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 332,
+        "completion_tokens": 5234,
+        "seconds": 77.036
+      }
+    },
+    {
+      "id": "double",
+      "difficulty": "easy",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2455,
+        "completion_tokens": 391,
+        "seconds": 5.466
+      },
+      "e_wall": 5.874,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.678,
+          "prompt_tokens": 71,
+          "completion_tokens": 56
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 9.278,
+          "prompt_tokens": 107,
+          "completion_tokens": 112
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 87.773,
+          "prompt_tokens": 103,
+          "completion_tokens": 4422
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 281,
+        "completion_tokens": 4590,
+        "seconds": 98.729
+      }
+    },
+    {
+      "id": "factorial",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2482,
+        "completion_tokens": 3568,
+        "seconds": 50.913
+      },
+      "e_wall": 51.363,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.392,
+          "prompt_tokens": 74,
+          "completion_tokens": 118
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.233,
+          "prompt_tokens": 133,
+          "completion_tokens": 161
+        },
+        "cocolog": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 92.319,
+          "prompt_tokens": 129,
+          "completion_tokens": 6225
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 336,
+        "completion_tokens": 6504,
+        "seconds": 96.944
+      }
+    },
+    {
+      "id": "fibonacci",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 4954,
+        "completion_tokens": 10984,
+        "seconds": 156.173
+      },
+      "e_wall": 156.653,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.498,
+          "prompt_tokens": 84,
+          "completion_tokens": 78
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.515,
+          "prompt_tokens": 129,
+          "completion_tokens": 261
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "model_error:timed out",
+          "wall_seconds": 600.1,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 213,
+        "completion_tokens": 339,
+        "seconds": 605.113
+      }
+    },
+    {
+      "id": "is_even",
+      "difficulty": "easy",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2473,
+        "completion_tokens": 479,
+        "seconds": 6.787
+      },
+      "e_wall": 7.203,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.092,
+          "prompt_tokens": 77,
+          "completion_tokens": 50
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.046,
+          "prompt_tokens": 114,
+          "completion_tokens": 188
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 98.66,
+          "prompt_tokens": 112,
+          "completion_tokens": 7018
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 303,
+        "completion_tokens": 7256,
+        "seconds": 102.798
+      }
+    },
+    {
+      "id": "is_palindrome",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2491,
+        "completion_tokens": 2162,
+        "seconds": 31.231
+      },
+      "e_wall": 31.604,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.217,
+          "prompt_tokens": 66,
+          "completion_tokens": 55
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.428,
+          "prompt_tokens": 116,
+          "completion_tokens": 251
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 123.11,
+          "prompt_tokens": 114,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 296,
+        "completion_tokens": 8498,
+        "seconds": 127.755
+      }
+    },
+    {
+      "id": "is_positive",
+      "difficulty": "easy",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2475,
+        "completion_tokens": 328,
+        "seconds": 4.516
+      },
+      "e_wall": 4.93,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 0.841,
+          "prompt_tokens": 78,
+          "completion_tokens": 26
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.745,
+          "prompt_tokens": 116,
+          "completion_tokens": 101
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "model_error:timed out",
+          "wall_seconds": 600.02,
+          "prompt_tokens": 0,
+          "completion_tokens": 0
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 194,
+        "completion_tokens": 127,
+        "seconds": 602.606
+      }
+    },
+    {
+      "id": "is_prime",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 2,
+        "prompt_tokens": 6328,
+        "completion_tokens": 19541,
+        "seconds": 269.872
+      },
+      "e_wall": 270.764,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.706,
+          "prompt_tokens": 72,
+          "completion_tokens": 114
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.917,
+          "prompt_tokens": 116,
+          "completion_tokens": 204
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 118.093,
+          "prompt_tokens": 114,
+          "completion_tokens": 8067
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 302,
+        "completion_tokens": 8385,
+        "seconds": 122.71600000000001
+      }
+    },
+    {
+      "id": "leap_year",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2468,
+        "completion_tokens": 678,
+        "seconds": 23.88
+      },
+      "e_wall": 24.285,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.417,
+          "prompt_tokens": 76,
+          "completion_tokens": 92
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.013,
+          "prompt_tokens": 113,
+          "completion_tokens": 131
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 56.767,
+          "prompt_tokens": 111,
+          "completion_tokens": 4106
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 300,
+        "completion_tokens": 4329,
+        "seconds": 60.197
+      }
+    },
+    {
+      "id": "max_of_two",
+      "difficulty": "easy",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2500,
+        "completion_tokens": 324,
+        "seconds": 6.455
+      },
+      "e_wall": 6.881,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 54.903,
+          "prompt_tokens": 80,
+          "completion_tokens": 54
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 130.712,
+          "prompt_tokens": 132,
+          "completion_tokens": 155
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 196.894,
+          "prompt_tokens": 125,
+          "completion_tokens": 5322
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 337,
+        "completion_tokens": 5531,
+        "seconds": 382.509
+      }
+    },
+    {
+      "id": "merge_sorted",
+      "difficulty": "expert",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 2,
+        "prompt_tokens": 9119,
+        "completion_tokens": 13182,
+        "seconds": 180.941
+      },
+      "e_wall": 182.546,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.384,
+          "prompt_tokens": 85,
+          "completion_tokens": 170
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 11.006,
+          "prompt_tokens": 174,
+          "completion_tokens": 763
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 121.573,
+          "prompt_tokens": 144,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 403,
+        "completion_tokens": 9125,
+        "seconds": 134.963
+      }
+    },
+    {
+      "id": "power",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 2,
+        "prompt_tokens": 7544,
+        "completion_tokens": 7542,
+        "seconds": 126.707
+      },
+      "e_wall": 127.179,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 11.805,
+          "prompt_tokens": 84,
+          "completion_tokens": 129
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 72.719,
+          "prompt_tokens": 144,
+          "completion_tokens": 804
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 340.671,
+          "prompt_tokens": 137,
+          "completion_tokens": 6575
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 365,
+        "completion_tokens": 7508,
+        "seconds": 425.195
+      }
+    },
+    {
+      "id": "reverse_digits",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2488,
+        "completion_tokens": 903,
+        "seconds": 12.7
+      },
+      "e_wall": 13.11,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.5,
+          "prompt_tokens": 82,
+          "completion_tokens": 82
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.968,
+          "prompt_tokens": 132,
+          "completion_tokens": 210
+        },
+        "cocolog": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 94.878,
+          "prompt_tokens": 128,
+          "completion_tokens": 6216
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 342,
+        "completion_tokens": 6508,
+        "seconds": 99.346
+      }
+    },
+    {
+      "id": "reverse_string",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2461,
+        "completion_tokens": 2062,
+        "seconds": 31.071
+      },
+      "e_wall": 31.492,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 0.461,
+          "prompt_tokens": 54,
+          "completion_tokens": 35
+        },
+        "c": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 11.856,
+          "prompt_tokens": 97,
+          "completion_tokens": 829
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 122.198,
+          "prompt_tokens": 93,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 244,
+        "completion_tokens": 9056,
+        "seconds": 134.515
+      }
+    },
+    {
+      "id": "second_largest",
+      "difficulty": "expert",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 2,
+        "prompt_tokens": 7080,
+        "completion_tokens": 17720,
+        "seconds": 477.895
+      },
+      "e_wall": 478.023,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.859,
+          "prompt_tokens": 84,
+          "completion_tokens": 123
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 4.935,
+          "prompt_tokens": 144,
+          "completion_tokens": 385
+        },
+        "cocolog": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 78.137,
+          "prompt_tokens": 133,
+          "completion_tokens": 5474
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 361,
+        "completion_tokens": 5982,
+        "seconds": 84.931
+      }
+    },
+    {
+      "id": "smallest_divisor",
+      "difficulty": "expert",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 4964,
+        "completion_tokens": 6665,
+        "seconds": 100.581
+      },
+      "e_wall": 101.003,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.395,
+          "prompt_tokens": 76,
+          "completion_tokens": 279
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.844,
+          "prompt_tokens": 126,
+          "completion_tokens": 292
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 118.967,
+          "prompt_tokens": 122,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 324,
+        "completion_tokens": 8763,
+        "seconds": 126.206
+      }
+    },
+    {
+      "id": "square",
+      "difficulty": "easy",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2456,
+        "completion_tokens": 290,
+        "seconds": 13.519
+      },
+      "e_wall": 13.944,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.678,
+          "prompt_tokens": 70,
+          "completion_tokens": 52
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.586,
+          "prompt_tokens": 108,
+          "completion_tokens": 82
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 86.073,
+          "prompt_tokens": 104,
+          "completion_tokens": 5721
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 282,
+        "completion_tokens": 5855,
+        "seconds": 89.33699999999999
+      }
+    },
+    {
+      "id": "to_binary",
+      "difficulty": "expert",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2486,
+        "completion_tokens": 1898,
+        "seconds": 34.447
+      },
+      "e_wall": 34.822,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.879,
+          "prompt_tokens": 78,
+          "completion_tokens": 122
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 4.893,
+          "prompt_tokens": 129,
+          "completion_tokens": 365
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 104.313,
+          "prompt_tokens": 125,
+          "completion_tokens": 7162
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 332,
+        "completion_tokens": 7649,
+        "seconds": 111.08500000000001
+      }
+    },
+    {
+      "id": "to_fahrenheit",
+      "difficulty": "medium",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2484,
+        "completion_tokens": 1136,
+        "seconds": 14.094
+      },
+      "e_wall": 14.491,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 1.402,
+          "prompt_tokens": 76,
+          "completion_tokens": 72
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.13,
+          "prompt_tokens": 115,
+          "completion_tokens": 132
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "test_fail",
+          "wall_seconds": 65.664,
+          "prompt_tokens": 115,
+          "completion_tokens": 4774
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 306,
+        "completion_tokens": 4978,
+        "seconds": 69.196
+      }
+    },
+    {
+      "id": "triangle_kind",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2549,
+        "completion_tokens": 1233,
+        "seconds": 45.881
+      },
+      "e_wall": 46.355,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.304,
+          "prompt_tokens": 96,
+          "completion_tokens": 166
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 3.014,
+          "prompt_tokens": 171,
+          "completion_tokens": 219
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 119.672,
+          "prompt_tokens": 161,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 428,
+        "completion_tokens": 8577,
+        "seconds": 124.99
+      }
+    },
+    {
+      "id": "word_count",
+      "difficulty": "hard",
+      "e_pass": true,
+      "e_tokens": {
+        "calls": 1,
+        "prompt_tokens": 2473,
+        "completion_tokens": 1914,
+        "seconds": 28.354
+      },
+      "e_wall": 28.737,
+      "m": {
+        "python": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 2.141,
+          "prompt_tokens": 60,
+          "completion_tokens": 157
+        },
+        "c": {
+          "pass": true,
+          "stage": "ok",
+          "wall_seconds": 4.384,
+          "prompt_tokens": 108,
+          "completion_tokens": 309
+        },
+        "cocolog": {
+          "pass": false,
+          "stage": "empty_code",
+          "wall_seconds": 122.152,
+          "prompt_tokens": 104,
+          "completion_tokens": 8192
+        }
+      },
+      "m_tokens": {
+        "prompt_tokens": 272,
+        "completion_tokens": 8658,
+        "seconds": 128.677
+      }
+    }
+  ]
+}
