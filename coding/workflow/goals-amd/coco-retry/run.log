@@ -1,0 +1,13 @@
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192
+DONE factorial pass=@(false) ext=PASS/PASS/FAIL
+DONE gcd pass=@(true) ext=PASS/PASS/PASS
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192
+DONE power pass=@(false) ext=PASS/PASS/FAIL
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192
+reason live: the model call failed (status 200): a reply with no text (it stopped: length)
+DONE reverse_digits pass=@(false) ext=PASS/PASS/FAIL
+plan bench: 1/4 passed; external python 4 c 4 cocolog 1

@@ -352,6 +352,10 @@ pr_write_coco(WS, Entry, Params, Ret, Cases) :-
     format(atom(MainLine), 'main :- ~w, format("cocolog ok~~n", []), halt.', [ChkAtom]),
     Lines = [":- set_prolog_flag(double_quotes, string).",
              ":- consult('solution.pl').", "",
+             "raise_name(program_error(K), K) :- !.",
+             "raise_name(error(evaluation_error(K), _), K) :- !.",
+             "raise_name(evaluation_error(K), K) :- !.",
+             "catch_raise(G, Name) :- catch((G, fail), E, (raise_name(E, N), N == Name)).",
              "check(G) :- ( catch(G, E, (print_message(error, E), fail)) -> true ; format(\"FAIL ~q~n\", [G]), halt(1)).",
              MainLine],
     atomic_list_concat(Lines, '\n', Text),
@@ -365,7 +369,7 @@ pr_coco_checks([C|Cs], Entry, Params, Ret, I, [Check|Rest]) :-
     pr_pl_args(Args, ArgsPl),
     format(atom(Goal), '~w(~w, R~w)', [Entry, ArgsPl, I]),
     (   pr_jget(C, raised, none, Name), Name \== none
-    ->  format(atom(Check), 'check((catch((~w, fail), program_error(K~w), K~w == ~w) ; catch((~w, fail), evaluation_error(K~w), K~w == ~w)))', [Goal, I, I, Name, Goal, I, I, Name])
+    ->  format(atom(Check), 'check(catch_raise(~w, ~w))', [Goal, Name])
     ;   pr_jget(C, expected, none, Exp),
         pr_coco_cmp(Ret, Exp, I, Cmp),
         format(atom(Check), 'check((~w, ~w))', [Goal, Cmp])

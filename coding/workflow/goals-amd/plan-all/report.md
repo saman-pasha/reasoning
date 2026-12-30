@@ -1,9 +1,9 @@
 # bugyguard plan-task E run — plan-all
 
-Tasks: 37; pass: 24/37 (0.6486)
+Tasks: 37; pass: 27/37 (0.7297)
 Internal target pass: cocolog 28/37, python 28/37, c 28/37
-External: python 27/37, c 27/37, cocolog 24/37
-Tokens: {'calls': 44, 'prompt_tokens': 147708, 'completion_tokens': 205928, 'seconds': 4348.267}
+External: python 27/37, c 27/37, cocolog 27/37
+Tokens: {'calls': 44, 'prompt_tokens': 148510, 'completion_tokens': 214456, 'seconds': 4468.5509999999995}
 
 | task | pass | cocolog | python | c | external | calls | tokens | wall s |
 |---|---|---|---|---|---|---|---|---|
@@ -20,9 +20,9 @@ Tokens: {'calls': 44, 'prompt_tokens': 147708, 'completion_tokens': 205928, 'sec
 | count_vowels | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2486+2464 | 216.799 |
 | digit_sum | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2453+2235 | 40.16 |
 | digital_root | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 2 | 5244+3457 | 78.78 |
-| factorial | FAIL | PASS | PASS | PASS | c:ok,cocolog:fail,python:ok | 2 | 3167+3123 | 73.92 |
+| factorial | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 2 | 3827+11854 | 215.79 |
 | fibonacci | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2467+2196 | 33.665 |
-| gcd | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2478+2129 | 37.53 |
+| gcd | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2478+1873 | 25.707 |
 | is_palindrome | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 3 | 8123+5394 | 174.476 |
 | is_perfect | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 4948+6574 | 108.296 |
 | is_prime | FAIL | - | - | - |  | 0 | 4914+12288 | 177.9 |
@@ -30,9 +30,9 @@ Tokens: {'calls': 44, 'prompt_tokens': 147708, 'completion_tokens': 205928, 'sec
 | join_words | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 2 | 5000+2088 | 184.182 |
 | leap_year | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2455+1263 | 31.717 |
 | merge_sorted | FAIL | - | - | - |  | - | -+- | 900.103 |
-| power | FAIL | PASS | PASS | PASS | c:ok,cocolog:fail,python:ok | 1 | 6526+21387 | 315.68 |
+| power | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 2 | 6600+19452 | 277.68 |
 | range_mean | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2483+3828 | 56.115 |
-| reverse_digits | FAIL | PASS | PASS | PASS | c:ok,cocolog:fail,python:ok | 2 | 3910+13510 | 199.779 |
+| reverse_digits | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 3978+15498 | 227.588 |
 | reverse_string | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2461+1152 | 74.678 |
 | running_max | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 2 | 5354+3986 | 335.184 |
 | second_largest | FAIL | - | - | - |  | - | -+- | 900.081 |

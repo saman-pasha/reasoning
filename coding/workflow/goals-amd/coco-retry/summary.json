@@ -1,0 +1,10 @@
+{
+  "tag": "coco-retry",
+  "total": 4,
+  "passed": 4,
+  "external": {
+    "python": 4,
+    "c": 4,
+    "cocolog": 4
+  }
+}

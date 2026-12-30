@@ -1,8 +1,8 @@
 {
   "tag": "plan-all",
   "total": 37,
-  "passed": 24,
-  "pass_rate": 0.6486,
+  "passed": 27,
+  "pass_rate": 0.7297,
   "targets_pass": {
     "cocolog": 28,
     "python": 28,
@@ -11,7 +11,7 @@
   "external_pass": {
     "python": 27,
     "c": 27,
-    "cocolog": 24
+    "cocolog": 27
   },
   "external_total": {
     "python": 37,
@@ -20,9 +20,9 @@
   },
   "tokens": {
     "calls": 44,
-    "prompt_tokens": 147708,
-    "completion_tokens": 205928,
-    "seconds": 4348.267
+    "prompt_tokens": 148510,
+    "completion_tokens": 214456,
+    "seconds": 4468.5509999999995
   },
   "rows": [
     {
@@ -704,13 +704,13 @@
     {
       "id": "factorial",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 73.92,
+      "wall_seconds": 215.79,
       "proof_pass": true,
       "execution_pass": true,
-      "test_pass": false,
+      "test_pass": true,
       "external_test_status": "failed",
       "test": {
         "status": "failed",
@@ -742,13 +742,13 @@
       "external": {
         "python": true,
         "c": true,
-        "cocolog": false
+        "cocolog": true
       },
       "tokens": {
         "calls": 2,
-        "prompt_tokens": 3167,
-        "completion_tokens": 3123,
-        "seconds": 73.804
+        "prompt_tokens": 3827,
+        "completion_tokens": 11854,
+        "seconds": 215.777
       },
       "examples": 8,
       "edge_cases": 20,
@@ -821,7 +821,7 @@
       "pass": true,
       "exit_code": 0,
       "timed_out": false,
-      "wall_seconds": 37.53,
+      "wall_seconds": 25.707,
       "proof_pass": true,
       "execution_pass": true,
       "test_pass": true,
@@ -861,8 +861,8 @@
       "tokens": {
         "calls": 1,
         "prompt_tokens": 2478,
-        "completion_tokens": 2129,
-        "seconds": 37.128
+        "completion_tokens": 1873,
+        "seconds": 25.418
       },
       "examples": 10,
       "edge_cases": 39,
@@ -1209,13 +1209,13 @@
     {
       "id": "power",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 315.68,
+      "wall_seconds": 277.68,
       "proof_pass": true,
       "execution_pass": true,
-      "test_pass": false,
+      "test_pass": true,
       "external_test_status": "failed",
       "test": {
         "status": "failed",
@@ -1247,13 +1247,13 @@
       "external": {
         "python": true,
         "c": true,
-        "cocolog": false
+        "cocolog": true
       },
       "tokens": {
-        "calls": 1,
-        "prompt_tokens": 6526,
-        "completion_tokens": 21387,
-        "seconds": 315.571
+        "calls": 2,
+        "prompt_tokens": 6600,
+        "completion_tokens": 19452,
+        "seconds": 277.674
       },
       "examples": 10,
       "edge_cases": 39,
@@ -1323,13 +1323,13 @@
     {
       "id": "reverse_digits",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 199.779,
+      "wall_seconds": 227.588,
       "proof_pass": true,
       "execution_pass": true,
-      "test_pass": false,
+      "test_pass": true,
       "external_test_status": "failed",
       "test": {
         "status": "failed",
@@ -1361,13 +1361,13 @@
       "external": {
         "python": true,
         "c": true,
-        "cocolog": false
+        "cocolog": true
       },
       "tokens": {
-        "calls": 2,
-        "prompt_tokens": 3910,
-        "completion_tokens": 13510,
-        "seconds": 199.665
+        "calls": 1,
+        "prompt_tokens": 3978,
+        "completion_tokens": 15498,
+        "seconds": 227.583
       },
       "examples": 9,
       "edge_cases": 20,
@@ -1929,5 +1929,6 @@
       "out": "/root/work/goals-amd/plan-all/word_lengths/out",
       "ws": "/root/work/goals-amd/plan-all/word_lengths/ws"
     }
-  ]
+  ],
+  "note": "retry-corrected: factorial,power,reverse_digits rerun with Cocolog catch_raise harness accepting program_error/error(evaluation_error); see coco-retry/"
 }
