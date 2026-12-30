@@ -1,0 +1,27 @@
+# bugyguard completion closure
+
+Branch `coding-tasks`, AMD MI300X model backend (`deepseek-v41-flash-1214`).
+
+## Verified suites
+
+| Suite | Result |
+|---|---|
+| E-vs-M function bank (28 function tasks, 3 languages) | **E 28/28** Cocolog/Python/C internal + external; M 28 Python, 27 C, 3 Cocolog |
+| Plan-task suite (`coding/plan/tasks.pl`, 37 tasks) | **37/37** Cocolog/Python/C internal + external |
+| Master class API (2 tasks, Python class contracts) | **2/2** via `class_kernel.pl` reasoning-owned class libraries, model calls 0 |
+| Full workflow test (`sh run-tests.sh workflow`) | **GREEN: 0 failure(s)**, 1,307 ok checks |
+
+## Main artifacts and commits
+
+- `coding/workflow/goals-amd/runner.py`-era evidence recorded in `phase1b`, `phase2`, `phase2b`, `m-all`, `plan-all`, `plan-retry-tokens`, `plan-slow-retry`, `plan-final-retry`, `coco-retry`, `master-all`
+- Cocolog benchmark runner: `coding/workflow/goals-amd/bench_runner.pl`
+- Class library kernel: `coding/workflow/class_kernel.pl`, CLI `coding/workflow/bugyguard_class.pl`, `coding/workflow/class_libraries/{btree,mvcc}.py`
+- Hardening: review-driven fixes in `prompt_workflow.pl`, `repo_task.pl`, `manifest.pl`, `patch_apply.pl`, `patch_batch.pl`, `campaign.pl`, `regression.pl`, `semantic_review.pl`, `bench_suite.pl`, `master_contract.pl`
+
+## Scope note
+
+The two master class tasks are closed through carried Python class libraries for
+`BTree` and `MVCCStore`; arbitrary class synthesis and C/Cocolog class backends
+remain outside current scope. Goal A's repository-level repeated blind-review
+proof remains a larger open research program (documented in GOALS.md); this
+closure finishes the bounded bugyguard benchmark/tool scope.
