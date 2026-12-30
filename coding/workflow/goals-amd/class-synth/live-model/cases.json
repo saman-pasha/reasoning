@@ -1,0 +1,17 @@
+{
+  "scenarios": [
+    {
+      "name": "live_counter_basic",
+      "class": "Counter",
+      "steps": [
+        {"method": "value", "args": [], "expect": {"value": 0}},
+        {"method": "increment", "args": [3], "expect": {"value": 3}},
+        {"method": "increment", "args": [2], "expect": {"value": 5}},
+        {"method": "increment", "args": [-1], "expect": {"raise": "negative_step"}},
+        {"method": "value", "args": [], "expect": {"value": 5}},
+        {"method": "reset", "args": [], "expect": {"none": true}},
+        {"method": "value", "args": [], "expect": {"value": 0}}
+      ]
+    }
+  ]
+}

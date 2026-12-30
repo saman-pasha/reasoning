@@ -1,0 +1,8 @@
+tool: bugyguard class-synth
+action: run source=model classes=[Counter] methods=3 languages=[python,c,cocolog] pass=true
+tests: scenarios=1 cases=7 languages_passed=3/3 seconds=1.922
+language: python pass=true matched=7/7 cross=true exit=0 implementation=/root/work/reasoning/coding/workflow/goals-amd/class-synth/live-model/python/solution.py
+language: c pass=true matched=7/7 cross=true exit=0 implementation=/root/work/reasoning/coding/workflow/goals-amd/class-synth/live-model/c/solution.c
+language: cocolog pass=true matched=7/7 cross=true exit=0 implementation=/root/work/reasoning/coding/workflow/goals-amd/class-synth/live-model/cocolog/solution.pl
+usage: calls=1 prompt_tokens=366 completion_tokens=145
+out: /root/work/reasoning/coding/workflow/goals-amd/class-synth/live-model

@@ -1,0 +1,21 @@
+{
+  "classes": [
+    {
+      "name": "Bad",
+      "fields": [
+        {"name": "x", "type": "int", "default": 0}
+      ],
+      "methods": [
+        {
+          "name": "f",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "str(x)"}
+          ]
+        }
+      ]
+    }
+  ]
+}

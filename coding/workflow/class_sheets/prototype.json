@@ -1,0 +1,306 @@
+{
+  "classes": [
+    {
+      "name": "Counter",
+      "fields": [
+        {"name": "count", "type": "int", "default": 0}
+      ],
+      "methods": [
+        {
+          "name": "increment",
+          "params": [{"name": "step", "type": "int"}],
+          "result": "int",
+          "requires": [
+            {"when": "step >= 0", "raise": "negative_step"}
+          ],
+          "body": [
+            {"set": "count", "value": "count + step"},
+            {"return": "count"}
+          ]
+        },
+        {
+          "name": "apply",
+          "params": [{"name": "step", "type": "int"}],
+          "result": "int",
+          "requires": [
+            {"when": "step >= 0", "raise": "negative_step"}
+          ],
+          "body": [
+            {"if": "step > 10",
+             "then": [{"set": "count", "value": "count + 10"}],
+             "else": [{"set": "count", "value": "count + step"}]},
+            {"return": "count"}
+          ]
+        },
+        {
+          "name": "reset",
+          "params": [],
+          "result": "none",
+          "requires": [],
+          "body": [
+            {"set": "count", "value": "0"},
+            {"return": null}
+          ]
+        },
+        {
+          "name": "value",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "count"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "BankAccount",
+      "fields": [
+        {"name": "balance", "type": "int", "default": 0}
+      ],
+      "methods": [
+        {
+          "name": "deposit",
+          "params": [{"name": "amount", "type": "int"}],
+          "result": "int",
+          "requires": [
+            {"when": "amount > 0", "raise": "invalid_amount"}
+          ],
+          "body": [
+            {"set": "balance", "value": "balance + amount"},
+            {"return": "balance"}
+          ]
+        },
+        {
+          "name": "withdraw",
+          "params": [{"name": "amount", "type": "int"}],
+          "result": "int",
+          "requires": [
+            {"when": "amount > 0", "raise": "invalid_amount"},
+            {"when": "balance >= amount", "raise": "insufficient_funds"}
+          ],
+          "body": [
+            {"set": "balance", "value": "balance - amount"},
+            {"return": "balance"}
+          ]
+        },
+        {
+          "name": "get_balance",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "balance"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Point",
+      "fields": [
+        {"name": "x", "type": "int", "default": 0},
+        {"name": "y", "type": "int", "default": 0}
+      ],
+      "methods": [
+        {
+          "name": "move",
+          "params": [
+            {"name": "dx", "type": "int"},
+            {"name": "dy", "type": "int"}
+          ],
+          "result": "none",
+          "requires": [],
+          "body": [
+            {"set": "x", "value": "x + dx"},
+            {"set": "y", "value": "y + dy"},
+            {"return": null}
+          ]
+        },
+        {
+          "name": "move_to",
+          "params": [
+            {"name": "nx", "type": "int"},
+            {"name": "ny", "type": "int"}
+          ],
+          "result": "none",
+          "requires": [],
+          "body": [
+            {"set": "x", "value": "nx"},
+            {"set": "y", "value": "ny"},
+            {"return": null}
+          ]
+        },
+        {
+          "name": "norm1",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "abs(x) + abs(y)"}
+          ]
+        },
+        {
+          "name": "get_x",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "x"}
+          ]
+        },
+        {
+          "name": "get_y",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "y"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Stack",
+      "fields": [
+        {"name": "items", "type": "list(int)", "default": []}
+      ],
+      "methods": [
+        {
+          "name": "push",
+          "params": [{"name": "value", "type": "int"}],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"set": "items", "value": "append(items, value)"},
+            {"return": "len(items)"}
+          ]
+        },
+        {
+          "name": "pop",
+          "params": [],
+          "result": "int",
+          "requires": [
+            {"when": "len(items) > 0", "raise": "empty_stack"}
+          ],
+          "body": [
+            {"let": "top", "value": "get(items, len(items) - 1)"},
+            {"set": "items", "value": "remove(items, len(items) - 1)"},
+            {"return": "top"}
+          ]
+        },
+        {
+          "name": "size",
+          "params": [],
+          "result": "int",
+          "requires": [],
+          "body": [
+            {"return": "len(items)"}
+          ]
+        },
+        {
+          "name": "clear",
+          "params": [],
+          "result": "none",
+          "requires": [],
+          "body": [
+            {"set": "items", "value": "[]"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Meter",
+      "fields": [
+        {"name": "value", "type": "float", "default": 0.0},
+        {"name": "label", "type": "string", "default": "m"}
+      ],
+      "methods": [
+        {
+          "name": "add",
+          "params": [{"name": "delta", "type": "float"}],
+          "result": "float",
+          "requires": [],
+          "body": [
+            {"set": "value", "value": "value + delta"},
+            {"return": "value"}
+          ]
+        },
+        {
+          "name": "scale",
+          "params": [{"name": "factor", "type": "float"}],
+          "result": "float",
+          "requires": [],
+          "body": [
+            {"set": "value", "value": "value * factor"},
+            {"return": "value"}
+          ]
+        },
+        {
+          "name": "relabel",
+          "params": [{"name": "prefix", "type": "string"}],
+          "result": "string",
+          "requires": [],
+          "body": [
+            {"set": "label", "value": "prefix + label"},
+            {"return": "label"}
+          ]
+        },
+        {
+          "name": "get_value",
+          "params": [],
+          "result": "float",
+          "requires": [],
+          "body": [
+            {"return": "value"}
+          ]
+        },
+        {
+          "name": "get_label",
+          "params": [],
+          "result": "string",
+          "requires": [],
+          "body": [
+            {"return": "label"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Switch",
+      "fields": [
+        {"name": "flag", "type": "bool", "default": false}
+      ],
+      "methods": [
+        {
+          "name": "flip",
+          "params": [],
+          "result": "bool",
+          "requires": [],
+          "body": [
+            {"set": "flag", "value": "not flag"},
+            {"return": "flag"}
+          ]
+        },
+        {
+          "name": "set",
+          "params": [{"name": "value", "type": "bool"}],
+          "result": "bool",
+          "requires": [],
+          "body": [
+            {"set": "flag", "value": "value"},
+            {"return": "flag"}
+          ]
+        },
+        {
+          "name": "get",
+          "params": [],
+          "result": "bool",
+          "requires": [],
+          "body": [
+            {"return": "flag"}
+          ]
+        }
+      ]
+    }
+  ]
+}

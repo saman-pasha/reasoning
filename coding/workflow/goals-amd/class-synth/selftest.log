@@ -1,0 +1,31 @@
+ok - supplied prototype pass true
+ok - supplied source recorded
+ok - six classes and 24 methods
+ok - tests configured and passed
+ok - three language rows
+ok - language row complete
+ok - language row complete
+ok - language row complete
+ok - python solution exists
+ok - python driver exists
+ok - c solution exists
+ok - c driver exists
+ok - cocolog solution exists
+ok - cocolog driver exists
+ok - logs non-empty
+ok - rows.jsonl non-empty
+ok - report.md non-empty
+ok - summary.json non-empty
+ok - validate action passes
+ok - validate writes no test rows
+ok - validate report exists
+ok - unsupported formula rejected
+ok - unsupported formula has explicit fault
+ok - invalid sheet writes failed summary
+ok - wrong expectation fails overall
+ok - wrong expectation still runs all three languages
+ok - wrong expectation mismatch reported
+ok - wrong expectation mismatch reported
+ok - wrong expectation mismatch reported
+ok - wrong tests status failed
+SELFTEST PASS

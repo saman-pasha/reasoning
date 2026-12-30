@@ -57,3 +57,15 @@ tests pass 12/12; 12/12 blind reviews parsed with 0 findings; separate
 tokens / 92.7 s. This proves the repeated repository-level blind-review
 infrastructure; on these two small tasks E did not beat M on cost/time, so
 GOALS.md's full Goal A "better result for less" claim is not proven by this run.
+
+## Generic class-sheet synthesis prototype
+
+`coding/workflow/class_synth.pl` and CLI `coding/workflow/bugyguard_class_synth.pl`
+implement a generic class-sheet path (fields, constructor defaults, methods,
+requires/raises, let/set/return/if, scalar + list(int), string concat/len) with
+Python, C and Cocolog writers and differential tests. Supplied-sheet prototype:
+6 classes / 24 methods / 56 cases -> 56/56 in Python, C, Cocolog, cross-language
+agree; live-model Counter prompt: 7/7 in all three, 1 model call. Self-test 30 ok.
+Limits: no loops, recursion/method-to-method calls, nested objects/classes,
+inheritance, constructor parameters, non-int lists/maps; BTree/MVCCStore remain
+on carried class libraries until the class IR covers those features.

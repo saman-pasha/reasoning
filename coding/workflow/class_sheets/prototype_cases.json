@@ -1,0 +1,102 @@
+{
+  "scenarios": [
+    {
+      "name": "counter_basic",
+      "class": "Counter",
+      "steps": [
+        {"method": "increment", "args": [3], "expect": {"value": 3}},
+        {"method": "increment", "args": [2], "expect": {"value": 5}},
+        {"method": "value", "args": [], "expect": {"value": 5}},
+        {"method": "increment", "args": [-1], "expect": {"raise": "negative_step"}},
+        {"method": "value", "args": [], "expect": {"value": 5}},
+        {"method": "reset", "args": [], "expect": {"none": true}},
+        {"method": "value", "args": [], "expect": {"value": 0}}
+      ]
+    },
+    {
+      "name": "counter_apply",
+      "class": "Counter",
+      "steps": [
+        {"method": "apply", "args": [20], "expect": {"value": 10}},
+        {"method": "apply", "args": [3], "expect": {"value": 13}},
+        {"method": "apply", "args": [-1], "expect": {"raise": "negative_step"}},
+        {"method": "value", "args": [], "expect": {"value": 13}}
+      ]
+    },
+    {
+      "name": "bank_account",
+      "class": "BankAccount",
+      "steps": [
+        {"method": "get_balance", "args": [], "expect": {"value": 0}},
+        {"method": "deposit", "args": [100], "expect": {"value": 100}},
+        {"method": "deposit", "args": [50], "expect": {"value": 150}},
+        {"method": "deposit", "args": [-5], "expect": {"raise": "invalid_amount"}},
+        {"method": "deposit", "args": [0], "expect": {"raise": "invalid_amount"}},
+        {"method": "withdraw", "args": [40], "expect": {"value": 110}},
+        {"method": "withdraw", "args": [1000], "expect": {"raise": "insufficient_funds"}},
+        {"method": "withdraw", "args": [-1], "expect": {"raise": "invalid_amount"}},
+        {"method": "get_balance", "args": [], "expect": {"value": 110}},
+        {"method": "withdraw", "args": [110], "expect": {"value": 0}}
+      ]
+    },
+    {
+      "name": "point_moves",
+      "class": "Point",
+      "steps": [
+        {"method": "norm1", "args": [], "expect": {"value": 0}},
+        {"method": "move", "args": [3, -4], "expect": {"none": true}},
+        {"method": "get_x", "args": [], "expect": {"value": 3}},
+        {"method": "get_y", "args": [], "expect": {"value": -4}},
+        {"method": "norm1", "args": [], "expect": {"value": 7}},
+        {"method": "move_to", "args": [-2, 5], "expect": {"none": true}},
+        {"method": "norm1", "args": [], "expect": {"value": 7}},
+        {"method": "move", "args": [0, 0], "expect": {"none": true}},
+        {"method": "get_x", "args": [], "expect": {"value": -2}}
+      ]
+    },
+    {
+      "name": "stack_ops",
+      "class": "Stack",
+      "steps": [
+        {"method": "size", "args": [], "expect": {"value": 0}},
+        {"method": "pop", "args": [], "expect": {"raise": "empty_stack"}},
+        {"method": "push", "args": [10], "expect": {"value": 1}},
+        {"method": "push", "args": [20], "expect": {"value": 2}},
+        {"method": "size", "args": [], "expect": {"value": 2}},
+        {"method": "pop", "args": [], "expect": {"value": 20}},
+        {"method": "pop", "args": [], "expect": {"value": 10}},
+        {"method": "pop", "args": [], "expect": {"raise": "empty_stack"}},
+        {"method": "size", "args": [], "expect": {"value": 0}},
+        {"method": "push", "args": [7], "expect": {"value": 1}},
+        {"method": "clear", "args": [], "expect": {"none": true}},
+        {"method": "size", "args": [], "expect": {"value": 0}}
+      ]
+    },
+    {
+      "name": "meter_ops",
+      "class": "Meter",
+      "steps": [
+        {"method": "get_value", "args": [], "expect": {"value": 0.0}},
+        {"method": "get_label", "args": [], "expect": {"value": "m"}},
+        {"method": "add", "args": [2.5], "expect": {"value": 2.5}},
+        {"method": "add", "args": [1.25], "expect": {"value": 3.75}},
+        {"method": "scale", "args": [2.0], "expect": {"value": 7.5}},
+        {"method": "relabel", "args": ["k"], "expect": {"value": "km"}},
+        {"method": "relabel", "args": ["c"], "expect": {"value": "ckm"}},
+        {"method": "get_label", "args": [], "expect": {"value": "ckm"}}
+      ]
+    },
+    {
+      "name": "switch_ops",
+      "class": "Switch",
+      "steps": [
+        {"method": "get", "args": [], "expect": {"value": false}},
+        {"method": "flip", "args": [], "expect": {"value": true}},
+        {"method": "flip", "args": [], "expect": {"value": false}},
+        {"method": "set", "args": [true], "expect": {"value": true}},
+        {"method": "get", "args": [], "expect": {"value": true}},
+        {"method": "set", "args": [false], "expect": {"value": false}}
+      ]
+    }
+  ]
+}

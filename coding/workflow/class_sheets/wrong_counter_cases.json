@@ -1,0 +1,11 @@
+{
+  "scenarios": [
+    {
+      "name": "wrong_counter",
+      "class": "Counter",
+      "steps": [
+        {"method": "increment", "args": [3], "expect": {"value": 99}}
+      ]
+    }
+  ]
+}

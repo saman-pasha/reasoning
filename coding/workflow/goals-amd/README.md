@@ -138,3 +138,12 @@ model-only arm, hidden/public tests, blind review with reproduction verification
 `evidence/full3x2/`: 12/12 rows pass, 12/12 reviews parsed (0 findings);
 `evidence/verification-probe/` confirms a serious baseline `running_max` bug.
 E cost/time was higher than M on these small tasks (honest Goal A limitation).
+
+## Generic class-sheet synthesis
+
+`coding/workflow/class_synth.pl` + CLI `bugyguard_class_synth.pl` generate
+classes in Python/C/Cocolog from a model/supplied class sheet.
+Evidence `goals-amd/class-synth/`: supplied prototype 6 classes, 24 methods,
+56/56 cases in all 3 languages cross-agree; live-model Counter 7/7 all 3
+(1 call); self-test 30 ok. Limits documented (no loops/recursion/nested
+objects/inheritance; BTree/MVCC remain on carried class libraries).
