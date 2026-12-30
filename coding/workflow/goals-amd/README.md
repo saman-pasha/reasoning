@@ -77,8 +77,11 @@ Python/C/Cocolog PASS (commit history has the runner).
 `plan-all` run over all 37 plan tasks (plan prompts without evm ranges),
 corrected by the `coco-retry` rerun of the Cocolog overflow harness:
 
-- 29/37 fully passed; internal execution in all three languages 30/37
-- external: Python 29/37, C 29/37, Cocolog 29/37
+- 33/37 fully passed; internal execution in all three languages 34/37
+- external: Python 33/37, C 33/37, Cocolog 33/37
+- `plan-slow-retry` (8192-token budget, 1800 s cap) added `merge_sorted`,
+  `second_largest`, `stable_sort`, `transpose`; only `btree_levels` still
+  failed (model no text at 24,576 completion tokens)
 - `plan-retry-tokens` (8192-token budget) added `isqrt` and `binomial`;
   `is_prime` still wrong formula, `compound` still ambiguous rate units,
   `calculate` still model no-text

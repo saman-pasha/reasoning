@@ -1,0 +1,10 @@
+{
+  "tag": "plan-slow-retry",
+  "total": 5,
+  "passed": 4,
+  "external": {
+    "python": 4,
+    "c": 4,
+    "cocolog": 4
+  }
+}

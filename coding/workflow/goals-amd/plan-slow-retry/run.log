@@ -1,0 +1,39 @@
+==== btree_levels 15:35:25
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 16384
+reason live: the model call failed (status 200): a reply with no text (it stopped: length)
+DONE btree_levels pass=@(false) ext=missing/missing/missing
+plan bench: 0/1 passed; external python 0 c 0 cocolog 0
+RC:0 at 15:41:56
+==== merge_sorted 15:41:56
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+DONE merge_sorted pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 15:43:28
+==== second_largest 15:43:28
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 16384
+DONE second_largest pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 15:46:58
+==== stable_sort 15:46:58
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+DONE stable_sort pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 15:48:24
+==== transpose 15:48:24
+Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
+Warning:    Singleton variable in branch: CharterJson
+Warning:    Singleton variable in branch: TaskText
+reason live: a reply with no text (it stopped: length); asking once more with max_tokens 16384
+DONE transpose pass=@(true) ext=PASS/PASS/PASS
+plan bench: 1/1 passed; external python 1 c 1 cocolog 1
+RC:0 at 15:53:59
