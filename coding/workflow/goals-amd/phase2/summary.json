@@ -1,0 +1,1030 @@
+{
+  "tag": "phase2",
+  "total": 12,
+  "passed": 11,
+  "pass_rate": 0.9167,
+  "targets_pass": {
+    "cocolog": 11,
+    "python": 11,
+    "c": 11
+  },
+  "external_pass": {
+    "python": 11,
+    "c": 5,
+    "cocolog": 5
+  },
+  "test_pass": 11,
+  "tokens": {
+    "calls": 15,
+    "prompt_tokens": 43385,
+    "completion_tokens": 41453,
+    "seconds": 706.006
+  },
+  "rows": [
+    {
+      "id": "caesar",
+      "difficulty": "expert",
+      "category": "strings",
+      "signature": "caesar",
+      "params": [
+        [
+          "s",
+          "string"
+        ],
+        [
+          "k",
+          "int"
+        ]
+      ],
+      "return": "string",
+      "external_langs": [
+        "python"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 139.954,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 130,
+          "cases_total": 130
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 130,
+          "cases_total": 130
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 130,
+          "cases_total": 130
+        }
+      },
+      "external": {
+        "python": true,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 5072,
+        "completion_tokens": 9479,
+        "seconds": 139.491
+      },
+      "examples": 20,
+      "edge_cases": 78,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 3141,
+          "lines": 123,
+          "code_lines": 97
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2997,
+          "lines": 125,
+          "code_lines": 85
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 6592,
+          "lines": 292,
+          "code_lines": 246
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: caesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is, and k may be negative or large. Input range: k is between -1000000000 and 1000000000.\nquality: pass=true proof=true execution=true examples=20 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-5072,completion_tokens-9479,seconds-139.491])\ntime: 139.832s\nartifacts: /root/work/goals-amd/phase2/caesar/out\npatch: /root/work/goals-amd/phase2/caesar/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/phase2/caesar/out",
+      "ws": "/root/work/goals-amd/phase2/caesar/ws"
+    },
+    {
+      "id": "collatz_steps",
+      "difficulty": "hard",
+      "category": "number_theory",
+      "signature": "collatz_steps",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 43.234,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 48,
+          "cases_total": 48
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 48,
+          "cases_total": 48
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 48,
+          "cases_total": 48
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2501,
+        "completion_tokens": 3007,
+        "seconds": 42.81
+      },
+      "examples": 9,
+      "edge_cases": 7,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 971,
+          "lines": 30,
+          "code_lines": 21
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 1716,
+          "lines": 74,
+          "code_lines": 46
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 2840,
+          "lines": 133,
+          "code_lines": 109
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one; n is at least 1. Input range: n is between 1 and 100000.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2501,completion_tokens-3007,seconds-42.81])\ntime: 43.124s\nartifacts: /root/work/goals-amd/phase2/collatz_steps/out\npatch: /root/work/goals-amd/phase2/collatz_steps/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/collatz_steps/out",
+      "ws": "/root/work/goals-amd/phase2/collatz_steps/ws"
+    },
+    {
+      "id": "count_primes",
+      "difficulty": "expert",
+      "category": "number_theory",
+      "signature": "count_primes",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 179.691,
+      "proof_pass": false,
+      "execution_pass": false,
+      "test_pass": false,
+      "external_test_status": "not_configured",
+      "test": {
+        "status": "not_configured",
+        "pass": false,
+        "exit": "not_run"
+      },
+      "targets": {},
+      "external": {},
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 10933,
+        "completion_tokens": 8609,
+        "seconds": 179.57
+      },
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "evidence_counts": null,
+      "sources": {},
+      "stdout_tail": "tool: bugyguard\nprompt: count_primes(n: int) -> int: how many prime numbers are less than n, for n from 0 to 1000. Input range: n is between 0 and 1000.\nquality: pass=false proof=false execution=false examples=0 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-4,prompt_tokens-10933,completion_tokens-8609,seconds-179.57])\ntime: 179.571s\nartifacts: /root/work/goals-amd/phase2/count_primes/out\npatch: /root/work/goals-amd/phase2/count_primes/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/count_primes/out",
+      "ws": "/root/work/goals-amd/phase2/count_primes/ws"
+    },
+    {
+      "id": "count_vowels",
+      "difficulty": "hard",
+      "category": "strings",
+      "signature": "count_vowels",
+      "params": [
+        [
+          "s",
+          "string"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 29.914,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        }
+      },
+      "external": {
+        "python": true,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2486,
+        "completion_tokens": 2080,
+        "seconds": 29.491
+      },
+      "examples": 8,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 4033,
+          "lines": 125,
+          "code_lines": 103
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2560,
+          "lines": 98,
+          "code_lines": 62
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 6688,
+          "lines": 265,
+          "code_lines": 220
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: count_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.\nquality: pass=true proof=true execution=true examples=8 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2486,completion_tokens-2080,seconds-29.491])\ntime: 29.8s\nartifacts: /root/work/goals-amd/phase2/count_vowels/out\npatch: /root/work/goals-amd/phase2/count_vowels/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/count_vowels/out",
+      "ws": "/root/work/goals-amd/phase2/count_vowels/ws"
+    },
+    {
+      "id": "digital_root",
+      "difficulty": "hard",
+      "category": "number_theory",
+      "signature": "digital_root",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 30.768,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 54,
+          "cases_total": 54
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 54,
+          "cases_total": 54
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 54,
+          "cases_total": 54
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2481,
+        "completion_tokens": 1441,
+        "seconds": 30.379
+      },
+      "examples": 9,
+      "edge_cases": 13,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 659,
+          "lines": 20,
+          "code_lines": 11
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 1581,
+          "lines": 67,
+          "code_lines": 39
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 2624,
+          "lines": 123,
+          "code_lines": 99
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: digital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left; n is at least 0. Input range: n is between 0 and 1000000000000000000.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2481,completion_tokens-1441,seconds-30.379])\ntime: 30.655s\nartifacts: /root/work/goals-amd/phase2/digital_root/out\npatch: /root/work/goals-amd/phase2/digital_root/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/digital_root/out",
+      "ws": "/root/work/goals-amd/phase2/digital_root/ws"
+    },
+    {
+      "id": "is_palindrome",
+      "difficulty": "hard",
+      "category": "strings",
+      "signature": "is_palindrome",
+      "params": [
+        [
+          "s",
+          "string"
+        ]
+      ],
+      "return": "bool",
+      "external_langs": [
+        "python"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 31.604,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 69,
+          "cases_total": 69
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 69,
+          "cases_total": 69
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 69,
+          "cases_total": 69
+        }
+      },
+      "external": {
+        "python": true,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2491,
+        "completion_tokens": 2162,
+        "seconds": 31.231
+      },
+      "examples": 10,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 2237,
+          "lines": 89,
+          "code_lines": 67
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2254,
+          "lines": 97,
+          "code_lines": 61
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 5673,
+          "lines": 253,
+          "code_lines": 209
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: is_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2491,completion_tokens-2162,seconds-31.231])\ntime: 31.493s\nartifacts: /root/work/goals-amd/phase2/is_palindrome/out\npatch: /root/work/goals-amd/phase2/is_palindrome/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/is_palindrome/out",
+      "ws": "/root/work/goals-amd/phase2/is_palindrome/ws"
+    },
+    {
+      "id": "reverse_digits",
+      "difficulty": "hard",
+      "category": "number_theory",
+      "signature": "reverse_digits",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 13.11,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 49,
+          "cases_total": 49
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 49,
+          "cases_total": 49
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 49,
+          "cases_total": 49
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2488,
+        "completion_tokens": 903,
+        "seconds": 12.7
+      },
+      "examples": 9,
+      "edge_cases": 8,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 801,
+          "lines": 25,
+          "code_lines": 16
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 1656,
+          "lines": 71,
+          "code_lines": 43
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 2761,
+          "lines": 129,
+          "code_lines": 105
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: reverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order, with leading zeroes dropped; n is at least 0. Input range: n is between 0 and 1000000000.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2488,completion_tokens-903,seconds-12.7])\ntime: 13.002s\nartifacts: /root/work/goals-amd/phase2/reverse_digits/out\npatch: /root/work/goals-amd/phase2/reverse_digits/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/reverse_digits/out",
+      "ws": "/root/work/goals-amd/phase2/reverse_digits/ws"
+    },
+    {
+      "id": "reverse_string",
+      "difficulty": "hard",
+      "category": "strings",
+      "signature": "reverse_string",
+      "params": [
+        [
+          "s",
+          "string"
+        ]
+      ],
+      "return": "string",
+      "external_langs": [
+        "python"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 31.492,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        }
+      },
+      "external": {
+        "python": true,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2461,
+        "completion_tokens": 2062,
+        "seconds": 31.071
+      },
+      "examples": 8,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 2180,
+          "lines": 86,
+          "code_lines": 64
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2242,
+          "lines": 97,
+          "code_lines": 61
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 5688,
+          "lines": 252,
+          "code_lines": 208
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: reverse_string(s: string) -> string: the characters of s in the opposite order.\nquality: pass=true proof=true execution=true examples=8 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2461,completion_tokens-2062,seconds-31.071])\ntime: 31.366s\nartifacts: /root/work/goals-amd/phase2/reverse_string/out\npatch: /root/work/goals-amd/phase2/reverse_string/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/reverse_string/out",
+      "ws": "/root/work/goals-amd/phase2/reverse_string/ws"
+    },
+    {
+      "id": "smallest_divisor",
+      "difficulty": "expert",
+      "category": "number_theory",
+      "signature": "smallest_divisor",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 101.003,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 48,
+          "cases_total": 48
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 48,
+          "cases_total": 48
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 48,
+          "cases_total": 48
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 4964,
+        "completion_tokens": 6665,
+        "seconds": 100.581
+      },
+      "examples": 10,
+      "edge_cases": 6,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 932,
+          "lines": 31,
+          "code_lines": 22
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 1713,
+          "lines": 74,
+          "code_lines": 46
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 2833,
+          "lines": 133,
+          "code_lines": 109
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: smallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly; n is at least 2. Input range: n is between 2 and 1000000000.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-4964,completion_tokens-6665,seconds-100.581])\ntime: 100.882s\nartifacts: /root/work/goals-amd/phase2/smallest_divisor/out\npatch: /root/work/goals-amd/phase2/smallest_divisor/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/phase2/smallest_divisor/out",
+      "ws": "/root/work/goals-amd/phase2/smallest_divisor/ws"
+    },
+    {
+      "id": "to_binary",
+      "difficulty": "expert",
+      "category": "strings",
+      "signature": "to_binary",
+      "params": [
+        [
+          "n",
+          "int"
+        ]
+      ],
+      "return": "string",
+      "external_langs": [
+        "python"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 34.822,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 49,
+          "cases_total": 49
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 49,
+          "cases_total": 49
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 49,
+          "cases_total": 49
+        }
+      },
+      "external": {
+        "python": true,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2486,
+        "completion_tokens": 1898,
+        "seconds": 34.447
+      },
+      "examples": 9,
+      "edge_cases": 8,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 2304,
+          "lines": 94,
+          "code_lines": 72
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2411,
+          "lines": 106,
+          "code_lines": 70
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 5955,
+          "lines": 269,
+          "code_lines": 224
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: to_binary(n: int) -> string: the binary digits of n, with no leading zero and \"0\" for 0; n is at least 0. Input range: n is between 0 and 1000000000.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2486,completion_tokens-1898,seconds-34.447])\ntime: 34.704s\nartifacts: /root/work/goals-amd/phase2/to_binary/out\npatch: /root/work/goals-amd/phase2/to_binary/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/to_binary/out",
+      "ws": "/root/work/goals-amd/phase2/to_binary/ws"
+    },
+    {
+      "id": "triangle_kind",
+      "difficulty": "hard",
+      "category": "geometry",
+      "signature": "triangle_kind",
+      "params": [
+        [
+          "a",
+          "int"
+        ],
+        [
+          "b",
+          "int"
+        ],
+        [
+          "c",
+          "int"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 46.355,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 76,
+          "cases_total": 76
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 76,
+          "cases_total": 76
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 76,
+          "cases_total": 76
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2549,
+        "completion_tokens": 1233,
+        "seconds": 45.881
+      },
+      "examples": 10,
+      "edge_cases": 34,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 2139,
+          "lines": 53,
+          "code_lines": 44
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 1978,
+          "lines": 79,
+          "code_lines": 51
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 3078,
+          "lines": 139,
+          "code_lines": 115
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: triangle_kind(a: int, b: int, c: int) -> int: 0 when the lengths make no triangle (a length not positive, or one length not less than the sum of the other two), 1 for equilateral, 2 for isosceles, 3 for scalene. Input range: a, b and c are between -1000 and 1000.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2549,completion_tokens-1233,seconds-45.881])\ntime: 46.214s\nartifacts: /root/work/goals-amd/phase2/triangle_kind/out\npatch: /root/work/goals-amd/phase2/triangle_kind/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/triangle_kind/out",
+      "ws": "/root/work/goals-amd/phase2/triangle_kind/ws"
+    },
+    {
+      "id": "word_count",
+      "difficulty": "hard",
+      "category": "strings",
+      "signature": "word_count",
+      "params": [
+        [
+          "s",
+          "string"
+        ]
+      ],
+      "return": "int",
+      "external_langs": [
+        "python"
+      ],
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 28.737,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        }
+      },
+      "external": {
+        "python": true,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2473,
+        "completion_tokens": 1914,
+        "seconds": 28.354
+      },
+      "examples": 8,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "evidence_counts": null,
+      "sources": {
+        "cocolog": {
+          "file": "solution.pl",
+          "bytes": 2426,
+          "lines": 97,
+          "code_lines": 75
+        },
+        "python": {
+          "file": "solution.py",
+          "bytes": 2316,
+          "lines": 100,
+          "code_lines": 64
+        },
+        "c": {
+          "file": "solution.c",
+          "bytes": 5758,
+          "lines": 257,
+          "code_lines": 213
+        }
+      },
+      "stdout_tail": "tool: bugyguard\nprompt: word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space character.\nquality: pass=true proof=true execution=true examples=8 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2473,completion_tokens-1914,seconds-28.354])\ntime: 28.629s\nartifacts: /root/work/goals-amd/phase2/word_count/out\npatch: /root/work/goals-amd/phase2/word_count/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/phase2/word_count/out",
+      "ws": "/root/work/goals-amd/phase2/word_count/ws"
+    }
+  ]
+}

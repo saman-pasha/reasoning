@@ -379,7 +379,7 @@ def summarize(rows, tag):
     passed = sum(1 for r in allrows if r["pass"])
     targets_pass = {lang: sum(1 for r in allrows if r.get("targets", {}).get(lang, {}).get("pass") is True) for lang in ("cocolog", "python", "c")}
     test_pass = sum(1 for r in allrows if r.get("test_pass") is True)
-    ext = {lang: sum(1 for r in allrows if r.get("external", {}).get(lang) is True) for lang in ("python", "c", "cocolog")}
+    ext = {lang: sum(1 for r in allrows if lang in r.get("external_langs", []) and r.get("external", {}).get(lang) is True) for lang in ("python", "c", "cocolog")}
     tok = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "seconds": 0}
     for r in allrows:
         t = r.get("tokens", {})
@@ -409,7 +409,7 @@ def summarize(rows, tag):
         tg = r.get("targets", {})
         def mark(lang):
             return "PASS" if tg.get(lang, {}).get("pass") is True else ("FAIL" if tg.get(lang, {}).get("pass") is False else "-")
-        ex = ",".join(f"{k}:{'ok' if v else 'fail'}" for k, v in sorted(r.get("external", {}).items()))
+        ex = ",".join(f"{k}:{'ok' if v else 'fail'}" for k, v in sorted(r.get("external", {}).items()) if k in r.get("external_langs", []))
         t = r.get("tokens", {})
         md.append(f"| {r['id']} | {r.get('difficulty','-')} | {'PASS' if r['pass'] else 'FAIL'} | {mark('cocolog')} | {mark('python')} | {mark('c')} | {ex} | {t.get('calls','-')} | {t.get('prompt_tokens','-')}+{t.get('completion_tokens','-')} | {r.get('wall_seconds','-')} |")
     open(os.path.join(outdir, "report.md"), "w").write("\n".join(md) + "\n")
