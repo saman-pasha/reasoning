@@ -1222,7 +1222,8 @@ wp_target_ext(c, 'c').
 
 wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
-    format(atom(File), '~w.~w', [Name, Ext]).
+    format(atom(File), '~w.~w', [Name, Ext]),
+    wp_check_target_path(File).
 
 %% ---- unified change patch ---------------------------------------------
 %%
@@ -1576,9 +1577,13 @@ wp_write_diff(Out, FileName, OldCodes, NewCodes, DiffPath) :-
         codegen_shell_quote(OldFile, QOld),
         codegen_shell_quote(NewFile, QNew),
         codegen_shell_quote(DiffPath, QDiff),
+        atomic_list_concat(['old/', FileName], OldLabel),
+        atomic_list_concat(['new/', FileName], NewLabel),
+        codegen_shell_quote(OldLabel, QOldLabel),
+        codegen_shell_quote(NewLabel, QNewLabel),
         format(atom(Cmd),
-               'diff -u --label old/~w --label new/~w ~w ~w > ~w 2>/dev/null',
-               [FileName, FileName, QOld, QNew, QDiff]),
+               'diff -u --label ~w --label ~w ~w ~w > ~w 2>/dev/null',
+               [QOldLabel, QNewLabel, QOld, QNew, QDiff]),
         catch(proc_run(Cmd, 30000, _, _), _, true),
         catch(delete_file(OldFile), _, true),
         catch(delete_file(NewFile), _, true)
@@ -1601,7 +1606,6 @@ wp_execute_targets([T|Ts], Program, Calls, Refs, Out,
                    [Row|Rows], Pass, Wrongs) :-
     wp_execute_target(T, Program, Calls, Refs, Right, Total, Detail, WrongT),
     ( Right =:= Total, Total > 0 -> PassT = true
-    ; Right =:= Total, Calls == [] -> PassT = true
     ; PassT = false
     ),
     wp_bool_json(PassT, PassJ),
@@ -1977,7 +1981,6 @@ wp_verify_written_file(T, Written, Program, Calls, Refs, File, Right, Total,
         format(atom(Detail), 'workspace run exit ~w: ~w', [Exit, OutText])
     ),
     ( Right =:= Total, Total > 0 -> Pass = true
-    ; Right =:= Total, Calls == [] -> Pass = true
     ; Pass = false
     ),
     c_clean_dir(Dir).

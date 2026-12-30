@@ -714,9 +714,11 @@ rt_build(Spec, Options, Out, Id, ObjIn, Repo, DryRun,
     rt_spec_bool(Spec, rollback_on_failure, true, RollbackB),
     (   ( DryRun == true ; ReviewGate == true )
     ->  Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
-                test_timeout(Timeout), name(Id), commit_message('')|Extra]
+                test_timeout(Timeout), name(Id), commit_message(''),
+                rollback_on_failure(RollbackB)|Extra]
     ;   Base = [out(Out), write_dir(WriteDir), test_cmd(TestCmdBundle),
-              test_timeout(Timeout), name(Id)|Extra]
+              test_timeout(Timeout), name(Id),
+              rollback_on_failure(RollbackB)|Extra]
     ),
     append(Options, Base, BundleOpts),
     wp_bool_json(DryRun, DryJ),

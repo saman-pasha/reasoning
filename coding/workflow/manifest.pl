@@ -266,19 +266,28 @@ mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
     ( is_list(MRows0), integer(MCount), integer(MTotal) -> true
     ; throw(mf_error('manifest file list or counts are malformed'))
     ),
-    mf_filter_rows(MRows0, Ignore, MRows, _MFN, _MFT),
+    mf_filter_rows(MRows0, Ignore, MRows, MFN, MFT),
     mf_scan(Root, Man, ActualRows0, _AN, _AT),
-    mf_filter_rows(ActualRows0, Ignore, ActualRows, _AFN, _AFT),
+    mf_filter_rows(ActualRows0, Ignore, ActualRows, AFN, AFT),
     mf_compare_rows(MRows, ActualRows, Verified, Missing, Changed, Extra,
                     MissingRows, ChangedRows, ExtraRows),
     FileCount = MCount,
     TotalBytes = MTotal,
-    (   Missing =:= 0, Changed =:= 0, Extra =:= 0
+    ( MCount =:= MFN, MTotal =:= MFT, AFN =:= MCount, AFT =:= MTotal
+    -> CountsOk = true
+    ; CountsOk = false
+    ),
+    (   Missing =:= 0, Changed =:= 0, Extra =:= 0, CountsOk == true
     ->  Pass = true, Error = ''
     ;   Pass = false,
-        format(atom(Error),
+        ( CountsOk == false ->
+            format(atom(Error),
+                   'manifest verification failed: counts disagree (declared ~w/~w, rows ~w/~w, actual ~w/~w)',
+                   [MCount, MTotal, MFN, MFT, AFN, AFT])
+        ; format(atom(Error),
                'manifest verification failed: ~w missing, ~w changed, ~w extra',
                [Missing, Changed, Extra])
+        )
     ).
 
 mf_compare_rows(MRows, ActualRows, Verified, Missing, Changed, Extra,
