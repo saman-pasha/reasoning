@@ -1,0 +1,2 @@
+{"id":"btree_master","entry":"BTree","pass":true,"exit":0,"tests":30,"source":"class_library","library":"coding/workflow/class_libraries/btree.py","language":"python","calls":0,"log":"/root/work/goals-amd/master-all/btree_master/test.log"}
+{"id":"mvcc_acid","entry":"MVCCStore","pass":true,"exit":0,"tests":45,"source":"class_library","library":"coding/workflow/class_libraries/mvcc.py","language":"python","calls":0,"log":"/root/work/goals-amd/master-all/mvcc_acid/test.log"}

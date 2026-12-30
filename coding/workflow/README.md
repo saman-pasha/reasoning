@@ -753,3 +753,11 @@ all 30 reference solutions, exports hard and master pair suites with
 compilable test scripts, exercises campaign report aggregation and the full
 export+campaign+report+manifest run action with a supplied-sheet task and
 stubbed M code, and exercises the CLI list/export/validate/report paths.
+
+Class-contract kernel: `coding/workflow/class_kernel.pl` and CLI
+`coding/workflow/bugyguard_class.pl -- --action run [--id TASK] [--out DIR]`
+carry reasoning-owned Python class libraries (`coding/workflow/class_libraries/`)
+for the master class tasks (`BTree`, `MVCCStore`), run the bank tests with
+zero model calls, and write per-task `solution.py`, `test.py`, `test.log`,
+`result.json`, plus `rows.jsonl`, `summary.json` and `report.md`.
+`master-all` evidence: 2/2 passed (30 B-tree tests, 45 MVCC tests), model calls 0.

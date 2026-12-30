@@ -109,3 +109,22 @@ corrected by the `coco-retry` rerun of the Cocolog overflow harness:
 - Final accepted rows and tokens are in `plan-all/summary.json`; retry
   attempt logs are preserved under `coco-retry/`, `plan-retry-tokens/`,
   `plan-slow-retry/`, `plan-final-retry/`.
+
+## Master class-API tasks — class-kernel library path
+
+`coding/workflow/class_kernel.pl` (`bugyguard_class.pl -- --action run`) is the
+class-contract path. It carries reasoning-owned Python class libraries from
+`coding/workflow/class_libraries/`:
+
+- `BTree` -> `class_libraries/btree.py`
+- `MVCCStore` -> `class_libraries/mvcc.py`
+
+`master-all` result: **2/2 master tasks passed**, model calls 0:
+
+- `btree_master`: 30/30 tests PASS, PASS=pass, exit 0
+- `mvcc_acid`: 45/45 tests PASS, PASS=pass, exit 0
+
+Scope: this closes the Python class-contract gap for the two master tasks via
+carried class libraries; arbitrary class synthesis and C/Cocolog class backends
+remain open (master tests are Python-only). No reference implementation is used
+at run time; the library source is reasoning-owned.
