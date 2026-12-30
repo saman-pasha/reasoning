@@ -42,9 +42,10 @@ workflow_master_run(Options, Report) :-
     mc_atom(Out0, OutRel),
     (   OutRel == ''
     ->  get_time(TO), Ti is round(TO),
-        format(atom(Out), 'coding/workflow/runs/master-contracts-~d', [Ti])
-    ;   mc_abs(OutRel, Out)
+        format(atom(OutRaw), 'coding/workflow/runs/master-contracts-~d', [Ti])
+    ;   OutRaw = OutRel
     ),
+    mc_abs(OutRaw, Out),
     wp_ensure_dir(Out),
     mc_load_contracts(ContractFile, CName, Version, Contracts),
     mc_load_bank(BankFile, BankTasks),
@@ -60,7 +61,8 @@ workflow_master_run(Options, Report) :-
                        Failed),
         Exported = 0
     ;   mc_run_artifacts(Action, Selected, Out, Rows, Exported, Validated,
-                       Failed)
+                       Failed),
+        ( Failed =:= 0 -> Pass = true ; Pass = false )
     ),
     length(Selected, SelectedN),
     length(Rows, RowN),
@@ -124,7 +126,9 @@ mc_master_bank_tasks(BankTasks, Contracts, Selected) :-
               mc_atom(TId0, TId),
               TId == Id,
               wp_json_get(T, reference, '', Ref0),
-              mc_atom(Ref0, Ref)
+              mc_atom(Ref0, Ref),
+              wp_json_get(T, tests, [], Tests),
+              is_list(Tests), Tests \== []
             ),
             Selected).
 
