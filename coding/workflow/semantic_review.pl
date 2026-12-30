@@ -233,16 +233,35 @@ sem_outcome_text(raised(K), T) :- !, format(atom(T), 'raised(~q)', [K]).
 sem_outcome_text(O, T) :- format(atom(T), '~q', [O]).
 
 sem_target_path(Dir, T, Path) :-
-    wp_json_get(T, path, '', Path0),
-    sem_atom_or_empty(Path0, PathA),
     wp_json_get(T, file, '', File0),
     sem_atom_or_empty(File0, File),
-    (   File \== '', sem_file(Dir, File, Candidate), exists_file(Candidate)
-    ->  Path = Candidate
-    ;   PathA \== '', exists_file(PathA)
-    ->  Path = PathA
-    ;   Path = PathA
-    ).
+    File \== '', sem_safe_rel(File),
+    sem_file(Dir, File, Candidate), exists_file(Candidate),
+    sem_within_dir(Dir, Candidate), !,
+    Path = Candidate.
+sem_target_path(Dir, T, Path) :-
+    wp_json_get(T, path, '', Path0),
+    sem_atom_or_empty(Path0, PathA),
+    PathA \== '', exists_file(PathA),
+    sem_within_dir(Dir, PathA), !,
+    Path = PathA.
+sem_target_path(_Dir, _T, '').
+
+sem_safe_rel(P) :-
+    atom(P), P \== '',
+    \+ sub_atom(P, 0, 1, _, '/'),
+    atomic_list_concat(Parts, '/', P),
+    Parts \== [],
+    forall(member(Part, Parts), ( Part \== '', Part \== '.', Part \== '..' )),
+    \+ sub_atom(P, _, 1, _, '\\').
+
+sem_within_dir(Dir, Path) :-
+    atom_string(Dir, DirS), atom_string(Path, PathS),
+    (   sub_atom(DirS, _, 1, 0, '/')
+    ->  Prefix = DirS
+    ;   atom_concat(DirS, '/', Prefix)
+    ),
+    sub_atom(PathS, 0, _, _, Prefix).
 
 sem_run_targets(_Dir, [], _, _, _, [], [], 0) :- !.
 sem_run_targets(Dir, TTargets, Program, Calls, Refs, Rows, Wrongs, RunCount) :-
@@ -282,7 +301,9 @@ sem_external_test_status(TestsJ, TestsOk, Status, Check) :-
         ->  Status = not_configured,
             Detail = 'no external test command configured',
             CheckPass = false
-        ;   PassJ == @(true)
+        ;   PassJ == @(true),
+            wp_json_get(TestsJ, status, '', TStat), TStat == passed,
+            wp_json_get(TestsJ, exit, -1, TExit), TExit == 0
         ->  Status = passed, Detail = 'external tests passed', CheckPass = true
         ;   Status = failed, Detail = 'external tests failed', CheckPass = false
         )

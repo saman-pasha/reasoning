@@ -307,8 +307,8 @@ pb_merged_base_states(Sources, WorkRepo, BaseStates, Rows) :-
     sort(Rels0, Rels),
     findall(rel(Rel, OldKind, OldCodes, TaskIndex),
             ( member(Rel, Rels),
-              member(TaskIndex-AD2-File2, Rows),
-              pb_rel_join(AD2, File2, Rel),
+              once(( member(TaskIndex-AD2-File2, Rows),
+                     pb_rel_join(AD2, File2, Rel) )),
               pb_base_state(WorkRepo, Rel, OldKind, OldCodes)
             ),
             BaseStates).
@@ -731,11 +731,13 @@ pb_review_gate(Repo, Out, DryRunJ, CommitMsg, Rollback, Snapshots,
     wp_write_json_file(Out, 'git.json', GitJsonF),
     wp_write_json_file(Out, 'rollback.json',
         json([requested-ReqFJ, rolled_back-RBJ, rows-RollbackRowsF])),
-    workflow_review_run(Out, [], _RVFinal),
+    workflow_review_run(Out, [], RVFinal),
+    RVFinal = wp_report(FinalAccepted, _, _, _, _, _),
+    ( FinalPass == true, FinalAccepted == true -> GatePass = true ; GatePass = false ),
     wp_json_get(AJF, tokens, json([calls-0, prompt_tokens-0,
                                    completion_tokens-0, seconds-0]), Zero),
     wp_json_get(AJF, total_seconds, 0, TotalSec),
-    Report = wp_report(FinalPass, AJF, Zero, patch_batch, TotalSec, Out).
+    Report = wp_report(GatePass, AJF, Zero, patch_batch, TotalSec, Out).
 
 pb_review_summary(RQ, Accepted, Summary) :-
     wp_json_get(RQ, verdict, rejected, Verdict),

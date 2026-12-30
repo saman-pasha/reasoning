@@ -227,10 +227,26 @@ pa_patch_metadata(RunDir, PatchJson, PatchMetaFile, PatchCodes) :-
                  wp_json_get(Row, file, '', File),
                  atom(File), File \== ''
                )),
-        Bytes =:= Len
+        Bytes =:= Len,
+        pa_patch_paths_ok(PatchCodes, Files)
     ->  true
     ;   throw(pa_error('source patch is disabled, empty or malformed'))
     ).
+
+pa_patch_paths_ok(PatchCodes, Files) :-
+    findall(File, ( member(Row, Files), Row = json(_),
+                   wp_json_get(Row, file, '', File) ), Meta0),
+    sort(Meta0, Meta),
+    atom_codes(PatchAtom, PatchCodes),
+    atom_string(PatchText, PatchAtom),
+    split_string(PatchText, "\n", "", Lines),
+    findall(Path, ( member(Line, Lines),
+                    atom_string(LineAtom, Line),
+                    sub_atom(LineAtom, 0, 6, _, '+++ b/'),
+                    sub_atom(LineAtom, 6, _, 0, Suffix),
+                    atom_string(Path, Suffix) ), Patch0),
+    sort(Patch0, Patch),
+    Meta == Patch.
 
 pa_read_json_file(File, Json) :-
     read_file_to_codes(File, Codes),
@@ -525,9 +541,11 @@ pa_review_gate(Plan, Out, Report0, Report) :-
     wp_write_json_file(Out, 'git.json', GitJsonF),
     wp_write_json_file(Out, 'rollback.json',
         json([requested-ReqFJ, rolled_back-RBJ, rows-RollbackRowsF])),
-    workflow_review_run(Out, [], _RVFinal),
+    workflow_review_run(Out, [], RVFinal),
+    RVFinal = wp_report(FinalAccepted, _, _, _, _, _),
+    ( FinalPass == true, FinalAccepted == true -> GatePass = true ; GatePass = false ),
     Report0 = wp_report(_, _, Zero, _, TotalSec, _),
-    Report = wp_report(FinalPass, AJF, Zero, patch_apply, TotalSec, Out).
+    Report = wp_report(GatePass, AJF, Zero, patch_apply, TotalSec, Out).
 
 pa_review_summary(RQ, Accepted, Summary) :-
     wp_json_get(RQ, verdict, rejected, Verdict),

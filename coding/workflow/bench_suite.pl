@@ -211,7 +211,9 @@ workflow_bench_suite_run(Options, Report) :-
         wp_write_json_file(Out, 'summary.json', SummaryJson)
     ),
     (   Action == run, ManifestB == true
-    ->  workflow_manifest_run([dir(Out), action(create)], _)
+    ->  workflow_manifest_run([dir(Out), action(create)], MRun),
+        MRun = wp_report(MPass, _, _, _, _, _),
+        ( MPass == true -> true ; throw(bs_error('manifest creation failed')) )
     ;   true
     ),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),

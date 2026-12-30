@@ -462,7 +462,8 @@ wp_plan_or_derive(_Method, TaskText, Name, Repairs,
 
 %% ---- verified knowledge cache -----------------------------------------
 
-wp_cache_settings(Text, Method, Options, cs(On, Dir, Key, File, Refresh)) :-
+wp_cache_settings(Text, Method, Options, Name, Budget,
+                  cs(On, Dir, Key, File, Refresh)) :-
     wp_opt(Options, cache, auto, CacheMode),
     (   memberchk(CacheMode, [off, false, no, @(false)])
     ->  Want = false
@@ -473,7 +474,15 @@ wp_cache_settings(Text, Method, Options, cs(On, Dir, Key, File, Refresh)) :-
     ->  On = true, Dir = Dir0
     ;   On = false, Dir = ''
     ),
-    format(atom(KeyText), 'bugyguard-cache-v1|~w|~w', [Method, Text]),
+    wp_opt(Options, charter, auto, Charter0),
+    wp_opt(Options, charter_file, '', CharterFile),
+    wp_opt(Options, repairs, 2, RepairsKey),
+    wp_charter_fingerprint(CharterFile, CharterHash),
+    Budget = budget(QK, PK, InfK, ISK, ECK, ELK),
+    format(atom(KeyText),
+           'bugyguard-cache-v2|~w|~w|~w|~q|~w|~w|~w|~w|~w|~w|~w|~w',
+           [Method, Text, Name, Charter0, CharterHash, RepairsKey,
+            QK, PK, InfK, ISK, ECK, ELK]),
     catch(sha_hash(sha256, KeyText, Key), _, Key = none),
     (   On == true, atom(Key)
     ->  atom_concat(Dir, '/', D1),
@@ -483,6 +492,11 @@ wp_cache_settings(Text, Method, Options, cs(On, Dir, Key, File, Refresh)) :-
     ),
     wp_opt(Options, refresh_cache, false, Refresh0),
     wp_bool_norm(Refresh0, Refresh).
+
+wp_charter_fingerprint('', '') :- !.
+wp_charter_fingerprint(File, H) :-
+    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+            sha_hash(sha256, A, H0), atom_string(H, H0) ), _, H = missing).
 
 wp_cache_dir(Options, Dir) :-
     wp_opt(Options, cache_dir, '', D0),
@@ -504,7 +518,7 @@ wp_cache_base_json(cs(On, Dir, Key, File, Refresh), Method, Status, Note, Json) 
                  key-Key, file-File, dir-Dir, refresh-RefreshJ, note-Note]).
 
 wp_cache_lookup(Text, Options, Method, Name, Budget, Lookup) :-
-    wp_cache_settings(Text, Method, Options, Settings),
+    wp_cache_settings(Text, Method, Options, Name, Budget, Settings),
     Settings = cs(On, _Dir, _Key, File, Refresh),
     (   On == false
     ->  wp_cache_base_json(Settings, Method, off, 'cache disabled', CacheJ),

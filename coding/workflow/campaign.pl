@@ -290,7 +290,7 @@ cb_resume_summary(File, PrevRows, Total, Reused, Rerun,
                         manifest_file_count-ManCount])) :-
     length(PrevRows, NPrev).
 
-cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash, ResumeFile, Row) :-
+cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash, Review, ResumeFile, Row) :-
     member(PRow, PrevRows),
     wp_json_get(PRow, index, 0, RI), RI =:= I,
     wp_json_get(PRow, repeat, 0, RR), RR =:= R,
@@ -299,6 +299,10 @@ cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash, ResumeFile, Row) :-
     wp_json_get(PRow, name, '', RN0), cb_atom(RN0, RN), RN == Name,
     wp_json_get(PRow, task_hash, '', RH0), cb_atom(RH0, RH),
     RH == Hash,
+    ( Review == true ->
+        wp_json_get(PRow, review_verdict, skipped, RV),
+        cb_atom(RV, RVA), RVA \== skipped, RVA \== rejected
+    ; true ),
     wp_json_get(PRow, accepted, @(false), AccJ), AccJ == @(true),
     wp_json_get(PRow, pass, @(false), PassJ), PassJ == @(true),
     wp_json_get(PRow, artifacts, '', Art0), cb_atom(Art0, Art),
@@ -363,7 +367,7 @@ cb_run_tasks([I-Task|Entries], R, Review, CacheMode, Out,
     cb_task_identity(Task, I, Arm, Kind, Name),
     cb_task_hash(Task, Hash),
     (   ResumeFile \== '',
-        catch(cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash,
+        catch(cb_resume_row(PrevRows, I, R, Arm, Kind, Name, Hash, Review,
                             ResumeFile, ResumedRow), _, fail)
     ->  Row = ResumedRow
     ;   format(atom(Sub), 'runs/run-~d/task-~d', [R, I]),
@@ -518,6 +522,15 @@ cb_expand_pair(Task, [ETask, MTask]) :-
                   language-Language, path-MPath, test_cmd-TestCmd,
                   system-MSystem, test_timeout-Timeout]).
 
+cb_safe_rel_path(P) :-
+    atom(P), P \== '',
+    \+ sub_atom(P, 0, 1, _, '/'),
+    atomic_list_concat(Parts, '/', P),
+    Parts \== [],
+    forall(member(Part, Parts),
+           ( Part \== '', Part \== '.', Part \== '..' )),
+    \+ sub_atom(P, _, 1, _, '\\').
+
 cb_pair_m_path(Task, Language, Path) :-
     wp_json_get(Task, m_path, '', P0), cb_atom(P0, P),
     (   P \== ''
@@ -578,6 +591,8 @@ cb_run_kind(m, Task, I, R, TaskOut, _Review, _CacheMode, Hash, Row) :-
     ( Prompt \== '' -> true ; throw(cb_error('m task requires "prompt"')) ),
     wp_json_get(Task, language, python, L0), cb_atom(L0, Language),
     wp_json_get(Task, path, 'solution.py', Path0), cb_atom(Path0, Path),
+    ( cb_safe_rel_path(Path) -> true
+    ; throw(cb_error('campaign task path must be a safe relative path')) ),
     wp_json_get(Task, test_cmd, '', TC0), cb_atom(TC0, TestCmd),
     ( TestCmd \== '' -> true ; throw(cb_error('m task requires "test_cmd"')) ),
     wp_json_get(Task, system, '', Sys0), cb_atom(Sys0, SysOpt),

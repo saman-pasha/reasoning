@@ -271,7 +271,9 @@ rg_append_record(File, Rec) :-
     wp_ensure_parent_dir(File),
     json_codes(Rec, Codes),
     append(Codes, [10], Cs),
-    catch(append_file_from_codes(File, Cs), _, true).
+    catch(append_file_from_codes(File, Cs), E,
+          ( format(atom(M), 'could not append regression record: ~q', [E]),
+            throw(rg_error(M)) )).
 
 rg_atom(X, A) :-
     ( atom(X) -> A = X
@@ -557,8 +559,14 @@ rg_clear_records(File, Records, Matched, _Out, Removed, Remaining,
     ;   atom_concat(File, '.bak', BackupFile),
         BackupPath = BackupFile,
         (   exists_file(File)
-        ->  catch(read_file_to_codes(File, Orig), _, Orig = []),
-            catch(write_file_from_codes(BackupFile, Orig), _, true)
+        ->  ( catch(read_file_to_codes(File, Orig), _, fail)
+            -> true
+            ; throw(rg_error('could not read regression store for backup'))
+            ),
+            ( catch(write_file_from_codes(BackupFile, Orig), _, fail)
+            -> true
+            ; throw(rg_error('could not write regression backup'))
+            )
         ;   true
         ),
         findall(Cs,
@@ -568,7 +576,10 @@ rg_clear_records(File, Records, Matched, _Out, Removed, Remaining,
                 ),
                 Lines),
         append(Lines, Codes),
-        catch(write_file_from_codes(File, Codes), _, true)
+        ( catch(write_file_from_codes(File, Codes), _, fail)
+        -> true
+        ; throw(rg_error('could not write regression store'))
+        )
     ).
 
 
@@ -619,8 +630,14 @@ rg_import_records(StoreFile, ImportFile, Existing, Scanned, Imported,
     ->  BackupPath = ''
     ;   (   exists_file(StoreFile)
         ->  atom_concat(StoreFile, '.bak', BackupPath),
-            catch(read_file_to_codes(StoreFile, Orig), _, Orig = []),
-            catch(write_file_from_codes(BackupPath, Orig), _, true)
+            ( catch(read_file_to_codes(StoreFile, Orig), _, fail)
+            -> true
+            ; throw(rg_error('could not read regression store for backup'))
+            ),
+            ( catch(write_file_from_codes(BackupPath, Orig), _, fail)
+            -> true
+            ; throw(rg_error('could not write regression backup'))
+            )
         ;   BackupPath = ''
         ),
         findall(Cs,
