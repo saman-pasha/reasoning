@@ -266,6 +266,8 @@ mf_check_manifest(Root, Man, Ignore, MJ, Pass, FileCount, TotalBytes,
     ( is_list(MRows0), integer(MCount), integer(MTotal) -> true
     ; throw(mf_error('manifest file list or counts are malformed'))
     ),
+    ( wp_json_get(MJ, algorithm, sha256, Alg0), Alg0 == sha256 -> true
+    ; throw(mf_error('manifest algorithm is not sha256')) ),
     mf_filter_rows(MRows0, Ignore, MRows, _MFN, _MFT),
     mf_scan(Root, Man, ActualRows0, _AN, _AT),
     mf_filter_rows(ActualRows0, Ignore, ActualRows, _AFN, _AFT),

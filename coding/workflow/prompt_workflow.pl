@@ -1356,6 +1356,9 @@ wp_unified_diff(OldCodes, NewCodes, OldLabel, NewLabel, Codes) :-
     catch(proc_run(Cmd, 30000, Codes0, _), _, Codes0 = []),
     catch(delete_file(OldFile), _, true),
     catch(delete_file(NewFile), _, true),
+    codegen_shell_quote(Dir, QDir),
+    format(atom(RmCmd), 'rm -rf ~w', [QDir]),
+    catch(proc_run(RmCmd, 10000, _, _), _, true),
     Codes = Codes0.
 
 wp_target_file_for(Target, Name, Paths, File) :-

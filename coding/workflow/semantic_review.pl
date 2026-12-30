@@ -202,6 +202,10 @@ sem_type_values(list(int), [[], [0], [1, 2, 3], [-1, 0, 1]]).
 sem_type_values(list(float), [[], [0.0, 1.5], [-1.0, 0.0, 2.0]]).
 sem_type_values(list(string), [[], [S]]) :-
     atom_string(S, a).
+sem_type_values(list(T), [[], [V1], [V1, V2]]) :-
+    sem_type_values(T, Vs), Vs \== [],
+    Vs = [V1|Rest], Rest \= [],
+    Rest = [V2|_].
 
 sem_cross_cap([], _, [[]]).
 sem_cross_cap([VL|VLs], Limit, Lists) :-
@@ -344,9 +348,12 @@ sem_repo_review(_ReportJ, _RepOk, _TaskJ, _TaskOk, _ApplyJ, _ApplyOk,
     sem_external_test_status(TestsJ, TestsOk, TestStatus, TestCheck),
     (   AccOk == true
     ->  wp_json_get(AccJ, pass, @(false), AccPassJ),
-        ( AccPassJ == @(true) -> AccStatus = passed ; AccStatus = failed ),
-        AccDetail = 'acceptance matrix checked',
-        AccPass = (AccPassJ == @(true))
+        wp_json_get(AccJ, count, 0, AccCount),
+        wp_json_get(AccJ, checks, [], AccChecks),
+        ( AccPassJ == @(true), AccCount > 0, is_list(AccChecks), AccChecks \== []
+        -> AccStatus = passed, AccPass = true, AccDetail = 'acceptance matrix checked'
+        ; AccStatus = failed, AccPass = false, AccDetail = 'acceptance matrix failed or empty'
+        )
     ;   AccStatus = not_configured, AccDetail = 'acceptance.json missing',
         AccPass = false
     ),

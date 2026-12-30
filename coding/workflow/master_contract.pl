@@ -116,6 +116,12 @@ mc_select_contracts(Contracts, Id, Selected) :-
             ),
             Selected).
 
+mc_safe_id(Id) :-
+    atom(Id), Id \== '',
+    \+ sub_atom(Id, _, 1, _, '/'),
+    \+ sub_atom(Id, _, 1, _, '\\'),
+    \+ sub_atom(Id, _, 2, _, '..').
+
 mc_master_bank_tasks(BankTasks, Contracts, Selected) :-
     findall(sel(C, T, Ref),
             ( member(C, Contracts),
@@ -176,7 +182,9 @@ mc_load_contracts(File, Name, Version, Contracts) :-
     ; throw(mc_error('master contract file has no tasks'))
     ),
     forall(member(C, Contracts),
-           ( mc_contract_faults(C, Faults),
+           ( wp_json_get(C, id, '', CID0), mc_atom(CID0, CID),
+             mc_safe_id(CID),
+             mc_contract_faults(C, Faults),
              (   Faults == []
              ->  true
              ;   format(atom(Msg), 'invalid master contract: ~q', [Faults]),

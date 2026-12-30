@@ -313,8 +313,10 @@ rt_review_gate(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
                      GitBefore, GitAfter, FinalPass, BQ2, Usage, TotalSec,
                      FinalError, RunInfo, Quality1),
     rt_add_review_closure(Out, Summary, Quality1, Quality2),
-    workflow_review_run(Out, [], _RVFinal),
-    Report = wp_report(FinalPass, Quality2, Usage, repo_task, TotalSec, Out).
+    workflow_review_run(Out, [], RVFinal),
+    RVFinal = wp_report(FinalAccepted, _, _, _, _, _),
+    ( FinalPass == true, FinalAccepted == true -> GatePass = true ; GatePass = false ),
+    Report = wp_report(GatePass, Quality2, Usage, repo_task, TotalSec, Out).
 
 rt_review_summary(RQ, Accepted, Summary) :-
     wp_json_get(RQ, verdict, rejected, Verdict),
@@ -1550,28 +1552,9 @@ rt_select_notdone_selector(File, sel(Query, Id, Idx), Selection) :-
                       line-Line, lines-Count, text-Text,
                       id-ItemId, index-Index, title-Title]).
 
-rt_select_notdone(File, Needle0, json([file-File, query-Needle,
-                                       matched- @(true), line-Index,
-                                       lines-Count, text-ItemText])) :-
+rt_select_notdone(File, Needle0, Selection) :-
     rt_atom(Needle0, Needle),
-    catch(read_file_to_codes(File, Codes), _, fail),
-    atom_codes(Text, Codes),
-    rt_lines(Text, Lines),
-    rt_find_item(Lines, Needle, 1, Taken, Index),
-    atomic_list_concat(Taken, '\n', ItemText),
-    length(Taken, Count).
-
-rt_find_item([Line|Rest], Needle, I, Taken, I) :-
-    rt_notdone_line_match(Line, Needle), !,
-    rt_collect_item(Rest, [Line], Taken).
-rt_find_item([_|Rest], Needle, I, Taken, Idx) :-
-    I1 is I + 1,
-    rt_find_item(Rest, Needle, I1, Taken, Idx).
-
-rt_notdone_line_match(Line, Needle) :-
-    atom(Line),
-    sub_atom(Line, 0, 1, _, '-'),
-    sub_atom(Line, _, _, _, Needle).
+    rt_select_notdone_selector(File, sel(Needle, '', 0), Selection).
 
 rt_collect_item([Line|Rest], Acc, Taken) :-
     rt_cont_line(Line), !,

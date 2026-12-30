@@ -288,6 +288,7 @@ bs_load_bank(File, Name, Tasks) :-
 bs_task(J, task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, Reference, Method, Sheets)) :-
     J = json(_),
     wp_json_get(J, id, '', Id00), bs_atom(Id00, Id), Id \== '',
+    bs_safe_id(Id),
     wp_json_get(J, difficulty, '', D00), bs_atom(D00, D0),
     downcase_atom(D0, Diff),
     memberchk(Diff, [easy, medium, hard, expert, master]),
@@ -308,6 +309,12 @@ bs_task(J, task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, Reference, Method,
     memberchk(Method, [derive, plan]),
     wp_json_get(J, sheets, none, Sheets),
     ( Sheets == none -> true ; Sheets = json(_) ).
+
+bs_safe_id(Id) :-
+    atom(Id), Id \== '',
+    \+ sub_atom(Id, _, 1, _, '/'),
+    \+ sub_atom(Id, _, 1, _, '\\'),
+    \+ sub_atom(Id, _, 2, _, '..').
 
 bs_task_matches(task(Id, Diff, Cat, _, _, _, _, _, _, _), FD, FC, FI) :-
     ( FD == all -> true ; Diff == FD ),
