@@ -9,7 +9,7 @@ Branch `coding-tasks`, AMD MI300X model backend (`deepseek-v41-flash-1214`).
 | E-vs-M function bank (28 function tasks, 3 languages) | **E 28/28** Cocolog/Python/C internal + external; M 28 Python, 27 C, 3 Cocolog |
 | Plan-task suite (`coding/plan/tasks.pl`, 37 tasks) | **37/37** Cocolog/Python/C internal + external |
 | Master class API (2 tasks, Python class contracts) | **2/2** via `class_kernel.pl` reasoning-owned class libraries, model calls 0 |
-| Full workflow test (`sh run-tests.sh workflow`) | **GREEN: 0 failure(s)**, 1,307 ok checks |
+| Full workflow test (`sh run-tests.sh workflow`) | **GREEN: 0 failure(s)**, 1,307 ok checks (rerun after final hardening, commit e6aaa30e) |
 
 ## Main artifacts and commits
 
@@ -25,3 +25,11 @@ The two master class tasks are closed through carried Python class libraries for
 remain outside current scope. Goal A's repository-level repeated blind-review
 proof remains a larger open research program (documented in GOALS.md); this
 closure finishes the bounded bugyguard benchmark/tool scope.
+
+## Final hardening rerun
+
+After the closure commit, one more hardening pass (commit `e6aaa30e`) fixed:
+repo-task final review gate verdict, NOTDONE '*' selection parity, semantic
+probe types for nested lists, semantic acceptance non-empty checks, diff temp
+cleanup, manifest sha256 algorithm check, and safe task/contract IDs. Full
+workflow suite rerun: **GREEN, 0 failures, 1,307 ok checks**.
