@@ -1,17 +1,17 @@
 {
   "tag": "plan-all",
   "total": 37,
-  "passed": 27,
-  "pass_rate": 0.7297,
+  "passed": 29,
+  "pass_rate": 0.7838,
   "targets_pass": {
-    "cocolog": 28,
-    "python": 28,
-    "c": 28
+    "cocolog": 30,
+    "python": 30,
+    "c": 30
   },
   "external_pass": {
-    "python": 27,
-    "c": 27,
-    "cocolog": 27
+    "python": 29,
+    "c": 29,
+    "cocolog": 29
   },
   "external_total": {
     "python": 37,
@@ -19,10 +19,10 @@
     "cocolog": 37
   },
   "tokens": {
-    "calls": 44,
-    "prompt_tokens": 148510,
-    "completion_tokens": 214456,
-    "seconds": 4468.5509999999995
+    "calls": 45,
+    "prompt_tokens": 139255,
+    "completion_tokens": 200831,
+    "seconds": 4282.052
   },
   "rows": [
     {
@@ -85,13 +85,13 @@
     {
       "id": "binomial",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 173.46,
-      "proof_pass": false,
-      "execution_pass": false,
-      "test_pass": false,
+      "wall_seconds": 180.33,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
       "external_test_status": "not_configured",
       "test": {
         "status": "not_configured",
@@ -103,13 +103,27 @@
         "c",
         "cocolog"
       ],
-      "targets": {},
-      "external": {},
+      "targets": {
+        "cocolog": {
+          "pass": true
+        },
+        "python": {
+          "pass": true
+        },
+        "c": {
+          "pass": true
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
       "tokens": {
-        "calls": 0,
+        "calls": 1,
         "prompt_tokens": 4978,
-        "completion_tokens": 12288,
-        "seconds": 173.358
+        "completion_tokens": 12630,
+        "seconds": 180.02
       },
       "examples": null,
       "edge_cases": null,
@@ -1026,13 +1040,13 @@
     {
       "id": "isqrt",
       "difficulty": "plan",
-      "pass": false,
+      "pass": true,
       "exit_code": 1,
       "timed_out": false,
-      "wall_seconds": 336.515,
-      "proof_pass": false,
-      "execution_pass": false,
-      "test_pass": false,
+      "wall_seconds": 143.55,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
       "external_test_status": "not_configured",
       "test": {
         "status": "not_configured",
@@ -1044,13 +1058,27 @@
         "c",
         "cocolog"
       ],
-      "targets": {},
-      "external": {},
+      "targets": {
+        "cocolog": {
+          "pass": true
+        },
+        "python": {
+          "pass": true
+        },
+        "c": {
+          "pass": true
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
       "tokens": {
         "calls": 1,
-        "prompt_tokens": 11714,
-        "completion_tokens": 21915,
-        "seconds": 336.348
+        "prompt_tokens": 2459,
+        "completion_tokens": 7948,
+        "seconds": 143.187
       },
       "examples": null,
       "edge_cases": null,
@@ -1930,5 +1958,5 @@
       "ws": "/root/work/goals-amd/plan-all/word_lengths/ws"
     }
   ],
-  "note": "retry-corrected: factorial,power,reverse_digits rerun with Cocolog catch_raise harness accepting program_error/error(evaluation_error); see coco-retry/"
+  "note": "includes coco-retry overflow fix and plan-retry-tokens passes isqrt, binomial"
 }

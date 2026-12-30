@@ -1,14 +1,14 @@
 # bugyguard plan-task E run — plan-all
 
-Tasks: 37; pass: 27/37 (0.7297)
-Internal target pass: cocolog 28/37, python 28/37, c 28/37
-External: python 27/37, c 27/37, cocolog 27/37
-Tokens: {'calls': 44, 'prompt_tokens': 148510, 'completion_tokens': 214456, 'seconds': 4468.5509999999995}
+Tasks: 37; pass: 29/37 (0.7838)
+Internal target pass: cocolog 30/37, python 30/37, c 30/37
+External: python 29/37, c 29/37, cocolog 29/37
+Tokens: {'calls': 45, 'prompt_tokens': 139255, 'completion_tokens': 200831, 'seconds': 4282.052}
 
 | task | pass | cocolog | python | c | external | calls | tokens | wall s |
 |---|---|---|---|---|---|---|---|---|
 | binary_search | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2673+3863 | 375.859 |
-| binomial | FAIL | - | - | - |  | 0 | 4978+12288 | 173.46 |
+| binomial | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 4978+12630 | 180.33 |
 | btree_levels | FAIL | - | - | - |  | - | -+- | 900.103 |
 | caesar | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 5038+10665 | 148.68 |
 | calculate | FAIL | - | - | - |  | 0 | 5120+12288 | 168.464 |
@@ -26,7 +26,7 @@ Tokens: {'calls': 44, 'prompt_tokens': 148510, 'completion_tokens': 214456, 'sec
 | is_palindrome | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 3 | 8123+5394 | 174.476 |
 | is_perfect | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 4948+6574 | 108.296 |
 | is_prime | FAIL | - | - | - |  | 0 | 4914+12288 | 177.9 |
-| isqrt | FAIL | - | - | - |  | 1 | 11714+21915 | 336.515 |
+| isqrt | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2459+7948 | 143.55 |
 | join_words | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 2 | 5000+2088 | 184.182 |
 | leap_year | PASS | PASS | PASS | PASS | c:ok,cocolog:ok,python:ok | 1 | 2455+1263 | 31.717 |
 | merge_sorted | FAIL | - | - | - |  | - | -+- | 900.103 |

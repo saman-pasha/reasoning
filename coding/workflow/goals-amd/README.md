@@ -77,8 +77,11 @@ Python/C/Cocolog PASS (commit history has the runner).
 `plan-all` run over all 37 plan tasks (plan prompts without evm ranges),
 corrected by the `coco-retry` rerun of the Cocolog overflow harness:
 
-- 27/37 fully passed; internal execution in all three languages 28/37
-- external: Python 27/37, C 27/37, Cocolog 27/37
+- 29/37 fully passed; internal execution in all three languages 30/37
+- external: Python 29/37, C 29/37, Cocolog 29/37
+- `plan-retry-tokens` (8192-token budget) added `isqrt` and `binomial`;
+  `is_prime` still wrong formula, `compound` still ambiguous rate units,
+  `calculate` still model no-text
 - model usage: 44 calls, 147,708 prompt + 205,928 completion tokens,
   4,348 s model time
 - failures fall into:
