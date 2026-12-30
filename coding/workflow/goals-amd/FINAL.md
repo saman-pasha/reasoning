@@ -41,3 +41,19 @@ workflow suite rerun: **GREEN, 0 failures, 1,307 ok checks**.
 them in Cocolog behind persistent JSON-line adapters. The Cocolog runner
 `coding/workflow/goals-amd/class_backend_runner.pl` runs the exact master test
 blocks: **6/6 backend-task rows, 225/225 test blocks, model calls 0**.
+
+## Goal A repeated repository-level blind-review benchmark
+
+`coding/workflow/goals-amd/goal_a/` contains a pure Cocolog runner (`runner.pl`,
+`run.sh`), two synthetic git repository tasks (`winstats_running_max`,
+`textops_join_words`), E (bugyguard repo_task facts-only) and M (model-only)
+arms, hidden/public tests, and blind model review with reproducible finding
+verification.
+
+Full run `full3x2`: 12 rows (2 tasks x 2 arms x 3 repeats), all public and hidden
+tests pass 12/12; 12/12 blind reviews parsed with 0 findings; separate
+`verification-probe` confirms a serious baseline bug. E used 24,566 prompt +
+7,619 completion tokens / 579.6 s; M used 3,678 prompt + 1,220 completion
+tokens / 92.7 s. This proves the repeated repository-level blind-review
+infrastructure; on these two small tasks E did not beat M on cost/time, so
+GOALS.md's full Goal A "better result for less" claim is not proven by this run.

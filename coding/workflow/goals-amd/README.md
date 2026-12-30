@@ -128,3 +128,13 @@ Scope: this closes the Python class-contract gap for the two master tasks via
 carried class libraries; arbitrary class synthesis and C/Cocolog class backends
 remain open (master tests are Python-only). No reference implementation is used
 at run time; the library source is reasoning-owned.
+
+## Goal A repository-level blind-review harness
+
+`coding/workflow/goals-amd/goal_a/` implements the repeated repository benchmark:
+Cocolog `runner.pl` + `run.sh`, two synthetic git repos (`winstats_running_max`
+bug fix, `textops_join_words` feature), E `repo_task` facts-only arm, M
+model-only arm, hidden/public tests, blind review with reproduction verification.
+`evidence/full3x2/`: 12/12 rows pass, 12/12 reviews parsed (0 findings);
+`evidence/verification-probe/` confirms a serious baseline `running_max` bug.
+E cost/time was higher than M on these small tasks (honest Goal A limitation).

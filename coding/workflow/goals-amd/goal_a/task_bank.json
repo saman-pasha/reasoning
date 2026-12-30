@@ -1,0 +1,47 @@
+{
+  "name": "goal-a-repository-blind-review-tasks",
+  "version": 1,
+  "description": "Two small synthetic git repositories with real unittest suites for Goal A repeated E-vs-M blind-review runs.",
+  "model": {
+    "name": "deepseek-v41-flash-1214",
+    "endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+    "effort": "low"
+  },
+  "pricing": {
+    "input_usd_per_million": 0.27,
+    "output_usd_per_million": 1.10,
+    "note": "illustrative list-price proxy for token accounting on a local AMD endpoint; not an actual invoice"
+  },
+  "tasks": [
+    {
+      "id": "winstats_running_max",
+      "kind": "bug-fix",
+      "summary": "Fix running_max in winstats/running.py: the initial best value is 0, which is wrong for negative inputs.",
+      "repo": "coding/workflow/goals-amd/goal_a/repos/winstats",
+      "target_path": "winstats/running.py",
+      "objective": "running_max(xs: list(int)) -> list(int): the list whose element at index i is the greatest of the elements of xs from index 0 to index i. Input range: each element of xs is between -1000000000 and 1000000000 and len(xs) is at most 10000. The empty list gives the empty list.",
+      "prompt": "running_max(xs: list(int)) -> list(int): the list whose element at index i is the greatest of the elements of xs from index 0 to index i. Input range: each element of xs is between -1000000000 and 1000000000 and len(xs) is at most 10000. The empty list gives the empty list.",
+      "test_cmd": "python3 -m unittest discover -s tests -q",
+      "public_test_files": ["tests/test_running.py"],
+      "hidden_test": "coding/workflow/goals-amd/goal_a/hidden/winstats_hidden.py",
+      "reference_files": {
+        "winstats/running.py": "coding/workflow/goals-amd/goal_a/references/winstats/running.py"
+      }
+    },
+    {
+      "id": "textops_join_words",
+      "kind": "feature",
+      "summary": "Implement join_words in textops/join.py (currently a NotImplementedError stub).",
+      "repo": "coding/workflow/goals-amd/goal_a/repos/textops",
+      "target_path": "textops/join.py",
+      "objective": "join_words(words: list(string), sep: string) -> string: the strings of words in order, with sep between each two of them. The empty list gives the empty string; sep may be any string.",
+      "prompt": "join_words(words: list(string), sep: string) -> string: the strings of words in order, with sep between each two of them. The empty list gives the empty string; sep may be any string.",
+      "test_cmd": "python3 -m unittest discover -s tests -q",
+      "public_test_files": ["tests/test_join.py"],
+      "hidden_test": "coding/workflow/goals-amd/goal_a/hidden/textops_hidden.py",
+      "reference_files": {
+        "textops/join.py": "coding/workflow/goals-amd/goal_a/references/textops/join.py"
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+Review one repository result against its specification. No information about how it was produced is given.
+
+SPECIFICATION
+join_words(words: list(string), sep: string) -> string: the strings of words in order, with sep between each two of them. The empty list gives the empty string; sep may be any string.
+
+REPOSITORY FILES (final state; relative paths)
+--- BEGIN FILE: README.md ---
+# textops
+
+Small Python text utilities.
+
+Run the tests from the repository root:
+
+    python3 -m unittest discover -s tests -q
+
+--- END FILE: README.md ---
+
+--- BEGIN FILE: tests/test_join.py ---
+import unittest
+
+from textops import join_words
+
+
+class JoinWordsTests(unittest.TestCase):
+    def test_three_words(self):
+        self.assertEqual(join_words(["a", "b", "c"], ", "), "a, b, c")
+
+    def test_single_word(self):
+        self.assertEqual(join_words(["x"], "-"), "x")
+
+    def test_empty_list(self):
+        self.assertEqual(join_words([], "-"), "")
+
+    def test_empty_word_items(self):
+        self.assertEqual(join_words(["", ""], "+"), "+")
+
+    def test_two_words(self):
+        self.assertEqual(join_words(["left", "right"], "/"), "left/right")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+--- END FILE: tests/test_join.py ---
+
+--- BEGIN FILE: textops/__init__.py ---
+"""textops: small text helpers."""
+
+from .join import join_words
+
+__all__ = ["join_words"]
+
+--- END FILE: textops/__init__.py ---
+
+--- BEGIN FILE: textops/join.py ---
+"""Joining words into text."""
+
+
+def join_words(words, sep):
+    """Join the strings in words, placing sep between each pair."""
+    return sep.join(words)
+
+--- END FILE: textops/join.py ---
+
+
+TASK
+Find correctness faults of the implementation relative to the specification. Do not report style, documentation, or hypotheticals outside the specification.
+Severity definitions:
+- serious: wrong result, crash, hang, lost data, or an explicit promised behavior violated on ordinary or plausible inputs.
+- middle: wrong result or missing required handling on a boundary or edge case stated or clearly implied by the specification.
+- small: minor defect that does not change correctness for ordinary inputs.
+For each finding return: {"severity":"serious|middle|small","path":"relative file path","line":<integer or 0>,"title":"short title","detail":"what is wrong and why","repro":"self-contained Python script body that exits nonzero when run with python3 from the repository root if the fault is present, and exits 0 when the implementation satisfies the spec; keep it minimal; use empty string if no reliable repro is possible"}.
+Return ONE JSON object: {"findings":[...]} (or {"findings":[]} when nothing is found).

@@ -1,0 +1,84 @@
+Review one repository result against its specification. No information about how it was produced is given.
+
+SPECIFICATION
+running_max(xs: list(int)) -> list(int): the list whose element at index i is the greatest of the elements of xs from index 0 to index i. Input range: each element of xs is between -1000000000 and 1000000000 and len(xs) is at most 10000. The empty list gives the empty list.
+
+REPOSITORY FILES (final state; relative paths)
+--- BEGIN FILE: README.md ---
+# winstats
+
+Small Python utility package for list statistics.
+
+Run the tests from the repository root:
+
+    python3 -m unittest discover -s tests -q
+
+--- END FILE: README.md ---
+
+--- BEGIN FILE: tests/test_running.py ---
+import unittest
+
+from winstats import running_max
+
+
+class RunningMaxTests(unittest.TestCase):
+    def test_basic(self):
+        self.assertEqual(running_max([3, 1, 4, 1, 5]), [3, 3, 4, 4, 5])
+
+    def test_singleton(self):
+        self.assertEqual(running_max([7]), [7])
+
+    def test_duplicates(self):
+        self.assertEqual(running_max([2, 2, 1]), [2, 2, 2])
+
+    def test_empty(self):
+        self.assertEqual(running_max([]), [])
+
+    def test_all_negative(self):
+        self.assertEqual(running_max([-2, -5]), [-2, -2])
+
+    def test_mixed_negative_and_zero(self):
+        self.assertEqual(running_max([-3, -1, -4, 0, -2]), [-3, -1, -1, 0, 0])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+--- END FILE: tests/test_running.py ---
+
+--- BEGIN FILE: winstats/__init__.py ---
+"""winstats: small running statistics helpers."""
+
+from .running import running_max
+
+__all__ = ["running_max"]
+
+--- END FILE: winstats/__init__.py ---
+
+--- BEGIN FILE: winstats/running.py ---
+"""Running statistics over a list of integers."""
+
+
+def running_max(xs):
+    """Return a list whose i-th element is max(xs[0..i])."""
+    if not xs:
+        return []
+    best = xs[0]
+    out = [best]
+    for x in xs[1:]:
+        if x > best:
+            best = x
+        out.append(best)
+    return out
+
+--- END FILE: winstats/running.py ---
+
+
+TASK
+Find correctness faults of the implementation relative to the specification. Do not report style, documentation, or hypotheticals outside the specification.
+Severity definitions:
+- serious: wrong result, crash, hang, lost data, or an explicit promised behavior violated on ordinary or plausible inputs.
+- middle: wrong result or missing required handling on a boundary or edge case stated or clearly implied by the specification.
+- small: minor defect that does not change correctness for ordinary inputs.
+For each finding return: {"severity":"serious|middle|small","path":"relative file path","line":<integer or 0>,"title":"short title","detail":"what is wrong and why","repro":"self-contained Python script body that exits nonzero when run with python3 from the repository root if the fault is present, and exits 0 when the implementation satisfies the spec; keep it minimal; use empty string if no reliable repro is possible"}.
+Return ONE JSON object: {"findings":[...]} (or {"findings":[]} when nothing is found).
