@@ -1,0 +1,1933 @@
+{
+  "tag": "plan-all",
+  "total": 37,
+  "passed": 24,
+  "pass_rate": 0.6486,
+  "targets_pass": {
+    "cocolog": 28,
+    "python": 28,
+    "c": 28
+  },
+  "external_pass": {
+    "python": 27,
+    "c": 27,
+    "cocolog": 24
+  },
+  "external_total": {
+    "python": 37,
+    "c": 37,
+    "cocolog": 37
+  },
+  "tokens": {
+    "calls": 44,
+    "prompt_tokens": 147708,
+    "completion_tokens": 205928,
+    "seconds": 4348.267
+  },
+  "rows": [
+    {
+      "id": "binary_search",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 375.859,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2673,
+        "completion_tokens": 3863,
+        "seconds": 375.376
+      },
+      "examples": 9,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: binary_search(xs: list(int), x: int) -> int: the index of x in xs, where xs is in ascending order, has no value twice and has at most 100000 elements; -1 when x is not in xs.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2673,completion_tokens-3863,seconds-375.376])\ntime: 375.742s\nartifacts: /root/work/goals-amd/plan-all/binary_search/out\npatch: /root/work/goals-amd/plan-all/binary_search/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/binary_search/out",
+      "ws": "/root/work/goals-amd/plan-all/binary_search/ws"
+    },
+    {
+      "id": "binomial",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 173.46,
+      "proof_pass": false,
+      "execution_pass": false,
+      "test_pass": false,
+      "external_test_status": "not_configured",
+      "test": {
+        "status": "not_configured",
+        "pass": false,
+        "exit": "not_run"
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {
+        "calls": 0,
+        "prompt_tokens": 4978,
+        "completion_tokens": 12288,
+        "seconds": 173.358
+      },
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "tool: bugyguard\nprompt: binomial(n: int, k: int) -> int: the number of ways to choose k things from n things; it is 0 when k is greater than n. Raise negative_input when n or k is negative.\nquality: pass=false proof=false execution=false examples=0 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-0,prompt_tokens-4978,completion_tokens-12288,seconds-173.358])\ntime: 173.358s\nartifacts: /root/work/goals-amd/plan-all/binomial/out\npatch: /root/work/goals-amd/plan-all/binomial/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: the model call failed (status 200): a reply with no text (it stopped: length)",
+      "out": "/root/work/goals-amd/plan-all/binomial/out",
+      "ws": "/root/work/goals-amd/plan-all/binomial/ws"
+    },
+    {
+      "id": "btree_levels",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 124,
+      "timed_out": true,
+      "wall_seconds": 900.103,
+      "proof_pass": null,
+      "execution_pass": null,
+      "test_pass": null,
+      "external_test_status": null,
+      "test": {
+        "status": null,
+        "pass": null,
+        "exit": null
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {},
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "out": "/root/work/goals-amd/plan-all/btree_levels/out",
+      "ws": "/root/work/goals-amd/plan-all/btree_levels/ws"
+    },
+    {
+      "id": "caesar",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 148.68,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 137,
+          "cases_total": 137
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 137,
+          "cases_total": 137
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 137,
+          "cases_total": 137
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 5038,
+        "completion_tokens": 10665,
+        "seconds": 148.133
+      },
+      "examples": 13,
+      "edge_cases": 92,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: caesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is. k can be any int, negative too.\nquality: pass=true proof=true execution=true examples=13 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-5038,completion_tokens-10665,seconds-148.133])\ntime: 148.56s\nartifacts: /root/work/goals-amd/plan-all/caesar/out\npatch: /root/work/goals-amd/plan-all/caesar/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/plan-all/caesar/out",
+      "ws": "/root/work/goals-amd/plan-all/caesar/ws"
+    },
+    {
+      "id": "calculate",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 168.464,
+      "proof_pass": false,
+      "execution_pass": false,
+      "test_pass": false,
+      "external_test_status": "not_configured",
+      "test": {
+        "status": "not_configured",
+        "pass": false,
+        "exit": "not_run"
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {
+        "calls": 0,
+        "prompt_tokens": 5120,
+        "completion_tokens": 12288,
+        "seconds": 168.359
+      },
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "tool: bugyguard\nprompt: calculate(expression: string) -> int: the value of a text A op B with no spaces, where A and B are integers in decimal (each may have a - first) and op is one of + - * /, the first of these four after the first character; / is an integer division that truncates toward zero. Raise no_operator when the text has no operator after its first character, not_a_number when A or B is not an integer, zero_division for a division by 0, and int_overflow when a number or the value is past 64 bits.\nquality: pass=false proof=false execution=false examples=0 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-0,prompt_tokens-5120,completion_tokens-12288,seconds-168.359])\ntime: 168.359s\nartifacts: /root/work/goals-amd/plan-all/calculate/out\npatch: /root/work/goals-amd/plan-all/calculate/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: the model call failed (status 200): a reply with no text (it stopped: length)",
+      "out": "/root/work/goals-amd/plan-all/calculate/out",
+      "ws": "/root/work/goals-amd/plan-all/calculate/ws"
+    },
+    {
+      "id": "collatz_steps",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 87.395,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 5375,
+        "completion_tokens": 5292,
+        "seconds": 86.979
+      },
+      "examples": 10,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one. Raise not_positive when n is less than 1.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-5375,completion_tokens-5292,seconds-86.979])\ntime: 87.283s\nartifacts: /root/work/goals-amd/plan-all/collatz_steps/out\npatch: /root/work/goals-amd/plan-all/collatz_steps/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/collatz_steps/out",
+      "ws": "/root/work/goals-amd/plan-all/collatz_steps/ws"
+    },
+    {
+      "id": "compound",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 253.221,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": false,
+      "external_test_status": "failed",
+      "test": {
+        "status": "failed",
+        "pass": false,
+        "exit": 1
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 136,
+          "cases_total": 136
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 136,
+          "cases_total": 136
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 136,
+          "cases_total": 136
+        }
+      },
+      "external": {
+        "python": false,
+        "c": false,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 7492,
+        "completion_tokens": 16643,
+        "seconds": 253.106
+      },
+      "examples": 17,
+      "edge_cases": 87,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: compound(principal: float, rate: float, years: int) -> float: the money after the given number of years at the given yearly rate of interest, compounded once a year. Raise negative_years when years is negative.\nquality: pass=false proof=true execution=true examples=17 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-3,prompt_tokens-7492,completion_tokens-16643,seconds-253.106])\ntime: 253.106s\nartifacts: /root/work/goals-amd/plan-all/compound/out\npatch: /root/work/goals-amd/plan-all/compound/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/plan-all/compound/out",
+      "ws": "/root/work/goals-amd/plan-all/compound/ws"
+    },
+    {
+      "id": "count_bits",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 31.505,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 55,
+          "cases_total": 55
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 55,
+          "cases_total": 55
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 55,
+          "cases_total": 55
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2466,
+        "completion_tokens": 1861,
+        "seconds": 31.094
+      },
+      "examples": 9,
+      "edge_cases": 14,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: count_bits(n: int) -> int: how many 1 bits the binary form of n has. Raise negative_input when n is negative.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2466,completion_tokens-1861,seconds-31.094])\ntime: 31.391s\nartifacts: /root/work/goals-amd/plan-all/count_bits/out\npatch: /root/work/goals-amd/plan-all/count_bits/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/count_bits/out",
+      "ws": "/root/work/goals-amd/plan-all/count_bits/ws"
+    },
+    {
+      "id": "count_divisors",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 26.495,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 46,
+          "cases_total": 46
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 46,
+          "cases_total": 46
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 46,
+          "cases_total": 46
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2476,
+        "completion_tokens": 1280,
+        "seconds": 24.616
+      },
+      "examples": 7,
+      "edge_cases": 7,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: count_divisors(n: int) -> int: how many positive integers divide n exactly, for n at most 1000000000. Raise not_positive when n is less than 1.\nquality: pass=true proof=true execution=true examples=7 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2476,completion_tokens-1280,seconds-24.616])\ntime: 26.382s\nartifacts: /root/work/goals-amd/plan-all/count_divisors/out\npatch: /root/work/goals-amd/plan-all/count_divisors/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/count_divisors/out",
+      "ws": "/root/work/goals-amd/plan-all/count_divisors/ws"
+    },
+    {
+      "id": "count_primes",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 132.325,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 4926,
+        "completion_tokens": 8405,
+        "seconds": 130.644
+      },
+      "examples": 16,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: count_primes(n: int) -> int: how many prime numbers are less than n, for n at most 1000.\nquality: pass=true proof=true execution=true examples=16 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-4926,completion_tokens-8405,seconds-130.644])\ntime: 132.214s\nartifacts: /root/work/goals-amd/plan-all/count_primes/out\npatch: /root/work/goals-amd/plan-all/count_primes/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/plan-all/count_primes/out",
+      "ws": "/root/work/goals-amd/plan-all/count_primes/ws"
+    },
+    {
+      "id": "count_vowels",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 216.799,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 102,
+          "cases_total": 102
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 102,
+          "cases_total": 102
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 102,
+          "cases_total": 102
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2486,
+        "completion_tokens": 2464,
+        "seconds": 216.301
+      },
+      "examples": 16,
+      "edge_cases": 54,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: count_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.\nquality: pass=true proof=true execution=true examples=16 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2486,completion_tokens-2464,seconds-216.301])\ntime: 216.681s\nartifacts: /root/work/goals-amd/plan-all/count_vowels/out\npatch: /root/work/goals-amd/plan-all/count_vowels/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/count_vowels/out",
+      "ws": "/root/work/goals-amd/plan-all/count_vowels/ws"
+    },
+    {
+      "id": "digit_sum",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 40.16,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 61,
+          "cases_total": 61
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 61,
+          "cases_total": 61
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 61,
+          "cases_total": 61
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2453,
+        "completion_tokens": 2235,
+        "seconds": 39.74
+      },
+      "examples": 9,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: digit_sum(n: int) -> int: the sum of the decimal digits of the absolute value of n.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2453,completion_tokens-2235,seconds-39.74])\ntime: 40.037s\nartifacts: /root/work/goals-amd/plan-all/digit_sum/out\npatch: /root/work/goals-amd/plan-all/digit_sum/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/digit_sum/out",
+      "ws": "/root/work/goals-amd/plan-all/digit_sum/ws"
+    },
+    {
+      "id": "digital_root",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 78.78,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 5244,
+        "completion_tokens": 3457,
+        "seconds": 78.369
+      },
+      "examples": 10,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: digital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left. Raise negative_input when n is negative.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-5244,completion_tokens-3457,seconds-78.369])\ntime: 78.661s\nartifacts: /root/work/goals-amd/plan-all/digital_root/out\npatch: /root/work/goals-amd/plan-all/digital_root/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/digital_root/out",
+      "ws": "/root/work/goals-amd/plan-all/digital_root/ws"
+    },
+    {
+      "id": "factorial",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 73.92,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": false,
+      "external_test_status": "failed",
+      "test": {
+        "status": "failed",
+        "pass": false,
+        "exit": 1
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 3167,
+        "completion_tokens": 3123,
+        "seconds": 73.804
+      },
+      "examples": 8,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: factorial(n: int) -> int: the factorial of n, 1 * 2 * ... * n, where the factorial of 0 is 1. Raise negative_input when n is negative.\nquality: pass=false proof=true execution=true examples=8 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-3167,completion_tokens-3123,seconds-73.804])\ntime: 73.804s\nartifacts: /root/work/goals-amd/plan-all/factorial/out\npatch: /root/work/goals-amd/plan-all/factorial/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/factorial/out",
+      "ws": "/root/work/goals-amd/plan-all/factorial/ws"
+    },
+    {
+      "id": "fibonacci",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 33.665,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2467,
+        "completion_tokens": 2196,
+        "seconds": 33.245
+      },
+      "examples": 10,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: fibonacci(n: int) -> int: the n-th Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1. Raise negative_input when n is negative.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2467,completion_tokens-2196,seconds-33.245])\ntime: 33.555s\nartifacts: /root/work/goals-amd/plan-all/fibonacci/out\npatch: /root/work/goals-amd/plan-all/fibonacci/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/fibonacci/out",
+      "ws": "/root/work/goals-amd/plan-all/fibonacci/ws"
+    },
+    {
+      "id": "gcd",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 37.53,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2478,
+        "completion_tokens": 2129,
+        "seconds": 37.128
+      },
+      "examples": 10,
+      "edge_cases": 39,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: gcd(a: int, b: int) -> int: the greatest common divisor of the absolute values of a and b; gcd(0, 0) is 0.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2478,completion_tokens-2129,seconds-37.128])\ntime: 37.42s\nartifacts: /root/work/goals-amd/plan-all/gcd/out\npatch: /root/work/goals-amd/plan-all/gcd/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/gcd/out",
+      "ws": "/root/work/goals-amd/plan-all/gcd/ws"
+    },
+    {
+      "id": "is_palindrome",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 174.476,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 68,
+          "cases_total": 68
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 8123,
+        "completion_tokens": 5394,
+        "seconds": 174.047
+      },
+      "examples": 9,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: is_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-3,prompt_tokens-8123,completion_tokens-5394,seconds-174.047])\ntime: 174.36s\nartifacts: /root/work/goals-amd/plan-all/is_palindrome/out\npatch: /root/work/goals-amd/plan-all/is_palindrome/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/is_palindrome/out",
+      "ws": "/root/work/goals-amd/plan-all/is_palindrome/ws"
+    },
+    {
+      "id": "is_perfect",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 108.296,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 4948,
+        "completion_tokens": 6574,
+        "seconds": 107.91
+      },
+      "examples": 10,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: is_perfect(n: int) -> bool: true when n is a perfect number, the sum of its positive divisors less than n. A number less than 1 is not perfect.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-4948,completion_tokens-6574,seconds-107.91])\ntime: 108.176s\nartifacts: /root/work/goals-amd/plan-all/is_perfect/out\npatch: /root/work/goals-amd/plan-all/is_perfect/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/plan-all/is_perfect/out",
+      "ws": "/root/work/goals-amd/plan-all/is_perfect/ws"
+    },
+    {
+      "id": "is_prime",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 177.9,
+      "proof_pass": false,
+      "execution_pass": false,
+      "test_pass": false,
+      "external_test_status": "not_configured",
+      "test": {
+        "status": "not_configured",
+        "pass": false,
+        "exit": "not_run"
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {
+        "calls": 0,
+        "prompt_tokens": 4914,
+        "completion_tokens": 12288,
+        "seconds": 177.798
+      },
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "tool: bugyguard\nprompt: is_prime(n: int) -> bool: true when n is a prime number. Numbers less than 2 are not prime.\nquality: pass=false proof=false execution=false examples=0 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-0,prompt_tokens-4914,completion_tokens-12288,seconds-177.798])\ntime: 177.798s\nartifacts: /root/work/goals-amd/plan-all/is_prime/out\npatch: /root/work/goals-amd/plan-all/is_prime/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: the model call failed (status 200): a reply with no text (it stopped: length)",
+      "out": "/root/work/goals-amd/plan-all/is_prime/out",
+      "ws": "/root/work/goals-amd/plan-all/is_prime/ws"
+    },
+    {
+      "id": "isqrt",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 336.515,
+      "proof_pass": false,
+      "execution_pass": false,
+      "test_pass": false,
+      "external_test_status": "not_configured",
+      "test": {
+        "status": "not_configured",
+        "pass": false,
+        "exit": "not_run"
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 11714,
+        "completion_tokens": 21915,
+        "seconds": 336.348
+      },
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "tool: bugyguard\nprompt: isqrt(n: int) -> int: the greatest integer whose square is not greater than n. Raise negative_input when n is negative.\nquality: pass=false proof=false execution=false examples=0 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-11714,completion_tokens-21915,seconds-336.348])\ntime: 336.348s\nartifacts: /root/work/goals-amd/plan-all/isqrt/out\npatch: /root/work/goals-amd/plan-all/isqrt/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: the model call failed (status 200): a reply with no text (it stopped: length)",
+      "out": "/root/work/goals-amd/plan-all/isqrt/out",
+      "ws": "/root/work/goals-amd/plan-all/isqrt/ws"
+    },
+    {
+      "id": "join_words",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 184.182,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 75,
+          "cases_total": 75
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 75,
+          "cases_total": 75
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 75,
+          "cases_total": 75
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 5000,
+        "completion_tokens": 2088,
+        "seconds": 183.636
+      },
+      "examples": 9,
+      "edge_cases": 34,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: join_words(words: list(string), sep: string) -> string: the strings of words in order, with sep between each two of them.\nquality: pass=true proof=true execution=true examples=9 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-5000,completion_tokens-2088,seconds-183.636])\ntime: 184.06s\nartifacts: /root/work/goals-amd/plan-all/join_words/out\npatch: /root/work/goals-amd/plan-all/join_words/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/join_words/out",
+      "ws": "/root/work/goals-amd/plan-all/join_words/ws"
+    },
+    {
+      "id": "leap_year",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 31.717,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 62,
+          "cases_total": 62
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2455,
+        "completion_tokens": 1263,
+        "seconds": 31.34
+      },
+      "examples": 10,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: leap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2455,completion_tokens-1263,seconds-31.34])\ntime: 31.607s\nartifacts: /root/work/goals-amd/plan-all/leap_year/out\npatch: /root/work/goals-amd/plan-all/leap_year/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/leap_year/out",
+      "ws": "/root/work/goals-amd/plan-all/leap_year/ws"
+    },
+    {
+      "id": "merge_sorted",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 124,
+      "timed_out": true,
+      "wall_seconds": 900.103,
+      "proof_pass": null,
+      "execution_pass": null,
+      "test_pass": null,
+      "external_test_status": null,
+      "test": {
+        "status": null,
+        "pass": null,
+        "exit": null
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {},
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "out": "/root/work/goals-amd/plan-all/merge_sorted/out",
+      "ws": "/root/work/goals-amd/plan-all/merge_sorted/ws"
+    },
+    {
+      "id": "power",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 315.68,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": false,
+      "external_test_status": "failed",
+      "test": {
+        "status": "failed",
+        "pass": false,
+        "exit": 1
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 6526,
+        "completion_tokens": 21387,
+        "seconds": 315.571
+      },
+      "examples": 10,
+      "edge_cases": 39,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: power(base: int, exp: int) -> int: base raised to the power exp, where any base to the power 0 is 1. Raise negative_exponent when exp is negative.\nquality: pass=false proof=true execution=true examples=10 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-6526,completion_tokens-21387,seconds-315.571])\ntime: 315.571s\nartifacts: /root/work/goals-amd/plan-all/power/out\npatch: /root/work/goals-amd/plan-all/power/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192\nreason live: the model call failed (status 200): a reply with no text (it stopped: length)",
+      "out": "/root/work/goals-amd/plan-all/power/out",
+      "ws": "/root/work/goals-amd/plan-all/power/ws"
+    },
+    {
+      "id": "range_mean",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 56.115,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 81,
+          "cases_total": 81
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2483,
+        "completion_tokens": 3828,
+        "seconds": 55.71
+      },
+      "examples": 10,
+      "edge_cases": 39,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: range_mean(a: int, b: int) -> float: the mean of the integers from a to b, both included. Raise empty_range when a is greater than b.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2483,completion_tokens-3828,seconds-55.71])\ntime: 55.998s\nartifacts: /root/work/goals-amd/plan-all/range_mean/out\npatch: /root/work/goals-amd/plan-all/range_mean/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/range_mean/out",
+      "ws": "/root/work/goals-amd/plan-all/range_mean/ws"
+    },
+    {
+      "id": "reverse_digits",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 1,
+      "timed_out": false,
+      "wall_seconds": 199.779,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": false,
+      "external_test_status": "failed",
+      "test": {
+        "status": "failed",
+        "pass": false,
+        "exit": 1
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 61,
+          "cases_total": 61
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 61,
+          "cases_total": 61
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 61,
+          "cases_total": 61
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": false
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 3910,
+        "completion_tokens": 13510,
+        "seconds": 199.665
+      },
+      "examples": 9,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: reverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order (1200 gives 21). Raise negative_input when n is negative.\nquality: pass=false proof=true execution=true examples=9 test=false rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-3910,completion_tokens-13510,seconds-199.665])\ntime: 199.665s\nartifacts: /root/work/goals-amd/plan-all/reverse_digits/out\npatch: /root/work/goals-amd/plan-all/reverse_digits/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/plan-all/reverse_digits/out",
+      "ws": "/root/work/goals-amd/plan-all/reverse_digits/ws"
+    },
+    {
+      "id": "reverse_string",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 74.678,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 67,
+          "cases_total": 67
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2461,
+        "completion_tokens": 1152,
+        "seconds": 74.211
+      },
+      "examples": 8,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: reverse_string(s: string) -> string: the characters of s in the opposite order.\nquality: pass=true proof=true execution=true examples=8 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2461,completion_tokens-1152,seconds-74.211])\ntime: 74.554s\nartifacts: /root/work/goals-amd/plan-all/reverse_string/out\npatch: /root/work/goals-amd/plan-all/reverse_string/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/reverse_string/out",
+      "ws": "/root/work/goals-amd/plan-all/reverse_string/ws"
+    },
+    {
+      "id": "running_max",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 335.184,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 79,
+          "cases_total": 79
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 79,
+          "cases_total": 79
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 79,
+          "cases_total": 79
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 5354,
+        "completion_tokens": 3986,
+        "seconds": 334.631
+      },
+      "examples": 13,
+      "edge_cases": 34,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: running_max(xs: list(int)) -> list(int): the list whose element at index i is the greatest of the elements of xs from index 0 to index i.\nquality: pass=true proof=true execution=true examples=13 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-5354,completion_tokens-3986,seconds-334.631])\ntime: 335.076s\nartifacts: /root/work/goals-amd/plan-all/running_max/out\npatch: /root/work/goals-amd/plan-all/running_max/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/running_max/out",
+      "ws": "/root/work/goals-amd/plan-all/running_max/ws"
+    },
+    {
+      "id": "second_largest",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 124,
+      "timed_out": true,
+      "wall_seconds": 900.081,
+      "proof_pass": null,
+      "execution_pass": null,
+      "test_pass": null,
+      "external_test_status": null,
+      "test": {
+        "status": null,
+        "pass": null,
+        "exit": null
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {},
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "out": "/root/work/goals-amd/plan-all/second_largest/out",
+      "ws": "/root/work/goals-amd/plan-all/second_largest/ws"
+    },
+    {
+      "id": "smallest_divisor",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 212.994,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 90,
+          "cases_total": 90
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 90,
+          "cases_total": 90
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 90,
+          "cases_total": 90
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 13284,
+        "completion_tokens": 13437,
+        "seconds": 211.98
+      },
+      "examples": 18,
+      "edge_cases": 40,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: smallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly. Raise too_small when n is less than 2.\nquality: pass=true proof=true execution=true examples=18 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-4,prompt_tokens-13284,completion_tokens-13437,seconds-211.98])\ntime: 212.876s\nartifacts: /root/work/goals-amd/plan-all/smallest_divisor/out\npatch: /root/work/goals-amd/plan-all/smallest_divisor/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText\nreason live: a reply with no text (it stopped: length); asking once more with max_tokens 8192",
+      "out": "/root/work/goals-amd/plan-all/smallest_divisor/out",
+      "ws": "/root/work/goals-amd/plan-all/smallest_divisor/ws"
+    },
+    {
+      "id": "stable_sort",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 124,
+      "timed_out": true,
+      "wall_seconds": 900.023,
+      "proof_pass": null,
+      "execution_pass": null,
+      "test_pass": null,
+      "external_test_status": null,
+      "test": {
+        "status": null,
+        "pass": null,
+        "exit": null
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {},
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "out": "/root/work/goals-amd/plan-all/stable_sort/out",
+      "ws": "/root/work/goals-amd/plan-all/stable_sort/ws"
+    },
+    {
+      "id": "to_binary",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 42.808,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 60,
+          "cases_total": 60
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2471,
+        "completion_tokens": 2761,
+        "seconds": 42.366
+      },
+      "examples": 8,
+      "edge_cases": 20,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: to_binary(n: int) -> string: the binary digits of n, with no leading zero (\"0\" for 0). Raise negative_input when n is negative.\nquality: pass=true proof=true execution=true examples=8 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2471,completion_tokens-2761,seconds-42.366])\ntime: 42.695s\nartifacts: /root/work/goals-amd/plan-all/to_binary/out\npatch: /root/work/goals-amd/plan-all/to_binary/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/to_binary/out",
+      "ws": "/root/work/goals-amd/plan-all/to_binary/ws"
+    },
+    {
+      "id": "to_fahrenheit",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 32.208,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 58,
+          "cases_total": 58
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 58,
+          "cases_total": 58
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 58,
+          "cases_total": 58
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 5296,
+        "completion_tokens": 2222,
+        "seconds": 31.818
+      },
+      "examples": 10,
+      "edge_cases": 16,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: to_fahrenheit(c: float) -> float: the temperature c in degrees Celsius, in degrees Fahrenheit.\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-5296,completion_tokens-2222,seconds-31.818])\ntime: 32.106s\nartifacts: /root/work/goals-amd/plan-all/to_fahrenheit/out\npatch: /root/work/goals-amd/plan-all/to_fahrenheit/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/to_fahrenheit/out",
+      "ws": "/root/work/goals-amd/plan-all/to_fahrenheit/ws"
+    },
+    {
+      "id": "transpose",
+      "difficulty": "plan",
+      "pass": false,
+      "exit_code": 124,
+      "timed_out": true,
+      "wall_seconds": 900.103,
+      "proof_pass": null,
+      "execution_pass": null,
+      "test_pass": null,
+      "external_test_status": null,
+      "test": {
+        "status": null,
+        "pass": null,
+        "exit": null
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {},
+      "external": {},
+      "tokens": {},
+      "examples": null,
+      "edge_cases": null,
+      "random_cases": null,
+      "stdout_tail": "",
+      "stderr_tail": "",
+      "out": "/root/work/goals-amd/plan-all/transpose/out",
+      "ws": "/root/work/goals-amd/plan-all/transpose/ws"
+    },
+    {
+      "id": "triangle_kind",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 49.696,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 160,
+          "cases_total": 160
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 160,
+          "cases_total": 160
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 160,
+          "cases_total": 160
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2544,
+        "completion_tokens": 3082,
+        "seconds": 49.27
+      },
+      "examples": 12,
+      "edge_cases": 116,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: triangle_kind(a: int, b: int, c: int) -> int: 0 when the three lengths make no triangle (a length that is not positive, or a length that is not less than the sum of the other two), else 1 for an equilateral triangle, 2 for an isosceles one, and 3 for a scalene one.\nquality: pass=true proof=true execution=true examples=12 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2544,completion_tokens-3082,seconds-49.27])\ntime: 49.588s\nartifacts: /root/work/goals-amd/plan-all/triangle_kind/out\npatch: /root/work/goals-amd/plan-all/triangle_kind/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/triangle_kind/out",
+      "ws": "/root/work/goals-amd/plan-all/triangle_kind/ws"
+    },
+    {
+      "id": "word_count",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 26.553,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 69,
+          "cases_total": 69
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 69,
+          "cases_total": 69
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 69,
+          "cases_total": 69
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 1,
+        "prompt_tokens": 2477,
+        "completion_tokens": 1612,
+        "seconds": 26.105
+      },
+      "examples": 10,
+      "edge_cases": 27,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space (the character ' ').\nquality: pass=true proof=true execution=true examples=10 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-1,prompt_tokens-2477,completion_tokens-1612,seconds-26.105])\ntime: 26.438s\nartifacts: /root/work/goals-amd/plan-all/word_count/out\npatch: /root/work/goals-amd/plan-all/word_count/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/word_count/out",
+      "ws": "/root/work/goals-amd/plan-all/word_count/ws"
+    },
+    {
+      "id": "word_lengths",
+      "difficulty": "plan",
+      "pass": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "wall_seconds": 126.107,
+      "proof_pass": true,
+      "execution_pass": true,
+      "test_pass": true,
+      "external_test_status": "passed",
+      "test": {
+        "status": "passed",
+        "pass": true,
+        "exit": 0
+      },
+      "external_langs": [
+        "python",
+        "c",
+        "cocolog"
+      ],
+      "targets": {
+        "cocolog": {
+          "pass": true,
+          "cases_right": 47,
+          "cases_total": 47
+        },
+        "python": {
+          "pass": true,
+          "cases_right": 47,
+          "cases_total": 47
+        },
+        "c": {
+          "pass": true,
+          "cases_right": 47,
+          "cases_total": 47
+        }
+      },
+      "external": {
+        "python": true,
+        "c": true,
+        "cocolog": true
+      },
+      "tokens": {
+        "calls": 2,
+        "prompt_tokens": 4909,
+        "completion_tokens": 1240,
+        "seconds": 125.609
+      },
+      "examples": 8,
+      "edge_cases": 7,
+      "random_cases": 32,
+      "stdout_tail": "tool: bugyguard\nprompt: word_lengths(words: list(string)) -> list(int): the number of characters of each string of words, in order.\nquality: pass=true proof=true execution=true examples=8 test=true rolled_back=false git_committed=false\nknowledge: source=model cache=off tokens=json([calls-2,prompt_tokens-4909,completion_tokens-1240,seconds-125.609])\ntime: 125.999s\nartifacts: /root/work/goals-amd/plan-all/word_lengths/out\npatch: /root/work/goals-amd/plan-all/word_lengths/out/changes.patch",
+      "stderr_tail": "Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:\nWarning:    Singleton variable in branch: CharterJson\nWarning:    Singleton variable in branch: TaskText",
+      "out": "/root/work/goals-amd/plan-all/word_lengths/out",
+      "ws": "/root/work/goals-amd/plan-all/word_lengths/ws"
+    }
+  ]
+}

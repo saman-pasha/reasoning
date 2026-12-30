@@ -1,0 +1,95 @@
+RUN factorial
+DONE factorial pass=False targets={'cocolog': True, 'python': True, 'c': True} test=False ext={'python': True, 'c': True, 'cocolog': False} wall=73.92s
+RUN gcd
+DONE gcd pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=37.53s
+RUN is_prime
+DONE is_prime pass=False targets={} test=False ext={} wall=177.9s
+RUN digit_sum
+DONE digit_sum pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=40.16s
+RUN collatz_steps
+DONE collatz_steps pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=87.395s
+RUN count_divisors
+DONE count_divisors pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=26.495s
+RUN fibonacci
+DONE fibonacci pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=33.665s
+RUN power
+DONE power pass=False targets={'cocolog': True, 'python': True, 'c': True} test=False ext={'python': True, 'c': True, 'cocolog': False} wall=315.68s
+RUN to_fahrenheit
+DONE to_fahrenheit pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=32.208s
+RUN range_mean
+DONE range_mean pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=56.115s
+RUN digital_root
+DONE digital_root pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=78.78s
+RUN smallest_divisor
+DONE smallest_divisor pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=212.994s
+RUN is_perfect
+DONE is_perfect pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=108.296s
+RUN leap_year
+DONE leap_year pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=31.717s
+RUN triangle_kind
+DONE triangle_kind pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=49.696s
+RUN count_bits
+DONE count_bits pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=31.505s
+RUN reverse_digits
+DONE reverse_digits pass=False targets={'cocolog': True, 'python': True, 'c': True} test=False ext={'python': True, 'c': True, 'cocolog': False} wall=199.779s
+RUN isqrt
+DONE isqrt pass=False targets={} test=False ext={} wall=336.515s
+RUN binomial
+DONE binomial pass=False targets={} test=False ext={} wall=173.46s
+RUN compound
+DONE compound pass=False targets={'cocolog': True, 'python': True, 'c': True} test=False ext={'python': False, 'c': False, 'cocolog': False} wall=253.221s
+RUN count_primes
+DONE count_primes pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=132.325s
+RUN reverse_string
+DONE reverse_string pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=74.678s
+RUN count_vowels
+DONE count_vowels pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=216.799s
+RUN is_palindrome
+DONE is_palindrome pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=174.476s
+RUN word_count
+DONE word_count pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=26.553s
+RUN caesar
+DONE caesar pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=148.68s
+RUN to_binary
+DONE to_binary pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=42.808s
+RUN calculate
+DONE calculate pass=False targets={} test=False ext={} wall=168.464s
+RUN running_max
+DONE running_max pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=335.184s
+RUN second_largest
+DONE second_largest pass=False targets={} test=None ext={} wall=900.081s
+RUN merge_sorted
+DONE merge_sorted pass=False targets={} test=None ext={} wall=900.103s
+RUN transpose
+DONE transpose pass=False targets={} test=None ext={} wall=900.103s
+RUN word_lengths
+DONE word_lengths pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=126.107s
+RUN binary_search
+DONE binary_search pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=375.859s
+RUN join_words
+DONE join_words pass=True targets={'cocolog': True, 'python': True, 'c': True} test=True ext={'python': True, 'c': True, 'cocolog': True} wall=184.182s
+RUN btree_levels
+DONE btree_levels pass=False targets={} test=None ext={} wall=900.103s
+RUN stable_sort
+DONE stable_sort pass=False targets={} test=None ext={} wall=900.023s
+{
+  "total": 37,
+  "passed": 24,
+  "pass_rate": 0.6486,
+  "targets_pass": {
+    "cocolog": 28,
+    "python": 28,
+    "c": 28
+  },
+  "external_pass": {
+    "python": 27,
+    "c": 27,
+    "cocolog": 24
+  },
+  "tokens": {
+    "calls": 44,
+    "prompt_tokens": 147708,
+    "completion_tokens": 205928,
+    "seconds": 4348.267
+  }
+}

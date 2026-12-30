@@ -4,7 +4,8 @@ Server-side runs of the E-vs-M task bank with bugyguard's prompt workflow,
 model `deepseek-v41-flash-1214` (low effort), targets `cocolog,python,c`.
 
 Each E task asks the model for facts only; the reasoning rules build the IR
-and write Cocolog, Python and C. `runner.py` also generates independent
+and write Cocolog, Python and C. The external benchmark harness drivers live outside this Cocolog repository at
+`/root/work/cocolog-bench/bugyguard-goals/` and generate independent
 external harnesses for scalar, string and list(int) tasks and runs them
 through `test_cmd`, so every function task is checked externally in all three
 languages.
@@ -36,7 +37,7 @@ The `phase2b` rerun separately records the three remaining tasks
   the replacement case uses `-1000000000`.
 - `merge_sorted`: fixed the C external harness call to `PG_leq` for list
   element types (`t` is the element type string, not prefixed with `l`).
-- `runner.py` now supports nested `list(...)` signatures, string/list C and
+- The external harness driver now supports nested `list(...)` signatures, string/list C and
   Cocolog harnesses, and `INT64_MIN`/`INT64_MAX` C literals.
 
 Together the function bank is **28/28** for Cocolog, Python and C, with
@@ -49,8 +50,8 @@ charter/derive path.
 M baseline: one direct model call per (task, language), same AMD model/effort.
 The C harness bugs found while auditing M (hex-escape greediness, missing list
 initializer commas) were fixed, and stored M C sources were re-tested; final M
-numbers below are after those harness fixes. `m_runner.py` is the baseline
-driver; `compare.py` joins E and M evidence.
+numbers below are after those harness fixes. The baseline driver and comparison script live in
+`/root/work/cocolog-bench/bugyguard-goals/` with the other benchmark harnesses.
 
 | arm | Python | C | Cocolog |
 |---|---|---|---|
@@ -64,3 +65,29 @@ driver; `compare.py` joins E and M evidence.
   half the wall time and is correct in all 3 languages; M fails 1 C task
   (Unicode byte-reversal of `reverse_string`) and 25/28 Cocolog cells
   (model syntax failures, empty code / output-limit exhaustion, timeouts).
+
+## Plan-task suite — 37 tasks from coding/plan/tasks.pl
+
+`bench_runner.pl` is the in-repository Cocolog benchmark runner: it reads
+`plan_tasks.json`, generates independent Python/C/Cocolog external harnesses
+in Cocolog, runs `workflow_prompt_run/3` directly, and writes
+`rows.jsonl` + `summary.json`. Smoke-tested on `gcd`: pass, external
+Python/C/Cocolog PASS (commit history has the runner).
+
+`plan-all` run over all 37 plan tasks (plan prompts without evm ranges):
+
+- 24/37 fully passed; internal execution in all three languages 28/37
+- external: Python 27/37, C 27/37, Cocolog 24/37
+- model usage: 44 calls, 147,708 prompt + 205,928 completion tokens,
+  4,348 s model time
+- failures fall into:
+  - slow/unbounded definitions timing out at the 900 s task cap
+    (`btree_levels`, `merge_sorted`, `second_largest`, `stable_sort`,
+    `transpose`)
+  - model replies cut/absent with 4096-byte limits (`is_prime`, `binomial`,
+    `isqrt`, `calculate`)
+  - model wrong formula (`compound`)
+  - Cocolog arithmetic overflow comes as `evaluation_error(int_overflow)` in
+    old generated harness checks for `factorial`, `power`, `reverse_digits`
+    (fixed in `bench_runner.pl` to accept both `program_error` and
+    `evaluation_error` names)
