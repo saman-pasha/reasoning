@@ -1,0 +1,2734 @@
+{
+  "name": "bugyguard-plan-tasks",
+  "version": 1,
+  "description": "plan tasks from coding/plan/tasks.pl with cases",
+  "tasks": [
+    {
+      "id": "factorial",
+      "entry": "factorial",
+      "prompt": "factorial(n: int) -> int: the factorial of n, 1 * 2 * ... * n, where the factorial of 0 is 1. Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            5
+          ],
+          "expected": 120
+        },
+        {
+          "args": [
+            20
+          ],
+          "expected": 2432902008176640000
+        },
+        {
+          "args": [
+            21
+          ],
+          "raised": "int_overflow"
+        },
+        {
+          "args": [
+            -1
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "factorial",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "gcd",
+      "entry": "gcd",
+      "prompt": "gcd(a: int, b: int) -> int: the greatest common divisor of the absolute values of a and b; gcd(0, 0) is 0.",
+      "cases": [
+        {
+          "args": [
+            12,
+            18
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            0,
+            5
+          ],
+          "expected": 5
+        },
+        {
+          "args": [
+            -4,
+            6
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            0,
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            17,
+            5
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            9223372036854775807,
+            0
+          ],
+          "expected": 9223372036854775807
+        }
+      ],
+      "signature": [
+        "gcd",
+        [
+          [
+            "a",
+            "int"
+          ],
+          [
+            "b",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "is_prime",
+      "entry": "is_prime",
+      "prompt": "is_prime(n: int) -> bool: true when n is a prime number. Numbers less than 2 are not prime.",
+      "cases": [
+        {
+          "args": [
+            2
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            3
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            17
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            97
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            -7
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            9
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            91
+          ],
+          "expected": false
+        }
+      ],
+      "signature": [
+        "is_prime",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "bool"
+      ]
+    },
+    {
+      "id": "digit_sum",
+      "entry": "digit_sum",
+      "prompt": "digit_sum(n: int) -> int: the sum of the decimal digits of the absolute value of n.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            12345
+          ],
+          "expected": 15
+        },
+        {
+          "args": [
+            -909
+          ],
+          "expected": 18
+        },
+        {
+          "args": [
+            9223372036854775807
+          ],
+          "expected": 88
+        }
+      ],
+      "signature": [
+        "digit_sum",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "collatz_steps",
+      "entry": "collatz_steps",
+      "prompt": "collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one. Raise not_positive when n is less than 1.",
+      "cases": [
+        {
+          "args": [
+            1
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            6
+          ],
+          "expected": 8
+        },
+        {
+          "args": [
+            27
+          ],
+          "expected": 111
+        },
+        {
+          "args": [
+            0
+          ],
+          "raised": "not_positive"
+        }
+      ],
+      "signature": [
+        "collatz_steps",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "count_divisors",
+      "entry": "count_divisors",
+      "prompt": "count_divisors(n: int) -> int: how many positive integers divide n exactly, for n at most 1000000000. Raise not_positive when n is less than 1.",
+      "cases": [
+        {
+          "args": [
+            1
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            7
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            12
+          ],
+          "expected": 6
+        },
+        {
+          "args": [
+            36
+          ],
+          "expected": 9
+        },
+        {
+          "args": [
+            0
+          ],
+          "raised": "not_positive"
+        },
+        {
+          "args": [
+            1000000000
+          ],
+          "expected": 100
+        },
+        {
+          "args": [
+            999999937
+          ],
+          "expected": 2
+        }
+      ],
+      "signature": [
+        "count_divisors",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "fibonacci",
+      "entry": "fibonacci",
+      "prompt": "fibonacci(n: int) -> int: the n-th Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1. Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            10
+          ],
+          "expected": 55
+        },
+        {
+          "args": [
+            50
+          ],
+          "expected": 12586269025
+        },
+        {
+          "args": [
+            92
+          ],
+          "expected": 7540113804746346429
+        },
+        {
+          "args": [
+            93
+          ],
+          "raised": "int_overflow"
+        },
+        {
+          "args": [
+            -1
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "fibonacci",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "power",
+      "entry": "power",
+      "prompt": "power(base: int, exp: int) -> int: base raised to the power exp, where any base to the power 0 is 1. Raise negative_exponent when exp is negative.",
+      "cases": [
+        {
+          "args": [
+            2,
+            10
+          ],
+          "expected": 1024
+        },
+        {
+          "args": [
+            -3,
+            3
+          ],
+          "expected": -27
+        },
+        {
+          "args": [
+            5,
+            0
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            0,
+            0
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            2,
+            62
+          ],
+          "expected": 4611686018427387904
+        },
+        {
+          "args": [
+            2,
+            63
+          ],
+          "raised": "int_overflow"
+        },
+        {
+          "args": [
+            2,
+            -1
+          ],
+          "raised": "negative_exponent"
+        }
+      ],
+      "signature": [
+        "power",
+        [
+          [
+            "base",
+            "int"
+          ],
+          [
+            "exp",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "to_fahrenheit",
+      "entry": "to_fahrenheit",
+      "prompt": "to_fahrenheit(c: float) -> float: the temperature c in degrees Celsius, in degrees Fahrenheit.",
+      "cases": [
+        {
+          "args": [
+            0.0
+          ],
+          "expected": 32.0
+        },
+        {
+          "args": [
+            100.0
+          ],
+          "expected": 212.0
+        },
+        {
+          "args": [
+            -40.0
+          ],
+          "expected": -40.0
+        },
+        {
+          "args": [
+            37.0
+          ],
+          "expected": 98.6
+        }
+      ],
+      "signature": [
+        "to_fahrenheit",
+        [
+          [
+            "c",
+            "float"
+          ]
+        ],
+        "float"
+      ]
+    },
+    {
+      "id": "range_mean",
+      "entry": "range_mean",
+      "prompt": "range_mean(a: int, b: int) -> float: the mean of the integers from a to b, both included. Raise empty_range when a is greater than b.",
+      "cases": [
+        {
+          "args": [
+            1,
+            4
+          ],
+          "expected": 2.5
+        },
+        {
+          "args": [
+            3,
+            3
+          ],
+          "expected": 3.0
+        },
+        {
+          "args": [
+            -2,
+            2
+          ],
+          "expected": 0.0
+        },
+        {
+          "args": [
+            5,
+            4
+          ],
+          "raised": "empty_range"
+        }
+      ],
+      "signature": [
+        "range_mean",
+        [
+          [
+            "a",
+            "int"
+          ],
+          [
+            "b",
+            "int"
+          ]
+        ],
+        "float"
+      ]
+    },
+    {
+      "id": "digital_root",
+      "entry": "digital_root",
+      "prompt": "digital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left. Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            9
+          ],
+          "expected": 9
+        },
+        {
+          "args": [
+            38
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            123456789
+          ],
+          "expected": 9
+        },
+        {
+          "args": [
+            -5
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "digital_root",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "smallest_divisor",
+      "entry": "smallest_divisor",
+      "prompt": "smallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly. Raise too_small when n is less than 2.",
+      "cases": [
+        {
+          "args": [
+            15
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            17
+          ],
+          "expected": 17
+        },
+        {
+          "args": [
+            2
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            49
+          ],
+          "expected": 7
+        },
+        {
+          "args": [
+            1
+          ],
+          "raised": "too_small"
+        }
+      ],
+      "signature": [
+        "smallest_divisor",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "is_perfect",
+      "entry": "is_perfect",
+      "prompt": "is_perfect(n: int) -> bool: true when n is a perfect number, the sum of its positive divisors less than n. A number less than 1 is not perfect.",
+      "cases": [
+        {
+          "args": [
+            6
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            28
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            496
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            12
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            1
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": false
+        }
+      ],
+      "signature": [
+        "is_perfect",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "bool"
+      ]
+    },
+    {
+      "id": "leap_year",
+      "entry": "leap_year",
+      "prompt": "leap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar.",
+      "cases": [
+        {
+          "args": [
+            2000
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            1900
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            2024
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            2023
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            1600
+          ],
+          "expected": true
+        }
+      ],
+      "signature": [
+        "leap_year",
+        [
+          [
+            "y",
+            "int"
+          ]
+        ],
+        "bool"
+      ]
+    },
+    {
+      "id": "triangle_kind",
+      "entry": "triangle_kind",
+      "prompt": "triangle_kind(a: int, b: int, c: int) -> int: 0 when the three lengths make no triangle (a length that is not positive, or a length that is not less than the sum of the other two), else 1 for an equilateral triangle, 2 for an isosceles one, and 3 for a scalene one.",
+      "cases": [
+        {
+          "args": [
+            3,
+            3,
+            3
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            3,
+            3,
+            5
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            5,
+            3,
+            3
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            3,
+            4,
+            5
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            1,
+            2,
+            3
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            0,
+            1,
+            1
+          ],
+          "expected": 0
+        }
+      ],
+      "signature": [
+        "triangle_kind",
+        [
+          [
+            "a",
+            "int"
+          ],
+          [
+            "b",
+            "int"
+          ],
+          [
+            "c",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "count_bits",
+      "entry": "count_bits",
+      "prompt": "count_bits(n: int) -> int: how many 1 bits the binary form of n has. Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            7
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            255
+          ],
+          "expected": 8
+        },
+        {
+          "args": [
+            1024
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            9223372036854775807
+          ],
+          "expected": 63
+        },
+        {
+          "args": [
+            -1
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "count_bits",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "reverse_digits",
+      "entry": "reverse_digits",
+      "prompt": "reverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order (1200 gives 21). Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            1200
+          ],
+          "expected": 21
+        },
+        {
+          "args": [
+            12345
+          ],
+          "expected": 54321
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            7
+          ],
+          "expected": 7
+        },
+        {
+          "args": [
+            9223372036854775807
+          ],
+          "expected": 7085774586302733229
+        },
+        {
+          "args": [
+            1999999999999999999
+          ],
+          "raised": "int_overflow"
+        },
+        {
+          "args": [
+            -3
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "reverse_digits",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "isqrt",
+      "entry": "isqrt",
+      "prompt": "isqrt(n: int) -> int: the greatest integer whose square is not greater than n. Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            15
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            16
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            9223372036854775807
+          ],
+          "expected": 3037000499
+        },
+        {
+          "args": [
+            -1
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "isqrt",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "binomial",
+      "entry": "binomial",
+      "prompt": "binomial(n: int, k: int) -> int: the number of ways to choose k things from n things; it is 0 when k is greater than n. Raise negative_input when n or k is negative.",
+      "cases": [
+        {
+          "args": [
+            5,
+            2
+          ],
+          "expected": 10
+        },
+        {
+          "args": [
+            10,
+            0
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            3,
+            5
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            60,
+            30
+          ],
+          "expected": 118264581564861424
+        },
+        {
+          "args": [
+            -1,
+            0
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "binomial",
+        [
+          [
+            "n",
+            "int"
+          ],
+          [
+            "k",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "compound",
+      "entry": "compound",
+      "prompt": "compound(principal: float, rate: float, years: int) -> float: the money after the given number of years at the given yearly rate of interest, compounded once a year. Raise negative_years when years is negative.",
+      "cases": [
+        {
+          "args": [
+            1000.0,
+            0.05,
+            10
+          ],
+          "expected": 1628.894626777442
+        },
+        {
+          "args": [
+            100.0,
+            0.0,
+            5
+          ],
+          "expected": 100.0
+        },
+        {
+          "args": [
+            100.0,
+            0.1,
+            0
+          ],
+          "expected": 100.0
+        },
+        {
+          "args": [
+            1.0,
+            1.0,
+            10
+          ],
+          "expected": 1024.0
+        },
+        {
+          "args": [
+            1.0,
+            0.5,
+            -1
+          ],
+          "raised": "negative_years"
+        }
+      ],
+      "signature": [
+        "compound",
+        [
+          [
+            "principal",
+            "float"
+          ],
+          [
+            "rate",
+            "float"
+          ],
+          [
+            "years",
+            "int"
+          ]
+        ],
+        "float"
+      ]
+    },
+    {
+      "id": "count_primes",
+      "entry": "count_primes",
+      "prompt": "count_primes(n: int) -> int: how many prime numbers are less than n, for n at most 1000.",
+      "cases": [
+        {
+          "args": [
+            10
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            2
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            3
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            100
+          ],
+          "expected": 25
+        },
+        {
+          "args": [
+            0
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            1000
+          ],
+          "expected": 168
+        }
+      ],
+      "signature": [
+        "count_primes",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "reverse_string",
+      "entry": "reverse_string",
+      "prompt": "reverse_string(s: string) -> string: the characters of s in the opposite order.",
+      "cases": [
+        {
+          "args": [
+            "abc"
+          ],
+          "expected": "cba"
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": ""
+        },
+        {
+          "args": [
+            "a"
+          ],
+          "expected": "a"
+        },
+        {
+          "args": [
+            "héllo"
+          ],
+          "expected": "olléh"
+        },
+        {
+          "args": [
+            "日本😀"
+          ],
+          "expected": "😀本日"
+        }
+      ],
+      "signature": [
+        "reverse_string",
+        [
+          [
+            "s",
+            "string"
+          ]
+        ],
+        "string"
+      ]
+    },
+    {
+      "id": "count_vowels",
+      "entry": "count_vowels",
+      "prompt": "count_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.",
+      "cases": [
+        {
+          "args": [
+            "Hello World"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            "AEIOUaeiou"
+          ],
+          "expected": 10
+        },
+        {
+          "args": [
+            "rhythm"
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            "éa"
+          ],
+          "expected": 1
+        }
+      ],
+      "signature": [
+        "count_vowels",
+        [
+          [
+            "s",
+            "string"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "is_palindrome",
+      "entry": "is_palindrome",
+      "prompt": "is_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).",
+      "cases": [
+        {
+          "args": [
+            "racecar"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "abba"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "ab"
+          ],
+          "expected": false
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "a"
+          ],
+          "expected": true
+        },
+        {
+          "args": [
+            "Aa"
+          ],
+          "expected": false
+        }
+      ],
+      "signature": [
+        "is_palindrome",
+        [
+          [
+            "s",
+            "string"
+          ]
+        ],
+        "bool"
+      ]
+    },
+    {
+      "id": "word_count",
+      "entry": "word_count",
+      "prompt": "word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space (the character ' ').",
+      "cases": [
+        {
+          "args": [
+            "hello world"
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            ""
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            "  a  b  "
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            "one"
+          ],
+          "expected": 1
+        },
+        {
+          "args": [
+            " "
+          ],
+          "expected": 0
+        }
+      ],
+      "signature": [
+        "word_count",
+        [
+          [
+            "s",
+            "string"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "caesar",
+      "entry": "caesar",
+      "prompt": "caesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is. k can be any int, negative too.",
+      "cases": [
+        {
+          "args": [
+            "abc",
+            1
+          ],
+          "expected": "bcd"
+        },
+        {
+          "args": [
+            "xyz",
+            3
+          ],
+          "expected": "abc"
+        },
+        {
+          "args": [
+            "Hello, World!",
+            13
+          ],
+          "expected": "Uryyb, Jbeyq!"
+        },
+        {
+          "args": [
+            "abc",
+            -1
+          ],
+          "expected": "zab"
+        },
+        {
+          "args": [
+            "abc",
+            26
+          ],
+          "expected": "abc"
+        },
+        {
+          "args": [
+            "a",
+            9223372036854775807
+          ],
+          "expected": "h"
+        }
+      ],
+      "signature": [
+        "caesar",
+        [
+          [
+            "s",
+            "string"
+          ],
+          [
+            "k",
+            "int"
+          ]
+        ],
+        "string"
+      ]
+    },
+    {
+      "id": "to_binary",
+      "entry": "to_binary",
+      "prompt": "to_binary(n: int) -> string: the binary digits of n, with no leading zero (\"0\" for 0). Raise negative_input when n is negative.",
+      "cases": [
+        {
+          "args": [
+            0
+          ],
+          "expected": "0"
+        },
+        {
+          "args": [
+            5
+          ],
+          "expected": "101"
+        },
+        {
+          "args": [
+            255
+          ],
+          "expected": "11111111"
+        },
+        {
+          "args": [
+            9223372036854775807
+          ],
+          "expected": "111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "args": [
+            -1
+          ],
+          "raised": "negative_input"
+        }
+      ],
+      "signature": [
+        "to_binary",
+        [
+          [
+            "n",
+            "int"
+          ]
+        ],
+        "string"
+      ]
+    },
+    {
+      "id": "calculate",
+      "entry": "calculate",
+      "prompt": "calculate(expression: string) -> int: the value of a text A op B with no spaces, where A and B are integers in decimal (each may have a - first) and op is one of + - * /, the first of these four after the first character; / is an integer division that truncates toward zero. Raise no_operator when the text has no operator after its first character, not_a_number when A or B is not an integer, zero_division for a division by 0, and int_overflow when a number or the value is past 64 bits.",
+      "cases": [
+        {
+          "args": [
+            "12+30"
+          ],
+          "expected": 42
+        },
+        {
+          "args": [
+            "-5-3"
+          ],
+          "expected": -8
+        },
+        {
+          "args": [
+            "6*7"
+          ],
+          "expected": 42
+        },
+        {
+          "args": [
+            "7/2"
+          ],
+          "expected": 3
+        },
+        {
+          "args": [
+            "-7/2"
+          ],
+          "expected": -3
+        },
+        {
+          "args": [
+            "7/0"
+          ],
+          "raised": "zero_division"
+        },
+        {
+          "args": [
+            "42"
+          ],
+          "raised": "no_operator"
+        },
+        {
+          "args": [
+            "4*x"
+          ],
+          "raised": "not_a_number"
+        },
+        {
+          "args": [
+            "9223372036854775807+1"
+          ],
+          "raised": "int_overflow"
+        }
+      ],
+      "signature": [
+        "calculate",
+        [
+          [
+            "expression",
+            "string"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "running_max",
+      "entry": "running_max",
+      "prompt": "running_max(xs: list(int)) -> list(int): the list whose element at index i is the greatest of the elements of xs from index 0 to index i.",
+      "cases": [
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              3,
+              1,
+              4,
+              1,
+              5
+            ]
+          ],
+          "expected": [
+            3,
+            3,
+            4,
+            4,
+            5
+          ]
+        },
+        {
+          "args": [
+            [
+              -2,
+              -5
+            ]
+          ],
+          "expected": [
+            -2,
+            -2
+          ]
+        },
+        {
+          "args": [
+            [
+              7
+            ]
+          ],
+          "expected": [
+            7
+          ]
+        }
+      ],
+      "signature": [
+        "running_max",
+        [
+          [
+            "xs",
+            "list(int)"
+          ]
+        ],
+        "list(int)"
+      ]
+    },
+    {
+      "id": "second_largest",
+      "entry": "second_largest",
+      "prompt": "second_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs. Raise too_few when xs has fewer than two different values.",
+      "cases": [
+        {
+          "args": [
+            [
+              3,
+              1,
+              4,
+              1,
+              5
+            ]
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            [
+              5,
+              5,
+              4
+            ]
+          ],
+          "expected": 4
+        },
+        {
+          "args": [
+            [
+              2,
+              2
+            ]
+          ],
+          "raised": "too_few"
+        },
+        {
+          "args": [
+            []
+          ],
+          "raised": "too_few"
+        },
+        {
+          "args": [
+            [
+              -1,
+              -9223372036854775808
+            ]
+          ],
+          "expected": -9223372036854775808
+        }
+      ],
+      "signature": [
+        "second_largest",
+        [
+          [
+            "xs",
+            "list(int)"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "merge_sorted",
+      "entry": "merge_sorted",
+      "prompt": "merge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and of b together, in ascending order, where a and b are each in ascending order; a value in both stays twice.",
+      "cases": [
+        {
+          "args": [
+            [
+              1,
+              4,
+              9
+            ],
+            [
+              2,
+              3,
+              10
+            ]
+          ],
+          "expected": [
+            1,
+            2,
+            3,
+            4,
+            9,
+            10
+          ]
+        },
+        {
+          "args": [
+            [],
+            [
+              1
+            ]
+          ],
+          "expected": [
+            1
+          ]
+        },
+        {
+          "args": [
+            [],
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              1,
+              1
+            ],
+            [
+              1
+            ]
+          ],
+          "expected": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              -5,
+              0
+            ],
+            []
+          ],
+          "expected": [
+            -5,
+            0
+          ]
+        }
+      ],
+      "signature": [
+        "merge_sorted",
+        [
+          [
+            "a",
+            "list(int)"
+          ],
+          [
+            "b",
+            "list(int)"
+          ]
+        ],
+        "list(int)"
+      ]
+    },
+    {
+      "id": "transpose",
+      "entry": "transpose",
+      "prompt": "transpose(m: list(list(int))) -> list(list(int)): the rows of m made its columns, so that the element at [j][i] of the result is the element at [i][j] of m; m with no rows, or with rows of no elements, gives []. Raise ragged when the rows of m do not all have one length.",
+      "cases": [
+        {
+          "args": [
+            [
+              [
+                1,
+                2,
+                3
+              ],
+              [
+                4,
+                5,
+                6
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ]
+          ],
+          "expected": [
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              [
+                1,
+                2
+              ],
+              [
+                3
+              ]
+            ]
+          ],
+          "raised": "ragged"
+        },
+        {
+          "args": [
+            [
+              []
+            ]
+          ],
+          "expected": []
+        }
+      ],
+      "signature": [
+        "transpose",
+        [
+          [
+            "m",
+            "list(list(int))"
+          ]
+        ],
+        "list(list(int))"
+      ]
+    },
+    {
+      "id": "word_lengths",
+      "entry": "word_lengths",
+      "prompt": "word_lengths(words: list(string)) -> list(int): the number of characters of each string of words, in order.",
+      "cases": [
+        {
+          "args": [
+            [
+              "tree",
+              "a",
+              ""
+            ]
+          ],
+          "expected": [
+            4,
+            1,
+            0
+          ]
+        },
+        {
+          "args": [
+            []
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              "héllo",
+              "😀"
+            ]
+          ],
+          "expected": [
+            5,
+            1
+          ]
+        },
+        {
+          "args": [
+            [
+              "a b",
+              " "
+            ]
+          ],
+          "expected": [
+            3,
+            1
+          ]
+        }
+      ],
+      "signature": [
+        "word_lengths",
+        [
+          [
+            "words",
+            "list(string)"
+          ]
+        ],
+        "list(int)"
+      ]
+    },
+    {
+      "id": "binary_search",
+      "entry": "binary_search",
+      "prompt": "binary_search(xs: list(int), x: int) -> int: the index of x in xs, where xs is in ascending order, has no value twice and has at most 100000 elements; -1 when x is not in xs.",
+      "cases": [
+        {
+          "args": [
+            [
+              1,
+              3,
+              5,
+              7
+            ],
+            5
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5,
+              7
+            ],
+            4
+          ],
+          "expected": -1
+        },
+        {
+          "args": [
+            [],
+            1
+          ],
+          "expected": -1
+        },
+        {
+          "args": [
+            [
+              2
+            ],
+            2
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            [
+              -9223372036854775808,
+              0,
+              9223372036854775807
+            ],
+            9223372036854775807
+          ],
+          "expected": 2
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5,
+              7
+            ],
+            1
+          ],
+          "expected": 0
+        },
+        {
+          "args": [
+            [
+              1,
+              3,
+              5,
+              7
+            ],
+            8
+          ],
+          "expected": -1
+        }
+      ],
+      "signature": [
+        "binary_search",
+        [
+          [
+            "xs",
+            "list(int)"
+          ],
+          [
+            "x",
+            "int"
+          ]
+        ],
+        "int"
+      ]
+    },
+    {
+      "id": "join_words",
+      "entry": "join_words",
+      "prompt": "join_words(words: list(string), sep: string) -> string: the strings of words in order, with sep between each two of them.",
+      "cases": [
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "c"
+            ],
+            ", "
+          ],
+          "expected": "a, b, c"
+        },
+        {
+          "args": [
+            [],
+            "-"
+          ],
+          "expected": ""
+        },
+        {
+          "args": [
+            [
+              "x"
+            ],
+            "-"
+          ],
+          "expected": "x"
+        },
+        {
+          "args": [
+            [
+              "",
+              ""
+            ],
+            "+"
+          ],
+          "expected": "+"
+        }
+      ],
+      "signature": [
+        "join_words",
+        [
+          [
+            "words",
+            "list(string)"
+          ],
+          [
+            "sep",
+            "string"
+          ]
+        ],
+        "string"
+      ]
+    },
+    {
+      "id": "btree_levels",
+      "entry": "btree_levels",
+      "prompt": "btree_levels(keys: list(int), t: int) -> list(list(list(int))): insert the keys, in their order, into a B-Tree of minimum degree t that is empty at the start, and give the tree level by level: the first level holds the root, and each level is the list of its nodes from left to right, each node the list of its keys in ascending order. Insert by the algorithm of Cormen et al. (CLRS): a node is full when it has 2t - 1 keys; before the insertion goes down into a full node (the root too), that node is split: its median key goes up into its parent (a full root gets a new root above it), the keys less than the median stay in the node, and the keys greater than the median go into a new node at its right. A key that is already in the tree leaves the tree as it is. The empty tree has no levels ([]). keys has at most 100 keys. Raise invalid_degree when t is less than 2.",
+      "cases": [
+        {
+          "args": [
+            [],
+            2
+          ],
+          "expected": []
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            2
+          ],
+          "expected": [
+            [
+              [
+                2
+              ]
+            ],
+            [
+              [
+                1
+              ],
+              [
+                3,
+                4,
+                5
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              10,
+              20,
+              30,
+              40,
+              50,
+              60,
+              70,
+              80,
+              90
+            ],
+            2
+          ],
+          "expected": [
+            [
+              [
+                40
+              ]
+            ],
+            [
+              [
+                20
+              ],
+              [
+                60
+              ]
+            ],
+            [
+              [
+                10
+              ],
+              [
+                30
+              ],
+              [
+                50
+              ],
+              [
+                70,
+                80,
+                90
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15,
+              16,
+              17,
+              18,
+              19,
+              20
+            ],
+            3
+          ],
+          "expected": [
+            [
+              [
+                9
+              ]
+            ],
+            [
+              [
+                3,
+                6
+              ],
+              [
+                12,
+                15
+              ]
+            ],
+            [
+              [
+                1,
+                2
+              ],
+              [
+                4,
+                5
+              ],
+              [
+                7,
+                8
+              ],
+              [
+                10,
+                11
+              ],
+              [
+                13,
+                14
+              ],
+              [
+                16,
+                17,
+                18,
+                19,
+                20
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              5,
+              3,
+              5,
+              1
+            ],
+            2
+          ],
+          "expected": [
+            [
+              [
+                1,
+                3,
+                5
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              10,
+              9,
+              8,
+              7,
+              6,
+              5,
+              4,
+              3,
+              2,
+              1
+            ],
+            2
+          ],
+          "expected": [
+            [
+              [
+                7
+              ]
+            ],
+            [
+              [
+                3,
+                5
+              ],
+              [
+                9
+              ]
+            ],
+            [
+              [
+                1,
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ],
+              [
+                8
+              ],
+              [
+                10
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              31,
+              93,
+              58,
+              23,
+              85,
+              50,
+              15,
+              77,
+              42,
+              7,
+              69,
+              34,
+              96,
+              61,
+              26,
+              88,
+              53,
+              18,
+              80,
+              45,
+              10,
+              72,
+              37,
+              2,
+              64,
+              29,
+              91,
+              56,
+              21,
+              83,
+              48,
+              13,
+              75,
+              40,
+              5,
+              67,
+              32,
+              94,
+              59,
+              24
+            ],
+            2
+          ],
+          "expected": [
+            [
+              [
+                58
+              ]
+            ],
+            [
+              [
+                15,
+                31
+              ],
+              [
+                85
+              ]
+            ],
+            [
+              [
+                7
+              ],
+              [
+                23
+              ],
+              [
+                37,
+                42,
+                50
+              ],
+              [
+                64,
+                69,
+                77
+              ],
+              [
+                93
+              ]
+            ],
+            [
+              [
+                2,
+                5
+              ],
+              [
+                10,
+                13
+              ],
+              [
+                18,
+                21
+              ],
+              [
+                24,
+                26,
+                29
+              ],
+              [
+                32,
+                34
+              ],
+              [
+                40
+              ],
+              [
+                45,
+                48
+              ],
+              [
+                53,
+                56
+              ],
+              [
+                59,
+                61
+              ],
+              [
+                67
+              ],
+              [
+                72,
+                75
+              ],
+              [
+                80,
+                83
+              ],
+              [
+                88,
+                91
+              ],
+              [
+                94,
+                96
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              31,
+              93,
+              58,
+              23,
+              85,
+              50,
+              15,
+              77,
+              42,
+              7,
+              69,
+              34,
+              96,
+              61,
+              26,
+              88,
+              53,
+              18,
+              80,
+              45,
+              10,
+              72,
+              37,
+              2,
+              64,
+              29,
+              91,
+              56,
+              21,
+              83,
+              48,
+              13,
+              75,
+              40,
+              5,
+              67,
+              32,
+              94,
+              59,
+              24
+            ],
+            3
+          ],
+          "expected": [
+            [
+              [
+                45
+              ]
+            ],
+            [
+              [
+                10,
+                18,
+                31
+              ],
+              [
+                58,
+                72,
+                85
+              ]
+            ],
+            [
+              [
+                2,
+                5,
+                7
+              ],
+              [
+                13,
+                15
+              ],
+              [
+                21,
+                23,
+                24,
+                26,
+                29
+              ],
+              [
+                32,
+                34,
+                37,
+                40,
+                42
+              ],
+              [
+                48,
+                50,
+                53,
+                56
+              ],
+              [
+                59,
+                61,
+                64,
+                67,
+                69
+              ],
+              [
+                75,
+                77,
+                80,
+                83
+              ],
+              [
+                88,
+                91,
+                93,
+                94,
+                96
+              ]
+            ]
+          ]
+        },
+        {
+          "args": [
+            [
+              1
+            ],
+            1
+          ],
+          "raised": "invalid_degree"
+        }
+      ],
+      "signature": [
+        "btree_levels",
+        [
+          [
+            "keys",
+            "list(int)"
+          ],
+          [
+            "t",
+            "int"
+          ]
+        ],
+        "list(list(list(int)))"
+      ]
+    },
+    {
+      "id": "stable_sort",
+      "entry": "stable_sort",
+      "prompt": "stable_sort(names: list(string), scores: list(int)) -> list(string): the names in the order of their scores from greatest to least; names whose scores are equal keep the order they have in names.",
+      "cases": [
+        {
+          "args": [
+            [
+              "bob",
+              "alice",
+              "carol",
+              "dave"
+            ],
+            [
+              10,
+              10,
+              5,
+              20
+            ]
+          ],
+          "expected": [
+            "dave",
+            "bob",
+            "alice",
+            "carol"
+          ]
+        },
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "c",
+              "d"
+            ],
+            [
+              1,
+              1,
+              1,
+              1
+            ]
+          ],
+          "expected": [
+            "a",
+            "b",
+            "c",
+            "d"
+          ]
+        },
+        {
+          "args": [
+            [
+              "z",
+              "a",
+              "m"
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "expected": [
+            "z",
+            "a",
+            "m"
+          ]
+        },
+        {
+          "args": [
+            [
+              "x",
+              "y"
+            ],
+            [
+              -5,
+              -10
+            ]
+          ],
+          "expected": [
+            "x",
+            "y"
+          ]
+        },
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e"
+            ],
+            [
+              2,
+              3,
+              2,
+              3,
+              2
+            ]
+          ],
+          "expected": [
+            "b",
+            "d",
+            "a",
+            "c",
+            "e"
+          ]
+        },
+        {
+          "args": [
+            [
+              "only"
+            ],
+            [
+              0
+            ]
+          ],
+          "expected": [
+            "only"
+          ]
+        },
+        {
+          "args": [
+            [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f"
+            ],
+            [
+              1,
+              2,
+              1,
+              2,
+              1,
+              2
+            ]
+          ],
+          "expected": [
+            "b",
+            "d",
+            "f",
+            "a",
+            "c",
+            "e"
+          ]
+        }
+      ],
+      "signature": [
+        "stable_sort",
+        [
+          [
+            "names",
+            "list(string)"
+          ],
+          [
+            "scores",
+            "list(int)"
+          ]
+        ],
+        "list(string)"
+      ]
+    }
+  ]
+}
