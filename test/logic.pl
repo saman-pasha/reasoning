@@ -2293,7 +2293,7 @@ joined_terms :-
              ( C \== none, logic_translate(cocolog, english, C, E) -> true ; E = none ),
              atomic_list_concat(['and back: ', S], Label),
              check(Label, E, Back) )),
-    ( once(typology_read(english, 'Drive a car or bus.', IR)) -> true ; IR = none ),
+    ( once(typology_read(english, 'Drive a car or bus.', _IR)) -> true ; _IR = none ),
     ( logic_translate(english, cocolog, 'Drive a car or bus.', C2) -> true ; C2 = none ),
     check('an indefinite item of or, two atoms under or/2 (since 1.163.0)', C2,
           'car(a(car)).\nbus(a(bus)).\nor(imperative(drive(you, a(car))), imperative(drive(you, a(bus)))).\n').

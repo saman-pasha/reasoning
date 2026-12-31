@@ -33,6 +33,7 @@
 :- use_module('coding/endpoint/status.pl').
 :- use_module('coding/endpoint/review_turn.pl').
 :- use_module('coding/endpoint/again.pl').
+:- discontiguous(httpd_page/3).
 
 %% ---- configuration -----------------------------------------------------
 

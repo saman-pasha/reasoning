@@ -108,7 +108,7 @@ kn_one_source(S, Out, Row) :-
         ; throw(kn_error('only file source retrieval is supported') ) ),
         wp_json_get(S, path, '', P0), kn_atom(P0, RawPath),
         wp_json_get(S, label, '', L0), kn_atom(L0, Label)
-    ;   kn_atom(S, RawPath), Kind = file, Label = ''
+    ;   kn_atom(S, RawPath), Label = ''
     ),
     RawPath \== '', kn_abs(RawPath, Path), exists_file(Path),
     kn_code_quote(Path, Q),

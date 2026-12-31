@@ -379,7 +379,7 @@ sem_repo_review(_ReportJ, _RepOk, TaskJ, _TaskOk, _ApplyJ, _ApplyOk,
         FreshExec = true,
         ( GatePass == true -> FreshStatus = passed, GateDetail = 'fresh external gate passed'
         ; FreshStatus = failed, GateDetail = 'fresh external gate failed or changed result' )
-    ;   GateRows = [], GatePass = false, GateCount = 0, FreshExec = false,
+    ;   GateRows = [], GateCount = 0, FreshExec = false,
         FreshStatus = not_configured,
         GateDetail = 'no executable workspace or external gate for fresh execution'
     ),

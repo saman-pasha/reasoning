@@ -77,7 +77,7 @@ replaced with empty discovery.
 | P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
 | P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
 | P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons |
-| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), and opt-in parallel independent acceptance checks; endpoint context-review expansion remains open |
+| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), six deterministic context probes per task wired into E acceptance and final E/M `pass` (changed data, captured output, call limit, nested/deep call, lazy import, large arguments; 12/12 existing repos and targeted mutants caught), and opt-in parallel independent acceptance checks; model-side endpoint context-review expansion remains open |
 
 ## First vertical slice
 
@@ -220,6 +220,24 @@ Status is updated after verified commands only.
   `symbol` provenance, checks optional expected_text, and refuses non-contiguous
   clauses so interleaved predicates cannot be silently deleted. Workflow suite:
   **GREEN: 0 failure(s), 1,364 ok checks** (5 new structural transform checks).
+- 2026-12-31: Goal A context probes added under
+  `goals-amd/goal_a/context_probes/`: six per task for changed data, captured
+  output, a limit around the call, nested/deep evaluation, lazy imports and
+  large arguments, declared in `task_bank.json` (empty/missing probe list is
+  an explicit task error). E arm passes them as `repo_task` acceptance checks;
+  E/M rows record `context_pass`, `context_exit`, `context_log`,
+  `context_results` and require public+hidden+context for `pass`. Existing
+  `full3x2` final repositories pass 12/12 x six probes; targeted mutants fail
+  matching probes; evidence in `goal_a/evidence/context-probes/`.
+- 2026-12-31: Cocolog load/runtime warnings cleaned across workflow modules,
+  Goal A runner, `neural`-independent test logic, repository analyzers/loop,
+  SWI-Prolog IR and endpoint core: removed branch/singleton variables, fixed
+  quoted SWI types `Word`/`Code`, declared intentional discontiguity, and
+  quoted variable names. `sh run-tests.sh workflow`: **0 Warning lines,
+  GREEN: 0 failure(s), 1,364 ok checks**; Goal A runner compiles with 0
+  warnings; `logic`, `c_reader`, `loop`, `swipl_ir`, `httpd_core` load with 0
+  warnings (optional missing external `library(torch)` remains reported by
+  the neural test field).
 - 2026-12-31: real Cocolog test-field patch produced from a temporary clone at
   base `b323c42` with 0 model calls (548-line reasoning patch for
   `normalize_space/2` from swipl C source), patched binary 3.82.1 built, and

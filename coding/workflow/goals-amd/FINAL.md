@@ -191,3 +191,23 @@ refuses replacement when another definition lies inside the predicate span.
 Evidence: 5 new workflow checks, including contiguous multi-clause replacement,
 target-untouched isolation, provenance, and non-contiguous refusal. Full
 workflow suite: **GREEN: 0 failure(s), 1,364 ok checks**.
+
+
+## Goal A context probes and warning cleanup (2026-12-31)
+
+`goals-amd/goal_a/context_probes/` adds six probes per task: changed data
+between answers, captured output, a limit around the call, nested/deep
+evaluation, lazy import, and large arguments. `task_bank.json` requires them;
+E arm supplies them as acceptance checks inside `repo_task`, and both E/M rows
+record context results and require public+hidden+context for `pass`. All 12
+existing `full3x2` final repositories pass 12/12 rows; targeted mutants fail
+their matching probes; evidence in `goal_a/evidence/context-probes/`.
+
+Cocolog warning cleanup removed all 244 Warning lines from the workflow test
+run (branch/singleton variables in workflow modules and test harness, quoted
+SWI types in `c_reader`, intentional discontiguity declarations in
+`loop.pl`/`swipl_ir.pl`/`httpd_core.pl`, logic test variable). Workflow suite:
+**GREEN: 0 failure(s), 1,364 ok checks, 0 warnings**; Goal A runner compiles
+with 0 warnings; repository loop/analyzer/endpoint modules load with 0
+warnings. The optional external `library(torch)` absence still produces the
+neural test field's expected warning and is not masked.

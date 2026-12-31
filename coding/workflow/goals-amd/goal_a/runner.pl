@@ -319,7 +319,7 @@ ga_spec_json(Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd,
 
 ga_setup_repos :-
     catch(proc_run('sh coding/workflow/goals-amd/goal_a/setup_repos.sh',
-                   60000, Codes, Exit), E, (Codes = [], Exit = 127)),
+                   60000, Codes, Exit), _E, (Codes = [], Exit = 127)),
     ( integer(Exit), Exit =:= 0
     ->  true
     ;   atom_codes(MsgA, Codes),
@@ -367,8 +367,9 @@ ga_run_arm('M', Task, Rep, Dir, Out, Pricing, Row) :-
 
 ga_run_e(Task, Rep, Dir, _Out, Pricing, Row) :-
     ga_task_fields(Task, Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd,
-                   HiddenAbs, ReferenceAbs),
-    ga_spec_json(Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd, Spec),
+                   _HiddenAbs, ReferenceAbs),
+    ga_spec_json(Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd, SpecBase),
+    ga_spec_context_acceptance(Task, SpecBase, Spec),
     reason_live_stats_reset,
     get_time(T0),
     (   catch(workflow_repo_task_run(Spec,
@@ -387,20 +388,26 @@ ga_run_e(Task, Rep, Dir, _Out, Pricing, Row) :-
     ga_ensure_final_repo(Dir, RepoAbs, WorkRepo, FinalRepo),
     ga_run_tests(Task, FinalRepo, Dir, PubPass, PubExit, HidPass, HidExit,
                  PubLog, HidLog),
+    ga_run_context_probes(Task, FinalRepo, Dir,
+                          CtxPass, CtxExit, CtxLog, CtxResults),
     ga_clean_caches(FinalRepo),
     ga_make_patch(FinalRepo, Dir, PatchFile, PatchBytes),
     ga_cost(Prompt, Completion, Pricing, Cost),
     ga_model_seconds_from(Report, Wall0, ModelSec),
     ga_bool_json(EPass, EPassJ), ga_bool_json(ETestPass, ETestPassJ),
     ga_bool_json(PubPass, PubJ), ga_bool_json(HidPass, HidJ),
-    ga_and_bool(PubPass, HidPass, Pass),
+    ga_bool_json(CtxPass, CtxJ),
+    ga_and_bool(PubPass, HidPass, BasePass),
+    ga_and_bool(BasePass, CtxPass, Pass),
     ga_bool_json(Pass, PassJ),
     ga_status_atom(Pass, Status),
     Row = json([
         id-Id, task_id-Id, task-Id, arm-'E', repeat-Rep, kind-Kind,
         objective-Obj, repo-RepoAbs, target_path-TargetPath,
         reference_files-ReferenceAbs,
-        status-Status, public_pass-PubJ, hidden_pass-HidJ, pass-PassJ,
+        status-Status, public_pass-PubJ, hidden_pass-HidJ, context_pass-CtxJ,
+        pass-PassJ, context_exit-CtxExit, context_log-CtxLog,
+        context_results-CtxResults,
         public_exit-PubExit, hidden_exit-HidExit,
         public_log-PubLog, hidden_log-HidLog,
         calls-Calls, prompt_tokens-Prompt, completion_tokens-Completion,
@@ -485,8 +492,8 @@ ga_clean_caches(Repo) :-
 %% ---- M arm: model-only repository code generation ----------------------
 
 ga_run_m(Task, Rep, Dir, _Out, Pricing, Row) :-
-    ga_task_fields(Task, Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd,
-                   HiddenAbs, ReferenceAbs),
+    ga_task_fields(Task, Id, Kind, _Summary, Obj, RepoAbs, TargetPath, _TestCmd,
+                   _HiddenAbs, ReferenceAbs),
     format(atom(WorkRepo), '~w/repo', [Dir]),
     ga_rm_rf(WorkRepo),
     wp_ensure_dir(Dir),
@@ -516,12 +523,16 @@ ga_run_m(Task, Rep, Dir, _Out, Pricing, Row) :-
     ga_apply_m_reply(Reply, WorkRepo, Dir, ParseOk, Applied, EditError),
     ga_run_tests(Task, WorkRepo, Dir, PubPass, PubExit, HidPass, HidExit,
                  PubLog, HidLog),
+    ga_run_context_probes(Task, WorkRepo, Dir,
+                          CtxPass, CtxExit, CtxLog, CtxResults),
     ga_clean_caches(WorkRepo),
     ga_make_patch(WorkRepo, Dir, PatchFile, PatchBytes),
     ga_cost(Prompt, Completion, Pricing, Cost),
     ga_round4(Wall0, ModelSec),
     ga_bool_json(PubPass, PubJ), ga_bool_json(HidPass, HidJ),
-    ga_and_bool(PubPass, HidPass, Pass),
+    ga_bool_json(CtxPass, CtxJ),
+    ga_and_bool(PubPass, HidPass, BasePass),
+    ga_and_bool(BasePass, CtxPass, Pass),
     ga_bool_json(Pass, PassJ),
     ga_status_atom(Pass, Status),
     Err = EditError,
@@ -529,7 +540,9 @@ ga_run_m(Task, Rep, Dir, _Out, Pricing, Row) :-
         id-Id, task_id-Id, task-Id, arm-'M', repeat-Rep, kind-Kind,
         objective-Obj, repo-RepoAbs, target_path-TargetPath,
         reference_files-ReferenceAbs,
-        status-Status, public_pass-PubJ, hidden_pass-HidJ, pass-PassJ,
+        status-Status, public_pass-PubJ, hidden_pass-HidJ, context_pass-CtxJ,
+        pass-PassJ, context_exit-CtxExit, context_log-CtxLog,
+        context_results-CtxResults,
         public_exit-PubExit, hidden_exit-HidExit,
         public_log-PubLog, hidden_log-HidLog,
         calls-Calls, prompt_tokens-Prompt, completion_tokens-Completion,
@@ -741,6 +754,63 @@ ga_write_edits(Dir, Edits, Applied, Rejected, Error) :-
     J = json([files-Edits, applied-Applied, rejected-Rejected, error-Error]),
     wp_write_json_file(Dir, 'edits.json', J).
 
+%% ---- context probes (changed data, output, limits, nesting, imports, size)
+
+ga_context_tests(Task, Checks) :-
+    ga_get(Task, context_tests, [], Raw0),
+    (   is_list(Raw0), Raw0 \== []
+    ->  true
+    ;   throw(ga_error('task requires non-empty context_tests'))
+    ),
+    findall(c(Name, Abs),
+            ( member(P0, Raw0), ga_text(P0, P), ga_abs_path(P, Abs),
+              exists_file(Abs),
+              file_base_name(Abs, Base),
+              file_name_extension(Name, py, Base)
+            ), Checks),
+    length(Raw0, N0), length(Checks, N),
+    (   N =:= N0
+    ->  true
+    ;   throw(ga_error('context_tests entries must be existing .py files'))
+    ).
+
+%% E arm: context probes are also acceptance checks inside repo_task so the
+%% agent's own repair loop sees failures before it claims the turn is done.
+ga_spec_context_acceptance(Task, Spec0, Spec) :-
+    Spec0 = json(Pairs),
+    ga_context_tests(Task, Checks),
+    findall(json([name-Name, cmd-Cmd, expect_exit-0]),
+            ( member(c(Name, Abs), Checks),
+              ga_quote(Abs, Q),
+              format(atom(Cmd), 'python3 ~w .', [Q])
+            ), Items),
+    append(Pairs, [acceptance-Items], Pairs1),
+    Spec = json(Pairs1).
+
+ga_run_context_probes(Task, Repo, Dir, Pass, Exit, LogFile, Results) :-
+    ga_context_tests(Task, Checks),
+    ga_abs_path(Repo, RepoAbs),
+    ga_run_ctx_checks(Checks, RepoAbs, Dir, Results, Pass, Lines),
+    ga_concat_atoms(Lines, Summary),
+    format(atom(LogFile), '~w/context_tests.log', [Dir]),
+    ga_write_atom(LogFile, Summary),
+    ( Pass == true -> Exit = 0 ; Exit = 1 ).
+
+ga_run_ctx_checks([], _Repo, _Dir, [], true, []).
+ga_run_ctx_checks([c(Name, Abs)|Rest], Repo, Dir, [J|Js], AllPass, LinesOut) :-
+    format(atom(Log), '~w/context_~w.log', [Dir, Name]),
+    ga_quote(Abs, QAbs), ga_quote(Repo, QRepo),
+    format(atom(Cmd), 'python3 ~w ~w', [QAbs, QRepo]),
+    ga_run_cmd_log(Repo, Cmd, 30000, Exit, Log),
+    ( Exit =:= 0 -> P = true ; P = false ),
+    ga_bool_json(P, PJ),
+    J = json([name-Name, pass-PJ, exit-Exit, log-Log]),
+    ga_bool_show(P, PS),
+    format(atom(Line), '~w: ~w exit=~w log=~w~n', [Name, PS, Exit, Log]),
+    ga_run_ctx_checks(Rest, Repo, Dir, Js, RestPass, RestLines),
+    ga_and_bool(P, RestPass, AllPass),
+    LinesOut = [Line|RestLines].
+
 %% ---- repository tests and patch ----------------------------------------
 
 ga_run_tests(Task, Repo, Dir, PubPass, PubExit, HidPass, HidExit, PubLog, HidLog) :-
@@ -804,7 +874,7 @@ ga_existing_review(Row, BlindId) :-
     memberchk(blind_id-BlindId, Pairs),
     memberchk(parse_ok- @(true), Pairs).
 
-ga_review_fresh(Row, Out, _Tag, Pricing, Verify, TaskId, Arm, Rep,
+ga_review_fresh(Row, _Out, _Tag, Pricing, Verify, TaskId, Arm, Rep,
                 FinalRepo, Obj, BlindId, ReviewDir, Row2) :-
     ga_clean_dir(ReviewDir),
     ga_review_prompts(Obj, FinalRepo, System, User),
@@ -1081,11 +1151,12 @@ ga_write_blind_map(File, Tag, Entries) :-
     append(Codes, [10], Cs),
     write_file_from_codes(File, Cs).
 
-ga_arm_totals_j(Arm, Rows, Pricing, J) :-
+ga_arm_totals_j(Arm, Rows, _Pricing, J) :-
     findall(R, (member(R, Rows), ga_get(R, arm, '', A), A == Arm), Rs),
     length(Rs, Runs),
     ga_count_bool(Rs, public_pass, PubPassed),
     ga_count_bool(Rs, hidden_pass, HidPassed),
+    ga_count_bool(Rs, context_pass, CtxPassed),
     ga_count_bool(Rs, pass, Passed),
     ga_sum_field(Rs, calls, Calls),
     ga_sum_field(Rs, prompt_tokens, Prompt),
@@ -1099,7 +1170,8 @@ ga_arm_totals_j(Arm, Rows, Pricing, J) :-
     ga_round4(RvCost0, RvCost),
     ga_round1(RvWall0, RvWall),
     J = json([arm-Arm, runs-Runs, public_passed-PubPassed,
-              hidden_passed-HidPassed, passed-Passed,
+              hidden_passed-HidPassed, context_passed-CtxPassed,
+              passed-Passed,
               calls-Calls, prompt_tokens-Prompt,
               completion_tokens-Completion,
               cost_usd-Cost, wall_seconds-Wall,
@@ -1159,10 +1231,10 @@ ga_write_report(File, Tag, ModelJ, Pricing, Rows, Arms, ArmJs) :-
     format(atom(L1),
            'Model `~w` at `~w` (effort `~w`). Runs: ~d. Arms: ~w. Pricing (proxy, not an invoice): input $~w/M, output $~w/M tokens.~n~n',
            [MName, MUrl, MEffort, NRuns, Arms, InRate, OutRate]),
-    Header = '| arm | task | rep | public | hidden | pass | calls | prompt | completion | cost_usd | wall_s | review S/M/small | confirmed |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n',
+    Header = '| arm | task | rep | public | hidden | context | pass | calls | prompt | completion | cost_usd | wall_s | review S/M/small | confirmed |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n',
     findall(L2, (member(R, Rows), ga_report_run_line(R, L2)), RunLines),
     format(atom(AH),
-           '~n## Arm totals~n~n| arm | runs | public | hidden | pass | calls | prompt | completion | cost_usd | wall_s | review S/M/small | confirmed | review tokens | review cost_usd |~n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|~n',
+           '~n## Arm totals~n~n| arm | runs | public | hidden | context | pass | calls | prompt | completion | cost_usd | wall_s | review S/M/small | confirmed | review tokens | review cost_usd |~n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|~n',
            []),
     findall(L3, (member(AJ, ArmJs), ga_report_arm_line(AJ, L3)), ArmLines),
     format(atom(FH), '~n## Blind review findings (unblinded for reporting)~n~n', []),
@@ -1183,6 +1255,7 @@ ga_report_run_line(Row, Line) :-
     ga_get(Row, repeat, 0, Rep),
     ga_get(Row, public_pass, @(false), Pub), ga_bool_show(Pub, PubS),
     ga_get(Row, hidden_pass, @(false), Hid), ga_bool_show(Hid, HidS),
+    ga_get(Row, context_pass, none, CtxV), ga_context_show(CtxV, CtxS),
     ga_get(Row, pass, @(false), Pass), ga_bool_show(Pass, PassS),
     ga_get(Row, calls, 0, Calls),
     ga_get(Row, prompt_tokens, 0, Prompt),
@@ -1191,15 +1264,20 @@ ga_report_run_line(Row, Line) :-
     ga_get(Row, wall_seconds, 0, Wall0), ga_round1(Wall0, Wall),
     ga_row_review_counts(Row, S, M, Sm, Conf),
     format(atom(Line),
-           '| ~w | ~w | ~d | ~w | ~w | ~w | ~d | ~d | ~d | ~w | ~w | ~d/~d/~d | ~d |~n',
-           [Arm, TaskId, Rep, PubS, HidS, PassS, Calls, Prompt, Completion,
+           '| ~w | ~w | ~d | ~w | ~w | ~w | ~w | ~d | ~d | ~d | ~w | ~w | ~d/~d/~d | ~d |~n',
+           [Arm, TaskId, Rep, PubS, HidS, CtxS, PassS, Calls, Prompt, Completion,
             Cost, Wall, S, M, Sm, Conf]).
+
+ga_context_show(@(true), 'PASS') :- !.
+ga_context_show(@(false), 'FAIL') :- !.
+ga_context_show(_, '-').
 
 ga_report_arm_line(AJ, Line) :-
     ga_get(AJ, arm, '', Arm),
     ga_get(AJ, runs, 0, Runs),
     ga_get(AJ, public_passed, 0, Pub),
     ga_get(AJ, hidden_passed, 0, Hid),
+    ga_get(AJ, context_passed, 0, Ctx),
     ga_get(AJ, passed, 0, Pass),
     ga_get(AJ, calls, 0, Calls),
     ga_get(AJ, prompt_tokens, 0, Prompt),
@@ -1215,9 +1293,9 @@ ga_report_arm_line(AJ, Line) :-
     RP2 is RP + RC,
     ga_get(AJ, review_cost_usd, 0, RCost),
     format(atom(Line),
-           '| ~w | ~d | ~d/~d | ~d/~d | ~d/~d | ~d | ~d | ~d | ~w | ~w | ~d/~d/~d | ~d | ~d | ~w |~n',
-           [Arm, Runs, Pub, Runs, Hid, Runs, Pass, Runs, Calls, Prompt,
-            Completion, Cost, Wall, S, M, Sm, Conf, RP2, RCost]).
+           '| ~w | ~d | ~d/~d | ~d/~d | ~d/~d | ~d/~d | ~d | ~d | ~d | ~w | ~w | ~d/~d/~d | ~d | ~d | ~w |~n',
+           [Arm, Runs, Pub, Runs, Hid, Runs, Ctx, Runs, Pass, Runs,
+            Calls, Prompt, Completion, Cost, Wall, S, M, Sm, Conf, RP2, RCost]).
 
 ga_row_review_counts(Row, S, M, Sm, Conf) :-
     ga_get(Row, review, json([]), RV),

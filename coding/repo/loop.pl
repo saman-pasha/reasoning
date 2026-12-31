@@ -159,6 +159,7 @@
 :- use_module(library(reasoning/live)).
 
 :- dynamic(loop_row/4).
+:- discontiguous(loop_do/3).
 
 %% ---- the rows ---------------------------------------------------------------
 

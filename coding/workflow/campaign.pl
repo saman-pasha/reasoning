@@ -1024,8 +1024,7 @@ cb_baseline_delta(S, BaseTasks, Delta) :-
         DTotal is round((TotalSec - BTotalSec) * 1000) / 1000
     ;   Found = @(false),
         BRuns = 0, BPassed = 0, BPassAt1 = @(false),
-        BCalls = 0, BPrompt = 0, BCompletion = 0,
-        BModelSec = 0, BTotalSec = 0, RevFailedB = 0,
+        RevFailedB = 0,
         DPassed = 0, DCalls = 0, DPrompt = 0, DCompletion = 0,
         DModel = 0, DTotal = 0
     ),

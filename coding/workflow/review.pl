@@ -611,10 +611,10 @@ wrv_check_campaign_pass(CJ, C0, C1) :-
     ->  ExpectedRate is round((Passed / Total) * 10000) / 10000
     ;   ExpectedRate = 0
     ),
-    (   wrv_camp_pass_rate(CJ, ExpectedRate, PassRate),
+    (   wrv_camp_pass_rate(CJ, ExpectedRate, _PassRate),
         wrv_camp_min_rate(CJ, MinRate)
     ->  RateOk = true
-    ;   PassRate = ExpectedRate, MinRate = 1, RateOk = false
+    ;   MinRate = 1, RateOk = false
     ),
     (   StopB == false, ExpectedRate >= MinRate
     ->  ExpectedPass = true

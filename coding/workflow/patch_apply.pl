@@ -466,10 +466,10 @@ pa_apply_artifacts(DryRunJ, json(ArtRows)) :-
 %% fail, skip the commit and restore snapshots when rollback was requested.
 
 pa_review_gate(Plan, Out, Report0, Report) :-
-    Plan = pa_plan(RunDir, Repo, ApplyDir, TargetDir, PatchJson,
-                   PatchFile, GitBefore, WpGitBefore, Snapshots, FileRows,
-                   TestCmd, TestCmdBundle, AccInfo, CommitMsg, Timeout,
-                   Rollback, SourceReviewJson, ReqJ, RegInfo, TaskId,
+    Plan = pa_plan(_RunDir, Repo, _ApplyDir, TargetDir, _PatchJson,
+                   _PatchFile, _GitBefore, WpGitBefore, Snapshots, _FileRows,
+                   _TestCmd, _TestCmdBundle, _AccInfo, CommitMsg, _Timeout,
+                   Rollback, _SourceReviewJson, _ReqJ, _RegInfo, _TaskId,
                    _ReviewGateJ, DryRunJ, _WorkRepo, _TargetWorkspace),
     wp_file(Out, 'apply.json', ApplyFile),
     catch(pa_read_json_file(ApplyFile, AJ0), _, fail),

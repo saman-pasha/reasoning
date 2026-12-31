@@ -477,7 +477,7 @@ c_is_type([id(T)|Ts]) :-
     forall(member(X, Ts), ( X = p('*') ; X = id(_) )).
 
 %% swipl's own type names that end in no _t
-c_known_type(T) :- memberchk(T, [word, sword, Word, Code, 'Module', 'Procedure', 'Definition',
+c_known_type(T) :- memberchk(T, [word, sword, 'Word', 'Code', 'Module', 'Procedure', 'Definition',
                                  'LocalFrame', 'QueryFrame', 'Choice', 'Record', 'IOSTREAM',
                                  'PL_local_data_t', 'PL_thread_info_t', thread_handle, 'Table', 'TableEnum']).
 

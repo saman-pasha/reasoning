@@ -1,0 +1,6 @@
+changed_data: PASS exit=0 log=coding/workflow/goals-amd/goal_a/evidence/context-probes/full3x2/textops_join_words-M-rep3/context_changed_data.log
+captured_output: PASS exit=0 log=coding/workflow/goals-amd/goal_a/evidence/context-probes/full3x2/textops_join_words-M-rep3/context_captured_output.log
+limit_around_call: PASS exit=0 log=coding/workflow/goals-amd/goal_a/evidence/context-probes/full3x2/textops_join_words-M-rep3/context_limit_around_call.log
+nested_search: PASS exit=0 log=coding/workflow/goals-amd/goal_a/evidence/context-probes/full3x2/textops_join_words-M-rep3/context_nested_search.log
+lazy_import: PASS exit=0 log=coding/workflow/goals-amd/goal_a/evidence/context-probes/full3x2/textops_join_words-M-rep3/context_lazy_import.log
+large_argument: PASS exit=0 log=coding/workflow/goals-amd/goal_a/evidence/context-probes/full3x2/textops_join_words-M-rep3/context_large_argument.log

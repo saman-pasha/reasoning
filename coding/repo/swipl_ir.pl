@@ -75,6 +75,8 @@
 :- use_module(library(reasoning/coding/ir/program)).
 
 :- set_prolog_flag(double_quotes, string).
+:- discontiguous(swipl_api/2).
+:- discontiguous(si_value_truth/3).
 
 %% ---- the API facts ------------------------------------------------------------------
 

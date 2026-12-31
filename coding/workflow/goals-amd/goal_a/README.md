@@ -17,9 +17,12 @@ from tracked fixture sources by `setup_repos.sh` into `repos/<task>/`:
 | `textops_join_words` | feature | `textops/textops/join.py`: `join_words` is a `NotImplementedError` stub | `python3 -m unittest discover -s tests -q` (`tests/test_join.py`, 5 tests) | `references/textops/join.py` |
 
 Each task also has an independent hidden test script under `hidden/`, used by
-the runner for the `hidden_pass` metric. The task prompt/objective is the same
-for both arms; both tasks are Python-only and the repository tests are the
-public boundary.
+the runner for the `hidden_pass` metric, and six deterministic context probes
+under `context_probes/<task>/` (changed data, captured output, a limit around
+the call, nested/deep evaluation, lazy import, large arguments). The task
+prompt/objective is the same for both arms; both tasks are Python-only and the
+repository tests are the public boundary. A task without a non-empty existing
+`context_tests` list fails explicitly rather than passing an empty gate.
 
 ## Arms
 
@@ -48,7 +51,11 @@ Empty-arm/parse failures are recorded honestly with `pass=false`.
 Each row (`arms/<task>/<arm>/rep<N>/result.json`) records:
 
 - `public_pass` (repository unittest exit 0), `hidden_pass` (hidden script
-  exit 0), `pass = public && hidden`;
+  exit 0), `context_pass` (all six context probes exit 0), and
+  `pass = public && hidden && context`;
+- `context_exit`, `context_log`, and `context_results` with per-probe
+  name/exit/log; E arm also supplies the probes as `repo_task` acceptance
+  checks so its repair loop sees them inside the run;
 - model `calls`, `prompt_tokens`, `completion_tokens`;
 - `model_seconds` (sum of model calls), `wall_seconds`;
 - `cost_usd`, computed from tokens with a clearly labelled illustrative price

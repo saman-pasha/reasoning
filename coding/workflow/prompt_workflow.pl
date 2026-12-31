@@ -323,8 +323,6 @@ wp_run_prompt(Text, Options, Report) :-
     ;   Supplied = supplied_error(Why)
     ->  Source = supplied,
         EffectiveMethod = plan,
-        TaskText = Text,
-        CharterJson = none,
         wp_cache_disabled_json(plan, 'caller-supplied sheets', CacheJson),
         Result = failed([Why], [])
     ;   EffectiveMethod = Method,

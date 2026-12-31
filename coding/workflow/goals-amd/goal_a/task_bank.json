@@ -24,6 +24,14 @@
       "test_cmd": "python3 -m unittest discover -s tests -q",
       "public_test_files": ["tests/test_running.py"],
       "hidden_test": "coding/workflow/goals-amd/goal_a/hidden/winstats_hidden.py",
+      "context_tests": [
+        "coding/workflow/goals-amd/goal_a/context_probes/winstats_running_max/changed_data.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/winstats_running_max/captured_output.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/winstats_running_max/limit_around_call.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/winstats_running_max/nested_search.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/winstats_running_max/lazy_import.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/winstats_running_max/large_argument.py"
+      ],
       "reference_files": {
         "winstats/running.py": "coding/workflow/goals-amd/goal_a/references/winstats/running.py"
       }
@@ -39,6 +47,14 @@
       "test_cmd": "python3 -m unittest discover -s tests -q",
       "public_test_files": ["tests/test_join.py"],
       "hidden_test": "coding/workflow/goals-amd/goal_a/hidden/textops_hidden.py",
+      "context_tests": [
+        "coding/workflow/goals-amd/goal_a/context_probes/textops_join_words/changed_data.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/textops_join_words/captured_output.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/textops_join_words/limit_around_call.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/textops_join_words/nested_search.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/textops_join_words/lazy_import.py",
+        "coding/workflow/goals-amd/goal_a/context_probes/textops_join_words/large_argument.py"
+      ],
       "reference_files": {
         "textops/join.py": "coding/workflow/goals-amd/goal_a/references/textops/join.py"
       }

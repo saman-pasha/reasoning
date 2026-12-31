@@ -833,3 +833,14 @@ and source newlines. `repo_transform.pl` supports `replace_predicate` by
 `name`/`arity`, resolving its span from the analyzer over the current file
 state, recording `span_source` and `symbol`, checking expected text/post-parse
 obligations, and refusing spans that overlap other definitions.
+
+
+## Goal A context probes and warning-clean runs
+
+Goal A tasks now carry six deterministic context probes each (changed data,
+captured output, call limit, nested/deep evaluation, lazy import, large
+arguments), supplied to E's `repo_task` acceptance and required for E/M pass;
+evidence includes 12/12 existing final repos passing and targeted mutants
+failing. Workflow test compilation/running is warning-free (1,364 checks, 0
+warnings); Goal A runner and repository loop/analyzer/endpoint modules load
+cleanly after warning fixes.

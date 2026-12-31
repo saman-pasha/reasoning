@@ -1,0 +1,11 @@
+Targeted fault-detection checks (temporary mutant repositories, not committed):
+
+1. changed_data: winstats running_max caches by id(xs).
+   probe: context_probes/winstats_running_max/changed_data.py
+   exit=1; AssertionError: [-5, -2, -2] (stale cached result after list mutation)
+2. nested_search: winstats running_max recursively calls itself on xs[:-1].
+   probe: context_probes/winstats_running_max/nested_search.py
+   exit=1; RecursionError: maximum recursion depth exceeded
+3. captured_output: textops join_words prints "joining <n>" to stdout.
+   probe: context_probes/textops_join_words/captured_output.py
+   exit=1; AssertionError: joining 0 / joining 1 / joining 2
