@@ -168,3 +168,13 @@ insertions/5 deletions across 9 files; `test/thread.pl` and differential
 `dc133a35dcf5a888ed143d058503f77db3593e4d`. Base build modules
 `[process,text,thread]` and ZiguratIP path were configured; unrelated Cocolog
 suites were not run.
+
+## Bounded Goal A prompt snapshots (2026-12-31)
+
+Goal A's M-arm and blind-review prompts now use a bounded repository snapshot:
+at most 200 files, 65,536 bytes per file, 262,144 chars total, with explicit
+per-file truncation markers and omitted-file totals. Cocolog tests on temporary
+repositories verified full small snapshots, a 100,000-byte file truncated
+(65,714 chars including marker), a 205-file repository reporting 200 shown, and
+six 60,000-byte files capped at 262,347 chars. Evidence:
+`goals-amd/goal_a/evidence/snapshot-bound/`.

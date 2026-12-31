@@ -77,7 +77,7 @@ replaced with empty discovery.
 | P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
 | P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
 | P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons |
-| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups, and opt-in parallel independent acceptance checks; endpoint context-review expansion remains open |
+| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), and opt-in parallel independent acceptance checks; endpoint context-review expansion remains open |
 
 ## First vertical slice
 
@@ -206,6 +206,13 @@ Status is updated after verified commands only.
   log/rc/expected exit preservation, tested green and failing), and repo/source
   lookups are bounded. Full workflow suite: **GREEN: 0 failure(s), 1,359 ok
   checks**.
+- 2026-12-31: Goal A model/review prompt snapshots are bounded: at most 200
+  files, 65,536 bytes per file, 262,144 chars total, with explicit per-file and
+  omitted-file truncation notes; fixed empty-separator atom concatenation while
+  touching the snapshot path. Tested on small, oversized-file, >200-file and
+  over-budget repositories (large file truncated at 65,714 chars, 205-file repo
+  reports 200 of 205, six-60KB repo stays at 262,347 chars); evidence in
+  `goals-amd/goal_a/evidence/snapshot-bound/`.
 - 2026-12-31: real Cocolog test-field patch produced from a temporary clone at
   base `b323c42` with 0 model calls (548-line reasoning patch for
   `normalize_space/2` from swipl C source), patched binary 3.82.1 built, and

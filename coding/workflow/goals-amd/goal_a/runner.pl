@@ -555,26 +555,72 @@ ga_m_build_prompt(Obj, WorkRepo, System, User) :-
            'Repository files (relative paths, full contents):~n~w~nTASK SPECIFICATION:~n~w~n~nReturn ONE JSON object of this exact shape:~n{"files":[{"path":"relative/path.py","content":"FULL new file content"}]}~nRules: list only files you changed or created; each content is the complete file; paths are relative to the repository root; do not use .. or absolute paths; preserve behavior not asked to change.',
            [Snapshot, Obj]).
 
+%% Bounded repository snapshot: at most 200 files, 64 KiB per file and
+%% 256 KiB total text in a model prompt; every truncation is named.
 ga_repo_snapshot_atom(Repo, Text) :-
     ga_list_repo_files(Repo, Files),
-    findall(Piece, ( member(Rel, Files), ga_file_section(Repo, Rel, Piece) ), Pieces),
-    atomic_list_concat(Pieces, '', Text).
+    length(Files, NFiles),
+    ga_snapshot_loop(Repo, Files, 200, 65536, 262144, Pieces, Shown),
+    (   Shown < NFiles
+    ->  format(atom(Note), '\n[REPOSITORY SNAPSHOT BOUNDED: ~w of ~w files shown; max 200 files, 65536 bytes/file, 262144 chars total]\n', [Shown, NFiles])
+    ;   format(atom(Note), '\n[REPOSITORY SNAPSHOT: ~w files, bounded 65536 bytes/file, 262144 chars total]\n', [Shown])
+    ),
+    append(Pieces, [Note], Body),
+    ga_concat_atoms(Body, Text).
 
 ga_list_repo_files(Repo, Files) :-
     Cmd = 'find . -type f -not -path "./.git/*" -not -path "*/__pycache__/*" -not -name "*.pyc" -not -name "*.pyo" | sed "s#^./##" | sort',
     ga_run_cmd(Repo, Cmd, 30000, _Exit, Codes),
     ga_lines_atoms(Codes, Files).
 
-ga_file_section(Repo, Rel, Piece) :-
+ga_snapshot_loop(_Repo, [], _MaxFiles, _Per, _Left, [], 0).
+ga_snapshot_loop(Repo, [Rel|Files], MaxFiles, Per, Left, Pieces, Shown) :-
+    (   ( MaxFiles =< 0 ; Left =< 0 )
+    ->  Pieces = [], Shown = 0
+    ;   ga_file_section_bounded(Repo, Rel, Per, Left, Piece, Used),
+        Max1 is MaxFiles - 1,
+        Left1 is Left - Used,
+        ga_snapshot_loop(Repo, Files, Max1, Per, Left1, Rest, RestShown),
+        Pieces = [Piece|Rest],
+        Shown is RestShown + 1
+    ).
+
+ga_file_section_bounded(Repo, Rel, Per, Left, Piece, Used) :-
     format(atom(File), '~w/~w', [Repo, Rel]),
     (   exists_file(File),
-        catch(read_file_to_codes(File, Codes), _, fail),
-        atom_codes(Content, Codes)
-    ->  true
-    ;   Content = '<unreadable>'
+        catch(size_file(File, Size), _, fail)
+    ->  true ; Size = 0
+    ),
+    ( Size =< 0 -> Content = ''
+    ; ga_min(Per, Left, Cap0),
+      ga_min(Cap0, Size, Cap),
+      ( Cap >= Size ->
+          (   catch(read_file_to_codes(File, Codes), _, fail)
+          ->  atom_codes(Content, Codes)
+          ;   Content = '<unreadable>'
+          )
+      ; ga_quote(Rel, QRel),
+        format(atom(Cmd), 'head -c ~d -- ~w', [Cap, QRel]),
+        ga_run_cmd(Repo, Cmd, 30000, _, Codes2),
+        atom_codes(Content0, Codes2),
+        format(atom(Content), '~w\n[FILE TRUNCATED: ~w of ~w bytes shown]', [Content0, Cap, Size])
+      )
     ),
     format(atom(Piece), '--- BEGIN FILE: ~w ---~n~w~n--- END FILE: ~w ---~n~n',
-           [Rel, Content, Rel]).
+           [Rel, Content, Rel]),
+    atom_length(Piece, Used).
+
+ga_min(A, B, A) :- A =< B, !.
+ga_min(_, B, B).
+
+ga_concat_atoms([], '').
+ga_concat_atoms([A|As], Text) :-
+    ga_concat_atoms_acc(As, A, Text).
+
+ga_concat_atoms_acc([], Acc, Acc).
+ga_concat_atoms_acc([A|As], Acc, Text) :-
+    atom_concat(Acc, A, Acc1),
+    ga_concat_atoms_acc(As, Acc1, Text).
 
 ga_extract_json(Reply, J) :-
     ga_text(Reply, A),

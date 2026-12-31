@@ -209,3 +209,9 @@ thread suite green, differential SWI-Prolog test green, local commit
 upstream base `1c4418c`: 4 fact-only calls, 0 model-written lines, 517
 reasoning lines, 512 insertions/9 files, thread and differential SWI-Prolog
 tests green, commit `dc133a35dcf5a888ed143d058503f77db3593e4d`.
+
+## Bounded Goal A prompt snapshots
+
+Goal A M/review prompts are bounded to 200 files, 65,536 bytes per file and
+262,144 chars total, with per-file and omitted-file truncation notes; tests and
+evidence are in `goals-amd/goal_a/evidence/snapshot-bound/`.
