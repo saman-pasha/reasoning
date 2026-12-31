@@ -134,10 +134,11 @@ Every autonomous run records:
 ## Non-claims
 
 - This round does not complete arbitrary Python/C/Cocolog compiler-pass repair.
-- The autonomous slice is one bounded translator fixture task with a
-  deterministic reference review (`r(81,115,0,0)`), not a large real repository
-  task or a model/human reviewer campaign. Arbitrary C/Cocolog compiler-pass
-  repair remains out of scope.
+- The autonomous closure now includes a real Cocolog NOTDONE bullet
+  (`thread_create/3`) on a constructed compatibility base derived from two
+  upstream commits, with fact-only knowledge and passing independent tests; it
+  is not an unmodified upstream revision and does not run every unrelated
+  Cocolog suite. Arbitrary C/Cocolog compiler-pass repair remains out of scope.
 - P3/P4 are bounded generic tools (experiment ledger and counterexample-driven
   repair candidates); broad producer-side proof generation remains open.
 - The Goal A benchmark result stays unchanged until a new fair repeated run is
@@ -184,6 +185,15 @@ Status is updated after verified commands only.
 - 2026-12-31: P3 `knowledge_loop.pl`/CLI and P4 `counterexample.pl`/CLI added.
   Full workflow suite after P0-P4: `sh run-tests.sh workflow` ->
   **GREEN: 0 failure(s), 1,350 ok checks**.
+- 2026-12-31: real Cocolog NOTDONE item `thread_create/3` closed end to end
+  by the reasoning loop on a temporary clone (constructed compatibility base
+  `66b0013` = real 1c4418c module + db360be engine files): steps through
+  `accepted(2)`, `documented`, `finalized`, `lessons`; 4 fact-only stub calls,
+  0 model-written lines, 500 insertions across 5 files; `test/thread.pl` and
+  differential `test/files.pl -- thread_create_3` green; local commit
+  `da87590345d19a281f0a216f7cb67026faf3ccb0`. Evidence in
+  `goals-amd/autonomous/real-notdone/`. Caveat: constructed base, not pristine
+  upstream revision; not every unrelated Cocolog case run.
 - 2026-12-31: repeated autonomous closure on the toy translator: two
   sequential versioned steps `1.0.3` and `1.0.4` in one run (rounds requested
   2), model calls 0, fallback 0, both independent reference reviews green,

@@ -1,0 +1,558 @@
+diff --git a/NOTDONE.md b/NOTDONE.md
+index 9695b00..c47b21e 100644
+--- a/NOTDONE.md
++++ b/NOTDONE.md
+@@ -17,9 +17,6 @@ that entry has the detail.
+   paused work", below, has what it found and the plan.
+ - **Dicts** (3.2.0). `_{a:1}` is a syntax error (`operator_expected`).
+   swipl reads it as a dict, and has the `.` operator that dicts use.
+-- **`thread_create/3`**, found while checking the item above.
+-  library(thread) has only `thread_create/2`, so a call of
+-  `thread_create/3` raises an unknown-procedure error.
+ - **Including a library cocolog compiles in** (3.5.0, 3.13.1; COMPAT.md has
+   the row). `:- include(library(lists))` raises
+   `existence_error(source_sink, library(lists))`. swipl reads the
+diff --git a/STATUS.md b/STATUS.md
+index f0cfc9a..69703ce 100644
+--- a/STATUS.md
++++ b/STATUS.md
+@@ -26739,3 +26739,11 @@ skipped, a goal's first answer alone in a new thread, and a module directive
+ once); `cocolog -s
+ test/run.pl -- thread` GREEN in 5 s on the default (embedded) build. Full
+ suite not run (ask first).
++
++## thread_create/3, as swipl's (3.82.3)
++
++NOTDONE.md's item "thread_create/3", done by the reasoning's loop (its coding/repo/loop.pl). The model wrote no code: it was asked 4 call(s) of facts (prompt tokens 0, completion tokens 0), and every line of the change is the reasoning's, in 2 attempt(s): the module's row (written from swipl's option table for thread_create/3), the specification, the test file, this entry and the version. The specification is the reasoning's (its coding/repo/notdone.pl): 23 goal(s) that swipl 9.0.4 answered otherwise before, and 1 that it answered the same. Now every goal is answered as swipl answers it, none of the second set moved, and test/files/thread_create_3.pl holds them all, run by both systems. The change's kind: module(thread).
++
++The cost of a start and of a consult, in instructions (callgrind): not measured before, not measured after. The binary measured carries the version before this entry's.
++
++PROVED: `cocolog -s test/run.pl -- thread`, `cocolog -s test/files.pl -- thread_create_3` green.
+diff --git a/cocolog.cicili b/cocolog.cicili
+index 0cc187d..4465b29 100644
+--- a/cocolog.cicili
++++ b/cocolog.cicili
+@@ -474,7 +474,7 @@
+   ;;;
+   ;;; NOTHING PARSES IT. `--version' prints it and the suite checks the
+   ;;; SHAPE, never the number, so a bump is one line and not two.
+-  (func coco_version_text () (out const char *) (return "3.82.2"))
++  (func coco_version_text () (out const char *) (return "3.82.3"))
+ 
+   (func usage ()
+         (fprintf stderr "cocolog %s -- a Prolog interpreter with its knowledge base in Zigurat\n\n"
+diff --git a/modules/thread/thread.cicili b/modules/thread/thread.cicili
+index 075e1c0..697cc12 100644
+--- a/modules/thread/thread.cicili
++++ b/modules/thread/thread.cicili
+@@ -148,6 +148,7 @@
+ 
+ (DEFPARAMETER *thread-predicates*
+   '(("thread_create"  2 th_create)
++    ("thread_create"  3 th_create3)
+     ("$thread_join"   2 th_join)
+     ("thread_detach"  1 th_detach)
+     ("thread_count"   1 th_count)
+@@ -984,6 +985,424 @@
+           (pthread_mutex_unlock (aof th_table_lock))
+           (return (coco_m_unify_int e (coco_m_arg e g 0) n))))
+ 
++  ;;; <the reasoning's program for thread_create/3>
++;;; written by the reasoning from a program of the IR (coding/compiler/cicili.pl),
++;;; over Cocolog's module SDK; do not edit by hand: write the program again
++
++  (struct th_create3_opts
++    (member int has_alias)
++    (member size_t alias)
++    (member const char * alias_name)
++    (member int has_debug)
++    (member i64 debug)
++    (member int has_detached)
++    (member i64 detached)
++    (member int has_stack_limit)
++    (member i64 stack_limit)
++    (member int has_c_stack)
++    (member i64 c_stack)
++    (member int has_at_exit)
++    (member size_t at_exit)
++    (member int has_inherit_from)
++    (member size_t inherit_from)
++    (member int has_affinity)
++    (member size_t affinity)
++    (member int has_queue_max_size)
++    (member i64 queue_max_size))
++
++  (static)
++  (func th_create3_opts_init ((th_create3_opts * r))
++        (memset r 0 (sizeof th_create3_opts))
++        (set (-> r debug) -1))
++
++  (static) (var char * th_create3_aliases_k [257])
++  (static) (var i64 th_create3_aliases_v [257])
++  (static) (var int th_create3_aliases_n . 0)
++  (static) (var int th_create3_aliases_ready . 0)
++
++  (static)
++  (func th_create3_aliases_find ((const char * k)) (out int)
++        (if (not th_create3_aliases_ready) (block (set th_create3_aliases_ready 1) (set (nth 0 th_create3_aliases_k) (strdup "main")) (set (nth 0 th_create3_aliases_v) 1) (set th_create3_aliases_n 1)))
++        (for ((int i . 0)) (< i th_create3_aliases_n) ((++ i))
++          (if (== 0 (strcmp (nth i th_create3_aliases_k) k)) (return i)))
++        (return -1))
++
++  ;;; a list cell: cocolog's list is '.'/2
++  (static)
++  (func th_create3__is_cons ((coco_engine * e) (size_t t)) (out int)
++        (let ((u32 ar . 0) (const char * nm . #'(coco_m_functor e t (aof ar))))
++          (return (and (!= nm nil) (== ar 2) (== 0 (strcmp nm "."))))))
++
++  ;;; the list's end: [], which coco_m_is_atom takes for an atom
++  (static)
++  (func th_create3__is_nil ((coco_engine * e) (size_t t)) (out int)
++        (let ((size_t n . 1))
++          (return (and (coco_m_list_length e t (aof n)) (== n 0)))))
++
++  (static)
++  (func th_create3_opt_atom ((coco_engine * e) (size_t v) (const char ** out)) (out int)
++        (let ((const char * t__1 . nil))
++          (if (not (or (and (coco_m_is_atom e v) (not (th_create3__is_nil e v))) (th_create3__is_nil e v)))
++              (block
++                (return (coco_m_type_error e "atom" v))))
++          (block (set t__1 (coco_m_atom e v)) (if (== t__1 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++          (block (set (cof out) t__1) (return 1))))
++
++  (static)
++  (func th_create3_opt_bool ((coco_engine * e) (size_t v) (i64 * out)) (out int)
++        (let ((const char * a . nil) (i64 n . 0) (const char * t__1 . nil) (i64 t__2 . 0) (i64 t__3 . 0))
++          (if (or (and (coco_m_is_atom e v) (not (th_create3__is_nil e v))) (th_create3__is_nil e v))
++              (block
++                (block (set t__1 (coco_m_atom e v)) (if (== t__1 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                (set a t__1)
++                (if (or (== 0 (strcmp a "true")) (== 0 (strcmp a "on")))
++                    (block
++                      (block (set (cof out) 1) (return 1))))
++                (if (or (== 0 (strcmp a "false")) (== 0 (strcmp a "off")))
++                    (block
++                      (block (set (cof out) 0) (return 1))))))
++          (if (coco_m_int e v (aof t__2))
++              (block
++                (if (not (coco_m_int e v (aof t__3))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (set n t__3)
++                (if (or (== n 0) (== n 1))
++                    (block
++                      (block (set (cof out) n) (return 1))))))
++          (return (coco_m_type_error e "bool" v))))
++
++  (static)
++  (func th_create3_opt_size ((coco_engine * e) (size_t v) (int inf) (i64 * out)) (out int)
++        (let ((const char * a . nil) (const char * t__1 . nil) (i64 t__2 . 0) (i64 t__3 . 0) (i64 t__4 . 0))
++          (if (and inf (and (coco_m_is_atom e v) (not (th_create3__is_nil e v))))
++              (block
++                (block (set t__1 (coco_m_atom e v)) (if (== t__1 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                (set a t__1)
++                (if (or (== 0 (strcmp a "inf")) (== 0 (strcmp a "infinite")))
++                    (block
++                      (block (set (cof out) -1) (return 1))))))
++          (if (not (coco_m_int e v (aof t__2)))
++              (block
++                (return (coco_m_type_error e "integer" v))))
++          (if (not (coco_m_int e v (aof t__3))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++          (if (< t__3 0)
++              (block
++                (return (coco_m_domain_error e "not_less_than_zero" v))))
++          (if (not (coco_m_int e v (aof t__4))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++          (block (set (cof out) t__4) (return 1))))
++
++  (static)
++  (func th_create3_list_cyclic ((coco_engine * e) (size_t t) (int * out)) (out int)
++        (let ((size_t slow . 0) (size_t fast . 0) (size_t t__1 . 0) (size_t t__2 . 0) (size_t t__3 . 0))
++          (set slow t)
++          (set fast t)
++          (while 1
++            (if (not (th_create3__is_cons e fast))
++                (block
++                  (block (set (cof out) 0) (return 1))))
++            (set t__1 fast)
++            (if (not (th_create3__is_cons e t__1)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++            (set fast (coco_m_arg e t__1 1))
++            (if (not (th_create3__is_cons e fast))
++                (block
++                  (block (set (cof out) 0) (return 1))))
++            (set t__2 fast)
++            (if (not (th_create3__is_cons e t__2)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++            (set fast (coco_m_arg e t__2 1))
++            (set t__3 slow)
++            (if (not (th_create3__is_cons e t__3)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++            (set slow (coco_m_arg e t__3 1))
++            (if (== slow fast)
++                (block
++                  (block (set (cof out) 1) (return 1)))))
++          (block (set (cof out) 0) (return 1))))
++
++  (static)
++  (func th_create3_options ((coco_engine * e) (size_t t) (th_create3_opts * o)) (out int)
++        (let ((size_t l . 0) (i64 cnt . 0) (size_t h . 0) (int imp . 0) (size_t v . 0) (const char * nm . nil) (i64 ar . 0) (size_t nh . 0) (const char * an . nil) (i64 b . 0) (i64 sz . 0) (size_t t__1 . 0) (size_t t__2 . 0) (i64 t__3 . 0) (i64 t__4 . 0) (i64 t__5 . 0) (int t__6 . 0) (int t__7 . 0) (int t__8 . 0) (u32 t__9 . 0) (size_t t__10 . 0) (const char * t__11 . nil) (size_t t__12 . 0) (u32 t__13 . 0) (i64 t__14 . 0) (size_t t__15 . 0) (u32 t__16 . 0) (const char * t__17 . nil) (i64 t__18 . 0) (size_t t__19 . 0) (u32 t__20 . 0) (i64 t__21 . 0) (size_t t__22 . 0) (u32 t__23 . 0) (const char * t__24 . nil) (const char * t__25 . nil) (int t__26 . 0) (i64 t__27 . 0) (int t__28 . 0) (i64 t__29 . 0) (int t__30 . 0) (i64 t__31 . 0) (int t__32 . 0) (i64 t__33 . 0) (int t__34 . 0) (i64 t__35 . 0) (int t__36 . 0))
++          (th_create3_opts_init o)
++          (set l t)
++          (set cnt 0)
++          (while (th_create3__is_cons e l)
++            (set t__1 l)
++            (if (not (th_create3__is_cons e t__1)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++            (set h (coco_m_arg e t__1 0))
++            (set t__2 l)
++            (if (not (th_create3__is_cons e t__2)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++            (set l (coco_m_arg e t__2 1))
++            (set t__3 cnt)
++            (set t__4 1)
++            (if (or (and (> t__4 0) (> t__3 (- 9223372036854775807 t__4))) (and (< t__4 0) (< t__3 (- (- -9223372036854775807 1) t__4)))) (return (coco_m_evaluation_error e "int_overflow")))
++            (set t__5 (+ t__3 t__4))
++            (set cnt t__5)
++            (block (set t__8 (== cnt 1001)) (if t__8 (block (set t__7 (th_create3_list_cyclic e l (aof t__6))) (if (!= t__7 1) (return t__7)) (set t__8 t__6))))
++            (if t__8
++                (block
++                  (return (coco_m_type_error e "list" t))))
++            (set imp 0)
++            (set v h)
++            (if (coco_m_is_var e h)
++                (block
++                  (return (coco_m_instantiation_error e))))
++            (if (and (and (!= (coco_m_functor e h (aof t__9)) nil) (> t__9 0)) (not (th_create3__is_cons e h)))
++                (block
++                  (set t__10 h)
++                  (set t__11 (coco_m_functor e t__10 nil))
++                  (if (or (== t__11 nil) (th_create3__is_cons e t__10)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                  (set nm t__11)
++                  (set t__12 h)
++                  (if (or (== (coco_m_functor e t__12 (aof t__13)) nil) (th_create3__is_cons e t__12)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                  (set ar (cast i64 t__13))
++                  (if (and (== ar 2) (== 0 (strcmp nm "=")))
++                      (block
++                        (set t__14 1)
++                        (set t__15 h)
++                        (if (or (or (== (coco_m_functor e t__15 (aof t__16)) nil) (== t__16 0)) (th_create3__is_cons e t__15)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                        (if (or (< t__14 1) (> t__14 (cast i64 t__16))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                        (set nh (coco_m_arg e t__15 (cast u32 (- t__14 1))))
++                        (if (not (or (and (coco_m_is_atom e nh) (not (th_create3__is_nil e nh))) (th_create3__is_nil e nh)))
++                            (block
++                              (return (coco_m_type_error e "option" h))))
++                        (block (set t__17 (coco_m_atom e nh)) (if (== t__17 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                        (set nm t__17)
++                        (set t__18 2)
++                        (set t__19 h)
++                        (if (or (or (== (coco_m_functor e t__19 (aof t__20)) nil) (== t__20 0)) (th_create3__is_cons e t__19)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                        (if (or (< t__18 1) (> t__18 (cast i64 t__20))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                        (set v (coco_m_arg e t__19 (cast u32 (- t__18 1)))))
++                      (block
++                        (if (== ar 1)
++                            (block
++                              (set t__21 1)
++                              (set t__22 h)
++                              (if (or (or (== (coco_m_functor e t__22 (aof t__23)) nil) (== t__23 0)) (th_create3__is_cons e t__22)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                              (if (or (< t__21 1) (> t__21 (cast i64 t__23))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                              (set v (coco_m_arg e t__22 (cast u32 (- t__21 1)))))
++                            (block
++                              (return (coco_m_type_error e "option" h)))))))
++                (block
++                  (if (and (coco_m_is_atom e h) (not (th_create3__is_nil e h)))
++                      (block
++                        (block (set t__24 (coco_m_atom e h)) (if (== t__24 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                        (set nm t__24)
++                        (set imp 1))
++                      (block
++                        (return (coco_m_type_error e "option" h))))))
++            (if (== 0 (strcmp nm "alias"))
++                (block
++                  (if imp
++                      (block
++                        (return (coco_m_type_error e "option" h))))
++                  (set t__26 (th_create3_opt_atom e v (aof t__25)))
++                  (if (!= t__26 1) (return t__26))
++                  (set an t__25)
++                  (set (-> o has_alias) 1)
++                  (set (-> o alias) v)
++                  (set (-> o alias_name) an))
++                (block
++                  (if (== 0 (strcmp nm "debug"))
++                      (block
++                        (set b 1)
++                        (if (not imp)
++                            (block
++                              (set t__28 (th_create3_opt_bool e v (aof t__27)))
++                              (if (!= t__28 1) (return t__28))
++                              (set b t__27)))
++                        (set (-> o has_debug) 1)
++                        (set (-> o debug) b))
++                      (block
++                        (if (== 0 (strcmp nm "detached"))
++                            (block
++                              (set b 1)
++                              (if (not imp)
++                                  (block
++                                    (set t__30 (th_create3_opt_bool e v (aof t__29)))
++                                    (if (!= t__30 1) (return t__30))
++                                    (set b t__29)))
++                              (set (-> o has_detached) 1)
++                              (set (-> o detached) b))
++                            (block
++                              (if (== 0 (strcmp nm "stack_limit"))
++                                  (block
++                                    (if imp
++                                        (block
++                                          (return (coco_m_type_error e "option" h))))
++                                    (set t__32 (th_create3_opt_size e v 0 (aof t__31)))
++                                    (if (!= t__32 1) (return t__32))
++                                    (set sz t__31)
++                                    (set (-> o has_stack_limit) 1)
++                                    (set (-> o stack_limit) sz))
++                                  (block
++                                    (if (== 0 (strcmp nm "c_stack"))
++                                        (block
++                                          (if imp
++                                              (block
++                                                (return (coco_m_type_error e "option" h))))
++                                          (set t__34 (th_create3_opt_size e v 0 (aof t__33)))
++                                          (if (!= t__34 1) (return t__34))
++                                          (set sz t__33)
++                                          (set (-> o has_c_stack) 1)
++                                          (set (-> o c_stack) sz))
++                                        (block
++                                          (if (== 0 (strcmp nm "at_exit"))
++                                              (block
++                                                (if imp
++                                                    (block
++                                                      (return (coco_m_type_error e "option" h))))
++                                                (set (-> o has_at_exit) 1)
++                                                (set (-> o at_exit) v))
++                                              (block
++                                                (if (== 0 (strcmp nm "inherit_from"))
++                                                    (block
++                                                      (if imp
++                                                          (block
++                                                            (return (coco_m_type_error e "option" h))))
++                                                      (set (-> o has_inherit_from) 1)
++                                                      (set (-> o inherit_from) v))
++                                                    (block
++                                                      (if (== 0 (strcmp nm "affinity"))
++                                                          (block
++                                                            (if imp
++                                                                (block
++                                                                  (return (coco_m_type_error e "option" h))))
++                                                            (set (-> o has_affinity) 1)
++                                                            (set (-> o affinity) v))
++                                                          (block
++                                                            (if (== 0 (strcmp nm "queue_max_size"))
++                                                                (block
++                                                                  (if imp
++                                                                      (block
++                                                                        (return (coco_m_type_error e "option" h))))
++                                                                  (set t__36 (th_create3_opt_size e v 0 (aof t__35)))
++                                                                  (if (!= t__36 1) (return t__36))
++                                                                  (set sz t__35)
++                                                                  (set (-> o has_queue_max_size) 1)
++                                                                  (set (-> o queue_max_size) sz))
++                                                                (block
++                                                                  (if imp
++                                                                      (block
++                                                                        (return (coco_m_type_error e "option" h)))))))))))))))))))))))
++          (if (th_create3__is_nil e l)
++              (block
++                (return 1))
++              (block
++                (return (coco_m_type_error e "list" l))))))
++
++  (static)
++  (func th_create3_thread_create ((coco_engine * e) (size_t goal) (size_t id) (size_t options)) (out int)
++        (let ((th_create3_opts o) (i64 get_thread_i . 0) (const char * get_thread_a . nil) (size_t get_thread_symbol . 0) (i64 get_thread_again_from_symbol . 0) (i64 get_thread_w . 0) (size_t aliasthread_obj . 0) (size_t sib2 . 0) (size_t unify_thread_id_name . 0) (size_t t__1 . 0) (int t__2 . 0) (const char * t__3 . nil) (i64 t__4 . 0) (i64 t__5 . 0) (const char * t__6 . nil) (const char * t__7 . nil) (int t__8 . 0) (const char * t__9 . nil) (i64 t__10 . 0) (i64 t__11 . 0) (const char * t__12 . nil) (int t__13 . 0) (int t__14 . 0) (int t__15 . 0) (size_t t__16 . 0) (size_t t__17 . 0) (int t__18 . 0) (i64 t__19 . 0) (int t__20 . 0) (size_t t__21 . 0) (int t__22 . 0) (size_t t__23 . 0) (size_t t__24 . 0) (int t__25 . 0))
++          (th_create3_opts_init (aof o))
++          (if (not (and (!= (coco_m_functor e goal nil) nil) (not (th_create3__is_nil e goal))))
++              (block
++                (return (coco_m_type_error e "callable" goal))))
++          (set t__1 (coco_m_mark e))
++          (set t__2 (th_create3_options e options (aof o)))
++          (if (and (!= t__2 0) (!= t__2 1)) (return t__2))
++          (if (== t__2 0) (coco_m_undo e t__1))
++          (if (not (== t__2 1))
++              (block
++                (return 0)))
++          (if (and ($ o has_at_exit) (not (and (!= (coco_m_functor e ($ o at_exit) nil) nil) (not (th_create3__is_nil e ($ o at_exit))))))
++              (block
++                (return (coco_m_type_error e "callable" ($ o at_exit)))))
++          (if ($ o has_inherit_from)
++              (block
++                (set get_thread_i -1)
++                (if (or (and (coco_m_is_atom e ($ o inherit_from)) (not (th_create3__is_nil e ($ o inherit_from)))) (th_create3__is_nil e ($ o inherit_from)))
++                    (block
++                      (block (set t__3 (coco_m_atom e ($ o inherit_from))) (if (== t__3 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                      (set get_thread_a t__3)
++                      (set get_thread_symbol (coco_m_new_atom e get_thread_a))
++                      (set get_thread_again_from_symbol 1)
++                      (while (!= get_thread_again_from_symbol 0)
++                        (set get_thread_again_from_symbol 0)
++                        (if (coco_m_int e get_thread_symbol (aof t__4))
++                            (block
++                              (if (not (coco_m_int e get_thread_symbol (aof t__5))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                              (set get_thread_i t__5))
++                            (block
++                              (if (and (coco_m_is_atom e get_thread_symbol) (not (th_create3__is_nil e get_thread_symbol)))
++                                  (block
++                                    (set get_thread_w 0)
++                                    (block (set t__6 (coco_m_atom e get_thread_symbol)) (if (== t__6 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                                    (if (>= (th_create3_aliases_find t__6) 0)
++                                        (block
++                                          (block (set t__7 (coco_m_atom e get_thread_symbol)) (if (== t__7 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                                          (block (set t__8 (th_create3_aliases_find t__7)) (if (< t__8 0) (return (coco_m_error e "key_error" "a table has no such key"))))
++                                          (set get_thread_w (nth t__8 th_create3_aliases_v))))
++                                    (block (set t__9 (coco_m_atom e get_thread_symbol)) (if (== t__9 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind"))))
++                                    (if (>= (th_create3_aliases_find t__9) 0)
++                                        (block
++                                          (set get_thread_symbol (coco_m_new_int e get_thread_w))
++                                          (set get_thread_again_from_symbol 1))
++                                        (block
++                                          (return (coco_m_existence_error e "thread" ($ o inherit_from))))))
++                                  (block
++                                    (return (coco_m_type_error e "thread" ($ o inherit_from)))))))))
++                    (block
++                      (if (not (coco_m_int e ($ o inherit_from) (aof t__10)))
++                          (block
++                            (return (coco_m_type_error e "thread" ($ o inherit_from))))
++                          (block
++                            (if (not (coco_m_int e ($ o inherit_from) (aof t__11))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                            (set get_thread_i t__11)))))
++                (if (or (< get_thread_i 1) (> get_thread_i 255))
++                    (block
++                      (return (coco_m_existence_error e "thread" ($ o inherit_from)))))))
++          (block (set t__15 (not (coco_m_is_var e id))) (if t__15 (block (block (set t__14 (or (and (coco_m_is_atom e id) (not (th_create3__is_nil e id))) (th_create3__is_nil e id))) (if t__14 (block (block (set t__13 ($ o has_alias)) (if t__13 (block (block (set t__12 (coco_m_atom e id)) (if (== t__12 nil) (return (coco_m_error e "term_kind" "the program read a term of another kind")))) (set t__13 (== 0 (strcmp t__12 ($ o alias_name))))))) (set t__14 t__13)))) (set t__15 (not t__14)))))
++          (if t__15
++              (block
++                (return (coco_m_uninstantiation_error e id "thread_create" 3 "2-nd argument"))))
++          (if ($ o has_alias)
++              (block
++                (if (>= (th_create3_aliases_find ($ o alias_name)) 0)
++                    (block
++                      (set aliasthread_obj ($ o alias))
++                      (return (coco_m_permission_error e "create" "thread" aliasthread_obj))))))
++          (set sib2 (coco_m_read_term e "_"))
++          (set t__16 (coco_m_read_term e "'thread_create'(_,_)"))
++          (coco_m_unify e (coco_m_arg e t__16 0) goal)
++          (coco_m_unify e (coco_m_arg e t__16 1) sib2)
++          (set t__17 (coco_m_mark e))
++          (set t__18 (th_create e t__16))
++          (if (and (!= t__18 0) (!= t__18 1)) (return t__18))
++          (if (== t__18 0) (coco_m_undo e t__17))
++          (if (not (== t__18 1))
++              (block
++                (return 0)))
++          (if ($ o has_alias)
++              (block
++                (if (not (coco_m_int e sib2 (aof t__19))) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (block (set t__20 (th_create3_aliases_find ($ o alias_name))) (if (< t__20 0) (block (if (>= th_create3_aliases_n 257) (return (coco_m_resource_error e "table"))) (set (nth th_create3_aliases_n th_create3_aliases_k) (strdup ($ o alias_name))) (if (== (nth th_create3_aliases_n th_create3_aliases_k) nil) (return (coco_m_resource_error e "memory"))) (set t__20 th_create3_aliases_n) (set th_create3_aliases_n (+ th_create3_aliases_n 1)))) (set (nth t__20 th_create3_aliases_v) t__19))))
++          (if ($ o has_alias)
++              (block
++                (set unify_thread_id_name ($ o alias)))
++              (block
++                (set unify_thread_id_name sib2)))
++          (set t__21 (coco_m_mark e))
++          (set t__22 (coco_m_unify e id unify_thread_id_name))
++          (if (not t__22) (coco_m_undo e t__21))
++          (if (not t__22)
++              (block
++                (return (coco_m_uninstantiation_error e id nil 0 nil))))
++          (if (!= ($ o detached) 0)
++              (block
++                (set t__23 (coco_m_read_term e "'thread_detach'(_)"))
++                (coco_m_unify e (coco_m_arg e t__23 0) sib2)
++                (set t__24 (coco_m_mark e))
++                (set t__25 (th_detach e t__23))
++                (if (and (!= t__25 0) (!= t__25 1)) (return t__25))
++                (if (== t__25 0) (coco_m_undo e t__24))
++                (if (not (== t__25 1))
++                    (block
++                      (return 0)))))
++          (return 1)))
++
++  ;;; the module's predicate: its goal's arguments to th_create3_thread_create
++  (func th_create3 ((coco_engine * e) (size_t g)) (out int)
++        (return (th_create3_thread_create e (coco_m_arg e g 0) (coco_m_arg e g 1) (coco_m_arg e g 2))))
++
++  ;;; </the reasoning's program for thread_create/3>
++
+   (static) (coco-emit-module-dispatch th_dispatch *thread-predicates*)
+ 
+   (coco-deflibrary "thread" th_dispatch *thread-prolog*))
+diff --git a/test/files/thread_create_3.pl b/test/files/thread_create_3.pl
+new file mode 100644
+index 0000000..2a981ad
+--- /dev/null
++++ b/test/files/thread_create_3.pl
+@@ -0,0 +1,72 @@
++%  thread_create/3, as swipl 9.0.4 answers it. Run by BOTH systems, output
++%  compared byte for byte. Written by the reasoning's loop from the
++%  specification of NOTDONE.md's item (its coding/repo/notdone.pl):
++%  each goal is read as text by each system and its answer printed.
++
++'$o_dq'(codes).
++'$o_prelude'([]).
++'$o_goals'([
++    'findall(E, catch((\\+ \\+ thread_create(_, _, _), E = none), error(E, _), true), L)',
++    'findall(E, catch((\\+ \\+ thread_create(_, _), E = none), error(E, _), true), L)',
++    'findall(S, (thread_create(true, I, [foo(1)]), thread_join(I, S)), L)',
++    'findall(S, (thread_create(true, I, [c_stack(100000000)]), thread_join(I, S)), L)',
++    'findall(S, (thread_create(true, I, [detached = false]), thread_join(I, S)), L)',
++    'findall(x, thread_create(true, _, [detached]), L)',
++    'findall(S, (thread_create(true, I, [detached(off)]), thread_join(I, S)), L)',
++    'findall(S, (thread_create(true, I, [detached(0)]), thread_join(I, S)), L)',
++    'thread_create(true, _, [detached(maybe)])',
++    'thread_create(true, _, [foo(1, 2)])',
++    'findall(S, (thread_create(true, I, [stack(x)]), thread_join(I, S)), L)',
++    'thread_create(true, _, [detached(maybe), foo(1, 2)])',
++    'thread_create(true, _, [detached(true)|x])',
++    'thread_create(true, _, [detached(maybe), 1])',
++    'thread_create(true, _, [foo(1, 2), detached(maybe)])',
++    'thread_create(true, _, [detached(maybe)|_])',
++    'thread_create(true, _, [_, foo(1, 2)])',
++    'thread_create(1, _, [])',
++    'thread_create(true, foo, [])',
++    'thread_create(true, foo, [alias(b1)])',
++    'thread_create(true, _, [alias(main)])',
++    'thread_create(sleep(1), _, [alias(a1)]), thread_create(true, _, [alias(a1)])',
++    'thread_create(true, _, [inherit_from(nosuch)])',
++    'findall(I, (thread_create(true, I, [alias(zz), detached(true)]), sleep(0.3)), L)'
++]).
++'$o_limit'(10).
++'$o_forms'([formal]).
++main :-
++    '$o_dq'(DQ), set_prolog_flag(double_quotes, DQ),
++    '$o_prelude'(Ps), '$o_each'(Ps, pre, 1),
++    '$o_goals'(Gs), '$o_each'(Gs, goal, 1).
++'$o_each'([], _, _).
++'$o_each'([T|Ts], K, I) :-
++    '$o_one'(T, R),
++    '$o_forms'(Fs),
++    ( memberchk(full, Fs) -> '$o_say'(full, K, I, R) ; true ),
++    '$o_formal'(R, F),
++    ( memberchk(formal, Fs) -> '$o_say'(formal, K, I, F) ; true ),
++    I1 is I + 1,
++    '$o_each'(Ts, K, I1).
++'$o_one'(Text, R) :-
++    catch(term_to_atom(G, Text), E, true),
++    (   nonvar(E)
++    ->  R = unread(E)
++    ;   '$o_limit'(N),
++        catch(with_output_to(string(O),
++                             ( findnsols(N, G, G, L) -> true ; L = [] )),
++              E2, true),
++        (   nonvar(E2)
++        ->  R = error(E2)
++        ;   R = answers(L, O)
++        )
++    ).
++'$o_formal'(error(error(F, _)), error(F)) :- !.
++'$o_formal'(unread(error(F, _)), unread(F)) :- !.
++'$o_formal'(R, R).
++'$o_say'(Form, K, I, R) :-
++    copy_term(R, C),
++    numbervars(C, 0, _),
++    nl,
++    write(Form), write('('), write(K), write(','), write(I), write(','),
++    write_term(C, [quoted(true), ignore_ops(true), numbervars(true)]),
++    write(').'), nl,
++    flush_output.

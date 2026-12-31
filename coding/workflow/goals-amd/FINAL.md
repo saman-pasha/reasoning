@@ -144,3 +144,15 @@ reference reviews green, all rule/old/broken/gate checks green, final
 `test/run.sh` passed, commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`. Each
 round records why remaining open programs were left. The earlier bug that
 duplicated round rows (416) from missing cut in `aut_left_rows/2` was fixed.
+
+## Real NOTDONE task closure (2026-12-31)
+
+`goals-amd/autonomous/real-notdone/` records `thread_create/3` selected from
+Cocolog `NOTDONE.md` at `b323c42` and closed by the reasoning loop through
+`accepted(2)`, `documented`, `finalized`, `lessons` on a temporary clone:
+fact-only stub calls 4, model-written implementation lines 0, 500 insertions
+across 5 files, `test/thread.pl` green, differential `thread_create_3` agrees
+with SWI-Prolog 9.0.4, local commit
+`da87590345d19a281f0a216f7cb67026faf3ccb0`. Honest caveat: base `66b0013` is
+a constructed compatibility base (real 1c4418c module + db360be engine files),
+not pristine upstream; unrelated Cocolog suites were not run.

@@ -1,0 +1,1 @@
+result([chosen,worktree,based,specified,charter,planned,written,wbs,plans,patched(1),tested(1),checked(1),controlled(1),cycle(2),patched(2),built(2),tested(2),checked(2),controlled(2),accepted(2),documented,finalized,lessons],measure(finalized,2,4,0,share(504,0,100),23-0,0)).

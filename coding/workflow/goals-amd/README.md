@@ -194,3 +194,11 @@ true`) with preserved per-check logs/rc/expect checks; workflow suite GREEN,
 Bounded runner completes versions 1.0.3 and 1.0.4 in one run: 0 model calls,
 0 fallback, both reviews green, all checks/gates green, final commit
 `0aca403a1631fb0d1795761164dc3a13d76bbc05`, with per-round left-row reasons.
+
+## Real NOTDONE task closure
+
+`goals-amd/autonomous/real-notdone/` closes Cocolog's open `thread_create/3`
+item through full loop acceptance/documentation/finalization on a constructed
+compatibility base: 4 fact-only calls, 0 model-written lines, 500 insertions,
+thread suite green, differential SWI-Prolog test green, local commit
+`da87590345d19a281f0a216f7cb67026faf3ccb0`.

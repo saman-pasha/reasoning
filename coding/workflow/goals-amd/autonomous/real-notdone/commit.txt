@@ -1,0 +1,7 @@
+da87590345d19a281f0a216f7cb67026faf3ccb0 thread_create/3, as swipl's (3.82.3) [skip ci]
+ NOTDONE.md                    |   3 -
+ STATUS.md                     |   8 +
+ cocolog.cicili                |   2 +-
+ modules/thread/thread.cicili  | 419 ++++++++++++++++++++++++++++++++++++++++++
+ test/files/thread_create_3.pl |  72 ++++++++
+ 5 files changed, 500 insertions(+), 4 deletions(-)
