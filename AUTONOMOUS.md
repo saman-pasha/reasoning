@@ -72,8 +72,8 @@ replaced with empty discovery.
 | Gate | Work | Acceptance |
 |---|---|---|
 | P0 | Verification trust and explicit discovery failure | **Done (verified):** `semantic_review.pl` separates execution/oracle/acceptance and re-runs repository gates; discovery failures return `pass:false`, abort edits, and are tested |
-| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback explicit; bounded to 1,000 files / 2 MB per file with skipped-file reporting |
-| P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert with digest/text/revision preconditions, invariants, Cocolog parse postcondition, isolated clone, diff and apply check |
+| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions with inclusive start/end line spans from term positions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback explicit; bounded to 1,000 files / 2 MB per file with skipped-file reporting |
+| P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert and semantic `replace_predicate` (analyzer-resolved contiguous clause span, provenance row, refusal on interleaved definitions) with digest/text/revision preconditions, invariants, Cocolog parse postcondition, isolated clone, diff and apply check |
 | P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
 | P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
 | P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons |
@@ -213,6 +213,13 @@ Status is updated after verified commands only.
   over-budget repositories (large file truncated at 65,714 chars, 205-file repo
   reports 200 of 205, six-60KB repo stays at 262,347 chars); evidence in
   `goals-amd/goal_a/evidence/snapshot-bound/`.
+- 2026-12-31: Semantic repository spans and transformation IR extended:
+  `repo_intel.pl` now derives exact inclusive clause spans from term positions
+  plus source newlines (fixing Cocolog's lagging `line_count`); `repo_transform`
+  adds `replace_predicate` kind using analyzer spans, records `span_source`/
+  `symbol` provenance, checks optional expected_text, and refuses non-contiguous
+  clauses so interleaved predicates cannot be silently deleted. Workflow suite:
+  **GREEN: 0 failure(s), 1,364 ok checks** (5 new structural transform checks).
 - 2026-12-31: real Cocolog test-field patch produced from a temporary clone at
   base `b323c42` with 0 model calls (548-line reasoning patch for
   `normalize_space/2` from swipl C source), patched binary 3.82.1 built, and

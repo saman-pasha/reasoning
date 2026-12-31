@@ -178,3 +178,16 @@ repositories verified full small snapshots, a 100,000-byte file truncated
 (65,714 chars including marker), a 205-file repository reporting 200 shown, and
 six 60,000-byte files capped at 262,347 chars. Evidence:
 `goals-amd/goal_a/evidence/snapshot-bound/`.
+
+## Semantic predicate spans and structural replacements (2026-12-31)
+
+`repo_intel.pl` now records inclusive start/end lines from Cocolog term
+positions plus source newlines, avoiding the lagging stream `line_count`.
+`repo_transform.pl` adds the `replace_predicate` operation: it resolves
+`name`/`arity` clauses in the current in-memory file state through the
+analyzer, records `span_source=repo_intel` and `symbol`, supports
+`expected_text`/digest preconditions and Cocolog parse postconditions, and
+refuses replacement when another definition lies inside the predicate span.
+Evidence: 5 new workflow checks, including contiguous multi-clause replacement,
+target-untouched isolation, provenance, and non-contiguous refusal. Full
+workflow suite: **GREEN: 0 failure(s), 1,364 ok checks**.

@@ -14,10 +14,13 @@
 %%      {"kind":"replace_range","file":"src/x.pl","start_line":2,
 %%       "end_line":2,"expected_text":"old clause","replacement":"new clause",
 %%       "preconditions":["..."],"postconditions":["..."],"invariants":["..."]}]}
-%% Kinds: replace_range, delete_range, insert_before, insert_after.
+%% Kinds: replace_range, delete_range, insert_before, insert_after,
+%% replace_predicate (semantic span from repo_intel definitions, requiring
+%% contiguous clauses and a parseable postcondition).
 %% Optional test_cmd runs in the transformed work tree.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/repo_intel.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -180,11 +183,8 @@ rtr_apply_one(Op, WorkDir, State0, State, Row) :-
     wp_json_get(Op, kind, '', Kind0), rtr_atom(Kind0, Kind),
     wp_json_get(Op, file, '', File0), rtr_atom(File0, File),
     rtr_safe_rel(File),
-    wp_json_get(Op, start_line, 0, Start0),
-    wp_json_get(Op, end_line, Start0, End0),
-    ( integer(Start0), integer(End0) -> Start = Start0, End = End0
-    ; throw(rtr_error('operation requires integer start_line/end_line')) ),
     rtr_state_get(File, WorkDir, State0, Lines0, Trailing0, StateA),
+    rtr_operation_span(Op, Kind, Lines0, Start, End, SpanSource, Symbol),
     rtr_join_lines(Lines0, Trailing0, OldText),
     rtr_sha(OldText, OldSha),
     wp_json_get(Op, expected_sha256, none, ExpSha0),
@@ -209,17 +209,77 @@ rtr_apply_one(Op, WorkDir, State0, State, Row) :-
     wp_json_get(Op, intent, '', Intent0), rtr_atom(Intent0, Intent),
     Row = json([pass- @(true), kind-Kind, file-File,
                 start_line-Start, end_line-End,
+                span_source-SpanSource, symbol-Symbol,
                 expected_sha256-OldSha, sha256_after-NewSha,
                 preconditions-Pre, postconditions-Post, invariants-Inv,
                 parse_status-ParseStatus, intent-Intent]).
 
-rtr_check_expected_text(Lines, Start, End, replace_range, Exp) :-
+%% Semantic span resolution for replace_predicate: the analyzer's definitions
+%% in the current file state determine the clause range; other definitions
+%% may not lie inside that range (no silently deleting another predicate).
+rtr_operation_span(Op, replace_predicate, Lines0, Start, End, repo_intel, Symbol) :- !,
+    wp_json_get(Op, name, '', Name0), rtr_atom(Name0, Name),
+    wp_json_get(Op, arity, 0, Arity),
+    ( atom(Name), Name \== '', integer(Arity), Arity >= 0
+    ->  true
+    ;   throw(rtr_error('replace_predicate requires name and integer arity'))
+    ),
+    format(atom(Symbol), '~w/~w', [Name, Arity]),
+    rtr_join_lines(Lines0, false, Text),
+    catch(repository_intel_text_definitions(Text, Defs), E,
+          ( rtr_error_text(E, Msg),
+            format(atom(Full), 'semantic span analysis failed: ~w', [Msg]),
+            throw(rtr_error(Full)) )),
+    findall(L-E, ( member(def(N, A, '<text>', L, E), Defs),
+                   N == Name, A =:= Arity ), Spans),
+    ( Spans == [] ->
+        format(atom(Msg), 'predicate ~w is not defined in the file state', [Symbol]),
+        throw(rtr_error(Msg))
+    ; true
+    ),
+    rtr_spans_bounds(Spans, Start, End),
+    length(Lines0, NLines),
+    ( Start >= 1, End >= Start, End =< NLines -> true
+    ; throw(rtr_error('semantic predicate span is outside file bounds'))
+    ),
+    findall(N2/A2,
+            ( member(def(N2, A2, '<text>', L2, E2), Defs),
+              \+ (N2 == Name, A2 =:= Arity),
+              L2 =< End, E2 >= Start ),
+            Conflicts),
+    ( Conflicts == [] -> true
+    ; format(atom(Msg), 'predicate ~w clauses are not contiguous with definitions ~w', [Symbol, Conflicts]),
+      throw(rtr_error(Msg))
+    ).
+rtr_operation_span(Op, _Kind, _Lines0, Start, End, line_range, '') :-
+    wp_json_get(Op, start_line, 0, Start0),
+    wp_json_get(Op, end_line, Start0, End0),
+    ( integer(Start0), integer(End0) -> Start = Start0, End = End0
+    ; throw(rtr_error('operation requires integer start_line/end_line')) ).
+
+rtr_spans_bounds([], none, none).
+rtr_spans_bounds([L-E|Rest], Start, End) :-
+    rtr_spans_bounds(Rest, S1, E1),
+    ( S1 == none -> Start = L, End = E
+    ; ( L < S1 -> Start = L ; Start = S1 ),
+      ( E > E1 -> End = E ; End = E1 )
+    ).
+
+rtr_check_expected_text(Lines, Start, End, Kind, Exp) :-
+    ( memberchk(Kind, [replace_range, replace_predicate]) -> true ; fail ), !,
     rtr_slice(Lines, Start, End, Seg),
     rtr_join_lines(Seg, false, Got),
     ( Got == Exp ; throw(rtr_error('expected_text does not match target span')) ).
 rtr_check_expected_text(_, _, _, _, _).
 
 rtr_apply_kind(replace_range, Op, Lines0, Trailing0, Start, End, Lines, Trailing0) :-
+    rtr_validate_span(Lines0, Start, End),
+    B is Start - 1, L is End - Start + 1,
+    rtr_split_at(Lines0, B, Pre, Rest),
+    rtr_split_at(Rest, L, _Old, Post),
+    rtr_replacement_lines(Op, RepLines),
+    append(Pre, RepLines, Pre1), append(Pre1, Post, Lines).
+rtr_apply_kind(replace_predicate, Op, Lines0, Trailing0, Start, End, Lines, Trailing0) :-
     rtr_validate_span(Lines0, Start, End),
     B is Start - 1, L is End - Start + 1,
     rtr_split_at(Lines0, B, Pre, Rest),

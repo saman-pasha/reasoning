@@ -825,3 +825,11 @@ Typed knowledge loop and counterexample diagnosis:
   files and 2,000,000 bytes per file, reporting skipped files and limitations
   instead of unbounded reads; source excerpts in knowledge acquisition are
   bounded likewise.
+
+## Semantic predicate spans and structural replacements
+
+`repo_intel.pl` derives inclusive clause start/end lines from term positions
+and source newlines. `repo_transform.pl` supports `replace_predicate` by
+`name`/`arity`, resolving its span from the analyzer over the current file
+state, recording `span_source` and `symbol`, checking expected text/post-parse
+obligations, and refusing spans that overlap other definitions.

@@ -109,6 +109,19 @@ ri_ext(F, Ext) :-
 ri_cap_files(L, Max, L, []) :- length(L, N), N =< Max, !.
 ri_cap_files(L, Max, Take, Excess) :- length(Take, Max), append(Take, Excess, L).
 
+%% Parse predicate definitions from a text atom (used by structural
+%% transformations over the current in-memory file state).
+repository_intel_text_definitions(Text, Defs) :-
+    atom_string(Text, S),
+    atom_codes(Text, Codes),
+    ( open_string(S, St) -> true ; throw(error(repository_text_open_failed, _)) ),
+    catch(ri_read_terms(St, '<text>', Codes, Defs, _Calls, _Imps, Err), E,
+          ( close(St), throw(E) )),
+    close(St),
+    ( Err == none -> true
+    ; throw(error(repository_text_parse_failed(Err), _))
+    ).
+
 ri_parse_checked(Repo, F, Defs, Calls, Imps, Err) :-
     atom_concat(Repo, '/', P1), atom_concat(P1, F, Path),
     (   catch(size_file(Path, Size), _, fail), Size > 2000000
@@ -119,24 +132,50 @@ ri_parse_checked(Repo, F, Defs, Calls, Imps, Err) :-
 ri_parse_file(Repo, F, Defs, Calls, Imps, Err) :-
     atom_concat(Repo, '/', P1), atom_concat(P1, F, Path),
     ( open(Path, read, S) -> true ; throw(error(repo_parse_open(F), _)) ),
-    catch(ri_read_terms(S, F, Defs, Calls, Imps, Err), E, (close(S), throw(E))),
+    catch(read_file_to_codes(Path, Codes), _, Codes = []),
+    catch(ri_read_terms(S, F, Codes, Defs, Calls, Imps, Err), E, (close(S), throw(E))),
     close(S).
 
-ri_read_terms(S, F, Defs, Calls, Imps, Err) :-
-    line_count(S, L0),
-    catch(read_term(S, T, [variable_names(_)]), E,
+ri_read_terms(S, F, Codes, Defs, Calls, Imps, Err) :-
+    catch(read_term(S, T, [variable_names(_), term_position(TP), subterm_positions(SP)]), E,
           ( format(atom(Emsg), '~q', [E]), T = bad_term(Emsg) )),
     (   T == end_of_file
     ->  Defs = [], Calls = [], Imps = [], Err = none
     ;   T = bad_term(Emsg)
     ->  Defs = [], Calls = [], Imps = [], Err = Emsg
-    ;   line_count(S, L1),
+    ;   ri_term_source_span(TP, SP, Codes, L0, L1),
         ri_one_term(F, L0, L1, T, DefsA, CallsA, ImpsA),
-        ri_read_terms(S, F, DefsB, CallsB, ImpsB, Err),
+        ri_read_terms(S, F, Codes, DefsB, CallsB, ImpsB, Err),
         append(DefsA, DefsB, Defs),
         append(CallsA, CallsB, Calls),
         append(ImpsA, ImpsB, Imps)
     ).
+
+%% Cocolog's line_count lags a consumed newline until the next read, so the
+%% span comes from the term's start position plus newlines inside its source
+%% range [From, To). This keeps clause line/end_line inclusive and exact.
+ri_term_source_span(TP, SP, Codes, Start, End) :-
+    (   nonvar(TP), TP = '$stream_position'(_, Start0, _, _), integer(Start0)
+    ->  Start = Start0
+    ;   Start = 1
+    ),
+    (   nonvar(SP), SP = term_position(From, To, _, _, _),
+        integer(From), integer(To), From >= 0, To >= From
+    ->  ri_newlines_range(Codes, From, To, N),
+        End is Start + N
+    ;   End = Start
+    ).
+
+ri_newlines_range(Codes, From, To, N) :-
+    ri_newlines_from(Codes, 0, From, To, N).
+
+ri_newlines_from(_, Cur, _, To, 0) :- Cur >= To, !.
+ri_newlines_from([], _, _, _, 0) :- !.
+ri_newlines_from([C|Cs], Cur, From, To, N) :-
+    Cur < To,
+    Cur1 is Cur + 1,
+    ( Cur >= From, C =:= 10 -> N is N1 + 1 ; N = N1 ),
+    ri_newlines_from(Cs, Cur1, From, To, N1).
 
 ri_one_term(_F, _L0, _L1, bad_term(_), [], [], []).
 ri_one_term(F, L0, _L1, (:- D), [], [], Imps) :- !, ri_dir_imp(F, L0, D, Imps).
