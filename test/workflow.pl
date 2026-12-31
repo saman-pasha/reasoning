@@ -9154,7 +9154,20 @@ repo_loop_wrapper_tests :-
     wf_json_get(MKQ, error, '', MKErr),
     ( sub_atom(MKErr, _, _, _, 'kind_term') -> MKErrOk = yes ; MKErrOk = no ),
     check('repo-loop wrapper reports missing kind_term explicitly',
-          MKPass-MKErrOk, false-yes).
+          MKPass-MKErrOk, false-yes),
+    RowsSeed = [1-built-none, 2-tested-none],
+    FactsSeed = json([mode-stub, key-k, round-r, file-f, reply_chars-12]),
+    arl_build_charter(GoodSpecJ, 'wtask', 'x/1', Root, abc, abc, Root, Root,
+                      'report', RowsSeed, @(true), FactsSeed, 0, 500, 100,
+                      'reasoning_rules', 4, 0, 'charter.json', CharterJ),
+    wp_json_get(CharterJ, preconditions, [], CPre),
+    wp_json_get(CharterJ, postconditions, [], CPost),
+    wp_json_get(CharterJ, invariants, [], CInv),
+    wp_json_get(CharterJ, test_matrix, [], CMat),
+    length(CPre, NCCPre), length(CPost, NCPost), length(CInv, NCInv),
+    length(CMat, NCCMat),
+    check('repo-loop wrapper charter records pre/postconditions, invariants and test matrix',
+          NCCPre-NCPost-NCInv-NCCMat, 3-3-3-2).
 
 %% ---- semantic adversarial review ----------------------------------------
 

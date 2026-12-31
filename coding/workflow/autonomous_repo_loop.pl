@@ -86,6 +86,12 @@ arl_run(Spec, Options, T0, Report) :-
     arl_num_json(ModelLines, ModelLinesJ),
     arl_num_json(ReasoningLines, ReasoningLinesJ),
     arl_num_json(SharePct, SharePctJ),
+    wp_file(Out, 'charter.json', CharterFile),
+    arl_build_charter(Spec, Task, Item, Checkout, Base, SpecCommit, Work, Keep,
+                      Action, Rows, PassJ, FactsInfo, ModelLinesJ,
+                      ReasoningLinesJ, SharePctJ, Origin, Calls, Tokens,
+                      CharterFile, Charter),
+    wp_write_json_file(Out, 'charter.json', Charter),
     Summary = json([
         tool-'bugyguard-repo-loop', pass-PassJ, kind-'autonomous-repo-loop',
         backend-'coding/repo/loop.pl', task-Task, item-Item,
@@ -98,7 +104,7 @@ arl_run(Spec, Options, T0, Report) :-
         measure-MeasureJ, model_calls-Calls, model_tokens-Tokens,
         reasoning_lines-ReasoningLinesJ, model_written_lines-ModelLinesJ,
         reasoning_share_pct-SharePctJ, implementation_origin-Origin,
-        facts_setup-FactsInfo, error-''
+        facts_setup-FactsInfo, charter_file-CharterFile, error-''
     ]),
     wp_write_json_file(Out, 'summary.json', Summary),
     arl_write_report(Out, Summary, Task, PassJ, StepTexts, MeasureJ),
@@ -307,6 +313,66 @@ arl_write_rows(File, Rows) :-
              write(S, '.'), nl(S) )),
     close(S).
 
+%% Machine-readable task charter for the autonomous run: base/spec revision,
+%% workspace, preconditions, postconditions, invariants, test matrix and
+%% provenance, written beside summary.json.
+arl_build_charter(Spec, Task, Item, Checkout, Base, SpecCommit, Work, Keep,
+                  Action, Rows, PassJ, FactsInfo, ModelLinesJ,
+                  ReasoningLinesJ, SharePctJ, Origin, Calls, Tokens,
+                  CharterFile, Charter) :-
+    wp_json_get(Spec, rounds, 2, R0), ( integer(R0), R0 > 0 -> Rounds = R0 ; Rounds = 2 ),
+    wp_json_get(Spec, calls, 4, N0), ( integer(N0), N0 > 0 -> CallsLimit = N0 ; CallsLimit = 4 ),
+    wp_json_get(Spec, cases, [], Cases0),
+    ( is_list(Cases0) -> arl_atoms(Cases0, Cases) ; Cases = [] ),
+    wp_json_get(Spec, commit, 'none', Co0), arl_commit_option(Co0, CommitOpt),
+    arl_text(CommitOpt, CommitText),
+    findall(json([step-StepText, data-DataText]),
+            ( member(_-S-D, Rows),
+              arl_matrix_step(S),
+              arl_term_text(StepText, S),
+              arl_term_text(DataText, D)
+            ), MatrixRows),
+    wp_json_get(FactsInfo, mode, none, FactsMode),
+    ( FactsMode == stub -> ModelRole = 'facts_only_stub'
+    ; FactsMode == none -> ModelRole = 'live_or_none'
+    ; ModelRole = unknown
+    ),
+    Charter = json([
+        charter_version-1, kind-'autonomous-repo-loop-charter',
+        task-Task, goal-Item, repository-Checkout,
+        base_revision-Base, spec_commit-SpecCommit,
+        workspace-Work, keep-Keep, action-Action,
+        preconditions-['checkout directory exists and base revision resolves',
+                        'task item is selected from the repository open-work list',
+                        'isolated worktree under workspace; target checkout remains unchanged'],
+        postconditions-['closure steps accepted, documented, finalized, lessons',
+                         'independent repository tests and differential tests green on worktree',
+                         'worktree commit recorded and target checkout unchanged'],
+        invariants-['model supplies facts only when facts_stub is configured',
+                    'implementation lines owned by reasoning rules, not model source',
+                    'target checkout HEAD unchanged by the run'],
+        acceptance-json([case_source-'loop cases from the task specification',
+                         cases-Cases, closed-PassJ]),
+        limits-json([rounds-Rounds, calls-CallsLimit, tokens-Tokens,
+                     commit-CommitText]),
+        test_matrix-MatrixRows,
+        provenance-json([model_role-ModelRole, facts_setup-FactsInfo,
+                         reasoning_lines-ReasoningLinesJ,
+                         model_written_lines-ModelLinesJ,
+                         reasoning_share_pct-SharePctJ,
+                         implementation_origin-Origin,
+                         model_calls-Calls, model_tokens-Tokens]),
+        artifacts-json([summary-'summary.json', charter-'charter.json',
+                        rows-'rows.pl', report-'report.md']),
+        charter_file-CharterFile
+    ]).
+
+arl_matrix_step(S) :-
+    (   atom(S) -> N = S
+    ;   functor(S, N, _)
+    ),
+    memberchk(N, [built, tested, checked, controlled, accepted]).
+
 arl_write_report(Out, Summary, Task, PassJ, StepTexts, MeasureJ) :-
     wp_json_get(Summary, worktree_head, '', Head),
     wp_json_get(Summary, row_count, 0, Rows),
@@ -336,7 +402,7 @@ arl_fail_report(Spec, Options, T0, Msg, Report) :-
                     kind-'autonomous-repo-loop',
                     backend-'coding/repo/loop.pl', task-Task,
                     error-Msg, model_calls-0, model_tokens-0,
-                    steps-[], row_count-0]),
+                    steps-[], row_count-0, charter_file-'' ]),
     ( Out \== '' ->
         catch(( wp_write_json_file(Out, 'summary.json', Summary),
                 wp_file(Out, 'report.md', RF),

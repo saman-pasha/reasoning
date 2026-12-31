@@ -872,3 +872,10 @@ target-unchanged checks.
 `88b8ebbf...`, 517 reasoning lines, 0 model-written lines, 4 fact-only calls,
 0 tokens, target unchanged, thread and differential files tests green, and
 0 CLI warnings.
+
+
+### Repository-loop charter artifact
+
+The repository-loop wrapper now writes `charter.json` with base/spec revisions,
+workspace, preconditions/postconditions/invariants, cases, test matrix,
+provenance, limits and artifact paths beside summary/rows/report.

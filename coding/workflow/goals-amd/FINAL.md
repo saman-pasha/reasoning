@@ -251,3 +251,14 @@ target checkout unchanged. Independent `test/thread.pl` and differential
 `test/files.pl -- thread_create_3` tests are green on the fresh worktree;
 CLI stderr has 0 warnings. Evidence:
 `goals-amd/autonomous/repo-loop-wrapper/fresh-run/`.
+
+
+## Repository-loop wrapper charter artifact (2026-12-31)
+
+The wrapper writes `charter.json` machine-readable contract alongside run
+artifacts: task/goal/base/spec revisions, workspace, preconditions,
+postconditions, invariants, acceptance/cases, test matrix from
+built/tested/checked/controlled/accepted rows, provenance (model role, facts
+setup, reasoning/model lines/share, origin, calls/tokens), limits and artifact
+list. Parent replay and fresh-run evidence include charters; workflow suite
+GREEN 1,372 checks, 0 warnings.

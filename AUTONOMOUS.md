@@ -257,6 +257,14 @@ Status is updated after verified commands only.
   `test/thread.pl` and differential `test/files.pl -- thread_create_3` green;
   CLI stderr 0 warnings. Evidence in
   `goals-amd/autonomous/repo-loop-wrapper/fresh-run/`.
+- 2026-12-31: repository-loop wrapper now writes a machine-readable
+  `charter.json` beside `summary.json`/`rows.pl`/`report.md`: base/spec
+  revisions, workspace, preconditions, postconditions, invariants,
+  acceptance cases, test matrix from built/tested/checked/controlled/accepted
+  rows, provenance (model role, facts setup, reasoning/model lines/share,
+  origin, calls/tokens), limits and artifact list. Replay and fresh-run
+  evidence include charters; workflow suite **GREEN: 0 failure(s), 1,372 ok
+  checks, 0 warnings**.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators
