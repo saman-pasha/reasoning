@@ -888,3 +888,10 @@ and runs them inside acceptance beside tests; failures block closure/commit,
 reach repair, and are recorded separately in `context.json` and quality fields
 (`context_pass`, `context_configured`, `context_count`, `context_failed`).
 Goal A E specs use this field for the six context probes.
+
+
+### Semantic review and task context probes
+
+Repository semantic review re-runs acceptance including task `context_checks`
+and marks `repository_probes` passed only when context probes were configured,
+passed in the fresh gate, and are recorded in `probes.context_probes`.

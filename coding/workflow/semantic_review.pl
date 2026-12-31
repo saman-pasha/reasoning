@@ -394,23 +394,48 @@ sem_repo_review(_ReportJ, _RepOk, TaskJ, _TaskOk, _ApplyJ, _ApplyOk,
     ),
     ( FreshStatus == passed -> GateCheckPass = true ; GateCheckPass = false ),
     GateCheck = sem_check('external_acceptance', GateCheckPass, GateDetail),
+    sem_repo_context(TaskJ, CtxConfJ, CtxCount, CtxPassJ, CtxRows),
+    (   FreshStatus == passed, CtxConfJ == @(true),
+        CtxPassJ == @(true), CtxCount > 0
+    ->  RepoProbesPass = true,
+        format(atom(ProbeDetail),
+               'fresh repository gate includes ~w task-provided context probe(s)', [CtxCount])
+    ;   RepoProbesPass = false,
+        ProbeDetail = 'repository task has no passing task-provided context probes'
+    ),
     append(ArtChecks0, [GateCheck,
                         sem_check('independent_execution', IndExec,
                                   'reviewer re-ran external gate in a fresh process'),
                         sem_check('independent_oracle', IndOracle, GateDetail),
-                        sem_check('repository_probes', false,
-                                  'repository task has no generated new-input probe oracle')],
+                        sem_check('repository_probes', RepoProbesPass, ProbeDetail)],
            Checks),
     Probes = json([kind-repository, generated-0,
+                   context_probes-json([configured-CtxConfJ, count-CtxCount,
+                                        pass-CtxPassJ, checks-CtxRows]),
                    independent_gate-FreshStatus,
                    gate_checks_count-GateCount,
                    gate_rows-GateRows]),
-    (   Status == externally_verified
+    (   Status == externally_verified, RepoProbesPass == true
+    ->  Risks = ['semantic review re-runs repository tests plus task-provided context probes; no model-generated new-input probe oracle']
+    ;   Status == externally_verified
     ->  Risks = ['semantic review for repository task re-runs external tests/acceptance; no generated new-input probe oracle']
     ;   Risks = ['repository task lacks freshly passing external tests/acceptance']
     ),
     ArtifactJson = json([kind-'semantic-review', status-Status,
                          probes-Probes, unresolved_risks-Risks]).
+
+sem_repo_context(TaskJ, ConfJ, Count, PassJ, Rows) :-
+    wp_json_get(TaskJ, context, json([]), CtxJ),
+    wp_json_get(CtxJ, configured, @(false), ConfJ),
+    wp_json_get(CtxJ, count, 0, Count),
+    wp_json_get(CtxJ, pass, @(false), PassJ),
+    wp_json_get(CtxJ, checks, [], CtxChecks),
+    is_list(CtxChecks),
+    findall(json([name-N, pass-PJ]),
+            ( member(C, CtxChecks), C = json(_),
+              wp_json_get(C, name, '', N0), sem_atom(N0, N),
+              wp_json_get(C, pass, @(false), PJ)
+            ), Rows).
 
 sem_repo_workdir(TestsJ, TaskJ, WorkDir) :-
     (   wp_json_get(TestsJ, dir, '', D0), sem_atom_or_empty(D0, D),

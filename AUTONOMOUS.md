@@ -279,6 +279,12 @@ Status is updated after verified commands only.
   first-call initialization, large arguments); review JSON records
   `context_checklist: 1`. Sample prompt check finds 6/6 labels; evidence in
   `goals-amd/goal_a/evidence/context-probes/review-prompt-sample.txt`.
+- 2026-12-31: repository semantic review now recognizes passing task-provided
+  context probes: it reads task `context` results, re-runs the acceptance gate
+  (including context checks), marks `repository_probes` passed only when the
+  fresh gate passes with configured/passing context checks, and records probe
+  rows/context count in `probes`. Workflow suite **GREEN: 0 failure(s), 1,377
+  ok checks, 0 warnings**.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

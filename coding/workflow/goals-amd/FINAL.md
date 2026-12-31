@@ -283,3 +283,12 @@ stdout/stderr output, a limit around the call, nested/deep calls, lazy
 imports/first-call initialization and large arguments at stated bounds. Review
 rows include `context_checklist: 1`; a prompt check confirms 6/6 labels and a
 sample is saved at `goal_a/evidence/context-probes/review-prompt-sample.txt`.
+
+
+## Semantic review recognizes context probes (2026-12-31)
+
+Repository semantic review now reads task `context` results and marks the
+`repository_probes` check passed only when the fresh acceptance gate passes
+with configured, passing task-provided context checks; `probes` records the
+context probe names/pass rows and count. Workflow suite GREEN 1,377 checks,
+0 warnings.
