@@ -128,3 +128,10 @@ differential test against SWI-Prolog 9.0.4 passed (`agrees with SWI`,
 `GREEN: 0 failure(s)`). Honest boundary: target came from general acceptance,
 not an open NOTDONE item at that revision; broad `files` suite had unrelated
 red cases (161 green / 26 red). Cicilang separate GitHub repo untouched.
+
+## Parallel independent acceptance increment (2026-12-31)
+
+Repository task specs support `acceptance_parallel: true`: independent checks
+run in background, the wrapper waits, and per-check logs/return codes/expected
+exit comparison still drive acceptance and commit gating. Tested success and
+failure paths; workflow suite GREEN with 1,359 ok checks.

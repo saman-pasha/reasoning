@@ -77,7 +77,7 @@ replaced with empty discovery.
 | P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
 | P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
 | P5 | Autonomous lifecycle and closure | **Done for bounded translator task:** versioned step `1.0.3`, 4/4 faults mended, independent reference review green `r(81,115,0,0)`, old/broken/rule checks green, repository gates green, commit `0be6cd0952b7caa1a9c86854859888d62452bc21`, 0 model calls, fallback rounds 0 |
-| PA | Goal A benchmark improvements | Three-run, blind-review repository benchmark; E-vs-M result reported honestly even when M wins cost/time |
+| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups, and opt-in parallel independent acceptance checks; endpoint context-review expansion remains open |
 
 ## First vertical slice
 
@@ -184,6 +184,11 @@ Status is updated after verified commands only.
 - 2026-12-31: P3 `knowledge_loop.pl`/CLI and P4 `counterexample.pl`/CLI added.
   Full workflow suite after P0-P4: `sh run-tests.sh workflow` ->
   **GREEN: 0 failure(s), 1,350 ok checks**.
+- 2026-12-31: Goal A workstream increment: repository acceptance checks support
+  opt-in `acceptance_parallel:true` (background checks + wait + per-check
+  log/rc/expected exit preservation, tested green and failing), and repo/source
+  lookups are bounded. Full workflow suite: **GREEN: 0 failure(s), 1,359 ok
+  checks**.
 - 2026-12-31: real Cocolog test-field patch produced from a temporary clone at
   base `b323c42` with 0 model calls (548-line reasoning patch for
   `normalize_space/2` from swipl C source), patched binary 3.82.1 built, and

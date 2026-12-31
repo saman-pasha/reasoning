@@ -130,7 +130,9 @@ configuration protected by endpoint authentication and explicit dry-run
 opt-out. `acceptance` runs the base
 `test_cmd` plus extra commands/named `{cmd, expect_exit}` checks before commit
 through a generated wrapper, recording per-check logs and pass/fail in
-`acceptance.json`; any failed check fails the task and skips commit.
+`acceptance.json`; `acceptance_parallel: true` launches independent checks in
+background and waits while preserving every log/rc/expect check; any failed
+check fails the task and skips commit.
 `test_repairs(N)` repairs a repository task whose tasks derived but whose
 external test/acceptance matrix failed: the failing check command/exit/log
 tail drives the same bounded fact-repair question (model supplies corrected

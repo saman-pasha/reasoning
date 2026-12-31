@@ -182,3 +182,9 @@ and bounded `repo_intel.pl` lookups are verified by `sh run-tests.sh workflow`
 base `b323c42` for `normalize_space/2`: 548 reasoning lines, model calls 0,
 patched binary 3.82.1 built, task differential test vs SWI-Prolog 9.0.4 green.
 Caveat: general-acceptance target, not an open NOTDONE bullet at that revision.
+
+## Parallel independent acceptance increment
+
+Repository acceptance supports opt-in parallel checks (`acceptance_parallel:
+true`) with preserved per-check logs/rc/expect checks; workflow suite GREEN,
+1,359 ok checks.

@@ -748,7 +748,9 @@ rt_build(Spec, Options, Out, Id, ObjIn, Repo, DryRun,
     catch(rg_setup(Spec, Options, Repo, Id, TestCmd, ExtraChecks0,
                    ExtraChecks, RegInfo),
           rg_error(RMsg), throw(rt_error(RMsg))),
-    rt_setup_acceptance(Out, TestCmd, ExtraChecks, TestCmdBundle, AccInfo),
+    rt_spec_bool(Spec, acceptance_parallel, false, AccPar),
+    rt_setup_acceptance(Out, TestCmd, ExtraChecks, AccPar,
+                        TestCmdBundle, AccInfo),
     rt_optional_opts(Spec, Extra),
     rt_spec_bool(Spec, review_gate, true, RG0),
     rt_spec_bool(Spec, review, RG0, ReviewGate),
@@ -1013,22 +1015,50 @@ rt_acceptance_item(X, item(Name, Cmd, Expect)) :-
     ),
     ( Cmd == '' -> throw(rt_error('acceptance command must not be empty')) ; true ).
 
-rt_setup_acceptance(_Out, BaseCmd, [], BaseCmd, acceptance_bundle) :- !.
-rt_setup_acceptance(Out, BaseCmd, Extra, TestCmdBundle,
+rt_setup_acceptance(Out, BaseCmd, Extra, TestCmdBundle, AccInfo) :-
+    rt_setup_acceptance(Out, BaseCmd, Extra, false, TestCmdBundle, AccInfo).
+
+rt_setup_acceptance(_Out, BaseCmd, [], _Par, BaseCmd, acceptance_bundle) :- !.
+rt_setup_acceptance(Out, BaseCmd, Extra, Par, TestCmdBundle,
                     acceptance_script(Checks)) :-
     rt_abs_path(Out, AbsOut),
     wp_ensure_dir(AbsOut),
     atom_concat(AbsOut, '/acceptance', AccDir),
     wp_ensure_dir(AccDir),
     atom_concat(AccDir, '/run.sh', ScriptPath),
-    rt_number_checks([item(test_cmd, BaseCmd, 0)|Extra], 1, AccDir,
-                     Checks, Snips),
-    atomic_list_concat(Snips, '', Body),
-    format(atom(ScriptText), '#!/bin/sh~nstatus=0~n~wexit $status~n', [Body]),
+    Items = [item(test_cmd, BaseCmd, 0)|Extra],
+    ( Par == true ->
+        rt_number_checks_parallel(Items, 1, AccDir, Checks, Launch, After),
+        atomic_list_concat(Launch, '', LaunchBody),
+        atomic_list_concat(After, '', AfterBody),
+        format(atom(ScriptText), '#!/bin/sh~nstatus=0~n~wwait~n~wexit $status~n',
+               [LaunchBody, AfterBody])
+    ; rt_number_checks(Items, 1, AccDir, Checks, Snips),
+      atomic_list_concat(Snips, '', Body),
+      format(atom(ScriptText), '#!/bin/sh~nstatus=0~n~wexit $status~n', [Body])
+    ),
     atom_codes(ScriptText, ScriptCodes),
     write_file_from_codes(ScriptPath, ScriptCodes),
     codegen_shell_quote(ScriptPath, QScript),
     format(atom(TestCmdBundle), 'sh ~w', [QScript]).
+
+
+rt_number_checks_parallel([], _, _, [], [], []).
+rt_number_checks_parallel([item(Name, Cmd, Expect)|Rest], I, AccDir,
+                          [check(I, Name, Cmd, Expect, Log, Rc)|Checks],
+                          [Launch|LaunchRest], [After|AfterRest]) :-
+    format(atom(Log), '~w/check-~d.log', [AccDir, I]),
+    format(atom(Rc), '~w/check-~d.rc', [AccDir, I]),
+    codegen_shell_quote(Log, QLog),
+    codegen_shell_quote(Rc, QRc),
+    format(atom(Launch),
+           '( ( ~w ) > ~w 2>&1; echo $? > ~w ) &~n',
+           [Cmd, QLog, QRc]),
+    format(atom(After),
+           'rc=$(cat ~w 2>/dev/null || echo 127); if [ "$rc" -ne ~w ]; then status=1; fi~n',
+           [QRc, Expect]),
+    I1 is I + 1,
+    rt_number_checks_parallel(Rest, I1, AccDir, Checks, LaunchRest, AfterRest).
 
 rt_number_checks([], _, _, [], []).
 rt_number_checks([item(Name, Cmd, Expect)|Rest], I, AccDir,
