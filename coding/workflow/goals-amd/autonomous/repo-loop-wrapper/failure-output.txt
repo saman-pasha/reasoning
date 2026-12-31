@@ -1,0 +1,6 @@
+tool: bugyguard repo-loop
+pass: false steps=0 worktree_head= calls=0 tokens=0
+error: checkout directory does not exist
+tokens: json([calls-0,prompt_tokens-0,completion_tokens-0,seconds-0])
+time: 0.001s
+out: /root/work/reasoning//coding/workflow/goals-amd/autonomous/repo-loop-wrapper/failure-out

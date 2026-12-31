@@ -1,0 +1,5 @@
+tool: bugyguard repo-loop
+pass: true steps=23 worktree_head=dc133a35dcf5a888ed143d058503f77db3593e4d calls=4 tokens=0
+tokens: json([calls-4,prompt_tokens-0,completion_tokens-0,tokens_total-0,seconds-0])
+time: 0.009s
+out: /root/work/reasoning//coding/workflow/goals-amd/autonomous/repo-loop-wrapper

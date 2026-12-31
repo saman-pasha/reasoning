@@ -844,3 +844,13 @@ evidence includes 12/12 existing final repos passing and targeted mutants
 failing. Workflow test compilation/running is warning-free (1,364 checks, 0
 warnings); Goal A runner and repository loop/analyzer/endpoint modules load
 cleanly after warning fixes.
+
+
+## Bugyguard repository-loop wrapper
+
+`coding/workflow/autonomous_repo_loop.pl` and
+`coding/workflow/bugyguard_repo_loop.pl` run `coding/repo/loop.pl` through
+`--file SPEC.json [--out DIR]`, writing `summary.json`, `rows.pl` and
+`report.md` with explicit failure reporting, fact-only/model accounting,
+reasoning-vs-model line share, steps, target-unchanged check and worktree
+commit. Evidence in `goals-amd/autonomous/repo-loop-wrapper/`.

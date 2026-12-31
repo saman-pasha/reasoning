@@ -1,0 +1,35 @@
+{
+  "task": "tcpristine3",
+  "action": "run",
+  "out": "coding/workflow/goals-amd/autonomous/repo-loop-wrapper",
+  "checkout": "/root/work/goals-amd/cocolog-real",
+  "base": "1c4418ced39783099be4ca089bec11dcffca5d71",
+  "spec_commit": "b323c42",
+  "item": "thread_create/3",
+  "proposals": [
+    {
+      "path": "/root/work/reasoning/coding/repo/fixtures/thread_create.md",
+      "kind": "batch"
+    }
+  ],
+  "work": "/root/work/goals-amd/thread-real/work-pristine3",
+  "keep": "/root/work/goals-amd/thread-real/keep-pristine3",
+  "rounds": 2,
+  "calls": 4,
+  "build_modules": [
+    "process",
+    "text",
+    "thread"
+  ],
+  "binary": "/root/work/cocolog/cocolog",
+  "cases": [
+    "thread"
+  ],
+  "commit": "none",
+  "costs": "no",
+  "cicili": "/root/work/cicili",
+  "ziguratip": "/root/work/ZiguratIP",
+  "risks": "/root/work/goals-amd/thread-real/risks-pristine3.pl",
+  "knowledge": "facts",
+  "kind_term": "option_list(thread_create/3, thread, th_create3, ['/root/work/reasoning/coding/repo/fixtures/swipl_options.c','/root/work/reasoning/coding/repo/fixtures/swipl_thread_create.c'])"
+}

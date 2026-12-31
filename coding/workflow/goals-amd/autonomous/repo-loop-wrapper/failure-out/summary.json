@@ -1,0 +1,1 @@
+{"tool":"bugyguard-repo-loop","pass":false,"kind":"autonomous-repo-loop","backend":"coding/repo/loop.pl","task":"bad","error":"checkout directory does not exist","model_calls":0,"model_tokens":0,"steps":[],"row_count":0}

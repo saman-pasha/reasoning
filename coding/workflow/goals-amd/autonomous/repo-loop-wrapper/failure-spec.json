@@ -1,0 +1,1 @@
+{"task":"bad","action":"report","out":"coding/workflow/goals-amd/autonomous/repo-loop-wrapper/failure-out","checkout":"/nonexistent-repo","base":"abc","spec_commit":"abc","item":"x/1","proposals":[{"path":"/tmp/p.pl"}],"work":"/tmp/w","keep":"/tmp/k","kind_term":"option_list(x/1, m, p, [])"}

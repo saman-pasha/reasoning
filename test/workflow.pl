@@ -37,6 +37,7 @@
 :- use_module('coding/workflow/domains/task_running_max.pl').
 :- use_module('coding/workflow/domains/task_word_count.pl').
 :- use_module('coding/workflow/domains/task_mvccs.pl').
+:- use_module('coding/workflow/autonomous_repo_loop.pl').
 :- use_module(library(reasoning/reason)).
 :- use_module(library(json)).
 
@@ -49,7 +50,8 @@ main :-
                       prompt_bundle, prompt_paths, prompt_git,
                       prompt_limits, prompt_repair, repo_task, review, patch, repo_dry_run, patch_apply, apply_dry_run, patch_batch, notdone_board, artifact_manifest, apply_regression, apply_review_gate, repo_repair, repo_review_gate, regression_corpus, regression_manage, campaign, campaign_m, history, hardening, bench_suite, derive_reliability, repo_safety_intel, repo_transform_tests,
                       parallel_acceptance_tests, knowledge_loop_tests, counterexample_tests,
-                      semantic_review_tests, master_contract, cli]),
+                      semantic_review_tests, repo_loop_wrapper_tests,
+                      master_contract, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
@@ -9063,6 +9065,54 @@ repo_transform_tests :-
     ( member(IRow, IROps), wf_json_get(IRow, error, '', IErr) -> true ; IErr = no ),
     wf_t_contains(IErr, 'contiguous', IErrOk),
     check('replace_predicate refuses non-contiguous clauses', IRPass-IErrOk, false-yes).
+
+%% ---- repository-loop wrapper --------------------------------------------
+
+repo_loop_wrapper_tests :-
+    section('Bugyguard repository-loop wrapper'),
+    no_model,
+    scratch(Root),
+    atom_concat(Root, '/bad-spec.json', BadSpecF),
+    atom_concat(Root, '/bad-out', BadOut),
+    format(atom(BadSpec), '{"task":"bad","action":"report","out":"~w","checkout":"/nonexistent-repo-for-wrapper","base":"abc","spec_commit":"abc","item":"x/1","proposals":[],"work":"~w/w","keep":"~w/k","kind_term":"option_list(x/1, m, p, [])"}', [BadOut, Root, Root]),
+    atom_codes(BadSpec, BadSpecCodes), write_file_from_codes(BadSpecF, BadSpecCodes),
+    wf_t_json(BadSpecF, BadSpecJ),
+    workflow_autonomous_repo_loop_run(BadSpecJ, [out(BadOut)], RBad),
+    RBad = wp_report(BadPass, BadQ, _, autonomous_repo_loop, _, _),
+    wf_json_get(BadQ, error, '', BadErr),
+    ( sub_atom(BadErr, _, _, _, 'checkout') -> BadErrOk = yes ; BadErrOk = no ),
+    check('repo-loop wrapper fails explicitly for missing checkout',
+          BadPass-BadErrOk, false-yes),
+    atom_concat(Root, '/good-spec.json', GoodSpecF),
+    atom_concat(Root, '/proposal.md', PropFile),
+    atom_codes('prop\n', PropCodes), write_file_from_codes(PropFile, PropCodes),
+    atom_concat(Root, '/good-out', GoodOut),
+    format(atom(GoodSpec), '{"task":"wtask","action":"report","out":"~w","checkout":"~w","base":"abc","spec_commit":"abc","item":"x/1","proposals":[{"path":"~w","kind":"batch"}],"work":"~w/w","keep":"~w/k","rounds":2,"calls":3,"build_modules":["process","text","thread"],"cases":["thread"],"commit":"none","costs":"no","knowledge":"facts","kind_term":"option_list(x/1, m, p, [])"}', [GoodOut, Root, PropFile, Root, Root]),
+    atom_codes(GoodSpec, GoodSpecCodes), write_file_from_codes(GoodSpecF, GoodSpecCodes),
+    wf_t_json(GoodSpecF, GoodSpecJ),
+    arl_build_options(GoodSpecJ, GoodOpts),
+    ( memberchk(checkout(Root), GoodOpts),
+      memberchk(rounds(2), GoodOpts),
+      memberchk(calls(3), GoodOpts),
+      memberchk(commit(none), GoodOpts),
+      memberchk(knowledge(facts), GoodOpts),
+      memberchk(proposals([PropFile-batch]), GoodOpts),
+      memberchk(kind(option_list(x/1, m, p, [])), GoodOpts)
+    -> GoodOptsOk = yes ; GoodOptsOk = no ),
+    check('repo-loop wrapper builds explicit loop options from JSON',
+          GoodOptsOk, yes),
+    atom_concat(Root, '/missing-kind.json', MissingKindF),
+    atom_concat(Root, '/missing-kind-out', MissingKindOut),
+    format(atom(MissingKind), '{"task":"wtask","action":"report","out":"~w","checkout":"~w","base":"abc","spec_commit":"abc","item":"x/1","proposals":[],"work":"~w/w","keep":"~w/k"}', [MissingKindOut, Root, Root, Root]),
+    atom_codes(MissingKind, MissingKindCodes),
+    write_file_from_codes(MissingKindF, MissingKindCodes),
+    wf_t_json(MissingKindF, MissingKindJ),
+    workflow_autonomous_repo_loop_run(MissingKindJ, [out(MissingKindOut)], RMK),
+    RMK = wp_report(MKPass, MKQ, _, autonomous_repo_loop, _, _),
+    wf_json_get(MKQ, error, '', MKErr),
+    ( sub_atom(MKErr, _, _, _, 'kind_term') -> MKErrOk = yes ; MKErrOk = no ),
+    check('repo-loop wrapper reports missing kind_term explicitly',
+          MKPass-MKErrOk, false-yes).
 
 %% ---- semantic adversarial review ----------------------------------------
 

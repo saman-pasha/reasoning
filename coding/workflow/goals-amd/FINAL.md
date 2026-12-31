@@ -211,3 +211,18 @@ SWI types in `c_reader`, intentional discontiguity declarations in
 with 0 warnings; repository loop/analyzer/endpoint modules load with 0
 warnings. The optional external `library(torch)` absence still produces the
 neural test field's expected warning and is not masked.
+
+
+## Bugyguard repository-loop wrapper (2026-12-31)
+
+`autonomous_repo_loop.pl` + `bugyguard_repo_loop.pl` expose the real
+reasoning-owned repository loop through the Bugyguard autonomous contract:
+JSON base/item/proposals/work/keep/rounds/calls/modules/cases/commit/kind/
+facts options, start/run/report actions, explicit errors, model/token and
+reasoning/model line share accounting, steps, worktree commit and rows/measure
+artifacts. Replay on the preserved real `thread_create/3` closure store reports
+pass true, 23 steps through `accepted(2)`/`documented`/`finalized`/`lessons`,
+worktree head `dc133a35...`, 517 reasoning lines, 0 model-written lines, 4
+calls, 0 tokens and unchanged checkout. Bad checkout and missing `kind_term`
+fail closed. Evidence: `goals-amd/autonomous/repo-loop-wrapper/`; workflow
+suite GREEN 1,367 checks, 0 warnings.
