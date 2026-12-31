@@ -1,16 +1,12 @@
-0be6cd0952b7caa1a9c86854859888d62452bc21 1.0.3: forms that C++ says by others are written as those before the words are parsed, so four programs that 1.0.2 refuses (three) or builds wrong with no word (one) are clang 18's now; found, written and tested by the reasoning loop, no model asked
-0be6cd0 1.0.3: forms that C++ says by others are written as those before the words are parsed, so four programs that 1.0.2 refuses (three) or builds wrong with no word (one) are clang 18's now; found, written and tested by the reasoning loop, no model asked
- CLAUDE.md            |    4 +-
- HISTORY.md           |   53 ++
- RULES.md             |   66 +-
- library/store.pl     |    2 +-
- library/tool.pl      |    2 +-
- library/toy.pl       |    2 +
- library/toy_alike.pl | 1909 ++++++++++++++++++++++++++++++++++++++++++++++++++
- library/toy_read.pl  |    4 +-
- test/g3/af1.cpp      |    1 +
- test/g3/tb1.cpp      |    1 +
- test/g3/ty1.cpp      |    2 +
- test/g3/ty2.cpp      |    1 +
- test/run.sh          |    5 +
- 13 files changed, 2045 insertions(+), 7 deletions(-)
+0aca403a1631fb0d1795761164dc3a13d76bbc05 1.0.4: more forms that C++ says by others are written as those before the words are parsed, so one program that 1.0.3 refuses is clang 18's now; found, written and tested by the reasoning loop, no model asked
+dbe749f68c64230c8c44e76d1882190c9698405e 1.0.3: forms that C++ says by others are written as those before the words are parsed, so four programs that 1.0.2 refuses (three) or builds wrong with no word (one) are clang 18's now; found, written and tested by the reasoning loop, no model asked
+0aca403 1.0.4: more forms that C++ says by others are written as those before the words are parsed, so one program that 1.0.3 refuses is clang 18's now; found, written and tested by the reasoning loop, no model asked
+ CLAUDE.md            |  4 ++--
+ HISTORY.md           | 48 ++++++++++++++++++++++++++++++++++++++++
+ RULES.md             | 62 +++++++++++++++++++++++++---------------------------
+ library/store.pl     |  2 +-
+ library/tool.pl      |  2 +-
+ library/toy_alike.pl | 53 +++++++-------------------------------------
+ test/g4/ty1.cpp      |  1 +
+ test/run.sh          |  4 +++-
+ 8 files changed, 94 insertions(+), 82 deletions(-)

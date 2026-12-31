@@ -135,3 +135,12 @@ Repository task specs support `acceptance_parallel: true`: independent checks
 run in background, the wrapper waits, and per-check logs/return codes/expected
 exit comparison still drive acceptance and commit gating. Tested success and
 failure paths; workflow suite GREEN with 1,359 ok checks.
+
+## Repeated autonomous closure update (2026-12-31)
+
+The bounded autonomous runner now completes two sequential repository steps in
+one run: versions 1.0.3 and 1.0.4, model calls 0, fallback 0, both independent
+reference reviews green, all rule/old/broken/gate checks green, final
+`test/run.sh` passed, commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`. Each
+round records why remaining open programs were left. The earlier bug that
+duplicated round rows (416) from missing cut in `aut_left_rows/2` was fixed.

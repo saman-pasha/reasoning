@@ -166,15 +166,25 @@ aut_round_json(I, D, Row) :- D = patched(Picked, Mended, Commit), !,
     findall(A, ( member(X, Rules), aut_safe_atom(X, A) ), RuleNames),
     length(Items, NItems), length(Ps, NProgs), length(Left, NLeft),
     length(Faults, NF), length(Ids, NI), length(Lost, NL),
+    aut_left_rows(Left, LeftRows),
     Row = json([round-I, status-patched, selected_items-Titles,
                 items-NItems, open_programs-NProgs, rules-RuleNames,
                 faults-NF, mended-NI, lost-NL, version-'unversioned',
                 commit-Commit, verdicts-[], notes-['mend_step fallback'],
-                fallback- @(true), left_count-NLeft]).
+                fallback- @(true), left_count-NLeft, left_rows-LeftRows]).
 aut_round_json(I, D, Row) :- D = done(Picked, Mended, Step), !, aut_round_done(I, Picked, Mended, Step, Row).
-aut_round_json(I, nothing(_), json([round-I, status-nothing, detail-'no eligible task'])) :- !.
-aut_round_json(I, no_change(_), json([round-I, status-no_change, detail-'no change stood proof'])) :- !.
-aut_round_json(I, no_step(_, _), json([round-I, status-no_step, detail-'repair made without step'])) :- !.
+aut_round_json(I, nothing(Picked), Row) :- !,
+    aut_picked_left_rows(Picked, LeftRows), length(LeftRows, NLeft),
+    Row = json([round-I, status-nothing, detail-'no eligible task',
+                left_count-NLeft, left_rows-LeftRows]).
+aut_round_json(I, no_change(Picked), Row) :- !,
+    aut_picked_left_rows(Picked, LeftRows), length(LeftRows, NLeft),
+    Row = json([round-I, status-no_change, detail-'no change stood proof',
+                left_count-NLeft, left_rows-LeftRows]).
+aut_round_json(I, no_step(Picked, _), Row) :- !,
+    aut_picked_left_rows(Picked, LeftRows), length(LeftRows, NLeft),
+    Row = json([round-I, status-no_step, detail-'repair made without step',
+                left_count-NLeft, left_rows-LeftRows]).
 aut_round_json(I, stopped(E), json([round-I, status-stopped, detail-A])) :- !, aut_safe_atom(E, A).
 aut_round_json(I, D, json([round-I, status-other, detail-A])) :- aut_safe_atom(D, A).
 
@@ -191,11 +201,27 @@ aut_round_done(I, picked(task(Items, Ps, Rules), Left),
     findall(A, ( member(X, Ns), aut_safe_atom(X, A) ), Notes),
     length(Items, NItems), length(Ps, NProgs), length(Left, NLeft),
     length(Faults, NF), length(Ids, NI), length(Lost, NL),
+    aut_left_rows(Left, LeftRows),
     Row = json([round-I, status-done, selected_items-Titles,
                 items-NItems, open_programs-NProgs, rules-RuleNames,
                 faults-NF, mended-NI, lost-NL,
                 version-V, commit-C, verdicts-Verdicts,
-                notes-Notes, left_count-NLeft]).
+                notes-Notes, left_count-NLeft, left_rows-LeftRows]).
+
+aut_picked_left_rows(picked(_, Left), Rows) :- aut_left_rows(Left, Rows).
+aut_picked_left_rows(_, []).
+
+aut_left_rows([], []).
+aut_left_rows([left(Item, Prog, Why)|Ls], [Row|Rows]) :- !,
+    ( Item = item(_,_,_,Title0,_) -> auto_safe_title(Title0, TitleA) ; TitleA = '' ),
+    ( Prog = p(Id,Lang,_,_) -> aut_safe_atom(Id, IdA), aut_safe_atom(Lang, LangA)
+    ; IdA = '', LangA = '' ),
+    aut_safe_atom(Why, WhyA),
+    Row = json([item-TitleA, program-IdA, language-LangA, reason-WhyA]),
+    aut_left_rows(Ls, Rows).
+aut_left_rows([_|Ls], Rows) :- aut_left_rows(Ls, Rows).
+
+auto_safe_title(T, A) :- aut_safe_atom(T, A).
 
 aut_write_jsonl(File, Rows) :-
     findall(Codes, ( member(R, Rows), json_codes(R, Cs), append(Cs, [10], Codes) ), Chunks),

@@ -1,10 +1,10 @@
 # Bugyguard autonomous run
 
 Repository: /root/work/goals-amd/autonomous-demo/repo
-Base revision: 2e5a3f2c56fd853aef3d029f33c04428954d61f2
-Final revision: 0be6cd0952b7caa1a9c86854859888d62452bc21
-Completed repair/commit rounds: 1 (fallback rounds: 0)
-Versions: [1.0.3]
+Base revision: 636a409d468361f657916aa2c21fe0106c8df27f
+Final revision: 0aca403a1631fb0d1795761164dc3a13d76bbc05
+Completed repair/commit rounds: 2 (fallback rounds: 0)
+Versions: [1.0.3,1.0.4]
 Independent reference review: green
 Model calls: 0
 Implementation origin: reasoning rules (no model-written patch)

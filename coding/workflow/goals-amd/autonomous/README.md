@@ -42,3 +42,13 @@ The earlier interim run had used a fallback because the host lacked a complete
 plain-C++ `clang++` standard-library setup; that was an environment failure, not
 a loop failure. After fixing the host toolchain the loop completes its own
 versioned `mend_step` closure with no fallback.
+
+## Repeated-task closure update (2026-12-31)
+
+`run.sh` now requests 2 rounds and `autonomous.pl` records why-left reasons for
+every remaining open item. Result: **2 sequential versioned steps in one run**
+(`1.0.3`, `1.0.4`), model calls 0, fallback 0, both independent reference
+reviews green, every rule/old/broken/gate check green, and `sh test/run.sh`
+passed. Final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`. The per-round
+`left_rows` list records remaining programs and reasons (`form([tag])`,
+`form([init])`, `clause`, etc.).

@@ -1,6 +1,7 @@
 Warning: /root/work/reasoning/coding/workflow/prompt_workflow.pl:272:
 Warning:    Singleton variable in branch: CharterJson
 Warning:    Singleton variable in branch: TaskText
+[0 s] ROUND 1
 [0 s] 3 items are open by the repository's lists, 4 pieces of code in them
 [0 s] the reference takes 13 programs made of them
 [1 s] open: RULES.md:18 WHAT 1.0.0 LEAVES: 5 programs
@@ -34,73 +35,170 @@ Warning:    Singleton variable in branch: TaskText
 [48 s] of the rules these alone may change a program that is taken: [apart]
 [49 s] apart:3 alone: 1 of the 1 it changes
 [49 s] apart:4 alone: 1 of the 1 it changes
-[49 s] with [apart:3] 1 are mended
-[49 s] the rules [apart:3]: 1 mended
-[49 s] it mends programs in [cpp] alone, so no other is changed
+[50 s] with [apart:3] 1 are mended
+[50 s] the rules [apart:3]: 1 mended
+[50 s] it mends programs in [cpp] alone, so no other is changed
 [50 s] 0 of the repository's 7 programs have words that the rules change
 [50 s] 12 forms beside the faults have such words too, and 14 programs that are one of them with a word taken out
-[54 s] 6 of 9 forms beside the faults are right by the change
-[54 s] it acts where all around it is as in one of the 7 programs that it has made right: 23 kinds of places
-[55 s] apart:3 by the reference: 25 programs the same, 0 not, 1 not asked
+[55 s] 6 of 9 forms beside the faults are right by the change
+[55 s] it acts where all around it is as in one of the 7 programs that it has made right: 23 kinds of places
+[56 s] apart:3 by the reference: 25 programs the same, 0 not, 1 not asked
 [57 s] apart:3 asked about every name: 25 programs the same, 0 not, 0 not asked
 [57 s] of 0 of the repository's programs as the rules write them 0 are the same by the reference, 0 not: []
-[57 s] 25 programs are one of these with a piece that asks about a name; 0 were given that are right
+[58 s] 25 programs are one of these with a piece that asks about a name; 0 were given that are right
 [62 s] with [apart:3]: 1 mended
 [62 s] 0 seem changed: each again, alone
 [62 s] of the repository's programs 0 are the reference's now and were not, 0 are not as they were: []
 [63 s] of 19 forms 11 are written otherwise than in a round before
 [64 s] of 13 forms that are programs 11 are right now and were not, 0 were and are not, 0 were refused and are wrong with no word; of 6 texts that the reference refuses 0 lose their refusal, 0 that were refused for another reason than the reference's are built
 [64 s] it acts where all around it has been seen in one of the 12 programs that it made right: 23 kinds of places
-[65 s]    ... 1 of the 1 mended ones are right so, 11 of the 11 forms, 0 of the 0 programs of the repository; of 0 that were refused and wrong then 0 are, of 0 that the reference refuses and it took 0
-[65 s] a run without the rules is given nothing that one with them has kept
+[66 s]    ... 1 of the 1 mended ones are right so, 11 of the 11 forms, 0 of the 0 programs of the repository; of 0 that were refused and wrong then 0 are, of 0 that the reference refuses and it took 0
+[66 s] a run without the rules is given nothing that one with them has kept
 [66 s] 3 faults are refusals: their rules act after one, and change no program that is taken
-[66 s] typedef:1 alone: 2 of the 2 it changes
-[67 s] tag_b:1 alone: 2 of the 2 it changes
+[67 s] typedef:1 alone: 2 of the 2 it changes
+[68 s] tag_b:1 alone: 2 of the 2 it changes
 [68 s] with [typedef:1,tag_b:1] 3 are mended
 [68 s] the rules [typedef:1,tag_b:1]: 3 mended
 [68 s] it mends programs in [cpp] alone, so no other is changed
-[68 s] 0 of the repository's 7 programs have words that the rules change
+[69 s] 0 of the repository's 7 programs have words that the rules change
 [69 s] 36 forms beside the faults have such words too, and 37 programs that are one of them with a word taken out
-[72 s] 31 of 31 forms beside the faults are right by the change
-[72 s] it acts where all around it is as in one of the 34 programs that it has made right: 49 kinds of places
+[73 s] 31 of 31 forms beside the faults are right by the change
+[73 s] it acts where all around it is as in one of the 34 programs that it has made right: 49 kinds of places
 [75 s] typedef:1 by the reference: 41 programs the same, 0 not, 0 not asked
 [75 s] tag_b:1 by the reference: 53 programs the same, 0 not, 0 not asked
 [75 s] typedef:1 asked about every name: 0 programs the same, 0 not, 0 not asked
 [75 s] tag_b:1 asked about every name: 0 programs the same, 0 not, 0 not asked
 [75 s] of 0 of the repository's programs as the rules write them 0 are the same by the reference, 0 not: []
 [75 s] 0 programs are one of these with a piece that asks about a name; 0 were given that are right
-[76 s] 0 of those programs of the repository are refused: the others stay as they are
+[77 s] 0 of those programs of the repository are refused: the others stay as they are
 [77 s] with [typedef:1,tag_b:1]: 3 mended
 [77 s] 0 seem changed: each again, alone
 [77 s] of the repository's programs 0 are the reference's now and were not, 0 are not as they were: []
-[77 s] of 63 forms 32 are written otherwise than in a round before
-[79 s] of 44 forms that are programs 44 are right now and were not, 0 were and are not, 0 were refused and are wrong with no word; of 19 texts that the reference refuses 0 lose their refusal, 0 that were refused for another reason than the reference's are built
+[78 s] of 63 forms 32 are written otherwise than in a round before
+[80 s] of 44 forms that are programs 44 are right now and were not, 0 were and are not, 0 were refused and are wrong with no word; of 19 texts that the reference refuses 0 lose their refusal, 0 that were refused for another reason than the reference's are built
 [81 s] it acts where all around it has been seen in one of the 47 programs that it made right: 49 kinds of places
 [84 s]    ... 3 of the 3 mended ones are right so, 44 of the 44 forms, 0 of the 0 programs of the repository; of 0 that were refused and wrong then 0 are, of 0 that the reference refuses and it took 0
 [87 s] test/run.sh: 3 checks green, 0 red in parts
 [87 s] 0 of its checks are red now and were green: []
 [88 s] at the end 4 of the 4 faults are right
 [88 s] the step after 1.0.2: 1.0.3; its places [raise(CLAUDE.md,At 1.0.2 the tool is 1.0.2 (`tool_version/1`),At 1.0.3 the tool is 1.0.3 (`tool_version/1`)),raise(CLAUDE.md,and its store 5 (`store_version/1`).,and its store 6 (`store_version/1`).),raise(library/tool.pl,tool_version('1.0.2').,tool_version('1.0.3').),reason(library/store.pl,store_version(5).   % 5 (1.0.2): an enumeration with a name, so a kept unit is other. 4 (1.0.1): a struct with a name, so a kept unit is other. 3 (1.0.0): the words are kept with their lines, so what an older store has is no word of it,store_version(6).   %, 6 (1.0.3): , 5 (1.0.2): an enumeration with a name, so a kept unit is other. 4 (1.0.1): a struct with a name, so a kept unit is other. 3 (1.0.0): the words are kept with their lines, so what an older store has is no word of it),row(HISTORY.md,| 1.0.2 | an enumeration with a name | one check, GREEN; THE SUITE DID NOT RUN YET |,3),entry(HISTORY.md,## , — ),group(test/g2),checks(test/run.sh,check "C++: an enumeration with a name (1.0.2; toy_unit/2)" "$(g2_r "$N" q1.cpp q2.cpp)" "$(g2_r clang q1.cpp q2.cpp)",[# 1.0.2: its files,g2_r() { c=$1; shift; for f in "$@"; do rm -f "$D/o.o" "$D/x"; (cd "$HERE/g2" && "$c++" -c $f -o "$D/o.o" 2>&1 | cut -d: -f3-); [ -f "$D/o.o" ] && clang++ "$D/o.o" -o "$D/x" 2>/dev/null; [ -x "$D/x" ] && { "$D/x"; echo "[$f] $?"; }; done; },check "C++: an enumeration with a name (1.0.2; toy_unit/2)" "$(g2_r "$N" q1.cpp q2.cpp)" "$(g2_r clang q1.cpp q2.cpp)"],[q1.cpp,q2.cpp]),bullets(RULES.md,33),leaves(RULES.md,WHAT -LEAVES)]-short
-[89 s] without apart_first:1 1 programs are not right
-[90 s] without typedef:1 1 programs are not right
+[90 s] without apart_first:1 1 programs are not right
+[91 s] without typedef:1 1 programs are not right
 [91 s] without tag_b:1 1 programs are not right
 [91 s] 3 rules, each needed: [apart_first:1,typedef:1,tag_b:1]
-[91 s] checks: green 3
+[92 s] checks: green 3
 [92 s] old: green 1.0.2-4
-[92 s] broken: green 3
-[100 s] review: green r(81,115,0,0)
-[102 s] 4 pieces of code in RULES.md's items of what is left, 4 of them have words that the rules change; 3 are right now: [18-namespace n { int t = 3; } int main() { int t = 1; return n::t - 3; },21-typedef struct { int a; } T;,23-typedef struct { int a; } T;]
-[102 s] test/old.sh is red over the last version too
-[102 s] gate(test/quick.sh): green 0
+[93 s] broken: green 3
+[101 s] review: green r(81,115,0,0)
+[103 s] 4 pieces of code in RULES.md's items of what is left, 4 of them have words that the rules change; 3 are right now: [18-namespace n { int t = 3; } int main() { int t = 1; return n::t - 3; },21-typedef struct { int a; } T;,23-typedef struct { int a; } T;]
+[103 s] test/old.sh is red over the last version too
+[103 s] gate(test/quick.sh): green 0
 [104 s] gate(test/run.sh): green 6/1
-[104 s] three pieces of code in RULES.md's items of what is left marked done: [18-namespace n { int t = 3; } int main() { int t = 1; return n::t - 3; },21-typedef struct { int a; } T;,23-typedef struct { int a; } T;]
-[104 s] 0be6cd0952b7caa1a9c86854859888d62452bc21 is the repository's last commit
+[105 s] three pieces of code in RULES.md's items of what is left marked done: [18-namespace n { int t = 3; } int main() { int t = 1; return n::t - 3; },21-typedef struct { int a; } T;,23-typedef struct { int a; } T;]
+[105 s] dbe749f68c64230c8c44e76d1882190c9698405e is the repository's last commit
+[105 s] ROUND 2
+[105 s] 4 items are open by the repository's lists, 7 pieces of code in them
+[105 s] the reference takes 10 programs made of them
+[106 s] open: RULES.md:68 WHAT 1.0.0 LEAVES: 3 programs
+[106 s] open: RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa: 6 programs
+[106 s] of 4 items 0 have only programs that are right now; those with none speak of [prose:2]
+[106 s] 9 open programs
+[109 s] for 1 of them a rule, or some together, makes a text that is the same program and that the compiler has right
+[145 s] 190 rules without one of their tests: 0 of them make a right text of one of the others
+[149 s] THE TASK: 1 open programs of 1 items, by the rules [typedef]
+[149 s]    RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa
+[149 s] left: RULES.md:68 WHAT 1.0.0 LEAVES: `typedef struct { int a; } * P; int main(void) { return 0; } `: right in the form of [tag], for which the rules have no exact condition
+[149 s] left: RULES.md:68 WHAT 1.0.0 LEAVES: `typedef struct { int a; } * P; int main(void) { return 0; } `: right in the form of [tag], for which the rules have no exact condition
+[149 s] left: RULES.md:68 WHAT 1.0.0 LEAVES: `int main(void) { typedef struct { int a; } * P; return 0; } `: right in the form of [tag], for which the rules have no exact condition
+[149 s] left: RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa: `int main(void) { double a = 0.5; typedef struct { int a; } T; return 0; } `: in no form of its meaning that the loop writes: a clause of the compiler's own must change
+[149 s] left: RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa: `int main(void) { double a = 0.5; typedef struct { int a; } T; return 0; } `: in no form of its meaning that the loop writes: a clause of the compiler's own must change
+[149 s] left: RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa: `namespace n { int t = 3; } int main() { auto && t = 1; return n::t - 3; } `: right in the form of [init], for which the rules have no exact condition
+[149 s] left: RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa: `namespace n { int t = 3; } int main() { return n::t - 3; } `: right in the form of [init], for which the rules have no exact condition
+[149 s] left: RULES.md:78 WHAT 1.0.3 LEAVES, each against clang 18 and each so in 1.0.2 too where nothing else is sa: `typedef struct { } T; int main() { } `: right in the form of [tag,typedef], for which the rules have no exact condition
+[149 s] the loop's own pass of before was made for 4 programs of the repository; 4 of them are not among those given
+[149 s] the faults
+[150 s] the loop's own pass of before is taken out: 0 of the programs are right without it and wrong or refused with it
+[150 s] 5 programs, 0 of them right; 1 wrong with no word, 4 refused
+[150 s] 3 places are given a whole program
+[152 s] at toy_headers/1: 0 of 5
+[153 s] at toy_unit/2: 4 of 5
+[154 s] at toy_refuses/1: 3 of 5
+[155 s] 1 globals may tell the program's own file; by nb_current('$toy_in',[]): 4 of 5
+[155 s] the place: toy_unit/2, argument 1, /root/work/goals-amd/autonomous-demo/evidence/2/mend/base/library/toy_read.pl:3
+   a word: tok(w,3,2,3,1,[keyword-key,mark-sign,name-word,number-number],[:: - (:)])
+   the program's own file: nb_current('$toy_in',[]); C++: nb_current('$toy_lang',cpp)
+   the code's names: toy_alike_...
+[155 s] the command's own predicate: toy_run/3, the program its argument 1
+[155 s] 1 faults need a rule that acts before the parse
+[155 s] of the rules these alone may change a program that is taken: [apart]
+[156 s] apart:3 alone: 1 of the 1 it changes
+[156 s] apart:4 alone: 1 of the 1 it changes
+[157 s] with [apart:3] 1 are mended
+[157 s] the rules [apart:3]: 1 mended
+[157 s] it mends programs in [cpp] alone, so no other is changed
+[157 s] 1 of the repository's 20 programs have words that the rules change
+[157 s] 12 forms beside the faults have such words too, and 14 programs that are one of them with a word taken out
+[161 s] 6 of 9 forms beside the faults are right by the change
+[161 s] it acts where all around it is as in one of the 8 programs that it has made right: 23 kinds of places
+[162 s] apart:3 by the reference: 26 programs the same, 0 not, 1 not asked
+[164 s] apart:3 asked about every name: 25 programs the same, 0 not, 0 not asked
+[164 s] of 1 of the repository's programs as the rules write them 1 are the same by the reference, 0 not: []
+[164 s] 25 programs are one of these with a piece that asks about a name; 0 were given that are right
+[169 s] with [apart:3]: 1 mended
+[169 s] 1 seem changed: each again, alone
+[170 s] of the repository's programs 1 are the reference's now and were not, 0 are not as they were: []
+[170 s] of 19 forms 11 are written otherwise than in a round before
+[171 s] of 13 forms that are programs 11 are right now and were not, 0 were and are not, 0 were refused and are wrong with no word; of 6 texts that the reference refuses 0 lose their refusal, 0 that were refused for another reason than the reference's are built
+[171 s] it acts where all around it has been seen in one of the 13 programs that it made right: 23 kinds of places
+[173 s]    ... 1 of the 1 mended ones are right so, 11 of the 11 forms, 1 of the 1 programs of the repository; of 0 that were refused and wrong then 0 are, of 0 that the reference refuses and it took 0
+[173 s] a run without the rules is given nothing that one with them has kept
+[174 s] 4 faults are refusals: their rules act after one, and change no program that is taken
+[175 s] typedef:1 alone: 3 of the 3 it changes
+[176 s] with [typedef:1] 3 are mended
+[176 s] the rules [typedef:1]: 3 mended
+[176 s] it mends programs in [cpp] alone, so no other is changed
+[176 s] 2 of the repository's 20 programs have words that the rules change
+[176 s] 23 forms beside the faults have such words too, and 26 programs that are one of them with a word taken out
+[180 s] 20 of 20 forms beside the faults are right by the change
+[180 s] it acts where all around it is as in one of the 25 programs that it has made right: 49 kinds of places
+[181 s] typedef:1 by the reference: 51 programs the same, 0 not, 0 not asked
+[181 s] typedef:1 asked about every name: 0 programs the same, 0 not, 0 not asked
+[182 s] of 2 of the repository's programs as the rules write them 2 are the same by the reference, 0 not: []
+[182 s] 0 programs are one of these with a piece that asks about a name; 0 were given that are right
+[183 s] 2 of those programs of the repository are refused: the others stay as they are
+[183 s] with [typedef:1]: 3 mended
+[184 s] 2 seem changed: each again, alone
+[184 s] of the repository's programs 2 are the reference's now and were not, 0 are not as they were: []
+[184 s] of 44 forms 24 are written otherwise than in a round before
+[186 s] of 30 forms that are programs 30 are right now and were not, 0 were and are not, 0 were refused and are wrong with no word; of 14 texts that the reference refuses 0 lose their refusal, 0 that were refused for another reason than the reference's are built
+[186 s] it acts where all around it has been seen in one of the 35 programs that it made right: 49 kinds of places
+[189 s]    ... 3 of the 3 mended ones are right so, 30 of the 30 forms, 2 of the 2 programs of the repository; of 0 that were refused and wrong then 0 are, of 0 that the reference refuses and it took 0
+[193 s] test/run.sh: 5 checks green, 1 red in parts
+[194 s] 1 checks are green with the last version's pass and red with this one and with none, as no rule writes now what it had right: [C++: an unnamed type of an object may have a name where no other file sees it: in a function, in an unnamed class (1.0.3; library/toy_alike.pl, tag_b)]
+[194 s] 0 of its checks are red now and were green: []
+[194 s] at the end 4 of the 5 faults are right
+[194 s] the step after 1.0.3: 1.0.4; its places [raise(CLAUDE.md,At 1.0.3 the tool is 1.0.3 (`tool_version/1`),At 1.0.4 the tool is 1.0.4 (`tool_version/1`)),raise(CLAUDE.md,and its store 6 (`store_version/1`).,and its store 7 (`store_version/1`).),raise(library/tool.pl,tool_version('1.0.3').,tool_version('1.0.4').),reason(library/store.pl,store_version(6).   % 6 (1.0.3): the words of a program that is taken come to the parse as they stand, but where a rule of library(toy_alike) acts on every program (toy_alike_rule/2), so what an older version kept of them is other. 5 (1.0.2): an enumeration with a name, so a kept unit is other. 4 (1.0.1): a struct with a name, so a kept unit is other. 3 (1.0.0): the words are kept with their lines, so what an older store has is no word of it,store_version(7).   %, 7 (1.0.4): , 6 (1.0.3): the words of a program that is taken come to the parse as they stand, but where a rule of library(toy_alike) acts on every program (toy_alike_rule/2), so what an older version kept of them is other. 5 (1.0.2): an enumeration with a name, so a kept unit is other. 4 (1.0.1): a struct with a name, so a kept unit is other. 3 (1.0.0): the words are kept with their lines, so what an older store has is no word of it),row(HISTORY.md,| 1.0.3 | forms that the language says by others, written as those before the words are parsed (`library/toy_alike.pl`): three rules of C++, each a sentence of the standard; four programs that 1.0.2 refuses (three) or builds wrong with no word (one) are clang 18's now; found, written and tested by the reasoning loop, no model asked | a check for each rule against clang 18, GREEN, each of their four files RED over 1.0.2's library; 3 of 3 broken copies caught; the quick gate (0 s), the run gate whole (6 checks, 1 s in parts) GREEN; THE SUITE DID NOT RUN YET |,3),entry(HISTORY.md,## , — ),group(test/g3),checks(test/run.sh,check "C++: an unnamed type of an object may have a name where no other file sees it: in a function, in an unnamed class (1.0.3; library/toy_alike.pl, tag_b)" "$(g3_r "$N" tb1.cpp)" "$(g3_r clang tb1.cpp)",[# 1.0.3 (test/g3): a check for each rule of library(toy_alike), by the compiler and by clang 18; each was refused or built wrong by 1.0.2,g3_r() { c=$1; shift; for f in "$@"; do rm -f "$D/o.o" "$D/x"; (cd "$HERE/g3" && "$c++" -c $f -o "$D/o.o" 2>&1 | cut -d: -f3-); [ -f "$D/o.o" ] && clang++ "$D/o.o" -o "$D/x" 2>/dev/null; [ -x "$D/x" ] && { "$D/x"; echo "[$f] $?"; }; done; },check "C++: a local that hides a name may have any other name ([basic.scope.block]), a for's own name too, and a parameter (1.0.3; library/toy_alike.pl, apart_first)" "$(g3_r "$N" af1.cpp)" "$(g3_r clang af1.cpp)",check "C++: a typedef of an unnamed type is the type by that name ([dcl.typedef]/4), and stays a name of the scope: what may not have it beside a typedef may not now, in a class, where some compilers do not take that name twice, and the names after it are typedefs of the named type, in a class, where some compilers do not take that name twice, and a named class has its name without one, in a class, where some compilers do not take that name twice, or is defined before its typedef (1.0.3; library/toy_alike.pl, typedef)" "$(g3_r "$N" ty1.cpp ty2.cpp)" "$(g3_r clang ty1.cpp ty2.cpp)",check "C++: an unnamed type of an object may have a name where no other file sees it: in a function, in an unnamed class (1.0.3; library/toy_alike.pl, tag_b)" "$(g3_r "$N" tb1.cpp)" "$(g3_r clang tb1.cpp)"],[af1.cpp,tb1.cpp,ty1.cpp,ty2.cpp]),bullets(RULES.md,79),leaves(RULES.md,WHAT -LEAVES)]-short
+[196 s] without apart_first:1 1 programs are not right
+[197 s] without typedef:1 3 programs are not right
+[197 s] 2 rules, each needed: [apart_first:1,typedef:1]
+[197 s] right in the last version by a form that no rule writes now, so out of their checks: [test/g3/tb1.cpp]
+[198 s] checks: green 1
+[198 s] old: green 1.0.3-1
+[198 s] broken: green 2
+[199 s] review: green r(6,6,0,0)
+[201 s] 10 pieces of code in RULES.md's items of what is left, 6 of them have words that the rules change; 1 are right now: [78-typedef struct { } T; int main() { }]
+[201 s] the last step names its gates: [test/quick.sh]
+[201 s] gate(test/quick.sh): green 0
+[203 s] gate(test/run.sh): green 6/1
+[203 s] one piece of code in RULES.md's items of what is left marked done: [78-typedef struct { } T; int main() { }]
+[204 s] 0aca403a1631fb0d1795761164dc3a13d76bbc05 is the repository's last commit
 /root/work/goals-amd/autonomous-demo/evidence/1/task_1_1.cpp
 /root/work/goals-amd/autonomous-demo/evidence/1/task_2_3.cpp
 /root/work/goals-amd/autonomous-demo/evidence/1/task_3_6.cpp
 /root/work/goals-amd/autonomous-demo/evidence/1/task_3_7.cpp
+/root/work/goals-amd/autonomous-demo/evidence/2/task_6_9.cpp
 tool: bugyguard autonomous
-pass: true completed_rounds=1 fallback_rounds=0 final=0be6cd0952b7caa1a9c86854859888d62452bc21 test=passed
+pass: true completed_rounds=2 fallback_rounds=0 final=0aca403a1631fb0d1795761164dc3a13d76bbc05 test=passed
 tokens: json([calls-0,prompt_tokens-0,completion_tokens-0,seconds-0])
-time: 105.814s
+time: 204.955s
 out: /root/work/goals-amd/autonomous-demo/evidence
