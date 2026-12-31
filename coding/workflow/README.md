@@ -110,12 +110,18 @@ single `prompt` or `tasks`, workspace/commit options and writes
 `charter.json`, `selection.json`, `discovery.json`, `acceptance.json` and
 `task.json` closure evidence around the bundle/test/commit pipeline. Discovery
 records tracked files, task symbols, target files, related reference files,
-test files and dependency/build manifests, plus bounded lexical repository
-intelligence: `analysis: lexical_symbol_import_graph`, `languages`,
-`symbol_definitions`, `references`, `reference_counts`, `imports` (resolved
-Python/C/JS/Go/Ruby/Rust includes/imports) and `impacted_files` with reasons
-(`target_path`, `related_reference`, `references:<symbol>`,
-`imports_changed:<file>`). Paths supplied in specs (`write_dir`, `paths`,
+test files and dependency/build manifests. The primary semantic analyzer is
+Cocolog-native (`coding/workflow/repo_intel.pl`): it reads tracked `.pl`
+source with Cocolog's term reader, extracts predicate definitions and body
+calls by control-construct traversal, resolves local/global calls, links
+tests to predicates and reports impact plus confidence, completeness and
+uncertainty (`analysis: cocolog_clause_graph_plus_lexical`, names of
+non-Cocolog files only lexical fallback). Existing lexical fields
+(`lexical_symbol_import_graph` data such as `languages`,
+`symbol_definitions`, `references`, `reference_counts`, `imports` and
+`impacted_files`) remain for compatibility. Discovery now has an explicit
+`pass` and failure artifact; a discovery exception or unreadable git tree
+aborts the task before edits instead of continuing with empty data. Paths supplied in specs (`write_dir`, `paths`,
 `notdone_file`, patch files) are canonicalized with `realpath -m` and must
 remain inside the repository; `..` traversal, outside absolute paths and
 symlink escapes fail before execution. Repository tests/acceptance remain the
@@ -194,9 +200,18 @@ via the compiler drivers, checks the configured external test status and
 writes `semantic_review.json` (refreshing an existing manifest). Statuses are
 `adversarially_reviewed` (new probes agree and external tests pass),
 `consistent_only` (probes agree, no external oracle),
-`externally_verified` (repository tests/acceptance pass, no generated probes),
-`rejected` or `not_verified`, with `unresolved_risks`. Closure review checks
-artifacts and claims and does not imply semantic correctness. Failed prompt
+`externally_verified` (repository tests/acceptance freshly re-run and pass,
+no generated probes), `rejected` or `not_verified`, with `unresolved_risks`.
+Trust is explicit and separated: `independent_execution` (reviewer actually
+executed probes or re-ran the external gate), `independent_oracle` (an
+external test/specification outside the model-derived IR approved it), and
+`external_acceptance` (`passed`/`failed`/`not_configured`). The compatibility
+field `independent` is `independent_oracle`; `consistent_only` reports
+`independent_execution: true`, `independent_oracle: false`,
+`independent: false`, never independent acceptance. Repository semantic
+review re-runs the reported test/acceptance commands in the workspace and
+rejects changed results; workspace-less runs are `not_verified`. Closure
+review checks artifacts and claims and does not imply semantic correctness. Failed prompt
 calls/tests also persist executable reproductions:
 `counterexamples/regressions.json` + `counterexamples/python-regressions.py`
 for failing Python calls and `counterexamples/reproduce-test.sh` for a failing
@@ -696,6 +711,23 @@ cases:
 It writes `<out>/<lang>/result.json` and `<out>/summary.json`. The E
 counterpart is `tools/plan/bench.pl --method plan --repairs 2 TASK`, which
 plans one IR and reports cases right for Cocolog, Python and C.
+
+## Repository transformations and autonomous progression
+
+`coding/workflow/repo_transform.pl` (`workflow_repo_transform_run/3`) is a
+repository-level existing-code transformation runner: operations
+`replace_range`, `delete_range`, `insert_before`, `insert_after` carry file,
+span, expected text/digest preconditions, replacement, postconditions and
+invariants; it applies them in an isolated clone by default, checks Cocolog
+post-edit parsing, writes `repo_ir.json`, `transformations.json`,
+`changes.patch`, runs an optional test command and `git apply --check` against
+the untouched target. `coding/workflow/autonomous.pl` and
+`coding/workflow/bugyguard_autonomous.pl` integrate the existing
+reasoning-owned `coding/repo` loop (task selection from open-work list,
+rule derivation, repair and repository step) into a scored artifact run
+(`summary.json`, `rounds.jsonl`, `report.md`, `test.log`) with zero model
+calls in the implementation path. `AUTONOMOUS.md` at the repository root is
+the staged plan and honest status record for these capabilities.
 
 ## Limits and scope
 

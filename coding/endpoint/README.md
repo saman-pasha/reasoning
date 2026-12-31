@@ -473,8 +473,12 @@ Body: `run` or `run_dir` (completed run artifacts), optional `out_file`
 `tool: bugyguard`, `kind: semantic-review`, `version`, `ok`,
 `run`, `target_kind`, `status` (`adversarially_reviewed`,
 `consistent_only`, `externally_verified`, `rejected` or `not_verified`),
-`pass`, `independent`, `checks`, `probes` (function, call_count, generated
-calls/targets), `unresolved_risks`, `review_file` and `seconds`. It refreshes
+`pass`, `independent` (alias of `independent_oracle`), `independent_execution`,
+`independent_oracle`, `external_acceptance` (`passed`/`failed`/
+`not_configured`), `checks`, `probes` (function, call_count, generated
+calls/targets; repository runs include fresh gate rows), `unresolved_risks`,
+`review_file` and `seconds`. Consistency-only review never claims
+independent acceptance. It refreshes
 `RUN/manifest.json` when present; CLI equivalent
 `coding/workflow/bugyguard_semantic.pl -- --run DIR [--out FILE]
 [--probe-limit N]`.

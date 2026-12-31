@@ -1,0 +1,170 @@
+# Bugyguard autonomous engineering plan
+
+Derived from the 2026-12-30 review of `coding-tasks`, `GOALS.md`, `PROGRAM.md`
+and the executable tests in this repository. This file is the working plan and
+execution log for making Bugyguard a reasoning-owned software engineering
+system rather than another LLM coding agent.
+
+## Bottom line from the review
+
+Bugyguard already has a useful prompt-driven reasoning workflow, repository
+task charters, patches, manifests, closure review and a separate semantic
+review. It does not yet have a trustworthy general autonomous engineering loop:
+
+1. Verification semantics can overstate independence.
+2. Repository discovery is lexical and can silently degrade to empty data.
+3. The implementation representation is function-oriented, not a general
+   existing-code transformation language.
+4. Knowledge acquisition and repair are bounded model-fact loops, not a
+   completed experiment-backed knowledge process.
+5. Semantic review is not sufficiently adversarial for repository changes.
+6. One full real-repository autonomous lifecycle has not been demonstrated by
+   the generic Bugyguard workflow.
+
+The repository also already contains a second reasoning-owned loop under
+`coding/repo/` (task selection from a repository's open-work list, domain
+rules, executable experiments, repair, proof, regression and repository step).
+That loop is the strongest existing Goal B asset and must be integrated
+honestly with Bugyguard instead of being re-implemented as an LLM-driven agent.
+
+Reasoning itself is written in **Cocolog**. Production analyzers and runners
+stay in Cocolog; Python/C files are generated targets or test/benchmark cases,
+not the production implementation language. The repository analyzer therefore
+uses Cocolog's own term reader for `.pl` clauses; non-Cocolog files are
+reported as lexical fallback with explicit uncertainty.
+
+## Non-negotiable invariants
+
+- A model may supply facts, definitions, documentation, candidate hypotheses
+  and review findings. It may not supply the final implementation source or
+  repository patch in a Goal B path.
+- Missing verification is never success. Consistency is not acceptance.
+- Discovery, proof, test, review and approval failures are explicit artifacts.
+- Every change names its base revision, workspace, transformations,
+  preconditions/postconditions, test matrix and provenance.
+- `cicilang` and `cocolog` are test fields: runs may produce patches/evidence
+  here, never edits or pushes there.
+- Goal A (make agents better) and Goal B (Reasoning engineers) are reported
+  separately. A cheaper model-only result wins Goal A; it does not satisfy
+  Goal B.
+
+## Verification trust model (P0)
+
+Separate three booleans/statuses in semantic review and every consumer:
+
+- `independent_execution`: the reviewer actually ran a checker against the
+  result in a fresh process (generated probes or re-run tests/acceptance).
+- `independent_oracle`: the result was checked against a specification/oracle
+  not derived from the model-supplied facts (for example a pre-existing test
+  suite). IR differential probes alone are `false`.
+- `external_acceptance`: `passed`, `failed` or `not_configured` for the
+  separately configured repository gate.
+
+`consistent_only` is never independent acceptance. The compatibility field
+`independent` means `independent_oracle`, not "a checker ran".
+
+Repository discovery returns an explicit `pass` and failure artifact. A failed
+or unreadable semantic analyzer aborts the task before edits; it is never
+replaced with empty discovery.
+
+## Staged roadmap
+
+| Gate | Work | Acceptance |
+|---|---|---|
+| P0 | Verification trust and explicit discovery failure | **Done (verified):** `semantic_review.pl` separates execution/oracle/acceptance and re-runs repository gates; discovery failures return `pass:false`, abort edits, and are tested |
+| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback is explicit |
+| P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert with digest/text/revision preconditions, invariants, Cocolog parse postcondition, isolated clone, diff and apply check |
+| P3 | Knowledge acquisition and experiments | Existing `same_learn`/widened-rule search is exercised by the autonomous translator demo; generic typed knowledge store remains planned |
+| P4 | Counterexample diagnosis and reasoning-owned repair | Existing `mend` counterexample/rip-up/regression gates exercised by demo; generic cross-language fault-to-invariant mapping remains planned |
+| P5 | Autonomous lifecycle and closure | In progress: wrapper selects and mends from the repository list with zero model implementation; step/review/commit acceptance is being verified |
+| PA | Goal A benchmark improvements | Three-run, blind-review repository benchmark; E-vs-M result reported honestly even when M wins cost/time |
+
+## First vertical slice
+
+The first executable slice is a bounded existing-code repair selected from a
+repository's own open-work file and completed through reasoning-owned rules:
+
+```
+open-work list -> select bounded task -> build semantic repository model ->
+charter and acceptance -> reproduce counterexample -> derive transformation ->
+apply patch -> run repository tests -> independent review -> commit -> record
+scorecard and knowledge
+```
+
+The existing `coding/repo/` engine already supplies the reasoning-owned
+selection/mend/step machinery for the small translator repository. This plan
+adds a Bugyguard-facing runner that materialises that repository, runs the loop
+with no model implementation, records structured evidence and scorecard fields,
+and leaves the resulting local commit in the evidence directory only.
+
+The generic `coding/workflow/` path gets the reusable foundation in P0-P2 so
+future repository tasks can use AST discovery, explicit trust semantics and
+structured existing-code transformations. No claim is made that arbitrary
+Python/C/Cocolog software engineering is finished.
+
+## Scorecard
+
+Every autonomous run records:
+
+- selected task and why other open items were left;
+- semantic discovery confidence and completeness;
+- implementation provenance (reasoning rules vs model calls; model tokens);
+- first-pass tests, repaired tests and regressions;
+- independent execution/oracle status and reviewer findings;
+- commit hash, artifacts and reproducibility command;
+- wall time and cost.
+
+## Execution order for this round
+
+1. Fix P0 in `semantic_review.pl`, closure review, endpoint response, CLI/docs
+   and tests.
+2. Add explicit discovery failure handling and metadata in `repo_task.pl`.
+3. Add `coding/workflow/repo_intel.pl` (Cocolog term-reader semantic analyzer)
+   and merge semantic data into `discovery.json`, with
+   confidence/completeness/uncertainty; non-Cocolog files are lexical fallback.
+4. Add `coding/workflow/repo_transform.pl` for existing-code operations and
+   patch generation, with tests.
+5. Add `coding/workflow/autonomous.pl` + CLI to integrate the existing
+   reasoning-owned loop for a bounded repository and emit evidence/scorecard.
+6. Run unit tests (`sh run-tests.sh workflow`, `sh run-tests.sh mend`), run the
+   autonomous slice, save evidence under `coding/workflow/goals-amd/autonomous/`,
+   update `FINAL.md`, `coding/workflow/README.md`, `GOALS.md` only where
+   evidence supports it, commit and push.
+
+## Non-claims
+
+- This round does not complete arbitrary Python/C/Cocolog compiler-pass repair.
+- P3/P4 remain incremental extensions; only the verified pieces exercised by
+  tests are claimed.
+- The Goal A benchmark result stays unchanged until a new fair repeated run is
+  produced; the current `full3x2` evidence already shows M used less cost/time
+  on those two easy tasks.
+
+## Execution log
+
+Status is updated after verified commands only.
+
+- 2026-12-31: plan written; started P0.
+- 2026-12-31: P0 implemented in `semantic_review.pl`,
+  `bugyguard_semantic.pl`, endpoint response and tests. Added a
+  `consistent_only` fixture proving `pass=true`, `independent=false`,
+  `independent_execution=true`, `independent_oracle=false`,
+  `external_acceptance=not_configured`; repository semantic review re-runs
+  the external gate and is rejected if the fresh result differs.
+- 2026-12-31: repository discovery now has explicit `pass`; `rt_discover_checked`
+  returns `analysis:failed` and the workflow aborts before edits. A direct
+  missing-repository fixture proves fail-closed behavior.
+- 2026-12-31: first analyzer draft used a Python helper; corrected after the
+  user's reminder that Reasoning is Cocolog. Removed it and implemented
+  `coding/workflow/repo_intel.pl` natively with Cocolog's term reader and
+  call-graph/impact/tests/uncertainty artifacts. Python/C remain targets and
+  lexical fallback only.
+- 2026-12-31: `coding/workflow/repo_transform.pl` implemented and tested:
+  replace/delete/insert operations, preconditions, invariants, parse
+  postcondition, isolated clone, patch apply check, target unchanged.
+- 2026-12-31: full workflow suite rerun after P0/P1/P2:
+  `sh run-tests.sh workflow` -> **GREEN: 0 failure(s), 1,331 ok checks**.
+- 2026-12-31: `coding/workflow/autonomous.pl` and
+  `coding/workflow/bugyguard_autonomous.pl` added around the existing
+  reasoning loop; demo run in progress under `/root/work/goals-amd/autonomous-demo`.
+

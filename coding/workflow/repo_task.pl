@@ -18,6 +18,7 @@
 :- use_module('coding/workflow/review.pl').
 :- use_module('coding/workflow/regression.pl').
 :- use_module('coding/workflow/notdone.pl').
+:- use_module('coding/workflow/repo_intel.pl').
 :- use_module('coding/workflow/manifest.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
@@ -34,34 +35,40 @@ workflow_repo_task_run(Spec, Options, Report) :-
                    BundleJson, BundleOpts, GitBefore, Selection, AccInfo,
                    RunInfo, RepairTotal),
         wp_json_get(RunInfo, target_workspace, WriteDir, TargetWorkspace),
-        catch(rt_discover(Repo, TargetWorkspace, Spec, BundleJson, DiscoveryJson), _,
-              DiscoveryJson = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]])),
+        rt_discover_checked(Repo, TargetWorkspace, Spec, BundleJson,
+                            DiscoveryJson, DiscoveryPass, DiscoveryError),
         wp_write_json_file(Out, 'discovery.json', DiscoveryJson),
-        Ctx = rt_ctx(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                     BundleJson, BundleOpts, GitBefore, Selection,
-                     AccInfo, RunInfo, DiscoveryJson),
-        Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
-        rt_run_attempt(Ctx, Out, 1, RepairTotal, [], 0, Zero, Result),
-        Result = rt_result(Pass, BQ, AcceptanceJson, TotalUsage,
-                           RepairsAcc, RepairsUsed, _Error),
-        reverse(RepairsAcc, Attempts),
-        RepairsJson = json([requested-RepairTotal, used-RepairsUsed,
-                            attempts-Attempts]),
-        wp_write_json_file(Out, 'repairs.json', RepairsJson),
-        catch(rg_finalize(Out, Repo, Id, GitBefore, AcceptanceJson, RunInfo),
-              _, true),
-        rt_git_info(Repo, GitAfter),
-        rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                         BundleJson, Selection, DiscoveryJson,
-                         AcceptanceJson, GitBefore, GitAfter, Pass, BQ,
-                         TotalUsage, RunInfo, TStart, Report0),
-        wp_json_get(RunInfo, review_gate, @(false), ReviewGateJ),
-        (   ReviewGateJ == @(true)
-        ->  rt_review_gate(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
-                           BundleJson, Selection, DiscoveryJson,
-                           AcceptanceJson, GitBefore, BQ, TotalUsage,
-                           RunInfo, TStart, Pass, ReportIn)
-        ;   ReportIn = Report0
+        (   DiscoveryPass == false
+        ->  wp_json_get(RunInfo, dry_run, @(false), DryFailJ),
+            rt_fail_report_with_discovery(TStart, Out, Id, Obj, Repo,
+                                          DryFailJ, DiscoveryError,
+                                          DiscoveryJson, ReportIn)
+        ;   Ctx = rt_ctx(Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                         BundleJson, BundleOpts, GitBefore, Selection,
+                         AccInfo, RunInfo, DiscoveryJson),
+            Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
+            rt_run_attempt(Ctx, Out, 1, RepairTotal, [], 0, Zero, Result),
+            Result = rt_result(Pass, BQ, AcceptanceJson, TotalUsage,
+                               RepairsAcc, RepairsUsed, _Error),
+            reverse(RepairsAcc, Attempts),
+            RepairsJson = json([requested-RepairTotal, used-RepairsUsed,
+                                attempts-Attempts]),
+            wp_write_json_file(Out, 'repairs.json', RepairsJson),
+            catch(rg_finalize(Out, Repo, Id, GitBefore, AcceptanceJson, RunInfo),
+                  _, true),
+            rt_git_info(Repo, GitAfter),
+            rt_build_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                             BundleJson, Selection, DiscoveryJson,
+                             AcceptanceJson, GitBefore, GitAfter, Pass, BQ,
+                             TotalUsage, RunInfo, TStart, Report0),
+            wp_json_get(RunInfo, review_gate, @(false), ReviewGateJ),
+            (   ReviewGateJ == @(true)
+            ->  rt_review_gate(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg,
+                               BundleJson, Selection, DiscoveryJson,
+                               AcceptanceJson, GitBefore, BQ, TotalUsage,
+                               RunInfo, TStart, Pass, ReportIn)
+            ;   ReportIn = Report0
+            )
         )
     ),
     workflow_manifest_attach(Spec, Options, Out, ReportIn, Report),
@@ -402,22 +409,54 @@ rt_apply_json_updates([K-V|Rest], J0, J) :-
     wp_json_replace(J0, K, V, J1),
     rt_apply_json_updates(Rest, J1, J).
 
+rt_discover_checked(Repo, WriteDir, Spec, BundleJson, DiscoveryJson,
+                    Pass, Error) :-
+    (   catch(rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson),
+              E,
+              ( format(atom(Msg), 'repository discovery failed: ~q', [E]),
+                Pass = false, Error = Msg,
+                DiscoveryJson = json([tracked_count-0, pass- @(false),
+                                      analysis-failed, error-Msg,
+                                      symbols-[], target_files-[],
+                                      related_files-[], test_files-[],
+                                      manifests-[], confidence-0,
+                                      completeness-json([]),
+                                      limitations-[Msg]])
+              ))
+    ->  true
+    ;   format(atom(Msg), 'repository discovery failed: no result', []),
+        Pass = false, Error = Msg,
+        DiscoveryJson = json([tracked_count-0, pass- @(false),
+                              analysis-failed, error-Msg,
+                              symbols-[], target_files-[], related_files-[],
+                              test_files-[], manifests-[], confidence-0,
+                              completeness-json([]), limitations-[Msg]])
+    ).
+
 rt_fail_report(TStart, Out, Id, Obj, Repo, DryJ, Error, Report) :-
+    NoDiscovery = json([tracked_count-0, pass- @(false),
+                        analysis-not_run, symbols-[], target_files-[],
+                        related_files-[], test_files-[], manifests-[],
+                        confidence-0, completeness-json([]), limitations-[]]),
+    rt_fail_report_with_discovery(TStart, Out, Id, Obj, Repo, DryJ, Error,
+                                  NoDiscovery, Report).
+
+rt_fail_report_with_discovery(TStart, Out, Id, Obj, Repo, DryJ, Error,
+                              DiscoveryJson, Report) :-
     get_time(TEnd),
     Total0 is TEnd - TStart,
     TotalSec is round(Total0 * 1000) / 1000,
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     BQ = json([pass- @(false)]),
     GitEmpty = json([root-'', head-'', branch-'', status-[], dirty- @(false)]),
-    NoDiscovery = json([tracked_count-0, symbols-[], target_files-[], related_files-[], test_files-[], manifests-[]]),
     NoAcceptance = json([configured- @(false), checks-[], count-0,
                          passed-0, failed-0, pass- @(false)]),
     NoRun = json([dry_run-DryJ, work_repo-'', target_workspace-'',
                   workspace-'', patch_apply_dir-'']),
-    wp_write_json_file(Out, 'discovery.json', NoDiscovery),
+    wp_write_json_file(Out, 'discovery.json', DiscoveryJson),
     wp_write_json_file(Out, 'acceptance.json', NoAcceptance),
     rt_write_closure(Out, Id, Obj, Repo, '', '', '', json([]), @(null),
-                     NoDiscovery, NoAcceptance, GitEmpty, GitEmpty, false,
+                     DiscoveryJson, NoAcceptance, GitEmpty, GitEmpty, false,
                      BQ, Zero, TotalSec, Error, NoRun, QualityJson),
     Report = wp_report(false, QualityJson, Zero, repo_task, TotalSec, Out).
 
@@ -1061,9 +1100,9 @@ rt_read_tail(File, Tail, Chars) :-
 %% ---- repository discovery ----------------------------------------------
 
 rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson) :-
-    (   rt_git_run(Repo, 'ls-files', 0, LsOut) -> rt_lines(LsOut, Tracked)
-    ;   Tracked = []
-    ),
+    rt_need(rt_git_run(Repo, 'ls-files', 0, LsOut),
+            'repository discovery git ls-files failed'),
+    rt_lines(LsOut, Tracked),
     length(Tracked, TrackedCount),
     rt_discover_languages(Tracked, Languages),
     rt_discover_symbols(BundleJson, Spec, Symbols),
@@ -1079,19 +1118,80 @@ rt_discover(Repo, WriteDir, Spec, BundleJson, DiscoveryJson) :-
     rt_discover_impact(Tracked, TargetRows, Related0, RefRows, Imports,
                        ImpactRows),
     rt_discover_manifests(Tracked, Manifests),
-    DiscoveryJson = json([tracked_count-TrackedCount,
-                          analysis-lexical_symbol_import_graph,
+    rt_semantic_intel(Repo, Tracked, Spec, Symbols, SemanticJson,
+                      SemAnalysis, SemConf, SemComp, SemLimits,
+                      AnalysisKind, SemDefs, SemCalls, SemTests,
+                      SemImpact),
+    DiscoveryJson = json([pass- @(true), tracked_count-TrackedCount,
+                          analysis-AnalysisKind,
+                          semantic_analysis-SemAnalysis,
+                          confidence-SemConf,
+                          completeness-SemComp,
+                          limitations-SemLimits,
                           languages-Languages,
                           symbols-Symbols,
                           symbol_definitions-DefRows,
+                          semantic_definitions-SemDefs,
                           references-RefRows,
                           reference_counts-RefCounts,
                           imports-Imports,
+                          call_edges-SemCalls,
+                          test_to_code-SemTests,
+                          semantic_impact-SemImpact,
                           impacted_files-ImpactRows,
                           target_files-TargetRows,
                           related_files-Related0,
                           test_files-TestFiles,
-                          manifests-Manifests]).
+                          manifests-Manifests,
+                          semantic-SemanticJson]).
+
+%% Cocolog-native repository analyzer (repo_intel.pl), with lexical fallback
+%% reported honestly by confidence/completeness. An analyzer failure aborts
+%% discovery instead of continuing with empty data.
+rt_semantic_intel(Repo, Tracked, _Spec, Symbols, SemanticJson,
+                  SemAnalysis, SemConf, SemComp, SemLimits,
+                  AnalysisKind, SemDefs, SemCalls, SemTests,
+                  SemImpact) :-
+    (   catch(repository_intel_analyze(Repo, Tracked, Symbols,
+                                       SemanticJson), E,
+              ( format(atom(Msg),
+                       'semantic repository analyzer failed: ~q', [E]),
+                throw(rt_error(Msg)) ))
+    ->  true
+    ;   throw(rt_error('semantic repository analyzer failed'))
+    ),
+    SemanticJson = json(_),
+    wp_json_get(SemanticJson, pass, @(false), @(true)),
+    wp_json_get(SemanticJson, analysis, lexical_only, SemAnalysis0),
+    rt_atom(SemAnalysis0, SemAnalysis),
+    wp_json_get(SemanticJson, confidence, 0.0, SemConf0),
+    ( number(SemConf0) -> SemConf = SemConf0 ; SemConf = 0.0 ),
+    wp_json_get(SemanticJson, completeness, json([]), SemComp),
+    wp_json_get(SemanticJson, limitations, [], SemLimitsL),
+    rt_atom_list(SemLimitsL, SemLimits),
+    ( SemAnalysis == cocolog_clause_graph
+    -> AnalysisKind = cocolog_clause_graph_plus_lexical
+    ; AnalysisKind = lexical_symbol_import_graph
+    ),
+    wp_json_get(SemanticJson, definitions, [], SemDefs0),
+    findall(json([symbol-N, qualname-Q, kind-K, file-F, line-L,
+                  end_line-E, signature-Sig]),
+            ( member(D, SemDefs0), D = json(_),
+              wp_json_get(D, symbol, '', N),
+              wp_json_get(D, qualname, '', Q),
+              wp_json_get(D, kind, '', K),
+              wp_json_get(D, file, '', F),
+              wp_json_get(D, line, 0, L),
+              wp_json_get(D, end_line, 0, E),
+              wp_json_get(D, signature, '', Sig)
+            ),
+            SemDefs),
+    wp_json_get(SemanticJson, call_edges, [], SemCalls),
+    wp_json_get(SemanticJson, test_to_code, [], SemTests),
+    wp_json_get(SemanticJson, impact, [], SemImpact).
+
+rt_atom_list([], []).
+rt_atom_list([X|Xs], [A|As]) :- rt_atom(X, A), rt_atom_list(Xs, As).
 
 rt_discover_symbols(BundleJson, Spec, Symbols) :-
     wp_json_get(BundleJson, tasks, [], Tasks),

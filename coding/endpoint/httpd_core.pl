@@ -4072,6 +4072,9 @@ ep_semantic_run(Body, ResponseJson) :-
     ep_code_get(Quality, target_kind, '', Kind),
     ep_code_get(Quality, status, rejected, Status),
     ep_code_get(Quality, independent, @(false), Independent),
+    ep_code_get(Quality, independent_execution, @(false), IndExec),
+    ep_code_get(Quality, independent_oracle, @(false), IndOracle),
+    ep_code_get(Quality, external_acceptance, not_configured, ExtAcc),
     ep_code_get(Quality, checks, [], Checks),
     ep_code_get(Quality, probes, json([]), Probes),
     ep_code_get(Quality, unresolved_risks, [], Risks),
@@ -4080,7 +4083,10 @@ ep_semantic_run(Body, ResponseJson) :-
     ResponseJson = json([tool-bugyguard, kind-'semantic-review',
                          version-'0.62.0', ok-PassJ, run-Run,
                          target_kind-Kind, status-Status, pass-PassJ,
-                         independent-Independent, checks-Checks,
+                         independent-Independent,
+                         independent_execution-IndExec,
+                         independent_oracle-IndOracle,
+                         external_acceptance-ExtAcc, checks-Checks,
                          probes-Probes, unresolved_risks-Risks,
                          review_file-ReviewFile, seconds-Sec]).
 

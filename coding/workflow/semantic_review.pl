@@ -3,14 +3,22 @@
 %%     workflow_semantic_review_run(+RunDir, +Options, -Report)
 %%
 %% Unlike the closure reviewer (coding/workflow/review.pl), which checks that a
-%% run's claims agree with its saved artifacts, this reviewer tries new inputs
-%% against the generated targets and compares them with the reference IR (or
-%% checks the configured external tests/acceptance matrix for repository runs).
-%% It writes semantic_review.json and reports an honest status:
+%% run's claims agree with its saved artifacts, this reviewer executes new
+%% probes or re-runs external tests/acceptance against the actual result. It
+%% writes semantic_review.json and reports an honest status:
 %% adversarially_reviewed (new probes agree and external tests pass),
 %% externally_verified (repository tests/acceptance pass, no generated probes),
-%% consistent_only (new probes agree but no external test oracle),
+%% consistent_only (new probes agree but no independent external oracle),
 %% not_verified, or rejected.
+%%
+%% Trust is reported separately, never conflated:
+%%   independent_execution  this reviewer ran a checker in a fresh process
+%%   independent_oracle     an external test/specification outside the
+%%                          model-derived IR approved the result
+%%   external_acceptance    passed | failed | not_configured (fresh gate)
+%% The compatibility field `independent` is an alias of independent_oracle;
+%% consistent_only has independent_execution=true, independent_oracle=false
+%% and independent=false.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/manifest.pl').
@@ -28,16 +36,21 @@ workflow_semantic_review_run(Dir0, Options, Report) :-
     wp_opt(Options, probe_limit, 24, Limit0),
     ( integer(Limit0), Limit0 > 0 -> Limit = Limit0 ; Limit = 24 ),
     sem_review_dir(Dir, Limit, Status, Pass, Checks, Probes, Risks, Kind,
-                   _ArtifactCompat),
+                   Trust, _ArtifactCompat),
+    Trust = sem_trust(IndExec, IndOracle, ExtAccept),
     wp_bool_json(Pass, PassJ),
+    wp_bool_json(IndExec, IndExecJ),
+    wp_bool_json(IndOracle, IndOracleJ),
     sem_checks_json(Checks, CheckJs),
     get_time(T1),
     Sec0 is T1 - T0,
     Sec is round(Sec0 * 1000) / 1000,
-    wp_bool_json(Pass, ArtPassJ),
     Artifact0 = json([tool-bugyguard, kind-'semantic-review',
                       run_dir-Dir, target_kind-Kind, status-Status,
-                      pass-ArtPassJ, independent- @(true),
+                      pass-PassJ, independent-IndOracleJ,
+                      independent_execution-IndExecJ,
+                      independent_oracle-IndOracleJ,
+                      external_acceptance-ExtAccept,
                       checks-CheckJs, probes-Probes,
                       unresolved_risks-Risks,
                       reviewer-prompt_workflow_plus_semantic_review,
@@ -53,7 +66,11 @@ workflow_semantic_review_run(Dir0, Options, Report) :-
     sem_refresh_manifest(Dir),
     QualityJson = json([pass-PassJ, kind-'semantic-review',
                         run_dir-Dir, target_kind-Kind, status-Status,
-                        independent- @(true), checks-CheckJs,
+                        independent-IndOracleJ,
+                        independent_execution-IndExecJ,
+                        independent_oracle-IndOracleJ,
+                        external_acceptance-ExtAccept,
+                        checks-CheckJs,
                         probes-Probes, unresolved_risks-Risks,
                         review_file-FinalFile, seconds-Sec]),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-Sec]),
@@ -73,7 +90,7 @@ sem_checks_json([sem_check(Name, Pass, Detail)|Rest], Js) :-
     sem_checks_json(Rest, RestJs).
 
 sem_review_dir(Dir, Limit, Status, Pass, Checks, Probes, Risks, Kind,
-               ArtifactJson) :-
+               Trust, ArtifactJson) :-
     (   exists_directory(Dir)
     ->  ArtChecks0 = [sem_check('run_directory', true,
                                'run directory exists')]
@@ -101,24 +118,26 @@ sem_review_dir(Dir, Limit, Status, Pass, Checks, Probes, Risks, Kind,
     ->  Kind = prompt,
         sem_prompt_review(Dir, ProgAtom, FormalJ, TransJ, TestsJ, TestsOk,
                           Limit, ArtChecks0, Status, Pass, Checks,
-                          Probes, Risks, ArtifactJson)
+                          Probes, Risks, Trust, ArtifactJson)
     ;   ( TaskOk == true ; ApplyOk == true ; RepOk == true )
     ->  Kind = repo_task,
         sem_repo_review(ReportJ, RepOk, TaskJ, TaskOk, ApplyJ, ApplyOk,
                         TestsJ, TestsOk, AccJ, AccOk, ArtChecks0,
-                        Status, Pass, Checks, Probes, Risks, ArtifactJson)
+                        Status, Pass, Checks, Probes, Risks, Trust,
+                        ArtifactJson)
     ;   Kind = unknown,
         Checks = [sem_check('artifacts', false,
                             'no readable prompt or repository run artifacts')
                   | ArtChecks0],
         Status = not_verified, Pass = false, Probes = [],
         Risks = ['run artifacts missing or unreadable'],
+        Trust = sem_trust(false, false, not_configured),
         ArtifactJson = json([])
     ), !.
 
 sem_prompt_review(Dir, ProgAtom, FormalJ, TransJ, TestsJ, TestsOk,
                   Limit, ArtChecks0, Status, Pass, Checks, Probes, Risks,
-                  ArtifactJson) :-
+                  Trust, ArtifactJson) :-
     (   catch(term_to_atom(Program, ProgAtom), _, fail),
         Program = program(_, _)
     ->  ProgCheck = sem_check('program_ir', true, 'formal program IR read'),
@@ -131,11 +150,19 @@ sem_prompt_review(Dir, ProgAtom, FormalJ, TransJ, TestsJ, TestsOk,
         RiskRows0 = ['program IR could not be parsed'],
         TargetsRun = 0
     ),
-    sem_external_test_status(TestsJ, TestsOk, ExtStatus, ExtCheck),
+    sem_fresh_external(TestsJ, TestsOk, ExtStatus, FreshExec, ExtDetail,
+                       ExtCheck),
     sem_prompt_status(ProgCheck, Wrongs, TargetsRun, ExtStatus,
                       Status, Pass),
+    ( TargetsRun > 0 -> IndExec = true ; IndExec = FreshExec ),
+    ( ExtStatus == passed -> IndOracle = true ; IndOracle = false ),
+    Trust = sem_trust(IndExec, IndOracle, ExtStatus),
     append(ArtChecks0, [ProgCheck|ProbeChecks], Checks0),
-    append(Checks0, [ExtCheck], Checks),
+    append(Checks0, [ExtCheck,
+                     sem_check('independent_execution', IndExec,
+                               'reviewer executed probes or external gate'),
+                     sem_check('independent_oracle', IndOracle,
+                               ExtDetail)], Checks),
     sem_prompt_risks(ProgCheck, Wrongs, TargetsRun, ExtStatus, RiskRows0,
                      Risks),
     ArtifactJson = json([kind-'semantic-review', status-Status,
@@ -342,51 +369,129 @@ sem_prompt_risks(ProgCheck, Wrongs, TargetsRun, ExtStatus, RiskRows0, Risks) :-
     append(A1, R2, A2), append(A2, R3, A3), append(A3, R4, Risks0),
     sort(Risks0, Risks).
 
-sem_repo_review(_ReportJ, _RepOk, _TaskJ, _TaskOk, _ApplyJ, _ApplyOk,
+sem_repo_review(_ReportJ, _RepOk, TaskJ, _TaskOk, _ApplyJ, _ApplyOk,
                 TestsJ, TestsOk, AccJ, AccOk, ArtChecks0,
-                Status, Pass, Checks, Probes, Risks, ArtifactJson) :-
-    sem_external_test_status(TestsJ, TestsOk, TestStatus, TestCheck),
-    (   AccOk == true
-    ->  wp_json_get(AccJ, pass, @(false), AccPassJ),
-        wp_json_get(AccJ, count, 0, AccCount),
-        wp_json_get(AccJ, checks, [], AccChecks),
-        ( AccPassJ == @(true), AccCount > 0, is_list(AccChecks), AccChecks \== []
-        -> AccStatus = passed, AccPass = true, AccDetail = 'acceptance matrix checked'
-        ; AccStatus = failed, AccPass = false, AccDetail = 'acceptance matrix failed or empty'
-        )
-    ;   AccStatus = not_configured, AccDetail = 'acceptance.json missing',
-        AccPass = false
+                Status, Pass, Checks, Probes, Risks, Trust, ArtifactJson) :-
+    sem_repo_workdir(TestsJ, TaskJ, WorkDir),
+    sem_repo_gate_checks(TestsJ, TestsOk, AccJ, AccOk, GateChecks),
+    (   WorkDir \== '', GateChecks \== []
+    ->  sem_run_gate_checks(WorkDir, GateChecks, GateRows, GatePass, GateCount),
+        FreshExec = true,
+        ( GatePass == true -> FreshStatus = passed, GateDetail = 'fresh external gate passed'
+        ; FreshStatus = failed, GateDetail = 'fresh external gate failed or changed result' )
+    ;   GateRows = [], GatePass = false, GateCount = 0, FreshExec = false,
+        FreshStatus = not_configured,
+        GateDetail = 'no executable workspace or external gate for fresh execution'
     ),
-    ( AccStatus == passed -> AccCheck = sem_check('acceptance', true, AccDetail)
-    ; AccStatus == not_configured -> AccCheck = sem_check('acceptance', true, AccDetail)
-    ; AccCheck = sem_check('acceptance', false, AccDetail)
-    ),
-    ( TestStatus == failed -> TPass = false
-    ; TestStatus == passed -> TPass = true
-    ; AccStatus == failed -> TPass = false
-    ; TPass = true
-    ),
-    (   TestStatus == passed, AccPass == true
-    ->  Status = externally_verified, Pass = TPass
-    ;   TestStatus == not_configured, AccStatus == passed
+    IndExec = FreshExec,
+    ( FreshStatus == passed -> IndOracle = true ; IndOracle = false ),
+    Trust = sem_trust(IndExec, IndOracle, FreshStatus),
+    (   FreshExec == true, FreshStatus == passed
     ->  Status = externally_verified, Pass = true
-    ;   TestStatus == failed
-    ->  Status = rejected, Pass = false
-    ;   AccStatus == failed
+    ;   FreshExec == true, FreshStatus == failed
     ->  Status = rejected, Pass = false
     ;   Status = not_verified, Pass = false
     ),
-    append(ArtChecks0, [TestCheck, AccCheck,
+    ( FreshStatus == passed -> GateCheckPass = true ; GateCheckPass = false ),
+    GateCheck = sem_check('external_acceptance', GateCheckPass, GateDetail),
+    append(ArtChecks0, [GateCheck,
+                        sem_check('independent_execution', IndExec,
+                                  'reviewer re-ran external gate in a fresh process'),
+                        sem_check('independent_oracle', IndOracle, GateDetail),
                         sem_check('repository_probes', false,
                                   'repository task has no generated new-input probe oracle')],
            Checks),
-    Probes = json([kind-repository, generated-0]),
+    Probes = json([kind-repository, generated-0,
+                   independent_gate-FreshStatus,
+                   gate_checks_count-GateCount,
+                   gate_rows-GateRows]),
     (   Status == externally_verified
-    ->  Risks = ['semantic review for repository task relies on configured tests/acceptance; no generated new-input probes']
-    ;   Risks = ['repository task lacks configured passing tests/acceptance']
+    ->  Risks = ['semantic review for repository task re-runs external tests/acceptance; no generated new-input probe oracle']
+    ;   Risks = ['repository task lacks freshly passing external tests/acceptance']
     ),
     ArtifactJson = json([kind-'semantic-review', status-Status,
                          probes-Probes, unresolved_risks-Risks]).
+
+sem_repo_workdir(TestsJ, TaskJ, WorkDir) :-
+    (   wp_json_get(TestsJ, dir, '', D0), sem_atom_or_empty(D0, D),
+        D \== '', exists_directory(D)
+    ->  WorkDir = D
+    ;   wp_json_get(TaskJ, workspace, '', W0), sem_atom_or_empty(W0, W),
+        W \== '', exists_directory(W)
+    ->  WorkDir = W
+    ;   wp_json_get(TaskJ, work_repo, '', R0), sem_atom_or_empty(R0, R),
+        R \== '', exists_directory(R)
+    ->  WorkDir = R
+    ;   WorkDir = ''
+    ).
+
+sem_repo_gate_checks(TestsJ, TestsOk, AccJ, AccOk, Checks) :-
+    (   AccOk == true,
+        wp_json_get(AccJ, checks, [], AccChecks),
+        is_list(AccChecks), AccChecks \== []
+    ->  findall(gate_check(Name, Cmd, Expect),
+                ( member(C, AccChecks), C = json(_),
+                  wp_json_get(C, command, '', Cmd0), sem_atom_or_empty(Cmd0, Cmd),
+                  Cmd \== '',
+                  wp_json_get(C, name, check, N0), sem_atom(N0, Name),
+                  wp_json_get(C, expect_exit, 0, Expect0),
+                  ( integer(Expect0) -> Expect = Expect0 ; Expect = 0 )
+                ),
+                Checks)
+    ;   TestsOk == true,
+        wp_json_get(TestsJ, configured, @(false), @(true)),
+        wp_json_get(TestsJ, command, '', Cmd0),
+        sem_atom_or_empty(Cmd0, Cmd), Cmd \== ''
+    ->  Checks = [gate_check(test_cmd, Cmd, 0)]
+    ;   Checks = []
+    ).
+
+sem_run_gate_checks(WorkDir, Checks, Rows, AllPass, Count) :-
+    findall(gate_check(Name, Cmd, Expect)-Exit,
+            ( member(gate_check(Name, Cmd, Expect), Checks),
+              sem_run_gate_command(WorkDir, Cmd, Exit)
+            ),
+            Pairs),
+    length(Pairs, Count),
+    findall(json([name-Name, command-Cmd, expect_exit-Expect,
+                  exit-Exit, pass-PassJ]),
+            ( member(gate_check(Name, Cmd, Expect)-Exit, Pairs),
+              ( Exit =:= Expect -> PassJ = @(true) ; PassJ = @(false) )
+            ),
+            Rows),
+    findall(1, ( member(gate_check(_, _, Expect)-Exit, Pairs), Exit =:= Expect ), Ok),
+    length(Ok, NOk),
+    ( Count > 0, NOk =:= Count -> AllPass = true ; AllPass = false ).
+
+sem_run_gate_command(WorkDir, Cmd, Exit) :-
+    codegen_shell_quote(WorkDir, QDir),
+    format(atom(Full), '( cd ~w && ~w )', [QDir, Cmd]),
+    catch(proc_run(Full, 120000, _Codes, Exit0), _, Exit0 = 127),
+    ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ).
+
+sem_fresh_external(TestsJ, TestsOk, Status, Ran, Detail, Check) :-
+    (   TestsOk == true,
+        wp_json_get(TestsJ, configured, @(false), ConfJ),
+        ConfJ == @(true),
+        wp_json_get(TestsJ, command, '', Cmd0),
+        sem_atom_or_empty(Cmd0, Cmd), Cmd \== ''
+    ->  wp_json_get(TestsJ, dir, '', D0), sem_atom_or_empty(D0, D),
+        (   D \== '', exists_directory(D)
+        ->  sem_run_gate_command(D, Cmd, Exit),
+            Ran = true,
+            ( Exit =:= 0 -> Status = passed, Detail = 'external tests re-ran and passed'
+            ; Status = failed, Detail = 'external tests re-ran and failed' )
+        ;   Ran = false, Status = failed,
+            Detail = 'external test command configured but its workspace is unavailable'
+        )
+    ;   Ran = false, Status = not_configured,
+        Detail = 'no external test command configured'
+    ),
+    (   Status == passed -> CheckPass = true
+    ;   Status == not_configured -> CheckPass = true
+    ;   CheckPass = false
+    ),
+    Check = sem_check('external_tests', CheckPass, Detail).
 
 sem_atom(X, A) :-
     ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; format(atom(A), '~w', [X]) ).
