@@ -854,3 +854,12 @@ cleanly after warning fixes.
 `report.md` with explicit failure reporting, fact-only/model accounting,
 reasoning-vs-model line share, steps, target-unchanged check and worktree
 commit. Evidence in `goals-amd/autonomous/repo-loop-wrapper/`.
+
+
+## Structural Python function transformations
+
+`repo_transform.pl` supports `replace_python_function` by `name` over a file
+state, resolving the indented function block (`def`/`async def`), recording
+`span_source=repo_python_function` and `symbol`, enforcing expected text/digest
+preconditions, Python `ast.parse` postconditions, isolated work-tree diffs and
+target-unchanged checks.

@@ -226,3 +226,15 @@ worktree head `dc133a35...`, 517 reasoning lines, 0 model-written lines, 4
 calls, 0 tokens and unchanged checkout. Bad checkout and missing `kind_term`
 fail closed. Evidence: `goals-amd/autonomous/repo-loop-wrapper/`; workflow
 suite GREEN 1,367 checks, 0 warnings.
+
+
+## Structural Python function transformations (2026-12-31)
+
+`repo_transform.pl` adds `replace_python_function`: resolves a unique function
+definition (`def` or `async def`, including indented methods and nested defs)
+by indentation block, records `span_source=repo_python_function` and function
+`symbol`, supports `expected_text`/digest preconditions, keeps target isolation,
+generates diff/apply-check and requires a Python `ast.parse` postcondition.
+Invalid replacement syntax is rejected before writing the work tree. Four new
+workflow checks cover resolution, provenance, isolated replacement and invalid
+syntax rejection; full workflow suite GREEN 1,371 checks, 0 warnings.

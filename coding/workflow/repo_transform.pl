@@ -16,11 +16,14 @@
 %%       "preconditions":["..."],"postconditions":["..."],"invariants":["..."]}]}
 %% Kinds: replace_range, delete_range, insert_before, insert_after,
 %% replace_predicate (semantic span from repo_intel definitions, requiring
-%% contiguous clauses and a parseable postcondition).
+%% contiguous clauses and a parseable postcondition) and
+%% replace_python_function (structural function span by name and indentation,
+%% with a Python AST parse postcondition).
 %% Optional test_cmd runs in the transformed work tree.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module('coding/workflow/repo_intel.pl').
+:- discontiguous(rtr_operation_span/7).
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -251,6 +254,84 @@ rtr_operation_span(Op, replace_predicate, Lines0, Start, End, repo_intel, Symbol
     ; format(atom(Msg), 'predicate ~w clauses are not contiguous with definitions ~w', [Symbol, Conflicts]),
       throw(rtr_error(Msg))
     ).
+%% Structural Python function span: unique def/async def line by name, then
+%% its indented block through the last nonblank line (nested defs included;
+%% decorators and blank separators stay outside).
+rtr_operation_span(Op, replace_python_function, Lines0, Start, End, repo_python_function, Name) :- !,
+    wp_json_get(Op, name, '', Name0), rtr_atom(Name0, Name),
+    ( atom(Name), Name \== ''
+    ->  true
+    ;   throw(rtr_error('replace_python_function requires a function name'))
+    ),
+    findall(I, ( nth1(I, Lines0, Line), rtr_py_def_line(Line, Name) ), Starts),
+    (   Starts = [Start]
+    ->  true
+    ;   Starts == [] ->
+        format(atom(Msg), 'python function ~w is not defined in the file state', [Name]),
+        throw(rtr_error(Msg))
+    ;   format(atom(Msg), 'python function ~w has multiple definitions ~w', [Name, Starts]),
+        throw(rtr_error(Msg))
+    ),
+    nth1(Start, Lines0, DefLine),
+    rtr_py_indent(DefLine, Indent),
+    length(Lines0, NLines),
+    rtr_py_block_end(Lines0, Start, NLines, Indent, Start, End).
+
+rtr_py_def_line(Line, Name) :-
+    rtr_py_rest_after_indent(Line, Body),
+    ( sub_atom(Body, 0, 4, _, 'def ') -> Skip = 4
+    ; sub_atom(Body, 0, 10, _, 'async def ') -> Skip = 10
+    ; fail
+    ),
+    sub_atom(Body, Skip, _, 0, AfterKw),
+    AfterKw \== '',
+    sub_atom(AfterKw, Pos, 1, _, '('),
+    sub_atom(AfterKw, 0, Pos, _, RawName),
+    rtr_trim_atom(RawName, Name),
+    Name \== ''.
+
+rtr_py_indent(Line, Indent) :-
+    atom_codes(Line, Codes),
+    rtr_count_space_codes(Codes, 0, Indent).
+
+rtr_count_space_codes([C|Cs], N, I) :-
+    ( C =:= 32 ; C =:= 9 ), !,
+    N1 is N + 1,
+    rtr_count_space_codes(Cs, N1, I).
+rtr_count_space_codes(_, N, N).
+
+rtr_py_rest_after_indent(Line, Body) :-
+    atom_codes(Line, Codes),
+    rtr_drop_space_codes(Codes, Rest),
+    atom_codes(Body, Rest).
+
+rtr_drop_space_codes([C|Cs], Rest) :-
+    ( C =:= 32 ; C =:= 9 ), !,
+    rtr_drop_space_codes(Cs, Rest).
+rtr_drop_space_codes(Cs, Cs).
+
+rtr_py_block_end(_, I, N, _, Last, Last) :-
+    I >= N, !.
+rtr_py_block_end(Lines, I, N, DefIndent, Last0, End) :-
+    I1 is I + 1,
+    nth1(I1, Lines, Line),
+    (   Line == ''
+    ->  Last1 = Last0
+    ;   rtr_py_indent(Line, Indent),
+        ( Indent =< DefIndent
+        ->  End = Last0
+        ;   Last1 = I1
+        )
+    ),
+    ( var(End) -> rtr_py_block_end(Lines, I1, N, DefIndent, Last1, End) ; true ).
+
+rtr_trim_atom(A, T) :-
+    (   catch(( atom_string(A, S), split_string(S, "", " \t\r\n", [T0]),
+                atom_string(T, T0) ), _, fail)
+    ->  true
+    ;   T = A
+    ).
+
 rtr_operation_span(Op, _Kind, _Lines0, Start, End, line_range, '') :-
     wp_json_get(Op, start_line, 0, Start0),
     wp_json_get(Op, end_line, Start0, End0),
@@ -266,7 +347,7 @@ rtr_spans_bounds([L-E|Rest], Start, End) :-
     ).
 
 rtr_check_expected_text(Lines, Start, End, Kind, Exp) :-
-    ( memberchk(Kind, [replace_range, replace_predicate]) -> true ; fail ), !,
+    ( memberchk(Kind, [replace_range, replace_predicate, replace_python_function]) -> true ; fail ), !,
     rtr_slice(Lines, Start, End, Seg),
     rtr_join_lines(Seg, false, Got),
     ( Got == Exp ; throw(rtr_error('expected_text does not match target span')) ).
@@ -280,6 +361,13 @@ rtr_apply_kind(replace_range, Op, Lines0, Trailing0, Start, End, Lines, Trailing
     rtr_replacement_lines(Op, RepLines),
     append(Pre, RepLines, Pre1), append(Pre1, Post, Lines).
 rtr_apply_kind(replace_predicate, Op, Lines0, Trailing0, Start, End, Lines, Trailing0) :-
+    rtr_validate_span(Lines0, Start, End),
+    B is Start - 1, L is End - Start + 1,
+    rtr_split_at(Lines0, B, Pre, Rest),
+    rtr_split_at(Rest, L, _Old, Post),
+    rtr_replacement_lines(Op, RepLines),
+    append(Pre, RepLines, Pre1), append(Pre1, Post, Lines).
+rtr_apply_kind(replace_python_function, Op, Lines0, Trailing0, Start, End, Lines, Trailing0) :-
     rtr_validate_span(Lines0, Start, End),
     B is Start - 1, L is End - Start + 1,
     rtr_split_at(Lines0, B, Pre, Rest),
@@ -370,7 +458,30 @@ rtr_diff(WorkDir, Out, PatchPath, PatchBytes) :-
 rtr_parse_postcondition(File, Text, Status) :-
     atomic_list_concat(Parts, '.', File),
     last(Parts, Ext),
-    ( Ext == pl -> rtr_parse_cocolog(Text, Status) ; Status = not_applicable ).
+    ( Ext == pl -> rtr_parse_cocolog(Text, Status)
+    ; Ext == py -> rtr_parse_python(Text, Status)
+    ; Status = not_applicable
+    ).
+rtr_parse_python(Text, Status) :-
+    os_pid(Pid),
+    format(atom(Tmp), '/tmp/bugyguard-parse-~w.py', [Pid]),
+    atom_codes(Text, Codes),
+    (   catch(write_file_from_codes(Tmp, Codes), _, fail)
+    ->  codegen_shell_quote(Tmp, QT),
+        format(atom(Cmd), 'python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" ~w 2>&1', [QT]),
+        catch(proc_run(Cmd, 30000, OutCodes, Exit), E,
+              ( format(atom(OutA), 'raised ~q', [E]), atom_codes(OutA, OutCodes), Exit = 127 )),
+        (   Exit =:= 0
+        ->  Status = ok
+        ;   atom_codes(Out0, OutCodes),
+            rtr_trim_atom(Out0, OutT),
+            ( OutT == '' -> Msg = 'python syntax check failed' ; Msg = OutT ),
+            format(atom(Status), 'parse error: ~w', [Msg])
+        ),
+        format(atom(Rm), 'rm -f ~w', [QT]),
+        catch(proc_run(Rm, 30000, _, _), _, true)
+    ;   Status = 'parse error: cannot write temporary Python file'
+    ).
 rtr_parse_cocolog(Text, Status) :-
     atom_string(Text, TS),
     catch(open_string(TS, S), _, fail), !,
