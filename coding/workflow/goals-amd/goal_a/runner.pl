@@ -62,7 +62,7 @@ ga_main(Args) :-
     ga_opt(Pairs, output_rate, 1.10, OutRate0), ga_num(OutRate0, OutRate),
     ga_opt(Pairs, setup, on, Set0), ga_onoff(Set0, Setup),
     ga_load_bank('coding/workflow/goals-amd/goal_a/task_bank.json',
-                 Tasks, ModelJ, Pricing0),
+                 Tasks, ModelJ0, Pricing0),
     ga_select_tasks(Tasks, TaskFilter, Selected),
     Selected \== [],
     (   Out0 == ''
@@ -73,7 +73,8 @@ ga_main(Args) :-
     wp_ensure_dir(Out),
     ( Setup == true -> ga_setup_repos ; true ),
     wp_json_replace(Pricing0, input_usd_per_million, InRate, Pricing1),
-    wp_json_replace(Pricing1, output_usd_per_million, OutRate, Pricing),
+    wp_json_replace(Pricing1, output_usd_per_million, OutRate, PricingBase),
+    ga_backend_env(ModelJ0, PricingBase, ModelJ, Pricing),
     ga_run_matrix(Repeats, Selected, Arms, Out, Pricing, Resume, Rows0),
     (   Review == true
     ->  ga_review_matrix(Rows0, Out, Tag, Pricing, Verify, Rows, BlindMap0)
@@ -156,6 +157,29 @@ ga_select_tasks(Tasks, Filter, Selected) :-
               member(F, Filter), ga_task_matches(Id, F) ),
             Selected0),
     ga_unique_tasks(Selected0, Selected).
+
+%% Live env overrides bank metadata so a local Bonsai/llama.cpp backend is
+%% reported honestly; API=local means no provider cost (zero pricing).
+ga_backend_env(ModelJ0, Pricing0, ModelJ, Pricing) :-
+    ga_get(ModelJ0, name, '', Name0), ga_text(Name0, NameA),
+    ga_env_text('REASON_LIVE_MODEL', NameA, Name1),
+    ga_get(ModelJ0, endpoint, '', Url0), ga_text(Url0, UrlA),
+    ga_env_text('REASON_LIVE_URL', UrlA, Url1),
+    ga_get(ModelJ0, effort, '', Eff0), ga_text(Eff0, EffA),
+    ga_env_text('REASON_LIVE_EFFORT', EffA, Eff1),
+    ModelJ = json([name-Name1, endpoint-Url1, effort-Eff1]),
+    (   catch(getenv('REASON_LIVE_API', ApiV), _, fail), ApiV \== '',
+        ga_text(ApiV, ApiA), downcase_atom(ApiA, ApiD), ApiD == local
+    ->  Pricing = json([input_usd_per_million-0, output_usd_per_million-0,
+                        note-'local backend: no provider cost'])
+    ;   Pricing = Pricing0
+    ).
+
+ga_env_text(Var, Default, Value) :-
+    (   catch(getenv(Var, Raw), _, fail), Raw \== ''
+    ->  ga_text(Raw, Value)
+    ;   Value = Default
+    ).
 
 ga_task_matches(Id, Filter) :-
     ( Id == Filter

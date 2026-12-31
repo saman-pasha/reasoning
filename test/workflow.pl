@@ -39,6 +39,7 @@
 :- use_module('coding/workflow/domains/task_mvccs.pl').
 :- use_module('coding/workflow/autonomous_repo_loop.pl').
 :- use_module(library(reasoning/reason)).
+:- use_module(library(reasoning/live)).
 :- use_module(library(json)).
 
 main :-
@@ -51,7 +52,7 @@ main :-
                       prompt_limits, prompt_repair, repo_task, review, patch, repo_dry_run, patch_apply, apply_dry_run, patch_batch, notdone_board, artifact_manifest, apply_regression, apply_review_gate, repo_repair, repo_review_gate, regression_corpus, regression_manage, campaign, campaign_m, history, hardening, bench_suite, derive_reliability, repo_safety_intel, repo_transform_tests,
                       parallel_acceptance_tests, knowledge_loop_tests, counterexample_tests,
                       semantic_review_tests, repo_loop_wrapper_tests,
-                      repo_context_checks_tests,
+                      repo_context_checks_tests, local_backend_tests,
                       master_contract, cli]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -9174,6 +9175,38 @@ repo_context_checks_tests :-
     wf_json_get(BadQ, context_failed, 0, BadCtxFail),
     check('failing context check fails repo task',
           BadPass-BadCtxPass-BadCtxFail, false-(@(false))-1).
+
+%% ---- local loopback backend config ------------------------------------
+
+local_backend_tests :-
+    section('local loopback backend configuration'),
+    no_model,
+    setenv('REASON_LIVE_API', local),
+    setenv('REASON_LIVE_URL', 'http://127.0.0.1:8099/v1/chat/completions'),
+    setenv('REASON_LIVE_MODEL', 'bonsai-9b-q2'),
+    setenv('REASON_LIVE_EFFORT', none),
+    unsetenv('REASON_LIVE_KEY'),
+    (   lv_api(Api), Api == openai,
+        lv_key(openai, Key), Key == local,
+        reason_live_ready,
+        lv_body(openai, 'http://127.0.0.1:8099/v1/chat/completions',
+                'bonsai-9b-q2', 4096, sys, usr, Body),
+        Body = json(Fields),
+        \+ memberchk(reasoning_effort-_, Fields),
+        memberchk(model-'bonsai-9b-q2', Fields)
+    ->  LocalOk = yes
+    ;   LocalOk = no
+    ),
+    check('local backend auto local key/readiness and omits reasoning_effort',
+          LocalOk, yes),
+    setenv('REASON_LIVE_API', openai),
+    setenv('REASON_LIVE_URL', 'http://localhost:8099/v1/chat/completions'),
+    unsetenv('REASON_LIVE_KEY'),
+    ( lv_key(openai, Key2), Key2 == local -> LoopOk = yes ; LoopOk = no ),
+    check('loopback openai URL needs no provider API key', LoopOk, yes),
+    forall(member(V, ['REASON_LIVE_API', 'REASON_LIVE_URL',
+                      'REASON_LIVE_MODEL', 'REASON_LIVE_EFFORT',
+                      'REASON_LIVE_KEY']), unsetenv(V)).
 
 %% ---- repository-loop wrapper --------------------------------------------
 

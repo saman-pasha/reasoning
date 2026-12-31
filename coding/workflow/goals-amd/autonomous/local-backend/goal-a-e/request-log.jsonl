@@ -1,0 +1,1 @@
+{"has_authorization": true, "has_reasoning_effort": false, "max_tokens": 4096, "message_roles": ["system", "user"], "model": "bonsai-9b-q2", "path": "/v1/chat/completions", "prompt_chars": 9370}

@@ -115,7 +115,9 @@
 %%                             OPENAI_API_KEY, the API's own
 %%     REASON_LIVE_MODEL       the model (default claude-opus-5-5 for
 %%                             anthropic; none for openai)
-%%     REASON_LIVE_API         anthropic (default) or openai
+%%     REASON_LIVE_API         anthropic (default), openai, or local (an
+%%                             OpenAI-compatible server on this machine; no key
+%%                             is needed for loopback URLs)
 %%     REASON_LIVE_URL         the complete URL (default the API's own)
 %%     REASON_LIVE_EFFORT      output_config.effort / reasoning_effort
 %%                             (default low everywhere; `none' sends none);
@@ -2156,7 +2158,7 @@ lv_tools_call(S, T, Sys, Tools, Msgs, J) :-
 reason_live_ready :-
     (   reason_live_stub(_, _, _)
     ->  true
-    ;   lv_key(_, _),
+    ;   lv_key(_),
         lv_model(_),
         \+ lv_resting
     ).
@@ -2492,7 +2494,10 @@ lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
               messages-[json([role-system, content-System]),
                         json([role-user, content-User])]],
     lv_effort(Url, Effort),
-    append(Pairs0, [reasoning_effort-Effort], Pairs1),
+    (   Effort == none
+    ->  Pairs1 = Pairs0
+    ;   append(Pairs0, [reasoning_effort-Effort], Pairs1)
+    ),
     (   lv_stream
     ->  append(Pairs1, [stream- @(true), stream_options-json([include_usage- @(true)])], Pairs2)
     ;   Pairs2 = Pairs1
@@ -2627,11 +2632,23 @@ lv_resting :-
 lv_api(Api) :-
     lv_env('REASON_LIVE_API', anthropic, A0),
     downcase_atom(A0, A),
-    (   A == openai -> Api = openai ; Api = anthropic ).
+    (   memberchk(A, [openai, local]) -> Api = openai ; Api = anthropic ).
+
+lv_local_backend :-
+    lv_env('REASON_LIVE_API', anthropic, A0), downcase_atom(A0, A), A == local.
+
+lv_local_url :-
+    lv_env('REASON_LIVE_URL', '', U0), U0 \== '',
+    ( sub_atom(U0, 0, _, _, 'http://127.0.0.1')
+    ; sub_atom(U0, 0, _, _, 'http://localhost')
+    ; sub_atom(U0, 0, _, _, 'http://[::1]')
+    ).
 
 lv_key(Api, Key) :-
     (   lv_env('REASON_LIVE_KEY', '', K0), K0 \== ''
     ->  Key = K0
+    ;   Api == openai, ( lv_local_backend ; lv_local_url )
+    ->  Key = local
     ;   ( Api == openai -> Var = 'OPENAI_API_KEY' ; Var = 'ANTHROPIC_API_KEY' ),
         lv_env(Var, '', Key), Key \== ''
     ).
@@ -2649,6 +2666,8 @@ lv_url(Api, Url) :-
     ->  Url = U0
     ;   Api == anthropic
     ->  Url = 'https://api.anthropic.com/v1/messages'
+    ;   lv_local_backend
+    ->  fail
     ;   Url = 'https://api.openai.com/v1/chat/completions'
     ).
 

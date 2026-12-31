@@ -716,7 +716,7 @@ cgs_model_ready :-
     reason_live_ready, !.
 cgs_model_ready :-
     reason_live_resting(_),
-    lv_key(_, _),
+    lv_key(_),
     lv_model(_).
 
 cgs_stats(Stats) :-

@@ -895,3 +895,16 @@ Goal A E specs use this field for the six context probes.
 Repository semantic review re-runs acceptance including task `context_checks`
 and marks `repository_probes` passed only when context probes were configured,
 passed in the fresh gate, and are recorded in `probes.context_probes`.
+
+
+## Free local >=4 GB-GPU backend (Goal A and Goal B)
+
+`coding/workflow/bugyguard_local.sh` runs Bugyguard with a local loopback
+OpenAI-compatible model server (managed `llama-server` or `--server`), with no
+agent runtime, provider key or provider cost. `REASON_LIVE_API=local` uses
+loopback dummy auth and omits `reasoning_effort` when effort is `none`; Goal A
+reports local model metadata and zero pricing. See
+`coding/workflow/LOCAL_MODEL.md` for 4 GB-VRAM/Bonsai GGUF setup and
+`goals-amd/autonomous/local-backend/` for offline evidence. Real 4 GB-GPU
+weights inference is a developer hardware validation boundary, not measured
+in this container.

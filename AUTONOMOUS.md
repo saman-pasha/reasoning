@@ -5,6 +5,47 @@ and the executable tests in this repository. This file is the working plan and
 execution log for making Bugyguard a reasoning-owned software engineering
 system rather than another LLM coding agent.
 
+## New goal (2026-12-31): free local coding on a >=4 GB GPU (Goals A and B)
+
+**Goal.** A developer with at least a **4 GB GPU** can run a lightweight
+**9B-class model such as Bonsai** (quantized GGUF, e.g. 1–2 bit) locally on
+loopback as an OpenAI-compatible backend for Bugyguard. The developer codes
+with **reasoning-owned Bugyguard plus that light local model**, with **no
+external agent runtime, no hosted LLM service provider, no API key and no
+provider cost**. This goal applies to both:
+
+- **Goal A** — the repository E-vs-M benchmark/agent loop can use the local
+  model for both arms and reports honest local model metadata and zero
+  provider pricing/cost.
+- **Goal B** — Bugyguard's reasoning writes the implementation while the local
+  model supplies facts/plan sheets only (never patches); the repository loop
+  and prompt/reasoning workflows accept the local backend.
+
+**Acceptance.**
+
+1. Local launcher manages a loopback `llama-server` (or an existing loopback
+   OpenAI-compatible server), waits for health, runs Bugyguard, and cleans up;
+   it refuses non-loopback URLs and needs no provider key.
+2. `live.pl` has a local API profile: loopback allows a dummy local key;
+   `REASON_LIVE_EFFORT=none` omits `reasoning_effort`; missing local URL fails
+   rather than falling back to a cloud provider.
+3. Goal A honors local env model/endpoint/effort and reports zero provider
+   pricing/cost when `REASON_LIVE_API=local`.
+4. Goal B/local reasoning path lets the local model supply plan facts and
+   reasoning generate/test code with `provider_cost_usd=0`.
+5. A developer guide covers 4 GB VRAM sizing, GGUF/llama.cpp setup, Goal A/B
+   commands and the honest hardware boundary.
+
+**Status: achieved for Bugyguard integration/orchestration/protocol; verified
+offline with a loopback OpenAI-compatible test stub; real 4 GB-GPU Bonsai
+weights inference not available in this container.** Evidence in
+`coding/workflow/goals-amd/autonomous/local-backend/`; guide in
+`coding/workflow/LOCAL_MODEL.md`. The wrapper/managed lifecycle, local
+`live.pl` profile, Goal A local E and M runs, Goal B reasoning-generated code
+canary and zero-provider pricing are all verified; actual 9B-weight VRAM/speed
+and model coding quality must be validated by the developer on physical 4 GB
+hardware.
+
 ## Bottom line from the review
 
 Bugyguard already has a useful prompt-driven reasoning workflow, repository
@@ -291,6 +332,20 @@ Status is updated after verified commands only.
   findings with `context_checklist:1`. E 1 call/3715 tokens/14.72 s; M
   1 call/652 tokens/1.20 s. This verifies live integration; it does not prove
   Goal A "better for less" (M cheaper/faster on this run).
+- 2026-12-31: new free local >=4GB-GPU Goal A+B implemented:
+  `coding/workflow/bugyguard_local.sh` (managed llama-server or loopback
+  server; refuses non-loopback; no key/provider), `live.pl` local API profile
+  (loopback dummy key, omits `reasoning_effort` when effort none, local URL
+  required), Goal A env model/pricing override (cost 0 for local), local
+  reasoning canary and offline OpenAI-compatible stub fixture; guide in
+  `coding/workflow/LOCAL_MODEL.md`; evidence in
+  `goals-amd/autonomous/local-backend/`. Verified offline: local plan facts ->
+  reasoning writes/tests `double.py`, provider cost 0; managed wrapper
+  starts/health-checks/cleans fake llama-server; Goal A local E (2342+150
+  tokens, cost 0) and M (535+27 tokens, cost 0) pass public/hidden/context
+  with local metadata `bonsai-9b-q2`/effort none; workflow suite GREEN 1,379
+  checks, 0 warnings. Boundary: no physical GPU/real Bonsai weights here;
+  hardware inference/VRAM/quality validation remains for developer.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

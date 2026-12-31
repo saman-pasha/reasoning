@@ -189,3 +189,14 @@ comparing repeated runs statistically rather than this single 2-task sample.
 `evidence/context-live/` records one live E/M repeat of `textops_join_words`:
 both arms passed public/hidden plus all six context probes and reviewers
 reported zero findings with `context_checklist: 1` in their review rows.
+
+
+## Local zero-provider backend
+
+`run.sh` preserves existing `REASON_LIVE_API`/`REASON_LIVE_URL`/
+`REASON_LIVE_MODEL`/`REASON_LIVE_EFFORT` overrides. Run it through
+`coding/workflow/bugyguard_local.sh` to use a loopback llama.cpp/Bonsai GGUF
+server; no provider key is used and `REASON_LIVE_API=local` makes the runner
+record the local model and zero provider pricing/cost. See
+`coding/workflow/LOCAL_MODEL.md` and
+`goals-amd/autonomous/local-backend/`.

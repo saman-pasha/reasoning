@@ -1,0 +1,10 @@
+$ sh coding/workflow/bugyguard_local.sh --server https://api.openai.com/v1/chat/completions --print-env
+bugyguard_local: --server must be a loopback http://127.0.0.1/localhost/[::1] URL
+exit=2
+$ sh coding/workflow/bugyguard_local.sh --preflight
+bugyguard_local: managed mode needs an executable llama-server (--llama-server, LLAMA_SERVER, or PATH)
+exit=2
+$ sh coding/workflow/bugyguard_local.sh --help | head -3
+usage: bugyguard_local.sh [OPTIONS] [--] COMMAND ...
+
+  --model PATH          GGUF model file for managed llama-server (or LOCAL_MODEL)

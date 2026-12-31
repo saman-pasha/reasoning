@@ -1,0 +1,1 @@
+{"task":"double(n: int) -> int: twice n.","method":"plan","program":"program(double,[function(double,[param(n,int)],int,[if(binary(lt,var(n),int(-1000000000)),[raise(out_of_range)],[]),if(binary(gt,var(n),int(1000000000)),[raise(out_of_range)],[]),return(binary(mul,var(n),int(2)))])])","program_chars":216,"functions":["double"],"sheets":1}

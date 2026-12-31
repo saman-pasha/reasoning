@@ -215,3 +215,12 @@ tests green, commit `dc133a35dcf5a888ed143d058503f77db3593e4d`.
 Goal A M/review prompts are bounded to 200 files, 65,536 bytes per file and
 262,144 chars total, with per-file and omitted-file truncation notes; tests and
 evidence are in `goals-amd/goal_a/evidence/snapshot-bound/`.
+
+
+## Local zero-provider model backend
+
+Both Goal A and Goal B can use a loopback OpenAI-compatible model such as a
+quantized Bonsai-class 9B GGUF on a >=4 GB GPU via
+`coding/workflow/bugyguard_local.sh`; no external agent/provider/key is used
+and provider cost is zero. Guide: `coding/workflow/LOCAL_MODEL.md`; evidence:
+`autonomous/local-backend/`.

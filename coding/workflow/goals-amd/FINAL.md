@@ -302,3 +302,20 @@ objects carry `context_checklist: 1` and parsed zero findings. E used one call
 (2964+751 tokens, 14.72 s); M used one call (552+100 tokens, 1.20 s). This
 verifies context-gate/checklist integration live and does not claim Goal A
 "better for less". Evidence: `goal_a/evidence/context-live/`.
+
+
+## Free local >=4 GB-GPU backend for Goals A and B (2026-12-31)
+
+Implemented `coding/workflow/bugyguard_local.sh` (managed llama-server or
+loopback `--server`, health wait, cleanup, loopback-only, no provider key),
+`live.pl` local profile (loopback dummy key, `REASON_LIVE_EFFORT=none` omits
+`reasoning_effort`, local URL required), Goal A local metadata/zero-pricing
+override, `local_backend_canary.pl` and the loopback OpenAI-compatible test
+stub. Guide: `coding/workflow/LOCAL_MODEL.md`. Offline verification:
+reasoning generated/tested `double.py` with `provider_cost_usd=0`; managed
+wrapper lifecycle works; Goal A local E (2342+150 tokens, cost 0) and M
+(535+27 tokens, cost 0) pass public/hidden/context with local model metadata
+`bonsai-9b-q2`/effort `none`; wrapper refuses non-loopback URLs; workflow
+suite GREEN 1,379 checks, 0 warnings. Boundary: no real 4 GB GPU, llama-server
+binary or Bonsai weights in this container; physical VRAM/speed/quality
+testing remains for the developer.

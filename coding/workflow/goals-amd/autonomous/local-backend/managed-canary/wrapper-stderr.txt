@@ -1,0 +1,2 @@
+bugyguard_local: starting llama-server on 127.0.0.1:8098 model=/tmp/opencode/bonsai-9b-q2.gguf ctx=8192 gpu_layers=99 log=/tmp/opencode/managed-llama.log
+bugyguard_local: llama-server ready (pid 97721)
