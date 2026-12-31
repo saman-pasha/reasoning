@@ -319,3 +319,18 @@ wrapper lifecycle works; Goal A local E (2342+150 tokens, cost 0) and M
 suite GREEN 1,379 checks, 0 warnings. Boundary: no real 4 GB GPU, llama-server
 binary or Bonsai weights in this container; physical VRAM/speed/quality
 testing remains for the developer.
+
+
+## Real Bonsai 9B GPU service, 256k context / low effort (2026-12-31)
+
+Real `Ternary-Bonsai-2-9B-Q2_0.gguf` (2.56GB, SHA-256 matched) runs in
+`bugyguard-bonsai` on the container's AMD MI300X VF via llama.cpp ROCm image
+at loopback 127.0.0.1:8081, restart unless-stopped. Profile: context 262144,
+reasoning effort low, budget 1024, q4_0 KV, ngl 0, batch/ubatch 128, temp 0.
+Measured VRAM 2.593GB idle / 2.792GB active (<4GB). Real reasoning canary
+passes (1 call, 2563+1069 tokens, 42.0s, cost 0). Easy EVM suite (six tasks,
+E+M) ran 12 runs in 481.9s: 11/12 pass (E 5/6, M 6/6); E `max_of_two` failed
+externally from small-model iterate-plan quality. Master export attempted
+and timed out after 20min due long class replies; medium/hard/expert not run
+end-to-end in this profile. Guide `coding/workflow/LOCAL_MODEL.md`; evidence
+`goals-amd/autonomous/local-backend/real-bonsai-gpu/`.

@@ -908,3 +908,13 @@ reports local model metadata and zero pricing. See
 `goals-amd/autonomous/local-backend/` for offline evidence. Real 4 GB-GPU
 weights inference is a developer hardware validation boundary, not measured
 in this container.
+
+
+### Real Bonsai 9B 256k/low-effort service
+
+`coding/workflow/bonsai_gpu_service.sh` runs `bugyguard-bonsai` on loopback
+127.0.0.1:8081 with Ternary-Bonsai-2-9B Q2_0, context 262144, effort low,
+reasoning budget 1024, q4_0 KV, ngl 0; measured VRAM 2.593GB idle / 2.792GB
+active. Real reasoning canary passes at cost 0; easy EVM suite both arms 11/12
+pass (E 5/6, M 6/6) in 481.9s; master attempt timed out at 20min. Evidence in
+`goals-amd/autonomous/local-backend/real-bonsai-gpu/`.

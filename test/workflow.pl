@@ -9204,6 +9204,19 @@ local_backend_tests :-
     unsetenv('REASON_LIVE_KEY'),
     ( lv_key(openai, Key2), Key2 == local -> LoopOk = yes ; LoopOk = no ),
     check('loopback openai URL needs no provider API key', LoopOk, yes),
+    setenv('REASON_LIVE_API', local),
+    setenv('REASON_LIVE_URL', 'http://127.0.0.1:8099/v1/chat/completions'),
+    setenv('REASON_LIVE_MODEL', 'bonsai-9b-q2'),
+    setenv('REASON_LIVE_EFFORT', low),
+    unsetenv('REASON_LIVE_KEY'),
+    (   lv_body(openai, 'http://127.0.0.1:8099/v1/chat/completions',
+                'bonsai-9b-q2', 2048, sys, usr, Body2),
+        Body2 = json(Fields2),
+        memberchk(reasoning_effort-low, Fields2)
+    ->  EffortOk = yes
+    ;   EffortOk = no
+    ),
+    check('local backend sends reasoning_effort when effort is low', EffortOk, yes),
     forall(member(V, ['REASON_LIVE_API', 'REASON_LIVE_URL',
                       'REASON_LIVE_MODEL', 'REASON_LIVE_EFFORT',
                       'REASON_LIVE_KEY']), unsetenv(V)).

@@ -1,0 +1,8 @@
+Master EVM campaign attempt under the 256k / low-effort / 4GB service:
+command timeout 1200s (20min), wrapper --effort low --max-tokens 4096.
+Observed stderr repeatedly:
+reason live: a reply the limit cut part way (it stopped: length); asking once more with max_tokens 8192
+reason live: a reply the limit cut part way (it stopped: length); asking once more with max_tokens 8192
+reason live: a reply the limit cut part way (it stopped: length); asking once more with max_tokens 8192
+Terminated
+Result: timed out before completing btree_master/mvcc_acid pair; no campaign JSON produced.

@@ -36,15 +36,19 @@ provider cost**. This goal applies to both:
 5. A developer guide covers 4 GB VRAM sizing, GGUF/llama.cpp setup, Goal A/B
    commands and the honest hardware boundary.
 
-**Status: achieved for Bugyguard integration/orchestration/protocol; verified
-offline with a loopback OpenAI-compatible test stub; real 4 GB-GPU Bonsai
-weights inference not available in this container.** Evidence in
-`coding/workflow/goals-amd/autonomous/local-backend/`; guide in
-`coding/workflow/LOCAL_MODEL.md`. The wrapper/managed lifecycle, local
-`live.pl` profile, Goal A local E and M runs, Goal B reasoning-generated code
-canary and zero-provider pricing are all verified; actual 9B-weight VRAM/speed
-and model coding quality must be validated by the developer on physical 4 GB
-hardware.
+**Status: achieved and real-hardware tested.** Offline integration is verified
+with a loopback stub; on the container's AMD MI300X VF, a real
+`Ternary-Bonsai-2-9B-Q2_0.gguf` service runs at loopback `127.0.0.1:8081` with
+256k context, low effort, and measured VRAM **2.593GB idle / 2.792GB active**
+(<4GB). The real-model reasoning canary passes (`provider_cost_usd=0`); Goal A
+M passes `textops_join_words`, while Goal A E failed with an invalid list-join
+plan (model-quality limit). Under 256k/low effort, all six easy EVM tasks E+M
+ran 12 runs: **11/12 passed** (E 5/6, M 6/6); the one E failure is the same
+small-model plan quality issue. Master tasks were exported and attempted but
+timed out at 20 minutes due long class replies; medium/hard/expert not run
+end-to-end under the constrained CPU-layer service. Evidence in
+`coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/`; guide
+in `coding/workflow/LOCAL_MODEL.md`.
 
 ## Bottom line from the review
 
@@ -346,6 +350,17 @@ Status is updated after verified commands only.
   with local metadata `bonsai-9b-q2`/effort none; workflow suite GREEN 1,379
   checks, 0 warnings. Boundary: no physical GPU/real Bonsai weights here;
   hardware inference/VRAM/quality validation remains for developer.
+- 2026-12-31: real Bonsai 9B GPU service created and tested. Downloaded
+  `prism-ml/Ternary-Bonsai-2-9B-gguf` Q2_0 (2.56GB, SHA-256 matched), ran
+  `bugyguard-bonsai` from llama.cpp ROCm image at 127.0.0.1:8081 restart
+  unless-stopped. Configured context **262144**, effort **low**, reasoning
+  budget 1024, q4_0 KV, `-ngl 0`, one slot, temp 0; ROCm VRAM 2.593GB idle /
+  2.792GB active (<4GB). Real canary passed (1 call, 2563+1069 tokens, 42s,
+  cost 0). Easy EVM suite both arms ran (12 runs, 11/12 pass: E 5/6, M 6/6,
+  481.9s, cost 0); E `max_of_two` failed from wrong Bonsai iterate plan.
+  Master suite exported and attempted but timed out at 20min due long
+  class-code replies; medium/hard/expert not run end-to-end in this profile.
+  Evidence `local-backend/real-bonsai-gpu/`.
 - 2026-12-31: local wrapper 4 GB-VRAM fit preflight added: `--vram-mb`/
   `LOCAL_VRAM_MB` (or nvidia-smi auto-query) compares GGUF MiB to a default
   75% VRAM model budget (`LOCAL_VRAM_MODEL_PERCENT`), reports

@@ -30,6 +30,8 @@ usage: bugyguard_local.sh [OPTIONS] [--] COMMAND ...
   --ctx N               llama-server context size (default 8192)
   --gpu-layers N        llama-server -ngl value (default 99)
   --max-tokens N        REASON_LIVE_MAX_TOKENS for Bugyguard (default 4096)
+  --effort LEVEL        REASON_LIVE_EFFORT: none/low/medium/high (default
+                        none, or LOCAL_REASONING_EFFORT)
   --health-timeout N    seconds to wait for managed /health (default 180)
   --log PATH            managed llama-server log (default /tmp/bugyguard-local-llama.log)
   --vram-mb N           GPU VRAM in MB for fit preflight (or LOCAL_VRAM_MB;
@@ -44,7 +46,7 @@ LOCAL_PORT, LOCAL_HOST, LOCAL_CTX, LOCAL_GPU_LAYERS, LOCAL_MAX_TOKENS,
 LOCAL_HEALTH_TIMEOUT, LOCAL_SERVER_LOG, LOCAL_LLAMA_ARGS, LOCAL_TIMEOUT,
 LOCAL_RETRIES, LOCAL_RETRY_WAIT, LOCAL_VRAM_MB,
 LOCAL_VRAM_MODEL_PERCENT (default 75, headroom for KV cache/runtime),
-LOCAL_API_KEY (optional; loopback needs none).
+LOCAL_REASONING_EFFORT (default none), LOCAL_API_KEY (optional; loopback needs none).
 EOF
 }
 
@@ -63,6 +65,7 @@ model_name=${LOCAL_MODEL_NAME:-bonsai-9b-q2}
 ctx=${LOCAL_CTX:-8192}
 gpu_layers=${LOCAL_GPU_LAYERS:-99}
 max_tokens=${LOCAL_MAX_TOKENS:-4096}
+effort=${LOCAL_REASONING_EFFORT:-none}
 timeout=${LOCAL_TIMEOUT:-600}
 retries=${LOCAL_RETRIES:-1}
 retry_wait=${LOCAL_RETRY_WAIT:-2}
@@ -101,6 +104,9 @@ while [ "$#" -gt 0 ]; do
         --max-tokens)
             [ "$#" -ge 2 ] || die '--max-tokens requires a number'
             max_tokens=$2; shift 2 ;;
+        --effort)
+            [ "$#" -ge 2 ] || die '--effort requires a level'
+            effort=$2; shift 2 ;;
         --health-timeout)
             [ "$#" -ge 2 ] || die '--health-timeout requires a number'
             health_timeout=$2; shift 2 ;;
@@ -185,7 +191,7 @@ if [ "$mode" = preflight ] || [ "$mode" = printenv ]; then
         printf "REASON_LIVE_API='local'\n"
         printf "REASON_LIVE_URL='%s'\n" "$chat_url"
         printf "REASON_LIVE_MODEL='%s'\n" "$model_name"
-        printf "REASON_LIVE_EFFORT='none'\n"
+        printf "REASON_LIVE_EFFORT='%s'\n" "$effort"
         printf "REASON_LIVE_MAX_TOKENS='%s'\n" "$max_tokens"
         printf "REASON_LIVE_TIMEOUT='%s'\n" "$timeout"
         printf "REASON_LIVE_RETRIES='%s'\n" "$retries"
@@ -199,8 +205,8 @@ if [ "$mode" = preflight ] || [ "$mode" = printenv ]; then
         else
             model_mb_check=unknown
         fi
-        printf 'local backend: api=local url=%s model=%s effort=none max_tokens=%s ctx=%s gpu_layers=%s model_mb=%s vram_mb=%s model_budget_mb=%s fit=%s provider_cost=0\n' \
-            "$chat_url" "$model_name" "$max_tokens" "$ctx" "$gpu_layers" "$model_mb_check" "${vram_mb:-unknown}" "${budget_mb:-unknown}" "${fit_status:-unknown}"
+        printf 'local backend: api=local url=%s model=%s effort=%s max_tokens=%s ctx=%s gpu_layers=%s model_mb=%s vram_mb=%s model_budget_mb=%s fit=%s provider_cost=0\n' \
+            "$chat_url" "$model_name" "$effort" "$max_tokens" "$ctx" "$gpu_layers" "$model_mb_check" "${vram_mb:-unknown}" "${budget_mb:-unknown}" "${fit_status:-unknown}"
     fi
     exit 0
 fi
@@ -256,7 +262,7 @@ else
     unset REASON_LIVE_KEY 2>/dev/null || true
 fi
 export REASON_LIVE_MODEL="$model_name"
-export REASON_LIVE_EFFORT=none
+export REASON_LIVE_EFFORT="$effort"
 export REASON_LIVE_MAX_TOKENS="$max_tokens"
 export REASON_LIVE_TIMEOUT="$timeout"
 export REASON_LIVE_RETRIES="$retries"

@@ -1,0 +1,6 @@
+active small request VRAM from rocm-smi:
+123720	llama-server	1     	2792009728  	11712     	0           	
+idle VRAM:
+vram:
+123720	llama-server	1     	2592579584  	390       	0           	
+1891  	llama-server	1     	193991127040	3878935825	0           	

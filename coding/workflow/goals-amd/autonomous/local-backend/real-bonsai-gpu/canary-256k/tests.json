@@ -1,0 +1,1 @@
+{"configured":true,"status":"passed","independent":true,"pass":true,"command":"python3 -c \"import double; assert double.double(2) == 4\"","dir":"/tmp/opencode/ngl0-budget-canary/ws","exit":0,"log":"/tmp/opencode/ngl0-budget-canary/tests.log","timeout_ms":120000,"log_chars":0,"log_tail":""}
