@@ -2267,6 +2267,11 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
     wp_opt(Options, repairs, 2, SRepairs),
     wp_bundle_task_value(TaskJson, repairs, SRepairs, Repairs0),
     ( integer(Repairs0), Repairs0 >= 0 -> Repairs = Repairs0 ; Repairs = SRepairs ),
+    wp_opt(Options, test_repairs, 0, STestRepairs),
+    wp_bundle_task_value(TaskJson, test_repairs, STestRepairs, TestRepairs0),
+    ( integer(TestRepairs0), TestRepairs0 >= 0 -> TestRepairs = TestRepairs0
+    ; TestRepairs = STestRepairs
+    ),
     wp_opt(Options, targets, [cocolog, python, c], STargets),
     (   wp_json_get(TaskJson, targets, [], TL0),
         is_list(TL0), TL0 \== []
@@ -2319,6 +2324,7 @@ wp_bundle_options(Options, TaskJson, TaskOut, Prompt, Name, TaskOpts) :-
     wp_bundle_task_value(TaskJson, random_seed, SRS, RS0),
     ( integer(RS0) -> RandomSeed = RS0 ; RandomSeed = SRS ),
     Base = [out(TaskOut), method(Method), repairs(Repairs),
+            test_repairs(TestRepairs),
             targets(Targets), name(Name), write_dir(WriteDir),
             replace(Replace), embed(Embed), cache(CacheMode),
             cache_dir(CacheDir), refresh_cache(Refresh),

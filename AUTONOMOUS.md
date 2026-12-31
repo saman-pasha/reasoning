@@ -356,11 +356,11 @@ Status is updated after verified commands only.
   unless-stopped. Configured context **262144**, effort **low**, reasoning
   budget 1024, q4_0 KV, `-ngl 0`, one slot, temp 0; ROCm VRAM 2.593GB idle /
   2.792GB active (<4GB). Real canary passed (1 call, 2563+1069 tokens, 42s,
-  cost 0). Easy EVM suite both arms ran (12 runs, 11/12 pass: E 5/6, M 6/6,
-  481.9s, cost 0); E `max_of_two` failed from wrong Bonsai iterate plan.
-  Master suite exported and attempted but timed out at 20min due long
-  class-code replies; medium/hard/expert not run end-to-end in this profile.
-  Evidence `local-backend/real-bonsai-gpu/`.
+  cost 0). Easy EVM suite both arms after `test_repairs:2` propagation:
+  **12/12 pass** (E 6/6, M 6/6, 524.9s, 13 calls, cost 0); first run without
+  test repair was 11/12 (E `max_of_two`). Master suite exported and attempted
+  but timed out at 20min due long class-code replies; medium/hard/expert not
+  run end-to-end in this profile. Evidence `local-backend/real-bonsai-gpu/`.
 - 2026-12-31: local wrapper 4 GB-VRAM fit preflight added: `--vram-mb`/
   `LOCAL_VRAM_MB` (or nvidia-smi auto-query) compares GGUF MiB to a default
   75% VRAM model budget (`LOCAL_VRAM_MODEL_PERCENT`), reports

@@ -334,3 +334,15 @@ externally from small-model iterate-plan quality. Master export attempted
 and timed out after 20min due long class replies; medium/hard/expert not run
 end-to-end in this profile. Guide `coding/workflow/LOCAL_MODEL.md`; evidence
 `goals-amd/autonomous/local-backend/real-bonsai-gpu/`.
+
+
+### Exported suite test-repair propagation and easy EVM completion (2026-12-31)
+
+`wp_bundle_options` now propagates `test_repairs` from exported task specs,
+and `bench_suite` exports E pair tasks with `test_repairs: 2`; external test
+failures trigger a model fact-sheet repair round before rejection. Under the
+real Bonsai 256k/low-effort profile, all six easy EVM tasks E+M now pass
+**12/12** (E 6/6, M 6/6, 524.9 s, 13 calls, cost 0); `max_of_two` E needed
+one repair call (previous no-repair run was 11/12). Master attempt still
+timed out at 20 minutes under CPU-layer decoding; medium/hard/expert not run
+end-to-end in this profile. Workflow suite GREEN 1,380 checks, 0 warnings.

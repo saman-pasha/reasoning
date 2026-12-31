@@ -108,12 +108,14 @@ Verified offline (protocol/stub) and on real hardware:
   **low**, reasoning budget 1024, `-ngl 0`, q4_0 KV. Measured ROCm process
   VRAM: **2.593GB idle, 2.792GB active** (<4GB). Canary under this profile:
   pass, 1 call, 2563 prompt + 1069 completion tokens, 42.0 s, cost 0.
-- **EVM suite real run:** all six easy tasks, E+M, 12 runs: **11/12 pass**
-  (E 5/6, M 6/6), 481.9 s, 12 calls, cost 0. E `max_of_two` failed externally
-  due an incorrect Bonsai iterate plan; M passed. Master tasks were exported
-  and attempted but did not complete within a 20-minute window under the
-  4GB-constrained CPU-layer profile (reply-length cuts at max_tokens 4096/8192).
-  Medium/hard/expert categories were not run end-to-end in this increment.
+- **EVM suite real run:** all six easy tasks, E+M, 12 runs: after enabling
+  `test_repairs:2` propagation for exported suites, **12/12 pass**
+  (E 6/6, M 6/6), 524.9 s, 13 calls, cost 0. `max_of_two` E needed one test
+  repair call (initial plan wrong); the first run without repair was 11/12.
+  Master tasks were exported and attempted but did not complete within a
+  20-minute window under the 4GB-constrained CPU-layer profile (reply-length
+  cuts at max_tokens 4096/8192). Medium/hard/expert categories were not run
+  end-to-end in this increment.
 - Evidence: `goals-amd/autonomous/local-backend/real-bonsai-gpu/`.
 
 Boundary: the service really runs the 9B-class quantized model under 4GB VRAM

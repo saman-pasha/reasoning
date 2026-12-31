@@ -29,17 +29,19 @@
   low-effort profile: Bonsai facts → reasoning writes/tests `double.py`;
   **pass**, `knowledge_source=model`, 1 call, 2563 prompt + 1069 completion
   tokens, 42.0 s, **provider_cost_usd=0**.
-- `evm-suite/easy-256k/`: Bugyguard E-vs-M campaign over all six **easy**
+- `evm-suite/easy-repaired/`: Bugyguard E-vs-M campaign over all six **easy**
   EVM tasks (`double`, `square`, `absolute`, `is_even`, `is_positive`,
   `max_of_two`), both E (reasoning from model facts) and M (model code),
-  12 runs total, no review:
-  - **11/12 passed**, E 5/6, M 6/6, all 138 example/edge test assertions
-    in E passed internally (34/34 for `max_of_two`), 12 calls, 15,637 prompt
-    + 13,669 completion tokens, 481.9 s wall, cost 0.
-  - One failure: E `max_of_two` generated an incorrect iterate plan
-    (`best=b; while v<=rem(b,10) ...`) whose external test failed on
-    `max_of_two(2,-3)`; M passed. This is small-model plan quality, not
-    backend/context failure. Raising reasoning budget to 2048 did not fix it.
+  12 runs total, no review. The exported suite now defaults E tasks to
+  `test_repairs: 2`, and `wp_bundle_options` propagates that option so
+  external test failures trigger a model fact-sheet repair round before
+  final rejection:
+  - **12/12 passed** (E 6/6, M 6/6) in 524.9 s, 13 calls, 16,455 prompt +
+    14,913 completion tokens, **cost 0**.
+  - `max_of_two` E needed 2 calls (initial wrong plan, then test repair) and
+    passed; M passed in 1 call. All other E tasks passed in 1 call.
+  - Earlier run without test repair was 11/12 (E `max_of_two` failed from
+    wrong iterate plan); enabling test repair fixed the external failure.
 - `evm-suite/master-export/`: exported the two **master** tasks
   (`btree_master`, `mvcc_acid`) for the same profile.
 - Master campaign attempt (`max_tokens 4096`, 20-minute timeout): the model
@@ -47,7 +49,7 @@
   `reasoning`/class code slowly at ~30 token/s on CPU; the attempt timed out
   before completing. So all 30 tasks from easy through master were **not**
   completed end-to-end under the 4GB/256k/low-effort profile in this run;
-  the easy suite is the completed evidence.
+  all six easy tasks (both arms) are completed, 12/12.
 
 ## Prior 3072/off profile evidence (kept separately)
 

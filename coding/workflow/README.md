@@ -918,3 +918,11 @@ reasoning budget 1024, q4_0 KV, ngl 0; measured VRAM 2.593GB idle / 2.792GB
 active. Real reasoning canary passes at cost 0; easy EVM suite both arms 11/12
 pass (E 5/6, M 6/6) in 481.9s; master attempt timed out at 20min. Evidence in
 `goals-amd/autonomous/local-backend/real-bonsai-gpu/`.
+
+
+### Exported suite test-repair propagation
+
+`bench_suite` exports pair E tasks with `test_repairs: 2`, and
+`wp_bundle_options` propagates it so external test failures trigger a
+model-fact repair round. With real Bonsai 256k/low-effort service, all six
+easy EVM tasks pass 12/12 E+M (E 6/6, M 6/6; 524.9 s, cost 0).

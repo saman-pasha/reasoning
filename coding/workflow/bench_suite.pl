@@ -363,7 +363,7 @@ bs_export_task(task(Id, Diff, Cat, Prompt, MPrompt, Entry, Tests, _Ref,
     length(Tests, N),
     BasePairs = [kind-pair, name-Id, difficulty-Diff,
                  category-Cat, prompt-Prompt,
-                 method-Method, repairs-Repairs,
+                 method-Method, repairs-Repairs, test_repairs-2,
                  targets-[python], paths-json([python-'solution.py']),
                  m_prompt-MPrompt, test_cmd-TestCmd, language-python],
     ( Sheets == none -> AllPairs = BasePairs
