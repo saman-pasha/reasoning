@@ -285,6 +285,12 @@ Status is updated after verified commands only.
   fresh gate passes with configured/passing context checks, and records probe
   rows/context count in `probes`. Workflow suite **GREEN: 0 failure(s), 1,377
   ok checks, 0 warnings**.
+- 2026-12-31: live Goal A single-task context-gate run
+  (`goal_a/evidence/context-live/`, `textops_join_words`, one repeat, E+M):
+  both arms pass public/hidden/context (6 probes each), review parses 0
+  findings with `context_checklist:1`. E 1 call/3715 tokens/14.72 s; M
+  1 call/652 tokens/1.20 s. This verifies live integration; it does not prove
+  Goal A "better for less" (M cheaper/faster on this run).
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

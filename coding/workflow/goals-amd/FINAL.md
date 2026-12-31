@@ -292,3 +292,13 @@ Repository semantic review now reads task `context` results and marks the
 with configured, passing task-provided context checks; `probes` records the
 context probe names/pass rows and count. Workflow suite GREEN 1,377 checks,
 0 warnings.
+
+
+## Live context-gate Goal A run (2026-12-31)
+
+A live single-task E/M repeat on `textops_join_words` with the local endpoint
+passed public, hidden and all six context probes for both arms; both review
+objects carry `context_checklist: 1` and parsed zero findings. E used one call
+(2964+751 tokens, 14.72 s); M used one call (552+100 tokens, 1.20 s). This
+verifies context-gate/checklist integration live and does not claim Goal A
+"better for less". Evidence: `goal_a/evidence/context-live/`.

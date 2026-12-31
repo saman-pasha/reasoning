@@ -182,3 +182,10 @@ comparing repeated runs statistically rather than this single 2-task sample.
   no per-token bill. Time and tokens are measured, not inferred.
 - Full 3x2 runs take tens of minutes because E's facts workflow calls the model
   with long thinking; use `bg-run` and `--resume` to resume interrupted tags.
+
+
+## Live context-gate evidence
+
+`evidence/context-live/` records one live E/M repeat of `textops_join_words`:
+both arms passed public/hidden plus all six context probes and reviewers
+reported zero findings with `context_checklist: 1` in their review rows.
