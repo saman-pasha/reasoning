@@ -112,10 +112,11 @@ Verified offline (protocol/stub) and on real hardware:
   `test_repairs:2` propagation for exported suites, **12/12 pass**
   (E 6/6, M 6/6), 524.9 s, 13 calls, cost 0. `max_of_two` E needed one test
   repair call (initial plan wrong); the first run without repair was 11/12.
-  Master tasks were exported and attempted but did not complete within a
-  20-minute window under the 4GB-constrained CPU-layer profile (reply-length
-  cuts at max_tokens 4096/8192). Medium/hard/expert categories were not run
-  end-to-end in this increment.
+  Master tasks have raised timeouts via `run_evm_level.sh master` (16384 max
+  tokens, 7200s per call, 10800s wall). A raised-timeout M-only run completed
+  both class generations in 167.7s but failed tests 0/2 (model code quality);
+  E-only btree still hit long reply retries under an earlier 1200s shell cap.
+  Medium/hard/expert categories were not run end-to-end in this increment.
 - Evidence: `goals-amd/autonomous/local-backend/real-bonsai-gpu/`.
 
 Boundary: the service really runs the 9B-class quantized model under 4GB VRAM

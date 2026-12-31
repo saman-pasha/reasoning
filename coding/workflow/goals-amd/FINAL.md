@@ -346,3 +346,14 @@ real Bonsai 256k/low-effort profile, all six easy EVM tasks E+M now pass
 one repair call (previous no-repair run was 11/12). Master attempt still
 timed out at 20 minutes under CPU-layer decoding; medium/hard/expert not run
 end-to-end in this profile. Workflow suite GREEN 1,380 checks, 0 warnings.
+
+
+### Master timeout raised (2026-12-31)
+
+`bugyguard_local.sh` supports `--timeout`; `real-bonsai-gpu/run_evm_level.sh
+master` uses MAX_TOKENS=16384, per-call model timeout 7200s, wall timeout
+10800s. Raised-timeout M-only master run completed both class generations in
+167.7s (2 calls, 331+4879 tokens) but failed tests 0/2; model code quality,
+not timeout. E-only btree still hit long reply retries under an old 1200s
+shell cap; 3h/2h timeouts are configured. Easy EVM both arms stays 12/12;
+medium/hard/expert were not run end-to-end.

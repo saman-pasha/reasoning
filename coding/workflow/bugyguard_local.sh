@@ -32,6 +32,8 @@ usage: bugyguard_local.sh [OPTIONS] [--] COMMAND ...
   --max-tokens N        REASON_LIVE_MAX_TOKENS for Bugyguard (default 4096)
   --effort LEVEL        REASON_LIVE_EFFORT: none/low/medium/high (default
                         none, or LOCAL_REASONING_EFFORT)
+  --timeout SECONDS     REASON_LIVE_TIMEOUT per model call (default 600,
+                        or LOCAL_TIMEOUT; master tasks may use 3600+)
   --health-timeout N    seconds to wait for managed /health (default 180)
   --log PATH            managed llama-server log (default /tmp/bugyguard-local-llama.log)
   --vram-mb N           GPU VRAM in MB for fit preflight (or LOCAL_VRAM_MB;
@@ -107,6 +109,9 @@ while [ "$#" -gt 0 ]; do
         --effort)
             [ "$#" -ge 2 ] || die '--effort requires a level'
             effort=$2; shift 2 ;;
+        --timeout)
+            [ "$#" -ge 2 ] || die '--timeout requires seconds'
+            timeout=$2; shift 2 ;;
         --health-timeout)
             [ "$#" -ge 2 ] || die '--health-timeout requires a number'
             health_timeout=$2; shift 2 ;;

@@ -361,6 +361,14 @@ Status is updated after verified commands only.
   test repair was 11/12 (E `max_of_two`). Master suite exported and attempted
   but timed out at 20min due long class-code replies; medium/hard/expert not
   run end-to-end in this profile. Evidence `local-backend/real-bonsai-gpu/`.
+- 2026-12-31: master-task timeouts raised: `bugyguard_local.sh` supports
+  `--timeout` and `run_evm_level.sh master` uses `MAX_TOKENS=16384`,
+  per-call 7200s, wall 10800s. Raised-timeout master M-only run completed
+  both tasks (2 calls, 331+4879 tokens, 167.7s) but failed tests 0/2 (model
+  code quality, not timeout); E-only btree still timed out under old 1200s
+  shell limit and long reply retries; configured 3h/2h timeouts for future
+  full master attempt. Easy EVM both arms remains 12/12; medium/hard/expert
+  not run end-to-end.
 - 2026-12-31: local wrapper 4 GB-VRAM fit preflight added: `--vram-mb`/
   `LOCAL_VRAM_MB` (or nvidia-smi auto-query) compares GGUF MiB to a default
   75% VRAM model budget (`LOCAL_VRAM_MODEL_PERCENT`), reports

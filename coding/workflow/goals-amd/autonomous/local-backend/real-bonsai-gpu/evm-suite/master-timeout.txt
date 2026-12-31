@@ -1,0 +1,13 @@
+Master-task timeout configuration (raised):
+- wrapper option: bugyguard_local.sh --timeout SECONDS (REASON_LIVE_TIMEOUT)
+- run_evm_level.sh master: MAX_TOKENS=16384, MODEL_TIMEOUT=7200s,
+  WALL_TIMEOUT=10800s (3h), service context 262144, effort low.
+- Tested raised-timeout master M-only run (master-m-test/, 2 tasks):
+  2 calls, 331 prompt + 4879 completion tokens, 167.7s, exit fail: 0/2 pass
+  (both generated Python classes failed their test suites; timeout was not
+  the limit).
+- E-only btree_master under the earlier 1200s shell timeout still timed out
+  after long reply generation (cut-limit retry at larger max_tokens); the new
+  script's 10800s wall / 7200s model timeout is configured for a future full
+  run. Master class-API tasks are carried by class_kernel/master-all (2/2,
+  0 model calls), not by Bonsai prompt derivation.

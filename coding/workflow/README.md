@@ -926,3 +926,10 @@ pass (E 5/6, M 6/6) in 481.9s; master attempt timed out at 20min. Evidence in
 `wp_bundle_options` propagates it so external test failures trigger a
 model-fact repair round. With real Bonsai 256k/low-effort service, all six
 easy EVM tasks pass 12/12 E+M (E 6/6, M 6/6; 524.9 s, cost 0).
+
+
+### Master-task timeout raise
+
+`bugyguard_local.sh --timeout` plus `real-bonsai-gpu/run_evm_level.sh
+master` (16384 max tokens, 7200s model, 10800s wall) raises master timeouts;
+M-only master completed in 167.7s with 0/2 test pass from model code quality.

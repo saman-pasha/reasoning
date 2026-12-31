@@ -42,14 +42,22 @@
     passed; M passed in 1 call. All other E tasks passed in 1 call.
   - Earlier run without test repair was 11/12 (E `max_of_two` failed from
     wrong iterate plan); enabling test repair fixed the external failure.
-- `evm-suite/master-export/`: exported the two **master** tasks
-  (`btree_master`, `mvcc_acid`) for the same profile.
-- Master campaign attempt (`max_tokens 4096`, 20-minute timeout): the model
-  hit reply-length cuts repeatedly (retried at max_tokens 8192), emitting
-  `reasoning`/class code slowly at ~30 token/s on CPU; the attempt timed out
-  before completing. So all 30 tasks from easy through master were **not**
-  completed end-to-end under the 4GB/256k/low-effort profile in this run;
-  all six easy tasks (both arms) are completed, 12/12.
+- `evm-suite/master-export2/`: exported the two **master** tasks
+  (`btree_master`, `mvcc_acid`) with `test_repairs: 2` and m-only/e-only
+  test suites.
+- **Timeout raised for master tasks:** `bugyguard_local.sh` has `--timeout`;
+  `run_evm_level.sh master` uses `MAX_TOKENS=16384`, per-call
+  `MODEL_TIMEOUT=7200s`, `WALL_TIMEOUT=10800s` (3h). `master-timeout.txt`
+  records this.
+- Raised-timeout master M-only run (`master-m-test/`): both direct class
+  generations completed in 167.7s (2 calls, 331+4879 tokens) but failed
+  their test suites **0/2**; the limit is model code quality, not timeout.
+- E-only `btree_master` under the earlier 1200s shell limit still hit the
+  reply-length retry path and timed out; the new script's 3h wall / 2h model
+  timeout is configured for a future run. Master class-API tasks remain
+  passed by the carried class-kernel path (`master-all`, 2/2, 0 calls).
+- Boundary: medium/hard/expert EVM categories were not run end-to-end in
+  this profile; easy (12/12 both arms) is complete.
 
 ## Prior 3072/off profile evidence (kept separately)
 
