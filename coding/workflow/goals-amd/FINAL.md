@@ -69,3 +69,32 @@ agree; live-model Counter prompt: 7/7 in all three, 1 model call. Self-test 30 o
 Limits: no loops, recursion/method-to-method calls, nested objects/classes,
 inheritance, constructor parameters, non-int lists/maps; BTree/MVCCStore remain
 on carried class libraries until the class IR covers those features.
+
+## Autonomous bugyguard foundation and bounded repair evidence
+
+`AUTONOMOUS.md` records the staged plan from the 2026-12-30 review. This pass
+implemented and verified:
+
+- P0 verification trust in `semantic_review.pl`/endpoint/tests:
+  `independent_execution`, `independent_oracle`, `external_acceptance`;
+  consistency-only is not independent acceptance; repository semantic review
+  freshly re-runs the external gate.
+- P0 explicit discovery failure in `repo_task.pl`: discovery has `pass` and
+  fail-closed abort; no silent empty discovery.
+- P1 Cocolog-native repository intelligence `repo_intel.pl` (term reader,
+  definitions, calls, local/global edges, test links, impact, confidence,
+  completeness, uncertainty; non-Cocolog lexical fallback only).
+- P2 `repo_transform.pl`: bounded existing-code transformation IR
+  (replace/delete/insert, preconditions/invariants, Cocolog parse
+  postcondition, isolated clone, diff and `git apply --check`).
+- P5 `autonomous.pl` + CLI and `goals-amd/autonomous/run.sh`: bounded repair
+  from the toy translator's own open list: 2 items / 4 programs, 4/4 faults
+  mended, 0 model calls, repository `test/run.sh` passed 3/3, implementation
+  commit `10ed0098f7d8b1685a5acb5c69e7dfeb04696881`. Recorded fallback:
+  existing `mend_step` failed its broken-copy guard check, so the wrapper
+  applied the proven mended tree and committed without versioned step text.
+
+Workflow suite after P0/P1/P2: **GREEN: 0 failure(s), 1,331 ok checks**. Existing
+`sh run-tests.sh mend` fails in the same pre-existing `mend_step` broken-check
+path and cascading step checks; P5 is therefore reported as bounded with an
+explicit fallback, not full versioned closure.

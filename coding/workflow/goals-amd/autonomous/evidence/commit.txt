@@ -1,0 +1,6 @@
+10ed0098f7d8b1685a5acb5c69e7dfeb04696881 reasoning-loop-mends-open-work
+10ed009 reasoning-loop-mends-open-work
+ library/toy.pl       |    2 +
+ library/toy_alike.pl | 1909 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ library/toy_read.pl  |    4 +-
+ 3 files changed, 1914 insertions(+), 1 deletion(-)

@@ -147,3 +147,15 @@ Evidence `goals-amd/class-synth/`: supplied prototype 6 classes, 24 methods,
 56/56 cases in all 3 languages cross-agree; live-model Counter 7/7 all 3
 (1 call); self-test 30 ok. Limits documented (no loops/recursion/nested
 objects/inheritance; BTree/MVCC remain on carried class libraries).
+
+## Autonomous foundation evidence
+
+`AUTONOMOUS.md` is the staged plan and status log. `goals-amd/autonomous/`
+contains a bounded autonomous repair run on the in-repo small translator test
+field: 2 open items / 4 programs, 4/4 faults mended, model calls 0, repository
+`sh test/run.sh` passed 3/3, implementation commit
+`10ed0098f7d8b1685a5acb5c69e7dfeb04696881`, with an explicit recorded fallback
+because existing `mend_step` failed its broken-copy guard check (versioned step
+not claimed). P0 verification trust, explicit discovery failure, Cocolog-native
+repository intelligence and bounded existing-code transformation IR are
+covered by `sh run-tests.sh workflow` (GREEN, 1,331 checks after this pass).

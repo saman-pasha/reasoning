@@ -1,0 +1,4 @@
+ok   C++: a file with an object (1.0.0; toy_unit/2)
+ok   C++: a struct with a name (1.0.1; toy_unit/2)
+ok   C++: an enumeration with a name (1.0.2; toy_unit/2)
+GREEN: run

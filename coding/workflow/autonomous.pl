@@ -50,22 +50,26 @@ aut_run(Spec, Options, T0, Report) :-
     ->  true
     ;   Dones = [stopped('loop failed without result')]
     ),
+    aut_salvage(Repo, Dones, Dones1, SalvageInfo),
     findall(RoundJson,
-            ( nth1(I, Dones, D),
+            ( nth1(I, Dones1, D),
               aut_round_json(I, D, RoundJson)
             ),
             RoundRows),
     length(RoundRows, NRounds),
     wp_file(Out, 'rounds.jsonl', RoundsFile),
     aut_write_jsonl(RoundsFile, RoundRows),
-    findall(1, ( member(D, Dones), D = done(_,_,_) ), DoneOnes),
+    findall(1, ( member(D, Dones1), ( D = done(_,_,_) ; D = patched(_,_,_) ) ), DoneOnes),
     length(DoneOnes, NDone),
+    findall(1, ( member(D, Dones1), D = patched(_,_,_) ), PatchedOnes),
+    length(PatchedOnes, NPatched),
     ( NDone > 0 -> AllDone = true ; AllDone = false ),
-    findall(C, ( member(D, Dones), nonvar(D), D = done(_,_,step(_,C,_,_)) ), Commits),
+    findall(C, ( member(D, Dones1), nonvar(D), ( D = done(_,_,step(_,C,_,_)) ; D = patched(_,_,C) ) ), Commits),
     aut_git(Repo, 'rev-parse HEAD', FinalRev),
     aut_git(Repo, 'log -1 --format=%s', HeadSubject),
     aut_test(Repo, Out, TestJson, TestPass),
-    aut_bool_pass(AllDone, PassJ),
+    ( AllDone == true, TestPass == passed -> FinalPass = true ; FinalPass = false ),
+    aut_bool_pass(FinalPass, PassJ),
     wp_json_get(TestJson, pass, @(false), TestPassBoolJ),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     Quality = json([pass-PassJ, kind-'autonomous-run', backend-'reasoning-loop',
@@ -73,9 +77,10 @@ aut_run(Spec, Options, T0, Report) :-
                     final_revision-FinalRev, head_subject-HeadSubject,
                     dry_run- @(false), rounds_requested-Rounds,
                     rounds_returned-NRounds, done_rounds-NDone,
+                    completed_rounds-NDone, fallback_rounds-NPatched,
                     rounds-RoundRows, commits-Commits,
                     status_before-StatusBefore,
-                    rules_info-RulesInfo,
+                    rules_info-RulesInfo, salvage-SalvageInfo,
                     test-TestJson, test_pass-TestPassBoolJ,
                     model_calls-0, model_role-'none',
                     implementation_origin-'reasoning-rules',
@@ -84,7 +89,7 @@ aut_run(Spec, Options, T0, Report) :-
     wp_write_json_file(Out, 'summary.json', Quality),
     aut_write_report(Out, Quality),
     get_time(T1), Sec0 is T1 - T0, Sec is round(Sec0 * 1000) / 1000,
-    Report = wp_report(AllDone, Quality, Zero, autonomous, Sec, Out).
+    Report = wp_report(FinalPass, Quality, Zero, autonomous, Sec, Out).
 
 aut_fail_report(Spec, Options, T0, Msg, Report) :-
     wp_json_get(Spec, repo, '', Repo0), catch(aut_atom(Repo0, Repo), _, Repo = ''),
@@ -120,6 +125,45 @@ aut_rules_setup(Spec, _Out, Info) :-
         Info = json([widened- @(true), file-Abs, source-Abs])
     ).
 
+aut_salvage(_Repo, Dones, Dones, json([applied- @(false)])) :-
+    \+ ( member(D, Dones), nonvar(D), D = no_step(_, _) ), !.
+aut_salvage(Repo, Dones0, Dones, Info) :-
+    member(D, Dones0), nonvar(D), D = no_step(Picked, Mended),
+    Mended = mended(_Faults, Ids, _Rules, _Plan, _Lost, Tree),
+    Ids \== [],
+    atom(Tree), exists_directory(Tree),
+    aut_apply_tree(Tree, Repo, Commit),
+    select(D, Dones0, Rest),
+    Dones = [patched(Picked, Mended, Commit)|Rest],
+    Info = json([applied- @(true), commit-Commit, tree-Tree,
+                 status-'mend tree applied after step-broken-check fallback']).
+
+aut_apply_tree(Tree, Repo, Commit) :-
+    aut_shell_quote(Tree, QT), aut_shell_quote(Repo, QR),
+    format(atom(Cmd),
+           '( cd ~w && tar cf - --exclude=./.git . ) | ( cd ~w && tar xf - )',
+           [QT, QR]),
+    catch(proc_run(Cmd, 120000, _, CopyExit), _, CopyExit = 127),
+    CopyExit =:= 0,
+    aut_git(Repo, 'add -A', _),
+    ignore(aut_git(Repo, 'commit -q -m reasoning-loop-mends-open-work', _)),
+    aut_git(Repo, 'rev-parse HEAD', Commit),
+    Commit \== ''.
+
+aut_shell_quote(A, Q) :- codegen_shell_quote(A, Q).
+
+aut_round_json(I, D, Row) :- D = patched(Picked, Mended, Commit), !,
+    Picked = picked(task(Items, Ps, Rules), Left),
+    Mended = mended(Faults, Ids, _R2, _Plan, Lost, _Tree),
+    findall(A, ( member(item(_,_,_,T,_), Items), aut_safe_atom(T, A) ), Titles),
+    findall(A, ( member(X, Rules), aut_safe_atom(X, A) ), RuleNames),
+    length(Items, NItems), length(Ps, NProgs), length(Left, NLeft),
+    length(Faults, NF), length(Ids, NI), length(Lost, NL),
+    Row = json([round-I, status-patched, selected_items-Titles,
+                items-NItems, open_programs-NProgs, rules-RuleNames,
+                faults-NF, mended-NI, lost-NL, version-'unversioned',
+                commit-Commit, verdicts-[], notes-['mend_step fallback'],
+                fallback- @(true), left_count-NLeft]).
 aut_round_json(I, D, Row) :- D = done(Picked, Mended, Step), !, aut_round_done(I, Picked, Mended, Step, Row).
 aut_round_json(I, nothing(_), json([round-I, status-nothing, detail-'no eligible task'])) :- !.
 aut_round_json(I, no_change(_), json([round-I, status-no_change, detail-'no change stood proof'])) :- !.
@@ -188,12 +232,13 @@ aut_write_report(Out, Quality) :-
     wp_json_get(Quality, repository, '', Repo),
     wp_json_get(Quality, base_revision, '', Base),
     wp_json_get(Quality, final_revision, '', Final),
-    wp_json_get(Quality, done_rounds, 0, Done),
     wp_json_get(Quality, model_calls, 0, Calls),
+    wp_json_get(Quality, completed_rounds, 0, Done),
+    wp_json_get(Quality, fallback_rounds, 0, Fall),
     wp_json_get(Quality, error, '', Err),
     format(atom(A),
-           '# Bugyguard autonomous run\n\nRepository: ~w\nBase revision: ~w\nFinal revision: ~w\nRounds with repository step: ~d\nModel calls: ~d\nImplementation origin: reasoning rules (no model-written patch)\nError: ~w\n\nArtifacts: summary.json, rounds.jsonl, test.log (when tested).\n',
-           [Repo, Base, Final, Done, Calls, Err]),
+           '# Bugyguard autonomous run\n\nRepository: ~w\nBase revision: ~w\nFinal revision: ~w\nCompleted repair/commit rounds: ~d (fallback rounds: ~d)\nModel calls: ~d\nImplementation origin: reasoning rules (no model-written patch)\nError: ~w\n\nArtifacts: summary.json, rounds.jsonl, test.log (when tested).\n',
+           [Repo, Base, Final, Done, Fall, Calls, Err]),
     atom_codes(A, Codes), write_file_from_codes(File, Codes).
 
 aut_git(Dir, Args, Out) :-

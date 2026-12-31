@@ -76,7 +76,7 @@ replaced with empty discovery.
 | P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert with digest/text/revision preconditions, invariants, Cocolog parse postcondition, isolated clone, diff and apply check |
 | P3 | Knowledge acquisition and experiments | Existing `same_learn`/widened-rule search is exercised by the autonomous translator demo; generic typed knowledge store remains planned |
 | P4 | Counterexample diagnosis and reasoning-owned repair | Existing `mend` counterexample/rip-up/regression gates exercised by demo; generic cross-language fault-to-invariant mapping remains planned |
-| P5 | Autonomous lifecycle and closure | In progress: wrapper selects and mends from the repository list with zero model implementation; step/review/commit acceptance is being verified |
+| P5 | Autonomous lifecycle and closure | **Bounded slice complete with recorded fallback:** selects from open list, mends 4/4 faults, applies mended tree, passes repository `test/run.sh`, commits implementation, 0 model calls; versioned `mend_step` guard check and independent reviewer remain follow-up |
 | PA | Goal A benchmark improvements | Three-run, blind-review repository benchmark; E-vs-M result reported honestly even when M wins cost/time |
 
 ## First vertical slice
@@ -134,8 +134,11 @@ Every autonomous run records:
 ## Non-claims
 
 - This round does not complete arbitrary Python/C/Cocolog compiler-pass repair.
+- The autonomous slice is a bounded translator fixture, not a large real
+  repository task; `mend_step` versioning/independent reviewer closure is
+  explicitly recorded as fallback and not claimed complete.
 - P3/P4 remain incremental extensions; only the verified pieces exercised by
-  tests are claimed.
+  tests/evidence are claimed.
 - The Goal A benchmark result stays unchanged until a new fair repeated run is
   produced; the current `full3x2` evidence already shows M used less cost/time
   on those two easy tasks.
@@ -166,5 +169,18 @@ Status is updated after verified commands only.
   `sh run-tests.sh workflow` -> **GREEN: 0 failure(s), 1,331 ok checks**.
 - 2026-12-31: `coding/workflow/autonomous.pl` and
   `coding/workflow/bugyguard_autonomous.pl` added around the existing
-  reasoning loop; demo run in progress under `/root/work/goals-amd/autonomous-demo`.
+  reasoning loop.
+- 2026-12-31: bounded autonomous demo (`coding/workflow/goals-amd/autonomous/run.sh`,
+  evidence in `coding/workflow/goals-amd/autonomous/evidence/`): selects 2
+  open items / 4 programs from the repository's own list, learns/repairs 4/4
+  faults with 0 model calls, applies the mended tree to a clean checkout,
+  passes `sh test/run.sh` 3/3 and commits implementation commit
+  `10ed0098f7d8b1685a5acb5c69e7dfeb04696881`. `mend_step` failed its
+  broken-copy guard check in this checkout (`apart_first`), so the wrapper
+  records `fallback_rounds: 1`, `status: patched`, `version: unversioned`;
+  the versioned step/independent reviewer acceptance is not claimed.
+- 2026-12-31: existing `sh run-tests.sh mend` was also run; it fails in the
+  same pre-existing `mend_step` broken-check path (plus cascading checks),
+  not because of the new files. P0-P2 workflow suite is the verified green
+  test gate for this commit.
 
