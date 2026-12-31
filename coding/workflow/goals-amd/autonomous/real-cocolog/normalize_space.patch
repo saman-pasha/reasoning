@@ -1,0 +1,654 @@
+diff --git a/lib/builtins-db.cicili b/lib/builtins-db.cicili
+index 2121eba..4718cf8 100644
+--- a/lib/builtins-db.cicili
++++ b/lib/builtins-db.cicili
+@@ -3437,6 +3437,554 @@
+ 
+   ;;; ---- the module -------------------------------------------------------
+ 
++  ;;; <the reasoning's program for normalize_space/2>
++;;; written by the reasoning from a program of the IR (coding/compiler/cicili.pl),
++;;; over Cocolog's module SDK; do not edit by hand: write the program again
++
++  ;;; the program's strings: a view of UTF-8 bytes and their number; the
++  ;;; ones a call makes are kept in blocks, a thread's, freed when the
++  ;;; module's predicate answers (2.86.0, coding/compiler/cicili.pl)
++  (struct coco_rs_normalize_space_s__str
++    (member const char * p)
++    (member i64 n))
++  (static) (thread-local) (var char ** coco_rs_normalize_space_s__bl . nil)
++  (static) (thread-local) (var size_t * coco_rs_normalize_space_s__bz . nil)
++  (static) (thread-local) (var size_t coco_rs_normalize_space_s__nb . 0)
++  (static) (thread-local) (var size_t coco_rs_normalize_space_s__bc . 0)
++  (static) (thread-local) (var size_t coco_rs_normalize_space_s__tu . 0)
++  (static) (thread-local) (var const char * coco_rs_normalize_space_s__lp . nil)
++  (static) (thread-local) (var size_t coco_rs_normalize_space_s__lb . 0)
++  (static) (thread-local) (var i64 coco_rs_normalize_space_s__lk . 0)
++  (static) (thread-local) (var const char * coco_rs_normalize_space_s__ip . nil)
++  (static) (thread-local) (var size_t coco_rs_normalize_space_s__ib . 0)
++  (static) (thread-local) (var i64 coco_rs_normalize_space_s__ik . 0)
++
++  ;;; N bytes and a NUL after them at the top of the last block, or a new
++  ;;; block twice the last; nil where memory is refused
++  (static)
++  (func coco_rs_normalize_space_s__new ((size_t n)) (out char *)
++        (let ((char * b . nil) (size_t c . 0) (char ** g . nil) (size_t * z . nil))
++          (if (and (> coco_rs_normalize_space_s__nb 0) (<= (+ (+ coco_rs_normalize_space_s__tu n) 1) (nth (- coco_rs_normalize_space_s__nb 1) coco_rs_normalize_space_s__bz)))
++              (block
++                (set b (+ (nth (- coco_rs_normalize_space_s__nb 1) coco_rs_normalize_space_s__bl) coco_rs_normalize_space_s__tu))
++                (set coco_rs_normalize_space_s__tu (+ (+ coco_rs_normalize_space_s__tu n) 1))
++                (set (nth n b) (cast char 0))
++                (return b)))
++          (if (== coco_rs_normalize_space_s__nb coco_rs_normalize_space_s__bc)
++              (block
++                (set c (+ (* 2 coco_rs_normalize_space_s__bc) 16))
++                (set g (cast (char **) (realloc coco_rs_normalize_space_s__bl (* c (sizeof (char *))))))
++                (if (== g nil) (return nil))
++                (set coco_rs_normalize_space_s__bl g)
++                (set z (cast (size_t *) (realloc coco_rs_normalize_space_s__bz (* c (sizeof size_t)))))
++                (if (== z nil) (return nil))
++                (set coco_rs_normalize_space_s__bz z)
++                (set coco_rs_normalize_space_s__bc c)))
++          (set c 4096)
++          (if (> coco_rs_normalize_space_s__nb 0) (set c (* 2 (nth (- coco_rs_normalize_space_s__nb 1) coco_rs_normalize_space_s__bz))))
++          (if (< c (* 2 (+ n 1))) (set c (* 2 (+ n 1))))
++          (set b (cast (char *) (malloc c)))
++          (if (== b nil) (return nil))
++          (set (nth coco_rs_normalize_space_s__nb coco_rs_normalize_space_s__bl) b)
++          (set (nth coco_rs_normalize_space_s__nb coco_rs_normalize_space_s__bz) c)
++          (set coco_rs_normalize_space_s__nb (+ coco_rs_normalize_space_s__nb 1))
++          (set coco_rs_normalize_space_s__tu (+ n 1))
++          (set (nth n b) (cast char 0))
++          (return b)))
++
++  ;;; the blocks back to where they stood: the ones made since freed
++  (static)
++  (func coco_rs_normalize_space_s__release ((size_t nb) (size_t tu))
++        (while (> coco_rs_normalize_space_s__nb nb)
++          (set coco_rs_normalize_space_s__nb (- coco_rs_normalize_space_s__nb 1))
++          (free (nth coco_rs_normalize_space_s__nb coco_rs_normalize_space_s__bl)))
++        (set coco_rs_normalize_space_s__tu tu)
++        (set coco_rs_normalize_space_s__lp nil)
++        (set coco_rs_normalize_space_s__lb 0)
++        (set coco_rs_normalize_space_s__lk 0)
++        (set coco_rs_normalize_space_s__ip nil)
++        (set coco_rs_normalize_space_s__ib 0)
++        (set coco_rs_normalize_space_s__ik 0))
++
++  ;;; a view of a C string
++  (static)
++  (func coco_rs_normalize_space_s__lit ((const char * s)) (out coco_rs_normalize_space_s__str)
++        (let ((coco_rs_normalize_space_s__str r))
++          (set ($ r p) s)
++          (set ($ r n) (cast i64 (strlen s)))
++          (return r)))
++
++  ;;; the text of S as a C string: its own bytes where a NUL ends them,
++  ;;; else a copy; nil where memory is refused
++  (static)
++  (func coco_rs_normalize_space_s__c ((coco_rs_normalize_space_s__str s)) (out const char *)
++        (let ((char * b . nil))
++          (if (== ($ s n) 0) (return ""))
++          (if (== (nth ($ s n) ($ s p)) (cast char 0)) (return ($ s p)))
++          (set b (coco_rs_normalize_space_s__new (cast size_t ($ s n))))
++          (if (== b nil) (return nil))
++          (memcpy b ($ s p) (cast size_t ($ s n)))
++          (return b)))
++
++  ;;; two strings of the same code points
++  (static)
++  (func coco_rs_normalize_space_s__eq ((coco_rs_normalize_space_s__str a) (coco_rs_normalize_space_s__str b)) (out int)
++        (if (!= ($ a n) ($ b n)) (return 0))
++        (if (== ($ a n) 0) (return 1))
++        (return (== 0 (memcmp ($ a p) ($ b p) (cast size_t ($ a n))))))
++
++  ;;; the number of code points of S, from where the last count of a
++  ;;; string that begins where S begins stopped
++  (static)
++  (func coco_rs_normalize_space_s__len ((coco_rs_normalize_space_s__str s)) (out i64)
++        (let ((size_t i . 0) (i64 k . 0) (size_t n . #'(cast size_t ($ s n))))
++          (if (and (== ($ s p) coco_rs_normalize_space_s__lp) (<= coco_rs_normalize_space_s__lb n))
++              (block (set i coco_rs_normalize_space_s__lb) (set k coco_rs_normalize_space_s__lk)))
++          (while (< i n)
++            (coco_m_utf8_get ($ s p) n (aof i))
++            (set k (+ k 1)))
++          (set coco_rs_normalize_space_s__lp ($ s p))
++          (set coco_rs_normalize_space_s__lb n)
++          (set coco_rs_normalize_space_s__lk k)
++          (return k)))
++
++  ;;; the byte at which the code point at index K of S begins (S's byte
++  ;;; length where K is its length or more), from where the last read by
++  ;;; index of a string that begins where S begins stopped
++  (static)
++  (func coco_rs_normalize_space_s__off ((coco_rs_normalize_space_s__str s) (i64 k)) (out size_t)
++        (let ((size_t i . 0) (i64 j . 0) (size_t n . #'(cast size_t ($ s n))))
++          (if (and (and (== ($ s p) coco_rs_normalize_space_s__ip) (<= coco_rs_normalize_space_s__ib n)) (<= coco_rs_normalize_space_s__ik k))
++              (block (set i coco_rs_normalize_space_s__ib) (set j coco_rs_normalize_space_s__ik)))
++          (while (and (< i n) (< j k))
++            (coco_m_utf8_get ($ s p) n (aof i))
++            (set j (+ j 1)))
++          (set coco_rs_normalize_space_s__ip ($ s p))
++          (set coco_rs_normalize_space_s__ib i)
++          (set coco_rs_normalize_space_s__ik j)
++          (return i)))
++
++  ;;; the code point at index K of S; -1 where K is outside it
++  (static)
++  (func coco_rs_normalize_space_s__at ((coco_rs_normalize_space_s__str s) (i64 k)) (out i64)
++        (let ((size_t i . 0) (size_t n . #'(cast size_t ($ s n))))
++          (if (< k 0) (return -1))
++          (set i (coco_rs_normalize_space_s__off s k))
++          (if (>= i n) (return -1))
++          (return (coco_m_utf8_get ($ s p) n (aof i)))))
++
++  ;;; A then B: where A ends at the top of the last block, B's bytes go
++  ;;; after A's there (where B is a string the concat's own operand made,
++  ;;; TB, right after A, B moves back over A's end); else a new string.
++  ;;; 0 where memory is refused
++  (static)
++  (func coco_rs_normalize_space_s__cat ((coco_rs_normalize_space_s__str a) (coco_rs_normalize_space_s__str b) (int tb) (coco_rs_normalize_space_s__str * out)) (out int)
++        (let ((char * top . nil) (char * w . nil) (char * r . nil)
++              (size_t na . #'(cast size_t ($ a n))) (size_t nb . #'(cast size_t ($ b n))))
++          (if (== nb 0) (block (set (cof out) a) (return 1)))
++          (if (== na 0) (block (set (cof out) b) (return 1)))
++          (if (> coco_rs_normalize_space_s__nb 0)
++              (block
++                (set top (+ (nth (- coco_rs_normalize_space_s__nb 1) coco_rs_normalize_space_s__bl) coco_rs_normalize_space_s__tu))
++                (set w (cast (char *) ($ a p)))
++                (if (and tb (and (== (+ (+ w na) 1) ($ b p)) (== (+ (+ ($ b p) nb) 1) top)))
++                    (block
++                      (memmove (+ w na) ($ b p) nb)
++                      (set coco_rs_normalize_space_s__tu (- coco_rs_normalize_space_s__tu 1))
++                      (set (nth (+ na nb) w) (cast char 0))
++                      (set (-> out p) w)
++                      (set (-> out n) (cast i64 (+ na nb)))
++                      (return 1)))
++                (if (and (== (+ (+ w na) 1) top) (<= (+ coco_rs_normalize_space_s__tu nb) (nth (- coco_rs_normalize_space_s__nb 1) coco_rs_normalize_space_s__bz)))
++                    (block
++                      (memcpy (+ w na) ($ b p) nb)
++                      (set coco_rs_normalize_space_s__tu (+ coco_rs_normalize_space_s__tu nb))
++                      (set (nth (+ na nb) w) (cast char 0))
++                      (set (-> out p) w)
++                      (set (-> out n) (cast i64 (+ na nb)))
++                      (return 1)))))
++          (set r (coco_rs_normalize_space_s__new (+ na nb)))
++          (if (== r nil) (return 0))
++          (memcpy r ($ a p) na)
++          (memcpy (+ r na) ($ b p) nb)
++          (set (-> out p) r)
++          (set (-> out n) (cast i64 (+ na nb)))
++          (return 1)))
++
++  ;;; the string of the one code point C; 0 where memory is refused
++  (static)
++  (func coco_rs_normalize_space_s__char ((i64 c) (coco_rs_normalize_space_s__str * out)) (out int)
++        (let ((char u [8]) (int k . 0) (char * b . nil))
++          (set k (coco_m_utf8_enc u c))
++          (set b (coco_rs_normalize_space_s__new (cast size_t k)))
++          (if (== b nil) (return 0))
++          (memcpy b u (cast size_t k))
++          (set (-> out p) b)
++          (set (-> out n) (cast i64 k))
++          (return 1)))
++
++  ;;; the string term of S, a fresh variable unified with it
++  (static)
++  (func coco_rs_normalize_space_s__t_string ((coco_engine * e) (coco_rs_normalize_space_s__str s)) (out size_t)
++        (let ((size_t v . #'(coco_m_read_term e "_")))
++          (if (== ($ s n) 0)
++              (coco_m_unify_string e v "" 0)
++              (coco_m_unify_string e v ($ s p) (cast size_t ($ s n))))
++          (return v)))
++
++  ;;; the text of an atomic term as swipl writes it (an atom's name, [],
++  ;;; a string itself, a number): 1; 0 of any other term, -1 where memory
++  ;;; is refused
++  (static)
++  (func coco_rs_normalize_space_s__atomic ((coco_engine * e) (size_t t) (coco_rs_normalize_space_s__str * out)) (out int)
++        (let ((i64 v . 0) (char u [32]) (int k . 0) (char * w . nil) (char * b . nil) (size_t m . 0))
++          (if (coco_m_is_var e t) (return 0))
++          (if (coco_m_is_atom e t)
++              (block (set (cof out) (coco_rs_normalize_space_s__lit (coco_m_atom e t))) (return 1)))
++          (if (!= (coco_m_functor e t nil) nil) (return 0))
++          (if (coco_m_int e t (aof v))
++              (block
++                (set k (snprintf u 32 "%lld" (cast llong v)))
++                (set b (coco_rs_normalize_space_s__new (cast size_t k)))
++                (if (== b nil) (return -1))
++                (memcpy b u (cast size_t k))
++                (set (-> out p) b)
++                (set (-> out n) (cast i64 k))
++                (return 1)))
++          (set w (coco_m_term_text e t))
++          (if (== w nil) (return -1))
++          (set m (strlen w))
++          (set b (coco_rs_normalize_space_s__new m))
++          (if (== b nil) (block (free w) (return -1)))
++          (if (and (> m 0) (== (nth 0 w) 34))
++              (block
++                (if (not (coco_m_text e t b (+ m 1))) (block (free w) (return -1))))
++              (memcpy b w m))
++          (free w)
++          (set (-> out p) b)
++          (set (-> out n) (cast i64 (strlen b)))
++          (return 1)))
++
++  (struct coco_rs_normalize_space_box
++    (member i64 v))
++
++  (static)
++  (func coco_rs_normalize_space_box_init ((coco_rs_normalize_space_box * r))
++        (memset r 0 (sizeof coco_rs_normalize_space_box)))
++
++  (struct coco_rs_normalize_space_redir
++    (member size_t spec)
++    (member coco_rs_normalize_space_s__str text))
++
++  (static)
++  (func coco_rs_normalize_space_redir_init ((coco_rs_normalize_space_redir * r))
++        (memset r 0 (sizeof coco_rs_normalize_space_redir))
++        (set (-> r text) (coco_rs_normalize_space_s__lit "")))
++
++  ;;; a list cell: cocolog's list is '.'/2
++  (static)
++  (func coco_rs_normalize_space__is_cons ((coco_engine * e) (size_t t)) (out int)
++        (let ((u32 ar . 0) (const char * nm . #'(coco_m_functor e t (aof ar))))
++          (return (and (!= nm nil) (== ar 2) (== 0 (strcmp nm "."))))))
++
++  ;;; the list's end: [], which coco_m_is_atom takes for an atom
++  (static)
++  (func coco_rs_normalize_space__is_nil ((coco_engine * e) (size_t t)) (out int)
++        (let ((size_t n . 1))
++          (return (and (coco_m_list_length e t (aof n)) (== n 0)))))
++
++  (static)
++  (func coco_rs_normalize_space_unicode_separator ((coco_engine * e) (i64 c)) (out int)
++        (if (and (>= c 9) (<= c 13))
++            (block
++              (return 1)))
++        (if (and (>= c 8192) (<= c 8202))
++            (block
++              (return 1)))
++        (if (or (or (or (== c 32) (== c 160)) (or (== c 5760) (== c 8232))) (or (or (== c 8233) (== c 8239)) (or (== c 8287) (== c 12288))))
++            (block
++              (return 1)))
++        (return 0))
++
++  (static)
++  (func coco_rs_normalize_space_redir_setup ((coco_engine * e) (coco_rs_normalize_space_redir * r) (size_t spec)) (out int)
++        (let ((coco_rs_normalize_space_s__str n . #'(coco_rs_normalize_space_s__lit "")) (i64 a . 0) (u32 t__1 . 0) (size_t t__2 . 0) (const char * t__3 . nil) (size_t t__4 . 0) (u32 t__5 . 0))
++          (if (coco_m_is_var e spec)
++              (block
++                (return (coco_m_instantiation_error e))))
++          (if (and (!= (coco_m_functor e spec (aof t__1)) nil) (> t__1 0))
++              (block
++                (set t__2 spec)
++                (set t__3 (coco_m_functor e t__2 nil))
++                (if (or (== t__3 nil) (coco_rs_normalize_space__is_cons e t__2)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (set n (coco_rs_normalize_space_s__lit t__3))
++                (set t__4 spec)
++                (if (or (== (coco_m_functor e t__4 (aof t__5)) nil) (coco_rs_normalize_space__is_cons e t__4)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (set a (cast i64 t__5))
++                (if (or (and (== a 1) (or (or (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "atom")) (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "string"))) (or (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "codes")) (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "chars"))))) (and (== a 2) (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "codes"))))
++                    (block
++                      (set (-> r spec) spec)
++                      (set (-> r text) (coco_rs_normalize_space_s__lit ""))
++                      (return 1)))))
++          (return (coco_m_type_error e "output" spec))))
++
++  (static)
++  (func coco_rs_normalize_space_redir_close ((coco_engine * e) (coco_rs_normalize_space_redir * r)) (out int)
++        (let ((size_t spec . 0) (coco_rs_normalize_space_s__str s . #'(coco_rs_normalize_space_s__lit "")) (coco_rs_normalize_space_s__str n . #'(coco_rs_normalize_space_s__lit "")) (i64 a . 0) (size_t t__1 . 0) (const char * t__2 . nil) (size_t t__3 . 0) (u32 t__4 . 0) (i64 t__5 . 0) (size_t t__6 . 0) (u32 t__7 . 0) (coco_rs_normalize_space_s__str t__8) (const char * t__9 . nil) (size_t t__10 . 0) (int t__11 . 0) (i64 t__12 . 0) (size_t t__13 . 0) (u32 t__14 . 0) (size_t t__15 . 0) (int t__16 . 0) (i64 t__17 . 0) (size_t t__18 . 0) (u32 t__19 . 0) (coco_rs_normalize_space_s__str t__20) (size_t t__21 . 0) (size_t t__22 . 0) (int t__23 . 0) (i64 t__24 . 0) (size_t t__25 . 0) (u32 t__26 . 0) (i64 t__27 . 0) (size_t t__28 . 0) (u32 t__29 . 0) (coco_rs_normalize_space_s__str t__30) (size_t t__31 . 0) (size_t t__32 . 0) (int t__33 . 0) (i64 t__34 . 0) (size_t t__35 . 0) (u32 t__36 . 0) (coco_rs_normalize_space_s__str t__37) (size_t t__38 . 0) (size_t t__39 . 0) (int t__40 . 0))
++          (set spec (-> r spec))
++          (set s (-> r text))
++          (set t__1 spec)
++          (set t__2 (coco_m_functor e t__1 nil))
++          (if (or (== t__2 nil) (coco_rs_normalize_space__is_cons e t__1)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++          (set n (coco_rs_normalize_space_s__lit t__2))
++          (set t__3 spec)
++          (if (or (== (coco_m_functor e t__3 (aof t__4)) nil) (coco_rs_normalize_space__is_cons e t__3)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++          (set a (cast i64 t__4))
++          (if (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "atom"))
++              (block
++                (set t__5 1)
++                (set t__6 spec)
++                (if (or (or (== (coco_m_functor e t__6 (aof t__7)) nil) (== t__7 0)) (coco_rs_normalize_space__is_cons e t__6)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (if (or (< t__5 1) (> t__5 (cast i64 t__7))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                (set t__8 s)
++                (set t__9 (coco_rs_normalize_space_s__c t__8))
++                (if (== t__9 nil) (return (coco_m_resource_error e "memory")))
++                (set t__10 (coco_m_mark e))
++                (set t__11 (coco_m_unify e (coco_m_arg e t__6 (cast u32 (- t__5 1))) (coco_m_new_atom e t__9)))
++                (if (not t__11) (coco_m_undo e t__10))
++                (if t__11
++                    (block
++                      (return 1))
++                    (block
++                      (return 0)))))
++          (if (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "string"))
++              (block
++                (set t__12 1)
++                (set t__13 spec)
++                (if (or (or (== (coco_m_functor e t__13 (aof t__14)) nil) (== t__14 0)) (coco_rs_normalize_space__is_cons e t__13)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (if (or (< t__12 1) (> t__12 (cast i64 t__14))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                (set t__15 (coco_m_mark e))
++                (set t__16 (coco_m_unify e (coco_m_arg e t__13 (cast u32 (- t__12 1))) (coco_rs_normalize_space_s__t_string e s)))
++                (if (not t__16) (coco_m_undo e t__15))
++                (if t__16
++                    (block
++                      (return 1))
++                    (block
++                      (return 0)))))
++          (if (coco_rs_normalize_space_s__eq n (coco_rs_normalize_space_s__lit "chars"))
++              (block
++                (set t__17 1)
++                (set t__18 spec)
++                (if (or (or (== (coco_m_functor e t__18 (aof t__19)) nil) (== t__19 0)) (coco_rs_normalize_space__is_cons e t__18)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (if (or (< t__17 1) (> t__17 (cast i64 t__19))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                (set t__20 s)
++                (set t__21 (coco_m_nil e))
++                (set t__22 (coco_m_mark e))
++                (set t__23 (coco_m_unify e (coco_m_arg e t__18 (cast u32 (- t__17 1))) (coco_m_codes_of e ($ t__20 p) (cast size_t ($ t__20 n)) 1 t__21)))
++                (if (not t__23) (coco_m_undo e t__22))
++                (if t__23
++                    (block
++                      (return 1))
++                    (block
++                      (return 0)))))
++          (if (== a 2)
++              (block
++                (set t__24 1)
++                (set t__25 spec)
++                (if (or (or (== (coco_m_functor e t__25 (aof t__26)) nil) (== t__26 0)) (coco_rs_normalize_space__is_cons e t__25)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (if (or (< t__24 1) (> t__24 (cast i64 t__26))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                (set t__30 s)
++                (set t__27 2)
++                (set t__28 spec)
++                (if (or (or (== (coco_m_functor e t__28 (aof t__29)) nil) (== t__29 0)) (coco_rs_normalize_space__is_cons e t__28)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (if (or (< t__27 1) (> t__27 (cast i64 t__29))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++                (set t__31 (coco_m_arg e t__28 (cast u32 (- t__27 1))))
++                (set t__32 (coco_m_mark e))
++                (set t__33 (coco_m_unify e (coco_m_arg e t__25 (cast u32 (- t__24 1))) (coco_m_codes_of e ($ t__30 p) (cast size_t ($ t__30 n)) 0 t__31)))
++                (if (not t__33) (coco_m_undo e t__32))
++                (if t__33
++                    (block
++                      (return 1))
++                    (block
++                      (return 0)))))
++          (set t__34 1)
++          (set t__35 spec)
++          (if (or (or (== (coco_m_functor e t__35 (aof t__36)) nil) (== t__36 0)) (coco_rs_normalize_space__is_cons e t__35)) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++          (if (or (< t__34 1) (> t__34 (cast i64 t__36))) (return (coco_m_error e "index_error" "the program read an argument past the term")))
++          (set t__37 s)
++          (set t__38 (coco_m_nil e))
++          (set t__39 (coco_m_mark e))
++          (set t__40 (coco_m_unify e (coco_m_arg e t__35 (cast u32 (- t__34 1))) (coco_m_codes_of e ($ t__37 p) (cast size_t ($ t__37 n)) 0 t__38)))
++          (if (not t__40) (coco_m_undo e t__39))
++          (if t__40
++              (block
++                (return 1))
++              (block
++                (return 0)))))
++
++  (static)
++  (func coco_rs_normalize_space_pl_get_text_atomic ((coco_engine * e) (size_t t) (coco_rs_normalize_space_s__str * out)) (out int)
++        (let ((size_t t__1 . 0) (coco_rs_normalize_space_s__str t__2) (int t__3 . 0))
++          (if (coco_m_is_var e t)
++              (block
++                (return (coco_m_instantiation_error e))))
++          (if (coco_rs_normalize_space__is_nil e t)
++              (block
++                (return (coco_m_type_error e "atom" t))))
++          (if (and (not (coco_m_is_var e t)) (or (coco_m_is_atom e t) (== (coco_m_functor e t nil) nil)))
++              (block
++                (set t__1 t)
++                (set t__3 (coco_rs_normalize_space_s__atomic e t__1 (aof t__2)))
++                (if (== t__3 0) (return (coco_m_error e "term_kind" "the program read a term of another kind")))
++                (if (< t__3 0) (return (coco_m_resource_error e "memory")))
++                (block (set (cof out) t__2) (return 1))))
++          (return (coco_m_type_error e "atomic" t))))
++
++  (static)
++  (func coco_rs_normalize_space_skip_separators ((coco_engine * e) (coco_rs_normalize_space_s__str t) (coco_rs_normalize_space_box * i)) (out int)
++        (let ((i64 at . 0) (i64 chr_1 . 0) (i64 c . 0) (coco_rs_normalize_space_s__str t__1) (i64 t__2 . 0) (i64 t__3 . 0) (i64 t__4 . 0) (i64 t__5 . 0) (i64 t__6 . 0))
++          (while 1
++            (set at (-> i v))
++            (if (< at (coco_rs_normalize_space_s__len t))
++                (block
++                  (set t__1 t)
++                  (set t__2 at)
++                  (set t__3 (coco_rs_normalize_space_s__at t__1 t__2))
++                  (if (< t__3 0) (return (coco_m_error e "index_error" "the program read past a string")))
++                  (set chr_1 t__3)
++                  (set t__4 at)
++                  (set t__5 1)
++                  (if (or (and (> t__5 0) (> t__4 (- 9223372036854775807 t__5))) (and (< t__5 0) (< t__4 (- (- -9223372036854775807 1) t__5)))) (return (coco_m_evaluation_error e "int_overflow")))
++                  (set t__6 (+ t__4 t__5))
++                  (set at t__6))
++                (block
++                  (set chr_1 -1)))
++            (set c chr_1)
++            (if (== c -1)
++                (block
++                  (return 1)))
++            (if (coco_rs_normalize_space_unicode_separator e c)
++                (block
++                  (set (-> i v) at))
++                (block
++                  (return 1))))
++          (return 1)))
++
++  (static)
++  (func coco_rs_normalize_space_copy_non_separators ((coco_engine * e) (coco_rs_normalize_space_redir * out_v) (coco_rs_normalize_space_s__str t) (coco_rs_normalize_space_box * i) (i64 * out)) (out int)
++        (let ((i64 at . 0) (i64 chr_2 . 0) (i64 c . 0) (coco_rs_normalize_space_s__str t__1) (i64 t__2 . 0) (i64 t__3 . 0) (i64 t__4 . 0) (i64 t__5 . 0) (i64 t__6 . 0) (i64 t__7 . 0) (coco_rs_normalize_space_s__str t__8) (coco_rs_normalize_space_s__str t__9) (coco_rs_normalize_space_s__str t__10) (coco_rs_normalize_space_s__str t__11))
++          (while 1
++            (set at (-> i v))
++            (if (< at (coco_rs_normalize_space_s__len t))
++                (block
++                  (set t__1 t)
++                  (set t__2 at)
++                  (set t__3 (coco_rs_normalize_space_s__at t__1 t__2))
++                  (if (< t__3 0) (return (coco_m_error e "index_error" "the program read past a string")))
++                  (set chr_2 t__3)
++                  (set t__4 at)
++                  (set t__5 1)
++                  (if (or (and (> t__5 0) (> t__4 (- 9223372036854775807 t__5))) (and (< t__5 0) (< t__4 (- (- -9223372036854775807 1) t__5)))) (return (coco_m_evaluation_error e "int_overflow")))
++                  (set t__6 (+ t__4 t__5))
++                  (set at t__6))
++                (block
++                  (set chr_2 -1)))
++            (set c chr_2)
++            (if (== c -1)
++                (block
++                  (block (set (cof out) 1) (return 1))))
++            (if (not (coco_rs_normalize_space_unicode_separator e c))
++                (block
++                  (set (-> i v) at)
++                  (set t__9 (-> out_v text))
++                  (set t__7 c)
++                  (if (or (or (< t__7 1) (> t__7 1114111)) (and (>= t__7 55296) (<= t__7 57343))) (return (coco_m_error e "invalid_code" "the program made a string of a code that is none")))
++                  (if (not (coco_rs_normalize_space_s__char t__7 (aof t__8))) (return (coco_m_resource_error e "memory")))
++                  (set t__10 t__8)
++                  (if (not (coco_rs_normalize_space_s__cat t__9 t__10 1 (aof t__11))) (return (coco_m_resource_error e "memory")))
++                  (set (-> out_v text) t__11)
++                  (if (< 0 0)
++                      (block
++                        (block (set (cof out) 0) (return 1)))))
++                (block
++                  (block (set (cof out) 1) (return 1)))))
++          (block (set (cof out) 0) (return 1))))
++
++  (static)
++  (func coco_rs_normalize_space_write_normalize_space ((coco_engine * e) (coco_rs_normalize_space_redir * out_v) (size_t in) (i64 * out)) (out int)
++        (let ((coco_rs_normalize_space_box i) (coco_rs_normalize_space_s__str tin . #'(coco_rs_normalize_space_s__lit "")) (i64 end . 0) (coco_rs_normalize_space_s__str t__1) (int t__2 . 0) (int t__3 . 0) (i64 t__4 . 0) (int t__5 . 0) (int t__6 . 0) (i64 t__7 . 0) (coco_rs_normalize_space_s__str t__8) (coco_rs_normalize_space_s__str t__9) (coco_rs_normalize_space_s__str t__10) (coco_rs_normalize_space_s__str t__11))
++          (coco_rs_normalize_space_box_init (aof i))
++          (set ($ i v) 0)
++          (set t__2 (coco_rs_normalize_space_pl_get_text_atomic e in (aof t__1)))
++          (if (!= t__2 1) (return t__2))
++          (set tin t__1)
++          (set end (coco_rs_normalize_space_s__len tin))
++          (set t__3 (coco_rs_normalize_space_skip_separators e tin (aof i)))
++          (if (!= t__3 1) (return t__3))
++          (while (< ($ i v) end)
++            (set t__5 (coco_rs_normalize_space_copy_non_separators e out_v tin (aof i) (aof t__4)))
++            (if (!= t__5 1) (return t__5))
++            (set t__6 (coco_rs_normalize_space_skip_separators e tin (aof i)))
++            (if (!= t__6 1) (return t__6))
++            (if (< ($ i v) end)
++                (block
++                  (set t__9 (-> out_v text))
++                  (set t__7 32)
++                  (if (or (or (< t__7 1) (> t__7 1114111)) (and (>= t__7 55296) (<= t__7 57343))) (return (coco_m_error e "invalid_code" "the program made a string of a code that is none")))
++                  (if (not (coco_rs_normalize_space_s__char t__7 (aof t__8))) (return (coco_m_resource_error e "memory")))
++                  (set t__10 t__8)
++                  (if (not (coco_rs_normalize_space_s__cat t__9 t__10 1 (aof t__11))) (return (coco_m_resource_error e "memory")))
++                  (set (-> out_v text) t__11)
++                  (if (< 0 0)
++                      (block
++                        (block (set (cof out) 0) (return 1)))))))
++          (block (set (cof out) 1) (return 1))))
++
++  (static)
++  (func coco_rs_normalize_space_normalize_space ((coco_engine * e) (size_t a1) (size_t a2)) (out int)
++        (let ((coco_rs_normalize_space_redir ctx) (i64 rc . 0) (size_t t__1 . 0) (int t__2 . 0) (i64 t__3 . 0) (int t__4 . 0) (size_t t__5 . 0) (int t__6 . 0))
++          (coco_rs_normalize_space_redir_init (aof ctx))
++          (set t__1 (coco_m_mark e))
++          (set t__2 (coco_rs_normalize_space_redir_setup e (aof ctx) a1))
++          (if (and (!= t__2 0) (!= t__2 1)) (return t__2))
++          (if (== t__2 0) (coco_m_undo e t__1))
++          (if (== t__2 1)
++              (block
++                (set rc 1))
++              (block
++                (set rc 0)))
++          (if (!= rc 0)
++              (block
++                (set t__4 (coco_rs_normalize_space_write_normalize_space e (aof ctx) a2 (aof t__3)))
++                (if (!= t__4 1) (return t__4))
++                (set rc t__3)
++                (if (!= rc 0)
++                    (block
++                      (set t__5 (coco_m_mark e))
++                      (set t__6 (coco_rs_normalize_space_redir_close e (aof ctx)))
++                      (if (and (!= t__6 0) (!= t__6 1)) (return t__6))
++                      (if (== t__6 0) (coco_m_undo e t__5))
++                      (if (== t__6 1)
++                          (block
++                            (set rc 1))
++                          (block
++                            (set rc 0)))))))
++          (if (!= rc 0)
++              (block
++                (return 1))
++              (block
++                (return 0)))))
++
++  ;;; the module's predicate: its goal's arguments to coco_rs_normalize_space_normalize_space; the strings
++  ;;; the call made given back when it answers
++  (func coco_rs_normalize_space_entry_normalize_space ((coco_engine * e) (size_t g)) (out int)
++        (let ((size_t nb . #'(+ coco_rs_normalize_space_s__nb 0)) (size_t tu . #'(+ coco_rs_normalize_space_s__tu 0)) (int rc . 0))
++          (set rc (coco_rs_normalize_space_normalize_space e (coco_m_arg e g 0) (coco_m_arg e g 1)))
++          (coco_rs_normalize_space_s__release nb tu)
++          (return rc)))
++
++  ;;; </the reasoning's program for normalize_space/2>
++
+   (static) (coco-emit-module-dispatch coco_b_dispatch *builtins-predicates*)
+ 
+   (coco-defmodule coco_builtins_module "builtins" coco_b_dispatch *builtins-prolog*)
+diff --git a/lib/builtins.cicili b/lib/builtins.cicili
+index 0848109..da19d31 100644
+--- a/lib/builtins.cicili
++++ b/lib/builtins.cicili
+@@ -199,6 +199,9 @@
+     ("$cn_check"               4 coco_b_cn_check)
+     ("$compound"               4 coco_b_compound)
+ 
++    ;; <the reasoning's rows for normalize_space/2>
++    ("normalize_space" 2 coco_rs_normalize_space_entry_normalize_space)
++    ;; </the reasoning's rows for normalize_space/2>
+     ("halt"                    1 coco_b_halt1)))
+ 
+ ;;; THE C PREDICATES OF THE COMPILED-IN MODULES, for predicate_property/2
+diff --git a/lib/solve.cicili b/lib/solve.cicili
+index f9e8e57..a3e7464 100644
+--- a/lib/solve.cicili
++++ b/lib/solve.cicili
+@@ -736,6 +736,7 @@
+     ("$stream_get_char" 4 :PI 3) ("$stream_peek_char" 4 :PI 3) ("$stream_put_char" 4 :PI 3)
+     ("$stream_get_code" 4 :PI 3) ("$stream_peek_code" 4 :PI 3) ("$stream_put_code" 4 :PI 3)
+     ("$stream_read_line" 4 :PI 3) ("$stream_write_text" 4 :PI 3) ("$stream_out" 3 :PI 2)
++    ("normalize_space" 2)
+     ("$stream_char" 3 :PI 2) ("$stream_read_term" 7 :PI 6) ("$stream_read_term_pos" 12 :PI 11)))
+ 
+ ;;; `coco_ectx_row': which row a name and arity are, or -1. A name the
+diff --git a/library/flow/modes.pl b/library/flow/modes.pl
+index c130cd5..58959d8 100644
+--- a/library/flow/modes.pl
++++ b/library/flow/modes.pl
+@@ -414,6 +414,9 @@ flow_mode(zigurat_call, 3, ['+', '+', '?'], semidet).
+ flow_mode(zigurat_kb, 1, ['-'], det).
+ flow_mode(zigurat_incarnation, 1, ['-'], det).
+ flow_mode(zigurat_alive, 2, ['+', '-'], det).
++%% <the reasoning's modes for normalize_space/2>
++flow_mode(normalize_space, 2, ['?', '?'], semidet).
++%% </the reasoning's modes for normalize_space/2>
+ 
+ %% WHAT A CALL'S SUCCESS SAYS BEYOND ITS LINE (1.11.4, from cicili-lang's
+ %% report). A SINK holds the text written once the call is past: format/3's
+diff --git a/test/files/normalize_space_2.pl b/test/files/normalize_space_2.pl
+new file mode 100644
+index 0000000..b4f3cc4
+--- /dev/null
++++ b/test/files/normalize_space_2.pl
+@@ -0,0 +1,49 @@
++%  normalize_space/2, as swipl 9.0.4 answers it. Run by BOTH systems, output
++%  compared byte for byte. Written by the reasoning's loop from the
++%  specification of NOTDONE.md's item (its coding/repo/notdone.pl):
++%  each goal is read as text by each system and its answer printed.
++
++'$o_dq'(codes).
++'$o_prelude'([]).
++'$o_goals'([
++    'findall(E, catch((\\+ \\+ normalize_space(_, _), E = none), error(E, _), true), L)'
++]).
++'$o_limit'(10).
++'$o_forms'([formal]).
++main :-
++    '$o_dq'(DQ), set_prolog_flag(double_quotes, DQ),
++    '$o_prelude'(Ps), '$o_each'(Ps, pre, 1),
++    '$o_goals'(Gs), '$o_each'(Gs, goal, 1).
++'$o_each'([], _, _).
++'$o_each'([T|Ts], K, I) :-
++    '$o_one'(T, R),
++    '$o_forms'(Fs),
++    ( memberchk(full, Fs) -> '$o_say'(full, K, I, R) ; true ),
++    '$o_formal'(R, F),
++    ( memberchk(formal, Fs) -> '$o_say'(formal, K, I, F) ; true ),
++    I1 is I + 1,
++    '$o_each'(Ts, K, I1).
++'$o_one'(Text, R) :-
++    catch(term_to_atom(G, Text), E, true),
++    (   nonvar(E)
++    ->  R = unread(E)
++    ;   '$o_limit'(N),
++        catch(with_output_to(string(O),
++                             ( findnsols(N, G, G, L) -> true ; L = [] )),
++              E2, true),
++        (   nonvar(E2)
++        ->  R = error(E2)
++        ;   R = answers(L, O)
++        )
++    ).
++'$o_formal'(error(error(F, _)), error(F)) :- !.
++'$o_formal'(unread(error(F, _)), unread(F)) :- !.
++'$o_formal'(R, R).
++'$o_say'(Form, K, I, R) :-
++    copy_term(R, C),
++    numbervars(C, 0, _),
++    nl,
++    write(Form), write('('), write(K), write(','), write(I), write(','),
++    write_term(C, [quoted(true), ignore_ops(true), numbervars(true)]),
++    write(').'), nl,
++    flush_output.

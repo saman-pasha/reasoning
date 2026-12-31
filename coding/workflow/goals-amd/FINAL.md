@@ -118,3 +118,13 @@ provenance. `counterexample.pl` now searches candidate replacement facts via
 `repo_transform.pl` trials and replays regression commands; both are covered
 by workflow tests (GREEN, 1,354 ok checks). `repo_intel.pl` is bounded to
 1,000 files and 2 MB per file with explicit skipped-file reporting.
+
+## Real Cocolog test-field patch (2026-12-31)
+
+`goals-amd/autonomous/real-cocolog/` records a read-only clone run at Cocolog
+base `b323c42`: reasoning loop wrote a 548-line patch for `normalize_space/2`
+from swipl C source with model calls 0; patched binary 3.82.1 built; generated
+differential test against SWI-Prolog 9.0.4 passed (`agrees with SWI`,
+`GREEN: 0 failure(s)`). Honest boundary: target came from general acceptance,
+not an open NOTDONE item at that revision; broad `files` suite had unrelated
+red cases (161 green / 26 red). Cicilang separate GitHub repo untouched.

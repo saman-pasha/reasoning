@@ -175,3 +175,10 @@ covered by `sh run-tests.sh workflow` (GREEN, 1,350 ok checks).
 ledger, `counterexample.pl` candidate-fact repair search + regression replay,
 and bounded `repo_intel.pl` lookups are verified by `sh run-tests.sh workflow`
 (GREEN, 1,354 ok checks).
+
+## Real Cocolog test-field patch
+
+`goals-amd/autonomous/real-cocolog/` records a temporary-clone Cocolog patch at
+base `b323c42` for `normalize_space/2`: 548 reasoning lines, model calls 0,
+patched binary 3.82.1 built, task differential test vs SWI-Prolog 9.0.4 green.
+Caveat: general-acceptance target, not an open NOTDONE bullet at that revision.

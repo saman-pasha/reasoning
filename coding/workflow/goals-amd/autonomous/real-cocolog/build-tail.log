@@ -1,0 +1,20 @@
+-------------------- cicili: specifying target embed.cpp
+-------------------- cicili: resolving target embed.cpp
+compiler set for C++ 
+cicili compile: (libtool --tag=CXX --mode=compile g++ -O3 -I/root/work/cicili/
+                 -std=gnu++17 -Wno-deprecated-declarations
+                 -Wno-parentheses-equality -Wno-dangling-else -c embed.cpp) 
+C compiling time: 18 s 
+Cicili compiling run 1 time: 0 s 
+-------------------- cicili: compiling target embed.cpp
+compiler set for C++ 
+cicili compile: (libtool --tag=CXX --mode=compile g++ -O3 -I/root/work/cicili/
+                 -std=gnu++17 -Wno-deprecated-declarations
+                 -Wno-parentheses-equality -Wno-dangling-else -c embed.cpp) 
+libtool: compile:  g++ -O3 -I/root/work/cicili/ -std=gnu++17 -Wno-deprecated-declarations -Wno-parentheses-equality -Wno-dangling-else -c embed.cpp  -fPIC -DPIC -o .libs/embed.o 
+libtool: compile:  g++ -O3 -I/root/work/cicili/ -std=gnu++17 -Wno-deprecated-declarations -Wno-parentheses-equality -Wno-dangling-else -c embed.cpp -o embed.o >/dev/null 2>&1 
+/root/work/goals-amd/real-task/work3/tools/cc/cxx -O3 .libs/cocolog.o embed/.libs/embed.o \
+  -o cocolog \
+  -rdynamic -ldl \
+  build/tls.o -Lbuild -lcocologc -lssl -lcrypto -lm -lpthread \
+  -L"/root/work/ZiguratIP/home/lib" -lCore -lStreamIO -Wl,-rpath,"/root/work/ZiguratIP/home/lib"

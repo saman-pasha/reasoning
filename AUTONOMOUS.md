@@ -184,6 +184,14 @@ Status is updated after verified commands only.
 - 2026-12-31: P3 `knowledge_loop.pl`/CLI and P4 `counterexample.pl`/CLI added.
   Full workflow suite after P0-P4: `sh run-tests.sh workflow` ->
   **GREEN: 0 failure(s), 1,350 ok checks**.
+- 2026-12-31: real Cocolog test-field patch produced from a temporary clone at
+  base `b323c42` with 0 model calls (548-line reasoning patch for
+  `normalize_space/2` from swipl C source), patched binary 3.82.1 built, and
+  generated differential test against SWI-Prolog 9.0.4 green; evidence in
+  `coding/workflow/goals-amd/autonomous/real-cocolog/`. Honest boundary: this
+  target came from general acceptance, not an open NOTDONE bullet at that
+  revision; full real-NOTDONE/full-repository-gate Goal B acceptance remains
+  open. Cicilang is a separate GitHub repository and was untouched.
 - 2026-12-31: knowledge loop extended with fact-only model acquisition
   (`ask` + stub test), bounded/hashed local source excerpts and model
   call/token accounting; counterexample loop extended with reasoning search
