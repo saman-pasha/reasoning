@@ -168,3 +168,10 @@ fallback): step 1.0.3, 4/4 faults mended, independent reference review green
 passed, commit `0be6cd0952b7caa1a9c86854859888d62452bc21`, model calls 0.
 P3/P4 generic modules `knowledge_loop.pl` and `counterexample.pl` plus CLIs are
 covered by `sh run-tests.sh workflow` (GREEN, 1,350 ok checks).
+
+## Autonomous P3/P4 depth update
+
+`knowledge_loop.pl` model-asked fact acquisition + bounded source hashing +
+ledger, `counterexample.pl` candidate-fact repair search + regression replay,
+and bounded `repo_intel.pl` lookups are verified by `sh run-tests.sh workflow`
+(GREEN, 1,354 ok checks).

@@ -172,31 +172,119 @@ ce_try_repair(R, FaultIds, Out, Row) :-
     wp_json_get(R, repo, '', Repo0), ce_atom(Repo0, Repo),
     wp_json_get(R, dry_run, @(true), DryJ),
     wp_json_get(R, operations, [], Ops),
+    wp_json_get(R, replacement_candidates, [], ReplCands0), ce_atom_list(ReplCands0, ReplCands),
     wp_json_get(R, test_cmd, '', TestCmd0), ce_atom(TestCmd0, TestCmd),
-    (   memberchk(Inv, FaultIds), Repo \== '', is_list(Ops), Ops \== []
-    ->  RepoOut = Out,
-        wp_file(RepoOut, 'repair', RBase),
+    wp_json_get(R, regression_cmds, [], Reg0), ce_atom_list(Reg0, RegCmds),
+    (   memberchk(Inv, FaultIds), Repo \== '',
+        ( ( is_list(Ops), Ops \== [] ) ; ( is_list(ReplCands), ReplCands \== [] ) )
+    ->  wp_file(Out, 'repair', RBase),
         atom_concat(RBase, '/', RBase1), atom_concat(RBase1, Id, RepairOut),
-        TransSpec = json([repo-Repo, dry_run-DryJ, operations-Ops, test_cmd-TestCmd]),
-        (   catch(workflow_repo_transform_run(TransSpec, [out(RepairOut)], TR), _, fail),
-            TR = wp_report(TPass, TQ, _, _, _, _)
-        ->  wp_json_get(TQ, patch, json([]), PJ),
-            wp_json_get(PJ, path, '', PatchPath),
-            wp_json_get(PJ, apply_check, @(false), ApplyJ),
-            wp_json_get(TQ, transformations, json([]), TJ),
-            wp_json_get(TJ, pass, @(false), TransformPassJ),
-            ce_bool(TPass, PassJ),
+        (   is_list(ReplCands), ReplCands \== []
+        ->  wp_json_get(R, file, '', File0), ce_atom(File0, File),
+            wp_json_get(R, start_line, 0, Start0),
+            wp_json_get(R, end_line, 0, End0),
+            ( integer(Start0), integer(End0) -> Start = Start0, End = End0
+            ; Start = 0, End = 0 ),
+            ce_search_repair(Id, Inv, Desc, Repo, DryJ, File, Start, End,
+                             ReplCands, TestCmd, RegCmds, RepairOut, Row)
+        ;   ce_do_transform(Repo, DryJ, Ops, TestCmd, RepairOut,
+                             TPass, PatchPath, ApplyJ, TransformPassJ, WorkRepo),
+            ( TPass == true -> ce_run_regressions(RegCmds, WorkRepo, RepairOut, RegRows, RegPass)
+            ; RegRows = [], RegPass = false ),
+            ( TPass == true, RegPass == true -> Pass = true ; Pass = false ),
+            ce_bool(Pass, PassJ), ce_bool(RegPass, RegPassJ),
             Row = json([id-Id, invariant-Inv, description-Desc, repo-Repo,
-                        dry_run-DryJ, pass-PassJ, transformation_pass-TransformPassJ,
-                        patch-PatchPath, apply_check-ApplyJ, error-''])
-        ;   Row = json([id-Id, invariant-Inv, description-Desc, repo-Repo,
-                        dry_run-DryJ, pass- @(false), patch-'', apply_check- @(false),
-                        error-'repair transform failed'])
+                        dry_run-DryJ, mode-explicit, trials-1, pass-PassJ,
+                        transformation_pass-TransformPassJ,
+                        patch-PatchPath, apply_check-ApplyJ,
+                        regressions-RegRows, regression_pass-RegPassJ,
+                        error-''])
         )
     ;   Row = json([id-Id, invariant-Inv, description-Desc, repo-Repo,
-                    dry_run-DryJ, pass- @(false), patch-'', apply_check- @(false),
+                    dry_run-DryJ, mode-none, trials-0, pass- @(false),
+                    patch-'', apply_check- @(false), regressions-[],
+                    regression_pass- @(false),
                     error-'invariant not mapped or repair spec incomplete'])
     ).
+
+ce_search_repair(Id, Inv, Desc, Repo, DryJ, File, Start, End,
+                 ReplCands, TestCmd, RegCmds, RepairOut, Row) :-
+    ( File \== '', Start > 0, End >= Start, ReplCands \== [] -> SpecOk = true ; SpecOk = false ),
+    (   SpecOk == true
+    ->  findall(Trial,
+                ( nth1(I, ReplCands, Cand),
+                  format(atom(TDir), '~w/trial-~w', [RepairOut, I]),
+                  Op = json([kind-replace_range, file-File, start_line-Start,
+                             end_line-End, replacement-Cand]),
+                  ce_do_transform(Repo, DryJ, [Op], TestCmd, TDir,
+                                  TPass, PatchPath, ApplyJ, TransformPassJ, WorkRepo),
+                  ( TPass == true -> ce_run_regressions(RegCmds, WorkRepo, TDir, RegRows, RegPass)
+                  ; RegRows = [], RegPass = false ),
+                  ( TPass == true, RegPass == true -> TrialPass = true ; TrialPass = false ),
+                  ce_bool(TrialPass, TrialPassJ),
+                  ce_bool(RegPass, RegPassJ),
+                  Trial = json([trial-I, candidate-Cand, pass-TrialPassJ,
+                                transformation_pass-TransformPassJ,
+                                patch-PatchPath, apply_check-ApplyJ,
+                                regressions-RegRows, regression_pass-RegPassJ])
+                ),
+                Trials),
+        length(Trials, NTrials),
+        ( member(Trial, Trials), wp_json_get(Trial, pass, @(false), @(true)), !,
+          Selected = Trial, SelPass = true
+        ; Selected = json([pass- @(false), candidate-'', patch-'',
+                           apply_check- @(false), regressions-[], regression_pass- @(false)]),
+          SelPass = false
+        ),
+        ce_bool(SelPass, SelPassJ),
+        wp_json_get(Selected, candidate, '', SelCand),
+        wp_json_get(Selected, patch, '', SelPatch),
+        wp_json_get(Selected, apply_check, @(false), SelApply),
+        wp_json_get(Selected, regressions, [], SelRegs),
+        wp_json_get(Selected, regression_pass, @(false), SelRegPass),
+        Row = json([id-Id, invariant-Inv, description-Desc, repo-Repo,
+                    dry_run-DryJ, mode-'reasoning-search', trials-NTrials,
+                    candidates-ReplCands, trials_rows-Trials,
+                    selected_candidate-SelCand, pass-SelPassJ,
+                    patch-SelPatch, apply_check-SelApply,
+                    regressions-SelRegs, regression_pass-SelRegPass,
+                    error-''])
+    ;   Row = json([id-Id, invariant-Inv, description-Desc, repo-Repo,
+                    dry_run-DryJ, mode-'reasoning-search', trials-0,
+                    candidates-ReplCands, trials_rows-[], selected_candidate-'',
+                    pass- @(false), patch-'', apply_check- @(false),
+                    error-'search repair needs file, start_line/end_line and replacement_candidates'])
+    ).
+
+ce_do_transform(Repo, DryJ, Ops, TestCmd, RepairOut,
+                Pass, PatchPath, ApplyJ, TransformPassJ, WorkRepo) :-
+    TransSpec = json([repo-Repo, dry_run-DryJ, operations-Ops, test_cmd-TestCmd]),
+    catch(workflow_repo_transform_run(TransSpec, [out(RepairOut)], TR), _, fail),
+    TR = wp_report(TPass, TQ, _, _, _, _),
+    wp_json_get(TQ, patch, json([]), PJ),
+    wp_json_get(PJ, path, '', PatchPath),
+    wp_json_get(PJ, apply_check, @(false), ApplyJ),
+    wp_json_get(TQ, transformations, json([]), TJ),
+    wp_json_get(TJ, pass, @(false), TransformPassJ),
+    wp_json_get(TQ, work_repo, '', WorkRepo),
+    Pass = TPass.
+
+ce_run_regressions([], _WorkRepo, _Out, [], true).
+ce_run_regressions([Cmd|Cmds], WorkRepo, Out, [Row|Rows], Pass) :-
+    ce_regression_one(Cmd, WorkRepo, Out, Row, HerePass),
+    ce_run_regressions(Cmds, WorkRepo, Out, Rows, RestPass),
+    ( HerePass == true, RestPass == true -> Pass = true ; Pass = false ).
+
+ce_regression_one(Cmd, WorkRepo, _Out, Row, Pass) :-
+    ce_code_quote(WorkRepo, Q),
+    format(atom(Full), '( cd ~w && ~w ) 2>&1', [Q, Cmd]),
+    catch(proc_run(Full, 120000, Codes, Exit0), _, Exit0 = 127),
+    ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ),
+    ( Exit =:= 0 -> Pass = true ; Pass = false ),
+    ce_bool(Pass, PassJ),
+    ce_tail_atom(Codes, 400, Tail),
+    Row = json([command-Cmd, dir-WorkRepo, exit-Exit, pass-PassJ,
+                log_tail-Tail, runner-'regression-command']).
 
 ce_bool(true, @(true)) :- !.
 ce_bool(false, @(false)) :- !.

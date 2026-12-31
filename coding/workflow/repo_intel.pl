@@ -9,22 +9,27 @@
 :- use_module(library(stream)).
 
 repository_intel_analyze(Repo, Tracked, Symbols, Json) :-
-    ri_split_tracked(Tracked, PlFiles, PyFiles, CFiles, OtherFiles),
+    ri_split_tracked(Tracked, PlFilesAll, PyFiles, CFiles, OtherFiles),
+    ri_cap_files(PlFilesAll, 1000, PlFiles, Excess),
+    findall(json([file-F, reason-'file_limit']), member(F, Excess), LimitSkip),
     findall(File-(Defs-Calls-Imps-Err),
             ( member(File, PlFiles),
-              ri_parse_file(Repo, File, Defs, Calls, Imps, Err)
+              ri_parse_checked(Repo, File, Defs, Calls, Imps, Err)
             ),
             Parts),
     findall(D, ( member(_-(Ds-_-_-_), Parts), member(D, Ds) ), Defs0),
     findall(C, ( member(_-(_-Cs-_-_), Parts), member(C, Cs) ), Calls0),
     findall(I, ( member(_-(_-_-Is-_), Parts), member(I, Is) ), Imps0),
     findall(File, ( member(File-(Ds-_-_-_), Parts), Ds \== [] ), Parsed),
-    findall(perr(File,Err), ( member(File-(_-_-_-Err), Parts), Err \== none ), ParseErrs),
+    findall(json([file-F, reason-R]), ( member(File-(_-_-_-skipped(R)), Parts), F = File ), BoundedSkip),
+    append(LimitSkip, BoundedSkip, SkipRows),
+    findall(perr(File,Err), ( member(File-(_-_-_-Err), Parts), Err \== none, \+ Err = skipped(_) ), ParseErrs),
     ri_resolve_calls(Calls0, Defs0, Calls, Refs, DynCalls),
     ri_test_links(Parsed, Defs0, Calls0, Tests),
     ri_impact(Symbols, Defs0, Calls0, Tests, Impact),
     ri_import_rows(Imps0, Imps),
-    length(PlFiles, NPl), length(Parsed, NParsed), length(Tracked, NTracked),
+    length(PlFilesAll, NPl), length(Parsed, NParsed), length(Tracked, NTracked),
+    length(PlFiles, NPlConsidered),
     length(PyFiles, NPy), length(CFiles, NC), length(OtherFiles, NO),
     ( NPl > 0 -> ParseRatio is NParsed / NPl ; ParseRatio = 1.0 ),
     length(Imps, NImps),
@@ -53,10 +58,13 @@ repository_intel_analyze(Repo, Tracked, Symbols, Json) :-
     ( NImps > 0, NResImps < NImps ->
         UnresImps is NImps - NResImps, format(atom(IL), '~w import directive(s) unresolved to repository files', [UnresImps]) ; IL = '' ),
     findall(IL, ( IL \== '' ), ILList),
-    append(Limitations, ILList, Limitations1),
+    findall(SL, ( member(json([file-SF, reason-SR0]), SkipRows), atom_concat('skipped ', SR0, SR1), format(atom(SL), '~w: ~w', [SF, SR1]) ), SkipLims),
+    append(Limitations, ILList, L3), append(L3, SkipLims, Limitations1),
     Comp = json([tracked_files-NTracked,
-                 cocolog_files_total-NPl, cocolog_files_parsed-NParsed,
-                 cocolog_parse_ratio-ParseRatio,
+                 cocolog_files_total-NPl, cocolog_files_considered-NPlConsidered,
+                 cocolog_files_parsed-NParsed, cocolog_parse_ratio-ParseRatio,
+                 max_files_bounded-1000, max_file_bytes_bounded-2000000,
+                 files_skipped-SkipRows,
                  non_cocolog_files-NonPl,
                  python_files_total-NPy, c_files_total-NC, other_files-NO,
                  parse_errors-ErrRows,
@@ -96,6 +104,17 @@ ri_ext(F, Ext) :-
     length(Parts, N), N >= 2,
     last(Parts, E0),
     downcase_atom(E0, Ext).
+
+%% Bounded lookups: source parsing is capped by file count and file size.
+ri_cap_files(L, Max, L, []) :- length(L, N), N =< Max, !.
+ri_cap_files(L, Max, Take, Excess) :- length(Take, Max), append(Take, Excess, L).
+
+ri_parse_checked(Repo, F, Defs, Calls, Imps, Err) :-
+    atom_concat(Repo, '/', P1), atom_concat(P1, F, Path),
+    (   catch(size_file(Path, Size), _, fail), Size > 2000000
+    ->  Defs = [], Calls = [], Imps = [], Err = skipped('file_too_large')
+    ;   ri_parse_file(Repo, F, Defs, Calls, Imps, Err)
+    ).
 
 ri_parse_file(Repo, F, Defs, Calls, Imps, Err) :-
     atom_concat(Repo, '/', P1), atom_concat(P1, F, Path),

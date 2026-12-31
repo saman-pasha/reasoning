@@ -108,3 +108,13 @@ green, `sh test/run.sh` passed, commit `0be6cd0952b7caa1a9c86854859888d62452bc21
 0 model calls. P3 typed knowledge ledger and P4 counterexample
 reduction/mapping/repair modules are implemented and tested; full workflow
 suite is GREEN with 1,350 ok checks.
+
+## Autonomous P3/P4 depth update (2026-12-31)
+
+`knowledge_loop.pl` now acquires fact-only candidates from the model when
+supplied candidates are absent, reads bounded/hashed local source excerpts,
+accounts model calls/tokens, and persists verified/rejected rows with
+provenance. `counterexample.pl` now searches candidate replacement facts via
+`repo_transform.pl` trials and replays regression commands; both are covered
+by workflow tests (GREEN, 1,354 ok checks). `repo_intel.pl` is bounded to
+1,000 files and 2 MB per file with explicit skipped-file reporting.

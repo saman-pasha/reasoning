@@ -72,10 +72,10 @@ replaced with empty discovery.
 | Gate | Work | Acceptance |
 |---|---|---|
 | P0 | Verification trust and explicit discovery failure | **Done (verified):** `semantic_review.pl` separates execution/oracle/acceptance and re-runs repository gates; discovery failures return `pass:false`, abort edits, and are tested |
-| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback is explicit |
+| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback explicit; bounded to 1,000 files / 2 MB per file with skipped-file reporting |
 | P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert with digest/text/revision preconditions, invariants, Cocolog parse postcondition, isolated clone, diff and apply check |
-| P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** `knowledge_loop.pl` + CLI evaluate typed claims with provenance and executable experiments, persist verified facts and rejected hypotheses in a deduper JSONL ledger; exercised by `same_learn`/widened-rule search too |
-| P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** `counterexample.pl` + CLI reduce failing inputs greedily to minimality, map failure log to declared invariants, execute reasoning-derived repair candidates through `repo_transform.pl`; exercised by tests and the autonomous demo |
+| P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
+| P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
 | P5 | Autonomous lifecycle and closure | **Done for bounded translator task:** versioned step `1.0.3`, 4/4 faults mended, independent reference review green `r(81,115,0,0)`, old/broken/rule checks green, repository gates green, commit `0be6cd0952b7caa1a9c86854859888d62452bc21`, 0 model calls, fallback rounds 0 |
 | PA | Goal A benchmark improvements | Three-run, blind-review repository benchmark; E-vs-M result reported honestly even when M wins cost/time |
 
@@ -184,4 +184,11 @@ Status is updated after verified commands only.
 - 2026-12-31: P3 `knowledge_loop.pl`/CLI and P4 `counterexample.pl`/CLI added.
   Full workflow suite after P0-P4: `sh run-tests.sh workflow` ->
   **GREEN: 0 failure(s), 1,350 ok checks**.
+- 2026-12-31: knowledge loop extended with fact-only model acquisition
+  (`ask` + stub test), bounded/hashed local source excerpts and model
+  call/token accounting; counterexample loop extended with reasoning search
+  over candidate replacement facts, patch/apply/test trial rows and
+  regression-command replay; repository intelligence bounded to 1,000 files
+  and 2 MB per file with explicit skipped-file reporting. Full workflow suite:
+  **GREEN: 0 failure(s), 1,354 ok checks**.
 

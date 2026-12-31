@@ -807,11 +807,19 @@ Typed knowledge loop and counterexample diagnosis:
 - `coding/workflow/knowledge_loop.pl` (`workflow_knowledge_run/3`,
   `bugyguard_knowledge.pl -- --file SPEC.json --out DIR`) evaluates typed
   claims with provenance/source/version fields using executable experiments
-  (the claim is in `BUGYGUARD_CLAIM_FILE`); verified facts and rejected
-  hypotheses are preserved in a deduplicating JSONL ledger.
+  (the claim is in `BUGYGUARD_CLAIM_FILE`); when candidates are absent an
+  `ask` block queries the model for fact-only candidates from a bounded,
+  hashed local source excerpt (24 KiB read/1.6 KiB prompt excerpt), counts
+  model calls/tokens, and preserves verified facts and rejected hypotheses in
+  a deduplicating JSONL ledger.
 - `coding/workflow/counterexample.pl` (`workflow_counterexample_run/3`,
   `bugyguard_counterexample.pl -- --file SPEC.json --out DIR`) greedily
   reduces a failing input while preserving failure, verifies minimality, maps
-  the failure log to declared invariants, and runs reasoning-derived repair
-  candidates through `repo_transform.pl` (patch/apply-check/test). It never
-  accepts model-written implementation source.
+  the failure log to declared invariants, and runs explicit repair operations
+  or searches candidate replacement facts through `repo_transform.pl`
+  (patch/apply-check/test), replaying configured regression commands. It
+  never accepts model-written implementation source.
+- `coding/workflow/repo_intel.pl` bounds repository lookups to 1,000 Cocolog
+  files and 2,000,000 bytes per file, reporting skipped files and limitations
+  instead of unbounded reads; source excerpts in knowledge acquisition are
+  bounded likewise.
