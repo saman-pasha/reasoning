@@ -1,0 +1,30 @@
+Review one repository result against its specification. No information about how it was produced is given.
+
+SPECIFICATION
+f(x) -> int: double x.
+
+REPOSITORY FILES (final state; relative paths)
+--- BEGIN FILE: a.py ---
+x = 1
+
+--- END FILE: a.py ---
+
+
+[REPOSITORY SNAPSHOT: 1 files, bounded 65536 bytes/file, 262144 chars total]
+
+TASK
+Find correctness faults of the implementation relative to the specification. Do not report style, documentation, or hypotheticals outside the specification.
+Severity definitions:
+- serious: wrong result, crash, hang, lost data, or an explicit promised behavior violated on ordinary or plausible inputs.
+- middle: wrong result or missing required handling on a boundary or edge case stated or clearly implied by the specification.
+- small: minor defect that does not change correctness for ordinary inputs.
+Context checks to try even when ordinary tests pass:
+- data changed between two calls: mutated arguments/lists/dicts, aliasing, or caching by object identity;
+- captured stdout/stderr output: unexpected printing, logging, or side effects;
+- a limit around the call: timeouts or large workloads;
+- nested or deep calls: recursion depth, nested searches, self-reference;
+- lazy imports or first-call initialization: silent import and all first-call branches;
+- large arguments at the stated bounds.
+Report a fault when any such context violates the specification, with a self-contained repro where possible.
+For each finding return: {"severity":"serious|middle|small","path":"relative file path","line":<integer or 0>,"title":"short title","detail":"what is wrong and why","repro":"self-contained Python script body that exits nonzero when run with python3 from the repository root if the fault is present, and exits 0 when the implementation satisfies the spec; keep it minimal; use empty string if no reliable repro is possible"}.
+Return ONE JSON object: {"findings":[...]} (or {"findings":[]} when nothing is found).

@@ -273,3 +273,13 @@ blocks success/commit on failure, exposes them to repair, writes
 `context_configured`, `context_count`, `context_failed` in quality/task/
 charter artifacts. Goal A E-arm specs now emit six context probes through this
 generic field. Workflow suite GREEN 1,376 checks, 0 warnings.
+
+
+## Reviewer context checklist (2026-12-31)
+
+Goal A's blind reviewer prompt now explicitly asks the reviewer to try six
+contexts even when ordinary tests pass: changed data between calls, captured
+stdout/stderr output, a limit around the call, nested/deep calls, lazy
+imports/first-call initialization and large arguments at stated bounds. Review
+rows include `context_checklist: 1`; a prompt check confirms 6/6 labels and a
+sample is saved at `goal_a/evidence/context-probes/review-prompt-sample.txt`.

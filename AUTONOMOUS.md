@@ -77,7 +77,7 @@ replaced with empty discovery.
 | P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
 | P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
 | P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks and real repository loop wrapper:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons; `bugyguard_repo_loop.pl` wraps `coding/repo/loop.pl` with JSON options, explicit failure reports, row/measure/commit/share summary and artifacts (real thread closure replay and fresh wrapper run: 23 steps, reasoning 517, model-written 0, 4 calls, fresh commit `88b8ebbf...`) |
-| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), six deterministic context probes per task wired into E acceptance and final E/M `pass` (changed data, captured output, call limit, nested/deep call, lazy import, large arguments; 12/12 existing repos and targeted mutants caught), and opt-in parallel independent acceptance checks; model-side endpoint context-review expansion remains open |
+| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), six deterministic context probes per task wired into E acceptance and final E/M `pass` (changed data, captured output, call limit, nested/deep call, lazy import, large arguments; 12/12 existing repos and targeted mutants caught), model-side blind-review context checklist (changed data, captured output, call limits, nested/deep calls, lazy imports, large arguments; versioned in review rows), and opt-in parallel independent acceptance checks; independent endpoint-compiler review extension remains open |
 
 ## First vertical slice
 
@@ -273,6 +273,12 @@ Status is updated after verified commands only.
   failed. Goal A E specs now supply context probes through `context_checks`
   (6 checks verified) and closure artifacts list `context.json`. Workflow
   suite **GREEN: 0 failure(s), 1,376 ok checks, 0 warnings**.
+- 2026-12-31: Goal A blind reviewer prompt expands model-side context review
+  with an explicit checklist of the six fault contexts (changed data between
+  calls, captured output, limit around call, nested/deep calls, lazy import/
+  first-call initialization, large arguments); review JSON records
+  `context_checklist: 1`. Sample prompt check finds 6/6 labels; evidence in
+  `goals-amd/goal_a/evidence/context-probes/review-prompt-sample.txt`.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

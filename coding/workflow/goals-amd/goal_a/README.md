@@ -78,7 +78,10 @@ After an arm run the same runner has a blind-review step:
   (otherwise `not_reproduced`, `reference_also_fails`, etc., with logs kept).
 - Reviewer token/time/cost are recorded separately in the row's `review`
   object and in the arm totals; review is benchmark overhead, not attributed to
-  the arm's generation cost.
+  the arm's generation cost. The reviewer prompt includes an explicit context
+  checklist (changed data, captured output, call limits, nested/deep calls,
+  lazy imports, large arguments) and review rows record
+  `context_checklist: 1`.
 
 `summary.json`, `rows.jsonl`, `blind_map.json` and `report.md` are written
 under the output directory (default `evidence/<tag>/`). `blind_map.json` is the
