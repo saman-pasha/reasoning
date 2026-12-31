@@ -1,0 +1,10 @@
+tool: bugyguard suite  pass=true
+action: export  bank=/root/work/reasoning/coding/workflow/suites/evm_tasks.json
+filters: difficulty=master category= id= limit=0
+scope: total=30 matched=2 selected=2
+export: exported=2 suite=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/master-full-vram/export/suite.json tests=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/master-full-vram/export/tests
+validate: validated=0 failed=0
+task: btree_master (master/data_structures) tests=30
+task: mvcc_acid (master/databases) tests=45
+time: 0.021s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/master-full-vram/export

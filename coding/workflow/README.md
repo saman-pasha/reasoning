@@ -933,3 +933,12 @@ easy EVM tasks pass 12/12 E+M (E 6/6, M 6/6; 524.9 s, cost 0).
 `bugyguard_local.sh --timeout` plus `real-bonsai-gpu/run_evm_level.sh
 master` (16384 max tokens, 7200s model, 10800s wall) raises master timeouts;
 M-only master completed in 167.7s with 0/2 test pass from model code quality.
+
+
+### Bonsai full-VRAM master E-vs-M feasibility
+
+`bonsai_gpu_service.sh` now defaults to `-ngl 999` full GPU (8.22GB idle /
+8.61GB active, context 262144, effort low). Real master E-vs-M run completed
+in 655.3s with 0/4 pass and no timeout stop (M code tests fail; E definitions
+are rejected as prose). Feasibility bottleneck is Bonsai-9B-low model quality,
+not VRAM/backend; easy suite remains 12/12 and class-kernel master 2/2.

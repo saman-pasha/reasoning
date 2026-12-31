@@ -36,19 +36,7 @@ provider cost**. This goal applies to both:
 5. A developer guide covers 4 GB VRAM sizing, GGUF/llama.cpp setup, Goal A/B
    commands and the honest hardware boundary.
 
-**Status: achieved and real-hardware tested.** Offline integration is verified
-with a loopback stub; on the container's AMD MI300X VF, a real
-`Ternary-Bonsai-2-9B-Q2_0.gguf` service runs at loopback `127.0.0.1:8081` with
-256k context, low effort, and measured VRAM **2.593GB idle / 2.792GB active**
-(<4GB). The real-model reasoning canary passes (`provider_cost_usd=0`); Goal A
-M passes `textops_join_words`, while Goal A E failed with an invalid list-join
-plan (model-quality limit). Under 256k/low effort, all six easy EVM tasks E+M
-ran 12 runs: **11/12 passed** (E 5/6, M 6/6); the one E failure is the same
-small-model plan quality issue. Master tasks were exported and attempted but
-timed out at 20 minutes due long class replies; medium/hard/expert not run
-end-to-end under the constrained CPU-layer service. Evidence in
-`coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/`; guide
-in `coding/workflow/LOCAL_MODEL.md`.
+**Status: achieved and real-hardware tested; master coding feasibility assessed.** Offline integration is verified with a loopback stub; on the container's AMD MI300X VF, a real `Ternary-Bonsai-2-9B-Q2_0.gguf` service runs at loopback `127.0.0.1:8081` with 256k context, low effort, and all layers in VRAM (`-ngl 999`): measured **8.224GB idle / 8.612GB active** (or ~2.6/2.8GB with `LOCAL_GPU_LAYERS=0`). The real-model reasoning canary passes (`provider_cost_usd=0`, full-VRAM canary 4.49s). Goal A local M passed `textops_join_words`, E failed on an invalid list-join plan. Under 256k/low effort, all six easy EVM tasks E+M pass **12/12** (E 6/6, M 6/6, 524.9s, cost 0) after `test_repairs: 2` propagation. **Master E-vs-M run fully in VRAM completed in 655.3s (11 calls, cost 0) with 0/4 pass**: M generated Python classes but tests failed (`keys()` wrong; MVCC `Transaction` undefined and 118k-char output), E definitions rejected as non-formula prose. Feasibility bottleneck is Bonsai-9B-low code/definition quality, not VRAM, bandwidth or timeout. Master class-API tasks remain passed by carried class-kernel libraries (`master-all` 2/2, 0 calls); medium/hard/expert EVM categories not run end-to-end.
 
 ## Bottom line from the review
 
@@ -369,6 +357,16 @@ Status is updated after verified commands only.
   shell limit and long reply retries; configured 3h/2h timeouts for future
   full master attempt. Easy EVM both arms remains 12/12; medium/hard/expert
   not run end-to-end.
+- 2026-12-31: loaded Bonsai fully into VRAM (`-ngl 999`, q4 KV, context
+  262144, effort low, budget 1024): ROCm 8.224GB idle / 8.612GB active;
+  full-VRAM canary pass in 4.49s (2563+747 tokens, cost 0). Ran **master
+  E-vs-M** with raised timeout (16384 max tokens, 7200s/call, 10800s wall):
+  completed in 655.3s, 11 calls, 51978+112676 tokens, cost 0, **0/4 pass**.
+  M btree failed `keys()`, M mvcc failed `Transaction` NameError (118k-char
+  output, 48384 completion tokens); E rejected model's prose definitions
+  (invalid formula language). No timeout stop; bottleneck is Bonsai-9B-low
+  coding quality, not VRAM/bandwidth. Evidence
+  `real-bonsai-gpu/evm-suite/master-full-vram/`.
 - 2026-12-31: local wrapper 4 GB-VRAM fit preflight added: `--vram-mb`/
   `LOCAL_VRAM_MB` (or nvidia-smi auto-query) compares GGUF MiB to a default
   75% VRAM model budget (`LOCAL_VRAM_MODEL_PERCENT`), reports

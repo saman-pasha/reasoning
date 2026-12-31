@@ -39,13 +39,16 @@ patches on the Goal B path.
 
 Build `llama.cpp` and obtain a GGUF model that fits your VRAM (a 1–2 bit
 quantized 8–9B Bonsai-class model; check the model card for llama.cpp support).
-`bonsai_gpu_service.sh` packages the measured 256k-context, low-effort,
-under-4GB profile on the container's ROCm llama.cpp image:
+`bonsai_gpu_service.sh` packages the measured 256k-context, low-effort
+profile on the container's ROCm llama.cpp image. Current default loads all
+layers into VRAM (`ngl=999`, ~8.22GB idle / 8.61GB active); set
+`LOCAL_GPU_LAYERS=0` for the under-4GB CPU-layer profile (~2.59/2.79GB):
 
 ```sh
 sh coding/workflow/bonsai_gpu_service.sh start
-# service: http://127.0.0.1:8081/v1/chat/completions, ctx=262144, effort=low,
-# reasoning_budget=1024, ngl=0, q4_0 KV, VRAM ~2.6GB idle / <3GB active
+# full VRAM: http://127.0.0.1:8081/v1/chat/completions, ctx=262144, effort=low,
+# reasoning_budget=1024, ngl=999, q4_0 KV, VRAM ~8.22GB idle / 8.61GB active
+# 4GB subset: LOCAL_GPU_LAYERS=0 sh coding/workflow/bonsai_gpu_service.sh start
 ```
 
 Or run a managed llama-server yourself on any machine with llama.cpp:
@@ -105,18 +108,21 @@ Verified offline (protocol/stub) and on real hardware:
 - **Real hardware:** AMD Instinct MI300X VF running
   `Ternary-Bonsai-2-9B-Q2_0.gguf` (2.56GB, SHA-256 verified) via
   `bugyguard-bonsai` on `127.0.0.1:8081` with context **262144**, effort
-  **low**, reasoning budget 1024, `-ngl 0`, q4_0 KV. Measured ROCm process
-  VRAM: **2.593GB idle, 2.792GB active** (<4GB). Canary under this profile:
-  pass, 1 call, 2563 prompt + 1069 completion tokens, 42.0 s, cost 0.
+  **low**, reasoning budget 1024, q4_0 KV. Current full-VRAM `-ngl 999`
+  profile measures **8.224GB idle / 8.612GB active**; canary pass in **4.49s**
+  (1 call, 2563 prompt + 747 completion tokens, cost 0). Earlier `-ngl 0`
+  profile measured 2.593/2.792GB and canary pass in 42.0s.
 - **EVM suite real run:** all six easy tasks, E+M, 12 runs: after enabling
   `test_repairs:2` propagation for exported suites, **12/12 pass**
   (E 6/6, M 6/6), 524.9 s, 13 calls, cost 0. `max_of_two` E needed one test
   repair call (initial plan wrong); the first run without repair was 11/12.
-  Master tasks have raised timeouts via `run_evm_level.sh master` (16384 max
-  tokens, 7200s per call, 10800s wall). A raised-timeout M-only run completed
-  both class generations in 167.7s but failed tests 0/2 (model code quality);
-  E-only btree still hit long reply retries under an earlier 1200s shell cap.
-  Medium/hard/expert categories were not run end-to-end in this increment.
+  **Master E-vs-M run fully in VRAM** with raised timeouts (16384 max
+  tokens, 7200s/call, 10800s wall) completed in **655.3s**, 11 calls,
+  51,978+112,676 tokens, cost 0, **0/4 pass**: M btree failed `keys()`, M
+  mvcc failed `Transaction` NameError after 118k-char output; E definitions
+  were rejected as prose not formula language. No timeout stop; coding
+  feasibility bottleneck is Bonsai-9B-low model quality, not backend.
+  Medium/hard/expert categories were not run end-to-end.
 - Evidence: `goals-amd/autonomous/local-backend/real-bonsai-gpu/`.
 
 Boundary: the service really runs the 9B-class quantized model under 4GB VRAM

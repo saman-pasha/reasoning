@@ -5,11 +5,12 @@
 #   sh coding/workflow/bonsai_gpu_service.sh start|stop|status|logs
 #
 # Profile: Ternary-Bonsai-2-9B-Q2_0.gguf (2.56GB file), 262144 (256k) context,
-# 128 batch/ubatch, q4_0 K/V cache, 0 GPU layers (model compute on 20 CPU
-# threads; GPU handles attention/KV allocations), one slot, reasoning on with
-# effort low, greedy temp 0. ROCm reports ~2.6GB idle and ~3.0GB active VRAM
-# (<4GB). Runs via the available llama.cpp ROCm container image on
-# 127.0.0.1:8081. No external provider/key.
+# 128 batch/ubatch, q4_0 K/V cache, ALL GPU layers (-ngl 999: model fully in
+# VRAM), one slot, reasoning on with effort low, greedy temp 0. ROCm reports
+# ~8.0GB idle and ~8.45GB active VRAM on the container's MI300X. Set
+# LOCAL_GPU_LAYERS=0 for the earlier <4GB CPU-layer profile. Runs via the
+# available llama.cpp ROCm container image on 127.0.0.1:8081. No external
+# provider/key.
 
 set -eu
 
@@ -18,7 +19,7 @@ NAME=${BONSAI_SERVICE_NAME:-bugyguard-bonsai}
 IMAGE=${BONSAI_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-rocm}
 MODEL=${LOCAL_MODEL:-/models/bonsai-9b-q2/Ternary-Bonsai-2-9B-Q2_0.gguf}
 PORT=${LOCAL_PORT:-8081}
-NGL=${LOCAL_GPU_LAYERS:-0}
+NGL=${LOCAL_GPU_LAYERS:-999}
 CTX=${LOCAL_CTX:-262144}
 BATCH=${BONSAI_BATCH:-128}
 MAX_TOKENS=${LOCAL_MAX_TOKENS:-1024}

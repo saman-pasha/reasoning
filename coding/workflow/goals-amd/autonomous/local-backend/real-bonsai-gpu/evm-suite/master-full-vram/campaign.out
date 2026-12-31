@@ -1,0 +1,15 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-master  pass=false  repeat=1
+gate: pass_rate=0  min_pass_rate=1
+task: btree_master (prompt) passed=0/1 calls=5 time=66.781s
+task: btree_master (m) passed=0/1 calls=1 time=25.636s
+task: mvcc_acid (prompt) passed=0/1 calls=4 time=301.313s
+task: mvcc_acid (m) passed=0/1 calls=1 time=261.556s
+pair: btree_master E=false M=false passed_delta=0 calls_delta=-4
+pair: mvcc_acid E=false M=false passed_delta=0 calls_delta=-3
+manifest: file= files=0
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=4 passed=0 failed=4 calls=11 prompt_tokens=51978 completion_tokens=112676 model_seconds=655.0989999999999s
+tokens: json([calls-11,prompt_tokens-51978,completion_tokens-112676,seconds-655.2860000000001])
+time: 655.294s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/master-full-vram/campaign

@@ -1,0 +1,35 @@
+== round plan
+-- prompt
+TASK:
+double(n: int) -> int: twice n. Input range: n is between -1000000000 and 1000000000.
+
+Give the sheets.
+-- reply
+{
+  "functions": [
+    {
+      "name": "double",
+      "params": [
+        {
+          "name": "n",
+          "type": "int",
+          "min": -1000000000,
+          "max": 1000000000
+        }
+      ],
+      "result": "int",
+      "computation": {
+        "kind": "formula",
+        "value": "n * 2"
+      },
+      "examples": [
+        {"args": [0], "value": 0},
+        {"args": [1], "value": 2},
+        {"args": [-1], "value": -2},
+        {"args": [1000000000], "value": 2000000000},
+        {"args": [-1000000000], "value": -2000000000}
+      ]
+    }
+  ]
+}
+

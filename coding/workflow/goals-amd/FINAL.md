@@ -357,3 +357,16 @@ master` uses MAX_TOKENS=16384, per-call model timeout 7200s, wall timeout
 not timeout. E-only btree still hit long reply retries under an old 1200s
 shell cap; 3h/2h timeouts are configured. Easy EVM both arms stays 12/12;
 medium/hard/expert were not run end-to-end.
+
+
+### Bonsai fully in VRAM — master E-vs-M feasibility (2026-12-31)
+
+Loaded Bonsai Q2_0 with `-ngl 999`, context 262144, effort low, budget 1024,
+q4 KV: ROCm 8.224GB idle / 8.612GB active; canary passes in 4.49s (cost 0).
+Master E-vs-M run with raised timeout completes in 655.3s (11 calls,
+51,978+112,676 tokens, cost 0) with **0/4 pass**, no timeout stop: M btree
+code fails `keys()`, M mvcc generated 118k chars and fails `Transaction`
+NameError; E model definitions rejected as prose invalid formula language.
+Feasibility conclusion: Bonsai-9B-low can run the full master workload and emit
+code, but does not yet code master classes correctly; easy suite remains 12/12
+and master class-API remains via carried class-kernel 2/2.
