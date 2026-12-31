@@ -116,13 +116,22 @@ Verified offline (protocol/stub) and on real hardware:
   `test_repairs:2` propagation for exported suites, **12/12 pass**
   (E 6/6, M 6/6), 524.9 s, 13 calls, cost 0. `max_of_two` E needed one test
   repair call (initial plan wrong); the first run without repair was 11/12.
-  **Master E-vs-M run fully in VRAM** with raised timeouts (16384 max
-  tokens, 7200s/call, 10800s wall) completed in **655.3s**, 11 calls,
-  51,978+112,676 tokens, cost 0, **0/4 pass**: M btree failed `keys()`, M
-  mvcc failed `Transaction` NameError after 118k-char output; E definitions
-  were rejected as prose not formula language. No timeout stop; coding
-  feasibility bottleneck is Bonsai-9B-low model quality, not backend.
-  Medium/hard/expert categories were not run end-to-end.
+  **All EVM levels run fully in VRAM** (one repeat each, cost 0):
+  - easy **12/12** (E6/M6), 263.7s, 15 calls;
+  - medium **15/16** (E7/M8), 535.0s, 25 calls; derive-prompt loop/bitwise/
+    overflow examples fixed E `fibonacci`, `leap_year`, `count_bits`, `power`
+    (from 3/8 to 7/8); only `is_prime` E remains failing;
+  - hard **11/16** (E3/M8), 1039.0s, 32 calls;
+  - expert **8/12** (E2/M6), 948.3s, 26 calls;
+  - master **0/4** (E0/M2), 655.3s, 11 calls, 51,978+112,676 tokens.
+  Root causes: Bonsai-9B-low ignores the strict formula grammar (Python
+  ternary/if-sentence updates, prose `for every`, wrong RANGE types,
+  malformed/oversized facts), weak algorithms (is_prime/to_binary), and weak
+  class coding (BTree keys, MVCC Transaction undefined plus 118k-char output).
+  M direct code passes all 28 non-master tasks; E reasoning passes 18/28
+  non-master; no backend/VRAM/timeout failure stopped any level. Master class
+  tasks remain via carried class-kernel 2/2 and model calls 0. See
+  `goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/ALL_LEVELS.md`.
 - Evidence: `goals-amd/autonomous/local-backend/real-bonsai-gpu/`.
 
 Boundary: the service really runs the 9B-class quantized model under 4GB VRAM

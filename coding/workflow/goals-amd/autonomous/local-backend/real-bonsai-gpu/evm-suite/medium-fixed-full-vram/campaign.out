@@ -1,0 +1,33 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-medium  pass=false  repeat=1
+gate: pass_rate=0.9375  min_pass_rate=1
+task: factorial (prompt) passed=1/1 calls=1 time=9.048s
+task: factorial (m) passed=1/1 calls=1 time=5.341s
+task: fibonacci (prompt) passed=1/1 calls=1 time=10.524s
+task: fibonacci (m) passed=1/1 calls=1 time=5.439s
+task: power (prompt) passed=1/1 calls=2 time=13.894s
+task: power (m) passed=1/1 calls=1 time=5.341s
+task: digit_sum (prompt) passed=1/1 calls=1 time=7.318s
+task: digit_sum (m) passed=1/1 calls=1 time=5.3s
+task: to_fahrenheit (prompt) passed=1/1 calls=2 time=16.571s
+task: to_fahrenheit (m) passed=1/1 calls=1 time=5.285s
+task: leap_year (prompt) passed=1/1 calls=2 time=82.197s
+task: leap_year (m) passed=1/1 calls=1 time=5.384s
+task: count_bits (prompt) passed=1/1 calls=5 time=137.354s
+task: count_bits (m) passed=1/1 calls=1 time=5.334s
+task: is_prime (prompt) passed=0/1 calls=3 time=214.907s
+task: is_prime (m) passed=1/1 calls=1 time=5.663s
+pair: factorial E=true M=true passed_delta=0 calls_delta=0
+pair: fibonacci E=true M=true passed_delta=0 calls_delta=0
+pair: power E=true M=true passed_delta=0 calls_delta=-1
+pair: digit_sum E=true M=true passed_delta=0 calls_delta=0
+pair: to_fahrenheit E=true M=true passed_delta=0 calls_delta=-1
+pair: leap_year E=true M=true passed_delta=0 calls_delta=-1
+pair: count_bits E=true M=true passed_delta=0 calls_delta=-4
+pair: is_prime E=false M=true passed_delta=1 calls_delta=-2
+manifest: file= files=0
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=16 passed=15 failed=1 calls=25 prompt_tokens=110346 completion_tokens=85012 model_seconds=534.48s
+tokens: json([calls-25,prompt_tokens-110346,completion_tokens-85012,seconds-534.9])
+time: 534.977s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/medium-fixed-full-vram/campaign

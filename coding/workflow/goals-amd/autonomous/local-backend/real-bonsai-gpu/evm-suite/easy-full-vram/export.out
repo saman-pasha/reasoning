@@ -1,0 +1,14 @@
+tool: bugyguard suite  pass=true
+action: export  bank=/root/work/reasoning/coding/workflow/suites/evm_tasks.json
+filters: difficulty=easy category= id= limit=0
+scope: total=30 matched=6 selected=6
+export: exported=6 suite=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/easy-full-vram/export/suite.json tests=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/easy-full-vram/export/tests
+validate: validated=0 failed=0
+task: double (easy/arithmetic) tests=4
+task: square (easy/arithmetic) tests=4
+task: absolute (easy/arithmetic) tests=4
+task: is_even (easy/boolean) tests=5
+task: is_positive (easy/boolean) tests=4
+task: max_of_two (easy/comparison) tests=8
+time: 0.026s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/easy-full-vram/export

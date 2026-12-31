@@ -1,0 +1,16 @@
+tool: bugyguard suite  pass=true
+action: export  bank=/root/work/reasoning/coding/workflow/suites/evm_tasks.json
+filters: difficulty=medium category= id= limit=0
+scope: total=30 matched=8 selected=8
+export: exported=8 suite=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/medium-fixed-full-vram/export/suite.json tests=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/medium-fixed-full-vram/export/tests
+validate: validated=0 failed=0
+task: factorial (medium/number_theory) tests=4
+task: fibonacci (medium/number_theory) tests=5
+task: power (medium/number_theory) tests=4
+task: digit_sum (medium/number_theory) tests=4
+task: to_fahrenheit (medium/arithmetic) tests=4
+task: leap_year (medium/logic) tests=5
+task: count_bits (medium/bitwise) tests=4
+task: is_prime (medium/number_theory) tests=8
+time: 0.025s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/medium-fixed-full-vram/export

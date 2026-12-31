@@ -91,3 +91,14 @@ did not complete within the 20-minute test window under the 4GB-constrained
 CPU-layer profile; medium/hard/expert categories were not run end-to-end in
 this increment. The larger DeepSeek server on port 8080 is separate and
 untouched.
+
+
+## Full all-level E-vs-M run and fixes
+
+`evm-suite/ALL_LEVELS.md` records all categories under full-VRAM service:
+easy 12/12, medium 15/16, hard 11/16, expert 8/12, master 0/4 (46/60 total,
+E18/30, M28/30, cost 0). `coding/plan/derive.pl` prompt gained loop/bitwise/
+overflow examples, lifting medium E from 3/8 to 7/8; remaining E failures are
+model formula-grammar/instruction failure and algorithms, while M passes all
+28 non-master function tasks and fails master classes. No VRAM/backend/timeout
+failure stopped any level.

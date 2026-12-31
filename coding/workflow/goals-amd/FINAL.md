@@ -370,3 +370,16 @@ NameError; E model definitions rejected as prose invalid formula language.
 Feasibility conclusion: Bonsai-9B-low can run the full master workload and emit
 code, but does not yet code master classes correctly; easy suite remains 12/12
 and master class-API remains via carried class-kernel 2/2.
+
+
+### Full E-vs-M EVM run easy→master with Bonsai full-VRAM (2026-12-31)
+
+Bonsai full VRAM (ngl999, ctx262144, effort low, budget1024, q4 KV):
+8.224GB idle/8.612GB active; canary pass 4.49s. All levels run one repeat,
+cost 0: easy 12/12 (E6/M6), medium 15/16 (E7/M8), hard 11/16 (E3/M8),
+expert 8/12 (E2/M6), master 0/4 (E0/M2); total 46/60 (E18/30, M28/30).
+Derive prompt loop/bitwise/overflow examples lifted medium E 3/8→7/8
+(fibonacci/leap_year/count_bits/power fixed); test_repairs propagation keeps
+easy 12/12. E failures from formula grammar/instruction following and weak
+algorithms; M passes 28/28 non-master function tasks but fails both master
+classes. No backend/VRAM/timeout failure.

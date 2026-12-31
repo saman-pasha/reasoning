@@ -1,0 +1,33 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-hard  pass=false  repeat=1
+gate: pass_rate=0.6875  min_pass_rate=1
+task: triangle_kind (prompt) passed=0/1 calls=3 time=109.41s
+task: triangle_kind (m) passed=1/1 calls=1 time=5.709s
+task: reverse_string (prompt) passed=1/1 calls=3 time=35.38s
+task: reverse_string (m) passed=1/1 calls=1 time=4.988s
+task: count_vowels (prompt) passed=0/1 calls=3 time=140.401s
+task: count_vowels (m) passed=1/1 calls=1 time=5.511s
+task: is_palindrome (prompt) passed=0/1 calls=3 time=197.586s
+task: is_palindrome (m) passed=1/1 calls=1 time=5.337s
+task: word_count (prompt) passed=0/1 calls=3 time=201.582s
+task: word_count (m) passed=1/1 calls=1 time=4.881s
+task: digital_root (prompt) passed=1/1 calls=5 time=206.546s
+task: digital_root (m) passed=1/1 calls=1 time=5.538s
+task: reverse_digits (prompt) passed=1/1 calls=1 time=7.799s
+task: reverse_digits (m) passed=1/1 calls=1 time=5.484s
+task: collatz_steps (prompt) passed=0/1 calls=3 time=97.153s
+task: collatz_steps (m) passed=1/1 calls=1 time=5.603s
+pair: triangle_kind E=false M=true passed_delta=1 calls_delta=-2
+pair: reverse_string E=true M=true passed_delta=0 calls_delta=-2
+pair: count_vowels E=false M=true passed_delta=1 calls_delta=-2
+pair: is_palindrome E=false M=true passed_delta=1 calls_delta=-2
+pair: word_count E=false M=true passed_delta=1 calls_delta=-2
+pair: digital_root E=true M=true passed_delta=0 calls_delta=-4
+pair: reverse_digits E=true M=true passed_delta=0 calls_delta=0
+pair: collatz_steps E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/hard-full-vram/campaign/manifest.json files=178
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=16 passed=11 failed=5 calls=32 prompt_tokens=230817 completion_tokens=182427 model_seconds=1038.648s
+tokens: json([calls-32,prompt_tokens-230817,completion_tokens-182427,seconds-1038.908])
+time: 1038.968s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/hard-full-vram/campaign

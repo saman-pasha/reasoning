@@ -1,0 +1,27 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-easy  pass=true  repeat=1
+gate: pass_rate=1  min_pass_rate=1
+task: double (prompt) passed=1/1 calls=1 time=7.22s
+task: double (m) passed=1/1 calls=1 time=5.175s
+task: square (prompt) passed=1/1 calls=1 time=7.678s
+task: square (m) passed=1/1 calls=1 time=1.716s
+task: absolute (prompt) passed=1/1 calls=2 time=68.136s
+task: absolute (m) passed=1/1 calls=1 time=5.302s
+task: is_even (prompt) passed=1/1 calls=3 time=75.83s
+task: is_even (m) passed=1/1 calls=1 time=4.359s
+task: is_positive (prompt) passed=1/1 calls=1 time=7.24s
+task: is_positive (m) passed=1/1 calls=1 time=3.185s
+task: max_of_two (prompt) passed=1/1 calls=1 time=74.008s
+task: max_of_two (m) passed=1/1 calls=1 time=3.819s
+pair: double E=true M=true passed_delta=0 calls_delta=0
+pair: square E=true M=true passed_delta=0 calls_delta=0
+pair: absolute E=true M=true passed_delta=0 calls_delta=-1
+pair: is_even E=true M=true passed_delta=0 calls_delta=-2
+pair: is_positive E=true M=true passed_delta=0 calls_delta=0
+pair: max_of_two E=true M=true passed_delta=0 calls_delta=0
+manifest: file=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/easy-full-vram/campaign/manifest.json files=153
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=12 passed=12 failed=0 calls=15 prompt_tokens=47103 completion_tokens=48753 model_seconds=263.335s
+tokens: json([calls-15,prompt_tokens-47103,completion_tokens-48753,seconds-263.66800000000006])
+time: 263.73s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/easy-full-vram/campaign

@@ -1,0 +1,27 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-expert  pass=false  repeat=1
+gate: pass_rate=0.6667  min_pass_rate=1
+task: caesar (prompt) passed=0/1 calls=3 time=197.332s
+task: caesar (m) passed=1/1 calls=1 time=5.939s
+task: to_binary (prompt) passed=0/1 calls=3 time=60.989s
+task: to_binary (m) passed=1/1 calls=1 time=5.446s
+task: count_primes (prompt) passed=1/1 calls=4 time=115.56s
+task: count_primes (m) passed=1/1 calls=1 time=5.6s
+task: smallest_divisor (prompt) passed=1/1 calls=4 time=146.152s
+task: smallest_divisor (m) passed=1/1 calls=1 time=5.526s
+task: second_largest (prompt) passed=0/1 calls=3 time=196.759s
+task: second_largest (m) passed=1/1 calls=1 time=5.46s
+task: merge_sorted (prompt) passed=0/1 calls=3 time=197.732s
+task: merge_sorted (m) passed=1/1 calls=1 time=5.769s
+pair: caesar E=false M=true passed_delta=1 calls_delta=-2
+pair: to_binary E=false M=true passed_delta=1 calls_delta=-2
+pair: count_primes E=true M=true passed_delta=0 calls_delta=-3
+pair: smallest_divisor E=true M=true passed_delta=0 calls_delta=-3
+pair: second_largest E=false M=true passed_delta=1 calls_delta=-2
+pair: merge_sorted E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/expert-full-vram/campaign/manifest.json files=133
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=12 passed=8 failed=4 calls=26 prompt_tokens=216794 completion_tokens=164438 model_seconds=947.753s
+tokens: json([calls-26,prompt_tokens-216794,completion_tokens-164438,seconds-948.264])
+time: 948.307s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/expert-full-vram/campaign

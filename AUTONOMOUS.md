@@ -36,7 +36,7 @@ provider cost**. This goal applies to both:
 5. A developer guide covers 4 GB VRAM sizing, GGUF/llama.cpp setup, Goal A/B
    commands and the honest hardware boundary.
 
-**Status: achieved and real-hardware tested; master coding feasibility assessed.** Offline integration is verified with a loopback stub; on the container's AMD MI300X VF, a real `Ternary-Bonsai-2-9B-Q2_0.gguf` service runs at loopback `127.0.0.1:8081` with 256k context, low effort, and all layers in VRAM (`-ngl 999`): measured **8.224GB idle / 8.612GB active** (or ~2.6/2.8GB with `LOCAL_GPU_LAYERS=0`). The real-model reasoning canary passes (`provider_cost_usd=0`, full-VRAM canary 4.49s). Goal A local M passed `textops_join_words`, E failed on an invalid list-join plan. Under 256k/low effort, all six easy EVM tasks E+M pass **12/12** (E 6/6, M 6/6, 524.9s, cost 0) after `test_repairs: 2` propagation. **Master E-vs-M run fully in VRAM completed in 655.3s (11 calls, cost 0) with 0/4 pass**: M generated Python classes but tests failed (`keys()` wrong; MVCC `Transaction` undefined and 118k-char output), E definitions rejected as non-formula prose. Feasibility bottleneck is Bonsai-9B-low code/definition quality, not VRAM, bandwidth or timeout. Master class-API tasks remain passed by carried class-kernel libraries (`master-all` 2/2, 0 calls); medium/hard/expert EVM categories not run end-to-end.
+**Status: achieved and real-hardware tested across all EVM levels.** Offline integration is verified with a loopback stub; on the container's AMD MI300X VF, `Ternary-Bonsai-2-9B-Q2_0.gguf` runs at `127.0.0.1:8081` with 256k context, effort low, reasoning budget 1024, q4_0 KV, `-ngl 999` full VRAM: **8.224GB idle / 8.612GB active** (or ~2.6/2.8GB with `LOCAL_GPU_LAYERS=0`). Full-VRAM canary passes in 4.49s (`provider_cost_usd=0`). All E-vs-M levels were run (one repeat): **easy 12/12 (E6/M6), medium 15/16 (E7/M8), hard 11/16 (E3/M8), expert 8/12 (E2/M6), master 0/4 (E0/M2)** — overall **46/60, E 18/30, M 28/30**, cost 0. Fixes: `test_repairs:2` propagation fixed easy `max_of_two`; derive prompt loop/bitwise/overflow examples fixed medium E `fibonacci`, `leap_year`, `count_bits`, `power` (medium E 3/8 -> 7/8). Remaining failures are dominated by Bonsai ignoring the strict formula grammar (Python ternary/if-sentence updates, prose `for every`, wrong RANGE types, malformed/oversized facts) and weak algorithms/classes; M direct code passes **28/28 non-master tasks** but fails both master classes. Master class tasks remain passed by carried class-kernel libraries (`master-all` 2/2, 0 calls). No VRAM/backend/timeout failure stopped any level; full-VRAM service stays online.
 
 ## Bottom line from the review
 
@@ -396,3 +396,14 @@ Status is updated after verified commands only.
   and 2 MB per file with explicit skipped-file reporting. Full workflow suite:
   **GREEN: 0 failure(s), 1,354 ok checks**.
 
+- 2026-12-31: full E-vs-M EVM run easy→master under Bonsai full-VRAM 256k/low
+  effort completed. Totals 46/60 (E18/30, M28/30): easy 12/12 (E6/M6),
+  medium 15/16 (E7/M8), hard 11/16 (E3/M8), expert 8/12 (E2/M6), master 0/4.
+  `coding/plan/derive.pl` derive prompt gained loop/bitwise/overflow examples,
+  lifting medium E 3/8 -> 7/8 (fibonacci, leap_year, count_bits, power pass);
+  `test_repairs:2` propagation keeps easy 12/12. Failure analysis: E mostly
+  model formula-grammar instruction failures (Python ternary, if-sentence
+  updates, prose `for every`, wrong RANGE types), plus weak algorithms; M
+  passes all 28 non-master function tasks but fails both master classes.
+  Master class tasks remain via class-kernel 2/2. Evidence
+  `real-bonsai-gpu/evm-suite/ALL_LEVELS.md`; service stays online.

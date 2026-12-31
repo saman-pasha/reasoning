@@ -1,0 +1,14 @@
+tool: bugyguard suite  pass=true
+action: export  bank=/root/work/reasoning/coding/workflow/suites/evm_tasks.json
+filters: difficulty=expert category= id= limit=0
+scope: total=30 matched=6 selected=6
+export: exported=6 suite=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/expert-full-vram/export/suite.json tests=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/expert-full-vram/export/tests
+validate: validated=0 failed=0
+task: caesar (expert/strings) tests=5
+task: to_binary (expert/strings) tests=4
+task: count_primes (expert/number_theory) tests=6
+task: smallest_divisor (expert/number_theory) tests=4
+task: second_largest (expert/lists) tests=4
+task: merge_sorted (expert/lists) tests=5
+time: 0.024s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/expert-full-vram/export

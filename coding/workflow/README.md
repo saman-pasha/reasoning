@@ -942,3 +942,12 @@ M-only master completed in 167.7s with 0/2 test pass from model code quality.
 in 655.3s with 0/4 pass and no timeout stop (M code tests fail; E definitions
 are rejected as prose). Feasibility bottleneck is Bonsai-9B-low model quality,
 not VRAM/backend; easy suite remains 12/12 and class-kernel master 2/2.
+
+
+### Bonsai full-VRAM all-level E-vs-M diagnosis
+
+All levels run: easy 12/12, medium 15/16, hard 11/16, expert 8/12, master 0/4
+(total 46/60; E18/30, M28/30; cost 0). Derive prompt loop/bitwise/overflow
+examples raised medium E to 7/8; E failures are formula-grammar/prose and
+weak algorithms, M passes all non-master tasks but fails master classes; no
+VRAM/backend/timeout failure. See `real-bonsai-gpu/evm-suite/ALL_LEVELS.md`.

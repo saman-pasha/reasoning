@@ -1,0 +1,16 @@
+tool: bugyguard suite  pass=true
+action: export  bank=/root/work/reasoning/coding/workflow/suites/evm_tasks.json
+filters: difficulty=hard category= id= limit=0
+scope: total=30 matched=8 selected=8
+export: exported=8 suite=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/hard-full-vram/export/suite.json tests=/root/work/reasoning/coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/hard-full-vram/export/tests
+validate: validated=0 failed=0
+task: triangle_kind (hard/geometry) tests=6
+task: reverse_string (hard/strings) tests=5
+task: count_vowels (hard/strings) tests=5
+task: is_palindrome (hard/strings) tests=6
+task: word_count (hard/strings) tests=5
+task: digital_root (hard/number_theory) tests=4
+task: reverse_digits (hard/number_theory) tests=4
+task: collatz_steps (hard/number_theory) tests=4
+time: 0.023s
+artifacts: coding/workflow/goals-amd/autonomous/local-backend/real-bonsai-gpu/evm-suite/hard-full-vram/export
