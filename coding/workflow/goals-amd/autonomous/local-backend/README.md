@@ -12,6 +12,9 @@ validation boundary in `coding/workflow/LOCAL_MODEL.md`.
 
 - `wrapper-guards.txt`: wrapper refuses non-loopback `--server` URLs and
   missing managed-server configuration (exit 2).
+- `fit-preflight.txt`: 4 GB VRAM fit checks: a tiny model fits the 3072 MiB
+  (75% of 4096) budget; a sparse 3338 MiB model warns `fit=too_large` and
+  `--strict-fit` exits 2.
 - `offline-canary/`: external loopback server mode (`--server`); local stub
   supplied plan facts, reasoning wrote `double.py`, independent test passed;
   **1 call, 2304 prompt + 57 completion tokens, provider_cost_usd=0**;

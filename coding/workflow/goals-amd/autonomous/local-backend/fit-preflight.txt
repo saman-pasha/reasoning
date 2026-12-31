@@ -1,0 +1,10 @@
+$ LOCAL_VRAM_MB=4096 sh bugyguard_local.sh --llama-server /tmp/opencode/fake-llama-server.sh --model /tmp/opencode/bonsai-9b-q2.gguf --preflight
+local backend: api=local url=http://127.0.0.1:8081/v1/chat/completions model=bonsai-9b-q2 effort=none max_tokens=4096 ctx=8192 gpu_layers=99 model_mb=1 vram_mb=4096 model_budget_mb=3072 fit=fit provider_cost=0
+exit=0
+$ LOCAL_VRAM_MB=4096 ... --model /tmp/opencode/big-model.gguf --preflight (3.5GB model on 4GB VRAM)
+bugyguard_local: warning: model is 3338 MiB > 3072 MiB budget (75% of 4096 MiB VRAM); use a smaller quantization or partial CPU offload
+local backend: api=local url=http://127.0.0.1:8081/v1/chat/completions model=bonsai-9b-q2 effort=none max_tokens=4096 ctx=8192 gpu_layers=99 model_mb=3338 vram_mb=4096 model_budget_mb=3072 fit=too_large provider_cost=0
+exit=0
+$ LOCAL_VRAM_MB=4096 ... --strict-fit ... --preflight (refuses 3.5GB model)
+bugyguard_local: model is 3338 MiB > 3072 MiB budget (75% of 4096 MiB VRAM); use a smaller quantization or allow partial CPU offload
+exit=2

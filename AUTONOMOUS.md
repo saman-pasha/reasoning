@@ -346,6 +346,12 @@ Status is updated after verified commands only.
   with local metadata `bonsai-9b-q2`/effort none; workflow suite GREEN 1,379
   checks, 0 warnings. Boundary: no physical GPU/real Bonsai weights here;
   hardware inference/VRAM/quality validation remains for developer.
+- 2026-12-31: local wrapper 4 GB-VRAM fit preflight added: `--vram-mb`/
+  `LOCAL_VRAM_MB` (or nvidia-smi auto-query) compares GGUF MiB to a default
+  75% VRAM model budget (`LOCAL_VRAM_MODEL_PERCENT`), reports
+  `fit=fit|too_large`, warns on oversize, and `--strict-fit` exits 2. Tested
+  4096 MiB with tiny model (fit) and sparse 3338 MiB model (too_large/strict
+  refuse); evidence `local-backend/fit-preflight.txt`.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

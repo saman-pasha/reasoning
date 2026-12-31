@@ -97,6 +97,11 @@ Verified in this repository without a GPU or real model weights:
   cost 0; metadata reports `bonsai-9b-q2`, loopback endpoint, effort `none`,
   pricing 0;
 - wrapper refuses non-loopback `--server` URLs and missing model/server setup.
+- 4 GB VRAM fit preflight: `--vram-mb 4096`/`LOCAL_VRAM_MB=4096` reports the
+  model MiB against a 75% VRAM budget (default `LOCAL_VRAM_MODEL_PERCENT=75`,
+  leaving KV/runtime headroom); a 3338 MiB model on 4096 MiB warns
+  `fit=too_large`, and `--strict-fit` exits 2; nvidia-smi is auto-queried when
+  `LOCAL_VRAM_MB` is unset.
 
 Boundary: this container has no CUDA/4 GB GPU, no `llama-server` binary and no
 Bonsai weights, so actual 9B-weight inference, VRAM usage, speed and model
