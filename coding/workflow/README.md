@@ -801,3 +801,17 @@ predicates behind persistent JSON-line adapters) implement the `BTree` and
 `cocolog -s coding/workflow/goals-amd/class_backend_runner.pl --`; evidence in
 `coding/workflow/goals-amd/class-backends/` (6/6 rows, 225/225 tests, model
 calls 0).
+
+Typed knowledge loop and counterexample diagnosis:
+
+- `coding/workflow/knowledge_loop.pl` (`workflow_knowledge_run/3`,
+  `bugyguard_knowledge.pl -- --file SPEC.json --out DIR`) evaluates typed
+  claims with provenance/source/version fields using executable experiments
+  (the claim is in `BUGYGUARD_CLAIM_FILE`); verified facts and rejected
+  hypotheses are preserved in a deduplicating JSONL ledger.
+- `coding/workflow/counterexample.pl` (`workflow_counterexample_run/3`,
+  `bugyguard_counterexample.pl -- --file SPEC.json --out DIR`) greedily
+  reduces a failing input while preserving failure, verifies minimality, maps
+  the failure log to declared invariants, and runs reasoning-derived repair
+  candidates through `repo_transform.pl` (patch/apply-check/test). It never
+  accepts model-written implementation source.

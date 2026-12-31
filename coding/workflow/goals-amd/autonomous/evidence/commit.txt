@@ -1,6 +1,16 @@
-10ed0098f7d8b1685a5acb5c69e7dfeb04696881 reasoning-loop-mends-open-work
-10ed009 reasoning-loop-mends-open-work
+0be6cd0952b7caa1a9c86854859888d62452bc21 1.0.3: forms that C++ says by others are written as those before the words are parsed, so four programs that 1.0.2 refuses (three) or builds wrong with no word (one) are clang 18's now; found, written and tested by the reasoning loop, no model asked
+0be6cd0 1.0.3: forms that C++ says by others are written as those before the words are parsed, so four programs that 1.0.2 refuses (three) or builds wrong with no word (one) are clang 18's now; found, written and tested by the reasoning loop, no model asked
+ CLAUDE.md            |    4 +-
+ HISTORY.md           |   53 ++
+ RULES.md             |   66 +-
+ library/store.pl     |    2 +-
+ library/tool.pl      |    2 +-
  library/toy.pl       |    2 +
  library/toy_alike.pl | 1909 ++++++++++++++++++++++++++++++++++++++++++++++++++
  library/toy_read.pl  |    4 +-
- 3 files changed, 1914 insertions(+), 1 deletion(-)
+ test/g3/af1.cpp      |    1 +
+ test/g3/tb1.cpp      |    1 +
+ test/g3/ty1.cpp      |    2 +
+ test/g3/ty2.cpp      |    1 +
+ test/run.sh          |    5 +
+ 13 files changed, 2045 insertions(+), 7 deletions(-)

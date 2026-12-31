@@ -17,31 +17,28 @@ must re-learn the rule condition by experiment. It invokes:
 
 ```sh
 cocolog -s coding/workflow/bugyguard_autonomous.pl -- \
-  --repo OUT/repo --out OUT/evidence --rounds 2 --jobs 4 --review-secs 0 \
-  --rules-file OUT/rules_wide.pl
+  --repo OUT/repo --out OUT/evidence --rounds 1 --jobs 4 \
+  --review-secs 15 --rules-file OUT/rules_wide.pl
 ```
 
-## Recorded result (2026-12-31)
+## Recorded result (2026-12-31, full versioned closure)
 
 - pass: **true**
-- model calls: **0**
+- model calls: **0**; implementation origin: reasoning rules
 - selection: 2 open items, 4 programs, rules `[typedef, apart, tag_b]`
 - faults: 4; mended: 4; lost: 0
-- independent repository test script `sh test/run.sh`: **passed** (3 checks green)
-- implementation origin: reasoning rules; no model-written patch
-- local commit: `10ed0098f7d8b1685a5acb5c69e7dfeb04696881`
-  (`library/toy.pl`, `library/toy_alike.pl`, `library/toy_read.pl`)
+- versioned step: **1.0.3**
+- independent reference review: **green `r(81,115,0,0)`**
+- rule checks: 3 green; old version `1.0.2` checks green 4; broken-copy
+  checks green 3; gates `test/quick.sh` green and `test/run.sh` green 6/1
+- repository test script `sh test/run.sh`: **passed**
+- local commit: `0be6cd0952b7caa1a9c86854859888d62452bc21`
+  (implementation, version/docs, RULES/HISTORY, tests)
+- fallback rounds: **0**
 - artifacts: `summary.json`, `rounds.jsonl`, `report.md`, `test.log`, `run.log`,
   `commit.txt`
 
-## Honest limitation / fallback
-
-The existing `mend_step` failed its broken-copy guard check
-(`no_check_is_red_without([apart_first])`) in this checkout, so no versioned
-stage entry (`1.0.3`) or documentation updates were committed by `mend_step`.
-`autonomous.pl` records this explicitly (`status: patched`, `fallback_rounds: 1`,
-`version: unversioned`) and applies the loop's already-proven mended tree to a
-clean checkout, runs the repository's own test script and commits the changed
-implementation files. The result is a real bounded repair with a passing
-repository gate, but the versioned step and an independent model-reviewer
-acceptance remain follow-up work.
+The earlier interim run had used a fallback because the host lacked a complete
+plain-C++ `clang++` standard-library setup; that was an environment failure, not
+a loop failure. After fixing the host toolchain the loop completes its own
+versioned `mend_step` closure with no fallback.

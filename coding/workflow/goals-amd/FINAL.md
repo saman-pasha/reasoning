@@ -90,11 +90,21 @@ implemented and verified:
 - P5 `autonomous.pl` + CLI and `goals-amd/autonomous/run.sh`: bounded repair
   from the toy translator's own open list: 2 items / 4 programs, 4/4 faults
   mended, 0 model calls, repository `test/run.sh` passed 3/3, implementation
-  commit `10ed0098f7d8b1685a5acb5c69e7dfeb04696881`. Recorded fallback:
-  existing `mend_step` failed its broken-copy guard check, so the wrapper
-  applied the proven mended tree and committed without versioned step text.
+  interim run commit `10ed0098f7d8b1685a5acb5c69e7dfeb04696881`; the
+  interim fallback recorded an earlier host C++ toolchain gap (see final
+  update below, where versioned closure succeeds without fallback).
 
 Workflow suite after P0/P1/P2: **GREEN: 0 failure(s), 1,331 ok checks**. Existing
-`sh run-tests.sh mend` fails in the same pre-existing `mend_step` broken-check
-path and cascading step checks; P5 is therefore reported as bounded with an
-explicit fallback, not full versioned closure.
+The earlier `mend_step` broken-check failure was diagnosed as the host
+plain-C++ toolchain gap; after repairing the host toolchain the final run
+closes versioned step 1.0.3 without fallback (see final update below).
+
+## Final autonomous closure update (2026-12-31)
+
+After repairing the host C++ toolchain, the bounded autonomous run completes
+its own versioned closure without fallback: step `1.0.3`, 4/4 faults mended,
+independent reference review green `r(81,115,0,0)`, rule/old/broken/gate checks
+green, `sh test/run.sh` passed, commit `0be6cd0952b7caa1a9c86854859888d62452bc21`,
+0 model calls. P3 typed knowledge ledger and P4 counterexample
+reduction/mapping/repair modules are implemented and tested; full workflow
+suite is GREEN with 1,350 ok checks.

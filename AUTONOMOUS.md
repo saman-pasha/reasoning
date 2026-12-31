@@ -74,9 +74,9 @@ replaced with empty discovery.
 | P0 | Verification trust and explicit discovery failure | **Done (verified):** `semantic_review.pl` separates execution/oracle/acceptance and re-runs repository gates; discovery failures return `pass:false`, abort edits, and are tested |
 | P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback is explicit |
 | P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert with digest/text/revision preconditions, invariants, Cocolog parse postcondition, isolated clone, diff and apply check |
-| P3 | Knowledge acquisition and experiments | Existing `same_learn`/widened-rule search is exercised by the autonomous translator demo; generic typed knowledge store remains planned |
-| P4 | Counterexample diagnosis and reasoning-owned repair | Existing `mend` counterexample/rip-up/regression gates exercised by demo; generic cross-language fault-to-invariant mapping remains planned |
-| P5 | Autonomous lifecycle and closure | **Bounded slice complete with recorded fallback:** selects from open list, mends 4/4 faults, applies mended tree, passes repository `test/run.sh`, commits implementation, 0 model calls; versioned `mend_step` guard check and independent reviewer remain follow-up |
+| P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** `knowledge_loop.pl` + CLI evaluate typed claims with provenance and executable experiments, persist verified facts and rejected hypotheses in a deduper JSONL ledger; exercised by `same_learn`/widened-rule search too |
+| P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** `counterexample.pl` + CLI reduce failing inputs greedily to minimality, map failure log to declared invariants, execute reasoning-derived repair candidates through `repo_transform.pl`; exercised by tests and the autonomous demo |
+| P5 | Autonomous lifecycle and closure | **Done for bounded translator task:** versioned step `1.0.3`, 4/4 faults mended, independent reference review green `r(81,115,0,0)`, old/broken/rule checks green, repository gates green, commit `0be6cd0952b7caa1a9c86854859888d62452bc21`, 0 model calls, fallback rounds 0 |
 | PA | Goal A benchmark improvements | Three-run, blind-review repository benchmark; E-vs-M result reported honestly even when M wins cost/time |
 
 ## First vertical slice
@@ -134,11 +134,12 @@ Every autonomous run records:
 ## Non-claims
 
 - This round does not complete arbitrary Python/C/Cocolog compiler-pass repair.
-- The autonomous slice is a bounded translator fixture, not a large real
-  repository task; `mend_step` versioning/independent reviewer closure is
-  explicitly recorded as fallback and not claimed complete.
-- P3/P4 remain incremental extensions; only the verified pieces exercised by
-  tests/evidence are claimed.
+- The autonomous slice is one bounded translator fixture task with a
+  deterministic reference review (`r(81,115,0,0)`), not a large real repository
+  task or a model/human reviewer campaign. Arbitrary C/Cocolog compiler-pass
+  repair remains out of scope.
+- P3/P4 are bounded generic tools (experiment ledger and counterexample-driven
+  repair candidates); broad producer-side proof generation remains open.
 - The Goal A benchmark result stays unchanged until a new fair repeated run is
   produced; the current `full3x2` evidence already shows M used less cost/time
   on those two easy tasks.
@@ -173,14 +174,14 @@ Status is updated after verified commands only.
 - 2026-12-31: bounded autonomous demo (`coding/workflow/goals-amd/autonomous/run.sh`,
   evidence in `coding/workflow/goals-amd/autonomous/evidence/`): selects 2
   open items / 4 programs from the repository's own list, learns/repairs 4/4
-  faults with 0 model calls, applies the mended tree to a clean checkout,
-  passes `sh test/run.sh` 3/3 and commits implementation commit
-  `10ed0098f7d8b1685a5acb5c69e7dfeb04696881`. `mend_step` failed its
-  broken-copy guard check in this checkout (`apart_first`), so the wrapper
-  records `fallback_rounds: 1`, `status: patched`, `version: unversioned`;
-  the versioned step/independent reviewer acceptance is not claimed.
-- 2026-12-31: existing `sh run-tests.sh mend` was also run; it fails in the
-  same pre-existing `mend_step` broken-check path (plus cascading checks),
-  not because of the new files. P0-P2 workflow suite is the verified green
-  test gate for this commit.
+  faults with 0 model calls, produces versioned step `1.0.3`, independent
+  reference review green `r(81,115,0,0)`, old/broken/rule/gate checks green,
+  repository `sh test/run.sh` passed, commit
+  `0be6cd0952b7caa1a9c86854859888d62452bc21`, fallback rounds 0.
+- 2026-12-31: earlier `mend_step` broken-check failure was diagnosed as a host
+  toolchain gap (plain `clang++` could not find C++ headers/libstdc++); after
+  repairing the host toolchain, the loop completes without fallback.
+- 2026-12-31: P3 `knowledge_loop.pl`/CLI and P4 `counterexample.pl`/CLI added.
+  Full workflow suite after P0-P4: `sh run-tests.sh workflow` ->
+  **GREEN: 0 failure(s), 1,350 ok checks**.
 

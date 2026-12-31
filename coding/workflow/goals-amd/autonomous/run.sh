@@ -15,5 +15,5 @@ perl -0777 -pe 's/\\\+ \[a_rival\(T\)\], //g' \
 export TOY_COCOLOG="$BIN"
 cd "$ROOT"
 "$BIN" -s coding/workflow/bugyguard_autonomous.pl -- \
-  --repo "$OUT/repo" --out "$OUT/evidence" --rounds 2 --jobs 4 \
-  --review-secs 0 --rules-file "$OUT/rules_wide.pl"
+  --repo "$OUT/repo" --out "$OUT/evidence" --rounds 1 --jobs 4 \
+  --review-secs 15 --rules-file "$OUT/rules_wide.pl"

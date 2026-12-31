@@ -159,3 +159,12 @@ because existing `mend_step` failed its broken-copy guard check (versioned step
 not claimed). P0 verification trust, explicit discovery failure, Cocolog-native
 repository intelligence and bounded existing-code transformation IR are
 covered by `sh run-tests.sh workflow` (GREEN, 1,331 checks after this pass).
+
+## Final autonomous closure update
+
+`goals-amd/autonomous/evidence/` now records the full versioned run (no
+fallback): step 1.0.3, 4/4 faults mended, independent reference review green
+`r(81,115,0,0)`, old/broken/rule/gate checks green, repository `sh test/run.sh`
+passed, commit `0be6cd0952b7caa1a9c86854859888d62452bc21`, model calls 0.
+P3/P4 generic modules `knowledge_loop.pl` and `counterexample.pl` plus CLIs are
+covered by `sh run-tests.sh workflow` (GREEN, 1,350 ok checks).
