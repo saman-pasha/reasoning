@@ -863,3 +863,12 @@ state, resolving the indented function block (`def`/`async def`), recording
 `span_source=repo_python_function` and `symbol`, enforcing expected text/digest
 preconditions, Python `ast.parse` postconditions, isolated work-tree diffs and
 target-unchanged checks.
+
+
+### Fresh repository-loop wrapper closure
+
+`goals-amd/autonomous/repo-loop-wrapper/fresh-run/` records the CLI with
+`action:start` from an empty store on base `1c4418c`: 23 steps, commit
+`88b8ebbf...`, 517 reasoning lines, 0 model-written lines, 4 fact-only calls,
+0 tokens, target unchanged, thread and differential files tests green, and
+0 CLI warnings.

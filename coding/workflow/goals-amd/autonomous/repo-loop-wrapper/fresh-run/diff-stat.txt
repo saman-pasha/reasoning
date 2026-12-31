@@ -1,0 +1,10 @@
+ NOTDONE.md                    |   3 -
+ STATUS.md                     |   8 +
+ cocolog.cicili                |   2 +-
+ lib/autoload.cicili           |   3 +-
+ lib/module.cicili             |   8 +
+ lib/sdk.cicili                |   1 +
+ lib/solve.cicili              |   1 +
+ modules/thread/thread.cicili  | 419 ++++++++++++++++++++++++++++++++++++++++++
+ test/files/thread_create_3.pl |  72 ++++++++
+ 9 files changed, 512 insertions(+), 5 deletions(-)

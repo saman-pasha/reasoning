@@ -1,0 +1,74 @@
+-- a thread is a goal on a machine of its own
+ok   it runs and joins
+ok   a goal that fails reports false, and join succeeds
+ok   a goal that raises reports error(Message)
+ok   and the message names the fault
+ok   a call/N in a thread goal's structure names call/N
+ok   a plain goal is named by the C frame that calls it
+ok   \+ is the system's (\+)/1, and its goal its qualifier's
+ok   a conjunction is ,/2's, its parts user's
+-- what a thread can see, and what it cannot
+ok   a module loaded before it started is there
+ok   a clause the PARENT asserted is not
+-- a channel carries a term between two machines
+ok   a term crosses
+ok   and so does its structure, operators and all
+-- what a closed channel does
+ok   receiving from a closed empty channel FAILS
+ok   but what was queued before the close still comes out
+ok   sending to a closed channel fails rather than raising
+ok   a timeout fails rather than hanging
+ok   and zero means take only what is already there
+-- backpressure: a bounded channel makes the sender wait
+ok   a bounded channel holds no more than its capacity
+-- the helpers the Coco half adds
+ok   channel_forall reads until the channel is done
+ok   channel_drain takes what is queued without blocking
+ok   thread_pool starts them and join_all waits
+-- NOTHING IS LOST UNDER CONTENTION, which is the channel's real claim
+ok   eight senders, 800 terms, all 800 arrive
+-- libraries loaded from eight threads at once
+ok   eight threads load 24 000 times, and each sees its import
+-- and it is really parallel, not taking turns
+     one thread 34ms, four threads 32ms
+ok   four times the work in well under four times the time
+-- mutexes: it excludes, and with_mutex always lets go
+ok   a lock another thread holds cannot be taken
+ok   and once it lets go, it can
+ok   with_mutex unlocks after a goal that PROVED
+ok   and after one that FAILED
+ok   and after one that THREW, with the ball still thrown
+ok   with_mutex is once/1, as SWI's is
+ok   the mutexes are recursive: with_mutex nests
+ok   unlocking one you do not hold is a permission_error
+ok   an ATOM is a lock the whole process shares, no handle passed
+ok   and a lock a throw carried past its unlock IS seen as held
+-- condition variables: one waiter woken, then all of them
+ok   a signal wakes a waiter, which takes the mutex back
+ok   and ONE broadcast wakes all four of them
+ok   a timed wait fails rather than hanging
+ok   waiting without the mutex is a permission_error
+ok   and waiting on one held TWICE is refused, not undefined
+-- a message with no memory for its text
+ok   test/refuse.c compiles
+ok   each request of a green send refused in turn, once and twice: the message whole or none (Z, K)
+-- flags are the process's, every thread's
+ok   a thread's set_flag/2 is the main thread's get_flag/2
+ok   four threads' 5000 flag/3 updates each are 20000
+-- the at_halt/1 hooks are the process's, and a thread's halt is its own
+ok   a hook a thread registers runs as the process ends
+ok   a thread's halt ends the thread and runs no hook; main's end does
+ok   a module's directive read into a thread's store as well runs once
+ok   ...and consulted twice after, once still
+-- findnsols/4 in a thread: its bags its machine's
+ok   a thread's chunks and the main thread's, and threads ended with a bag open
+   SKIP (no valgrind here)
+-- call_with_inference_limit/3 in a thread: its limit its own
+ok   a thread's limit raises in it, and a thread spends none of its creator's
+-- call_with_depth_limit/3 in a thread: its limit its own
+ok   a thread's limit fails in it, a thread runs free of its creator's, and each depth is its own
+-- source_file/1,2 in a thread: the files the process's
+ok   a thread's file is the process's, its predicates its store's
+-- thread_initialization/1: now, and at the start of each later thread
+ok   runs now, then in each later thread before its goal, a module directive once
+GREEN: 0 failure(s)

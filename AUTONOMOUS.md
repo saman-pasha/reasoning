@@ -76,7 +76,7 @@ replaced with empty discovery.
 | P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert, semantic `replace_predicate` (analyzer-resolved contiguous clause span, provenance row, refusal on interleaved definitions) and structural `replace_python_function` (unique indentation block span, provenance row, Python AST parse postcondition) with digest/text/revision preconditions, invariants, Cocolog/Python parse postconditions, isolated clone, diff and apply check |
 | P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
 | P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
-| P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks and real repository loop wrapper:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons; `bugyguard_repo_loop.pl` wraps `coding/repo/loop.pl` with JSON options, explicit failure reports, row/measure/commit/share summary and artifacts (real thread closure replay: 23 steps, reasoning 517, model-written 0, 4 calls, commit `dc133a35...`) |
+| P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks and real repository loop wrapper:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons; `bugyguard_repo_loop.pl` wraps `coding/repo/loop.pl` with JSON options, explicit failure reports, row/measure/commit/share summary and artifacts (real thread closure replay and fresh wrapper run: 23 steps, reasoning 517, model-written 0, 4 calls, fresh commit `88b8ebbf...`) |
 | PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), six deterministic context probes per task wired into E acceptance and final E/M `pass` (changed data, captured output, call limit, nested/deep call, lazy import, large arguments; 12/12 existing repos and targeted mutants caught), and opt-in parallel independent acceptance checks; model-side endpoint context-review expansion remains open |
 
 ## First vertical slice
@@ -248,6 +248,15 @@ Status is updated after verified commands only.
   target unchanged; missing-checkout and missing-kind_term fail closed.
   Evidence in `goals-amd/autonomous/repo-loop-wrapper/`; workflow suite
   **GREEN: 0 failure(s), 1,367 ok checks, 0 warnings**.
+- 2026-12-31: fresh repository-loop wrapper run from empty store completed
+  `action:start` on unmodified Cocolog base `1c4418c` in 226.5 s: pass true,
+  23 steps through `accepted(2)`/`documented`/`finalized`/`lessons`, worktree
+  commit `88b8ebbfefd2fc71862fd306f8f40b6fa9689f28`, 512 insertions/5
+  deletions across 9 files, 517 reasoning lines, 0 model-written lines, 4
+  fact-only stub calls, 0 tokens, target checkout unchanged; fresh worktree
+  `test/thread.pl` and differential `test/files.pl -- thread_create_3` green;
+  CLI stderr 0 warnings. Evidence in
+  `goals-amd/autonomous/repo-loop-wrapper/fresh-run/`.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

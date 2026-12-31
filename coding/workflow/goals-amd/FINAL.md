@@ -238,3 +238,16 @@ generates diff/apply-check and requires a Python `ast.parse` postcondition.
 Invalid replacement syntax is rejected before writing the work tree. Four new
 workflow checks cover resolution, provenance, isolated replacement and invalid
 syntax rejection; full workflow suite GREEN 1,371 checks, 0 warnings.
+
+
+## Fresh repository-loop wrapper closure (2026-12-31)
+
+`bugyguard_repo_loop.pl` with `action:start` ran from an empty store on
+unmodified Cocolog base `1c4418c` with the fact-only stub reply and completed
+all 23 loop steps in 226.5 s: pass true, worktree commit
+`88b8ebbfefd2fc71862fd306f8f40b6fa9689f28`, 512 insertions/5 deletions
+across 9 files, 517 reasoning lines, 0 model-written lines, 4 calls, 0 tokens,
+target checkout unchanged. Independent `test/thread.pl` and differential
+`test/files.pl -- thread_create_3` tests are green on the fresh worktree;
+CLI stderr has 0 warnings. Evidence:
+`goals-amd/autonomous/repo-loop-wrapper/fresh-run/`.
