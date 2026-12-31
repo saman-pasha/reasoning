@@ -30,7 +30,7 @@ ok   eight senders, 800 terms, all 800 arrive
 -- libraries loaded from eight threads at once
 ok   eight threads load 24 000 times, and each sees its import
 -- and it is really parallel, not taking turns
-     one thread 35ms, four threads 32ms
+     one thread 35ms, four threads 55ms
 ok   four times the work in well under four times the time
 -- mutexes: it excludes, and with_mutex always lets go
 ok   a lock another thread holds cannot be taken

@@ -156,3 +156,15 @@ with SWI-Prolog 9.0.4, local commit
 `da87590345d19a281f0a216f7cb67026faf3ccb0`. Honest caveat: base `66b0013` is
 a constructed compatibility base (real 1c4418c module + db360be engine files),
 not pristine upstream; unrelated Cocolog suites were not run.
+
+## Pristine real NOTDONE task closure (2026-12-31)
+
+`goals-amd/autonomous/real-notdone/` now records the successful run on the
+actual unmodified base `1c4418c`: item `thread_create/3` from `NOTDONE.md`,
+full loop through `accepted(2)`, `documented`, `finalized`, `lessons`;
+4 fact-only stub calls, 0 model-written lines, 517 reasoning lines, 512
+insertions/5 deletions across 9 files; `test/thread.pl` and differential
+`test/files.pl -- thread_create_3` green; local commit
+`dc133a35dcf5a888ed143d058503f77db3593e4d`. Base build modules
+`[process,text,thread]` and ZiguratIP path were configured; unrelated Cocolog
+suites were not run.

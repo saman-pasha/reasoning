@@ -202,3 +202,10 @@ item through full loop acceptance/documentation/finalization on a constructed
 compatibility base: 4 fact-only calls, 0 model-written lines, 500 insertions,
 thread suite green, differential SWI-Prolog test green, local commit
 `da87590345d19a281f0a216f7cb67026faf3ccb0`.
+
+## Pristine real NOTDONE closure
+
+`goals-amd/autonomous/real-notdone/` records `thread_create/3` closed on actual
+upstream base `1c4418c`: 4 fact-only calls, 0 model-written lines, 517
+reasoning lines, 512 insertions/9 files, thread and differential SWI-Prolog
+tests green, commit `dc133a35dcf5a888ed143d058503f77db3593e4d`.
