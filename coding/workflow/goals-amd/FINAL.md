@@ -262,3 +262,14 @@ built/tested/checked/controlled/accepted rows, provenance (model role, facts
 setup, reasoning/model lines/share, origin, calls/tokens), limits and artifact
 list. Parent replay and fresh-run evidence include charters; workflow suite
 GREEN 1,372 checks, 0 warnings.
+
+
+## Generic repository-task context checks (2026-12-31)
+
+`repo_task.pl` accepts optional `context_checks` JSON objects (name, command,
+expect_exit), runs them inside the acceptance bundle beside repository tests,
+blocks success/commit on failure, exposes them to repair, writes
+`context.json` with named per-check results, and records `context_pass`,
+`context_configured`, `context_count`, `context_failed` in quality/task/
+charter artifacts. Goal A E-arm specs now emit six context probes through this
+generic field. Workflow suite GREEN 1,376 checks, 0 warnings.

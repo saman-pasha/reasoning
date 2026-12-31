@@ -879,3 +879,12 @@ target-unchanged checks.
 The repository-loop wrapper now writes `charter.json` with base/spec revisions,
 workspace, preconditions/postconditions/invariants, cases, test matrix,
 provenance, limits and artifact paths beside summary/rows/report.
+
+
+### Repository-task context checks
+
+`workflow_repo_task_run` accepts `context_checks` objects (name/cmd/expect_exit)
+and runs them inside acceptance beside tests; failures block closure/commit,
+reach repair, and are recorded separately in `context.json` and quality fields
+(`context_pass`, `context_configured`, `context_count`, `context_failed`).
+Goal A E specs use this field for the six context probes.

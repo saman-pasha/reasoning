@@ -265,6 +265,14 @@ Status is updated after verified commands only.
   origin, calls/tokens), limits and artifact list. Replay and fresh-run
   evidence include charters; workflow suite **GREEN: 0 failure(s), 1,372 ok
   checks, 0 warnings**.
+- 2026-12-31: generic repository-task context checks added: optional
+  `context_checks` JSON objects (name/cmd/expect_exit) are injected into the
+  acceptance bundle beside repository tests, so failures block success/commit
+  and reach repair; `rt_build_context/3` writes `context.json` with per-check
+  results and quality/task/charter include `context_pass`, configured/count/
+  failed. Goal A E specs now supply context probes through `context_checks`
+  (6 checks verified) and closure artifacts list `context.json`. Workflow
+  suite **GREEN: 0 failure(s), 1,376 ok checks, 0 warnings**.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
   span by function name (including methods/classes, nested defs, decorators

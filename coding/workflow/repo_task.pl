@@ -499,6 +499,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_json_get(QualityJson, target_workspace, '', TargetWorkspace),
     wp_json_get(QualityJson, patch_apply_dir, '', ApplyDir),
     wp_json_get(QualityJson, target_unchanged, @(false), TargetUnchangedJ),
+    rt_context_read(Out, ContextJson, ContextPassJ),
     Charter = json([tool-bugyguard, kind-'repo-task', task_id-Id,
                     objective-Obj, repository-Repo,
                     revision_before-HeadB, branch_before-BranchB,
@@ -509,8 +510,9 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     target_unchanged-TargetUnchangedJ,
                     test_cmd-TestCmd, commit_message-CommitMsg,
                     selection-Selection, discovery-DiscoveryJson,
-                    acceptance-AcceptanceJson, patch-PatchJson,
-                    repairs-RepairsJson, regressions-RegJson,
+                    acceptance-AcceptanceJson, context-ContextJson,
+                    patch-PatchJson, repairs-RepairsJson,
+                    regressions-RegJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     wp_write_json_file(Out, 'charter.json', Charter),
     wp_write_json_file(Out, 'selection.json', Selection),
@@ -525,7 +527,8 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                      patch_apply_dir-ApplyDir,
                      target_unchanged-TargetUnchangedJ,
                      selection-Selection, discovery-DiscoveryJson,
-                     acceptance-AcceptanceJson, pass-PassJ,
+                     acceptance-AcceptanceJson, context-ContextJson,
+                     context_pass-ContextPassJ, pass-PassJ,
                      bundle_pass-PassJ, test_pass-TestPass,
                      rolled_back-RolledBack, git_committed-GitCommitted,
                      commit_message-CommitMsg, git-GitOut,
@@ -570,6 +573,11 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
     wp_json_get(RunInfo, target_workspace, '', TargetWorkspace),
     wp_json_get(RunInfo, patch_apply_dir, '', ApplyDir),
     ( BQ = json(_) -> BundlePass = PassJ ; BundlePass = @(false) ),
+    rt_build_context(Out, AcceptanceJson, ContextJson),
+    wp_json_get(ContextJson, pass, @(false), CtxPassJ),
+    wp_json_get(ContextJson, configured, @(false), CtxConfJ),
+    wp_json_get(ContextJson, count, 0, CtxCount),
+    wp_json_get(ContextJson, failed, 0, CtxFailed),
     QualityJson = json([pass-PassJ, kind-'repo-task', task_id-Id,
                         objective-Obj, repository-Repo, workspace-WriteDir,
                         dry_run-DryJ, work_repo-WorkRepo,
@@ -582,6 +590,9 @@ rt_quality(Out, Id, Obj, Repo, WriteDir, _TestCmd, _CommitMsg, _BundleJson,
                         selection-Selection, discovery-DiscoveryJson,
                         acceptance-AcceptanceJson, acceptance_pass-AccPassJ,
                         acceptance_count-AccCount, acceptance_failed-AccFailed,
+                        context-ContextJson, context_pass-CtxPassJ,
+                        context_configured-CtxConfJ, context_count-CtxCount,
+                        context_failed-CtxFailed,
                         tasks_requested-Req, tasks_completed-Comp,
                         tasks-TaskRows, test_pass-TestPass,
                         test-TestOut, rolled_back-RolledBack,
@@ -634,6 +645,7 @@ rt_closure_artifacts(DryJ, Out, json(ArtRows)) :-
             selection-'selection.json',
             discovery-'discovery.json',
             acceptance-'acceptance.json',
+            context-'context.json',
             bundle_report-'report.json',
             tests-'tests.json',
             tests_log-'tests.log',
@@ -746,8 +758,10 @@ rt_build(Spec, Options, Out, Id, ObjIn, Repo, DryRun,
     rt_spec_timeout(Spec, Timeout),
     rt_acceptance_checks(Spec, ExtraChecks0),
     catch(rg_setup(Spec, Options, Repo, Id, TestCmd, ExtraChecks0,
-                   ExtraChecks, RegInfo),
+                   ExtraChecks1, RegInfo),
           rg_error(RMsg), throw(rt_error(RMsg))),
+    rt_context_items(Spec, ContextItems),
+    append(ExtraChecks1, ContextItems, ExtraChecks),
     rt_spec_bool(Spec, acceptance_parallel, false, AccPar),
     rt_setup_acceptance(Out, TestCmd, ExtraChecks, AccPar,
                         TestCmdBundle, AccInfo),
@@ -990,6 +1004,62 @@ rt_path_inside(Base, Path) :-
     sub_atom(Path, 0, _, _, Prefix).
 
 %% ---- acceptance checks -------------------------------------------------
+
+%% Optional context_checks are adversarial boundary probes (changed data,
+%% captured output, limits, nesting, lazy imports, large arguments, ...).
+%% They run inside the same acceptance bundle as repository tests so failures
+%% block success/commit and are visible to the repair loop, and are also
+%% reported separately in context.json.
+rt_context_items(Spec, Items) :-
+    wp_json_get(Spec, context_checks, [], Raw),
+    (   is_list(Raw)
+    ->  true
+    ;   throw(rt_error('context_checks must be a list'))
+    ),
+    findall(item(FullName, Cmd, Expect),
+            ( member(X, Raw),
+              rt_acceptance_item(X, item(Name, Cmd, Expect)),
+              format(atom(FullName), 'context_~w', [Name])
+            ), Items).
+
+rt_context_read(Out, ContextJson, PassJ) :-
+    wp_file(Out, 'context.json', F),
+    (   catch(( read_file_to_codes(F, Codes), atom_codes(A, Codes),
+                json_parse(A, J0), J0 = json(_) ), _, fail)
+    ->  ContextJson = J0,
+        wp_json_get(ContextJson, pass, @(false), PassJ)
+    ;   ContextJson = json([configured- @(false), checks-[], count-0,
+                           passed-0, failed-0, pass- @(false)]),
+        PassJ = @(false)
+    ).
+
+rt_build_context(Out, AcceptanceJson, ContextJson) :-
+    wp_json_get(AcceptanceJson, checks, [], Checks),
+    findall(Row,
+            ( member(C, Checks), C = json(_),
+              wp_json_get(C, name, '', N0), rt_atom(N0, N),
+              atom_concat('context_', Short, N),
+              wp_json_get(C, command, '', Cmd0), rt_atom(Cmd0, Cmd),
+              wp_json_get(C, expect_exit, 0, Expect),
+              wp_json_get(C, exit, 0, Exit),
+              wp_json_get(C, pass, @(false), PassJ),
+              wp_json_get(C, log, '', Log0), rt_atom(Log0, Log),
+              wp_json_get(C, log_tail, '', Tail0), rt_atom(Tail0, Tail),
+              Row = json([name-Short, command-Cmd, expect_exit-Expect,
+                          exit-Exit, pass-PassJ, log-Log, log_tail-Tail])
+            ), Rows),
+    length(Rows, N),
+    findall(1, ( member(R, Rows), wp_json_get(R, pass, @(false), @(true)) ), OkL),
+    length(OkL, Passed),
+    Failed is N - Passed,
+    (   N > 0, Failed =:= 0 -> CtxPassJ = @(true)
+    ;   CtxPassJ = @(false)
+    ),
+    ( N > 0 -> CtxConfJ = @(true) ; CtxConfJ = @(false) ),
+    ContextJson = json([configured-CtxConfJ, checks-Rows,
+                        count-N, passed-Passed, failed-Failed,
+                        pass-CtxPassJ]),
+    wp_write_json_file(Out, 'context.json', ContextJson).
 
 rt_acceptance_checks(Spec, Items) :-
     (   rt_present(Spec, acceptance, V)

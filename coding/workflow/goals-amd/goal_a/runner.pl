@@ -784,7 +784,7 @@ ga_spec_context_acceptance(Task, Spec0, Spec) :-
               ga_quote(Abs, Q),
               format(atom(Cmd), 'python3 ~w .', [Q])
             ), Items),
-    append(Pairs, [acceptance-Items], Pairs1),
+    append(Pairs, [context_checks-Items], Pairs1),
     Spec = json(Pairs1).
 
 ga_run_context_probes(Task, Repo, Dir, Pass, Exit, LogFile, Results) :-
