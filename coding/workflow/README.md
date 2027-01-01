@@ -565,13 +565,14 @@ mirror) are not reported as stalls. A mismatch whose outcome is
 `out_of_range` names the parameter `RANGE` as the failing part instead of
 blaming the formulas.
 
-For an exact formula/update fault, Bugyguard asks the model for only the
-corrected failing formula line(s) (`derive_formula_fix`), patches those slots
-in the definition line, and rechecks the program. For a definition/formula
-fault in an incoming answer or a program check, it asks only for a corrected
-`DEFINITION:` line (`derive_definition_fix`), re-reads it, and preserves the
-accepted ranges/refusals/facts for the normal repair loop. Both paths use
-formula-language replies only, never code.
+For an exact loop-update fault, Bugyguard asks the model for only the
+corrected failing formula line(s) (`derive_formula_fix`), checks that every
+branch actually makes the control state progress, patches those update
+formulas in the concept's computation JSON, and rechecks the program. For a
+definition/formula fault in an incoming answer or a program check, it asks
+only for a corrected `DEFINITION:` line (`derive_definition_fix`), re-reads
+it, and preserves the accepted ranges/refusals/facts for the normal repair
+loop. Both paths use formula-language replies only, never code.
 
 `report.json` records quality (proof/execution pass, obligations checked,
 traces, counterexamples, repairs succeeded), model token usage (`calls`,
