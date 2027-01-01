@@ -51,6 +51,7 @@ bin=`to_binary`. ✓ = `dv_read` valid; ✗ = rejected.
 | Qwen3.5-4B (prompt v2, task-word examples) | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | 3/7 |
 | Qwen3.5-4B (generic prompt v3, no task-specific names) | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | 5/7 |
 | Qwen3-4B-Instruct-2507 (base) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 1/7 |
+| Qwen3-4B-Instruct-2507 (generic v3) | ✓ | ✗ | ✗ | ✗ | ✓ | ✗ | ✓ | 3/7 |
 | Qwen3-8B (base) | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ | ✓ | 3/7 |
 | Qwen3-8B (prompt v2) | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | 6/7 |
 | Qwen3-8B (generic prompt v3, no task-specific names) | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | 6/7 |
@@ -59,6 +60,7 @@ bin=`to_binary`. ✓ = `dv_read` valid; ✗ = rejected.
 | Qwen3.5-9B (generic prompt v3) | ✓ | ✗ | ✓ | ✗ | ✓ | ✓ | ✓ | 5/7 |
 | Gemma-4-E4B-it (base) | ✗ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | 2/7 |
 | Llama-3.2-3B-Instruct (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | 1/7 |
+| Llama-3.2-3B-Instruct (generic v3) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
 | Llama-3.1-8B-Instruct (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
 | Mistral-7B-Instruct-v0.3 (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
 | Qwen2.5-Coder-7B-Instruct (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
@@ -78,6 +80,14 @@ Raw failures observed:
 - Gemma-4-E4B: prose `for all d ... floor(sqrt(n))`, `len(s) - 1 such that ...`
   as definition (missing `the number of v ...`), multiple DEFINITION lines.
 - Qwen2.5/Coder/Ministral: missing/deranged SIGNATURE lines or prose output.
+- Spark-X2.5-4B: raw v3 valid on `is_prime`, `count_vowels`, `merge_sorted`,
+  `to_binary` (4/7); `triangle_kind` iteration not three sentences,
+  `is_palindrome` raises-index update/prose, `second_largest` multiple
+  DEFINITION lines.
+- Granite-4.1-3B: valid only `is_prime`; prose/if update and list-range faults.
+- MiniCPM5-2B: valid `is_prime`, `to_binary`; iteration/range/list failures.
+- Gemma-4-E2B: 0/7 raw v3; multiple DEFINITION lines, iteration faults, and
+  empty/parse-rejected replies.
 Generic prompt v3 added string/list syntax rules and renamed generic examples
 (no benchmark task names); it was the best prompt for Qwen3-8B (6/7) and is
 the basis for the production prompt update.
@@ -93,8 +103,11 @@ reasoning plan + independent Python tests.
 |---|:--:|:--:|:--:|:--:|:--:|---:|---|---|
 | Qwen3.5-4B non-thinking | ✓ | ✓ | ✗ | ✗ | ✗ | 2/5 | 462s? / 16 calls | hard 261.9s, expert 191.7s, medium 8.9s; count_vowels/pal/word/collatz/caesar/to_binary also fail separate screens |
 | Qwen3.5-4B thinking budget 1024 | ✓ | ✓ | ✗ | ✗ | ✗ | 2/5 | 277s / 16 calls | same passes, much slower (ip 49.5s vs 8.4s; cv 65.5s, merge 80.4s) |
+| Qwen3.5-4B non-thinking (generic v3 prompt) | pending | pending | pending | pending | pending | pending | raw 5/7; actual EVM in progress |
+| Qwen3.5-9B non-thinking (generic v3 prompt) | pending | pending | pending | pending | pending | pending | raw 5/7; actual EVM in progress |
 | Qwen3-4B-Instruct-2507 | ✓ | ✗ | ✗ | ✗ | ✗ | 1/5 | 62s / 10 calls | ip 9.1s; all other subset fail |
-| Qwen3-8B non-thinking (base prompt) | ✓ | ✗ | ✗ | ✗ | ✗ | 1/5 | 101s / 10 calls | ip 32.1s; formula-mining failures; **with generic v3 prompt raw 6/7, actual EVM pending** |
+| Qwen3-8B non-thinking (base prompt) | ✓ | ✗ | ✗ | ✗ | ✗ | 1/5 | 101s / 10 calls | ip 32.1s; formula-mining failures |
+| Qwen3-8B non-thinking (generic v3 prompt) | ✗ | ✓ | hang | n/a | n/a | incomplete | medium 62s; hard stopped after 15m | raw 6/7, but actual EVM `is_prime` failed: spurious `REFUSES: zero_division` / fact error at n=1; `triangle_kind` passed; `count_vowels` hung/slow and run was stopped |
 | Qwen3.5-9B non-thinking (base prompt) | ✓ | ✓ | ✗ | ✗ | ✗ | 2/5 | 237s / 10 calls | ip 5.1s, tri 16.1s; 2nd 106.2s, merge 89.2s; raw v3 5/7, actual EVM pending |
 | Gemma-3-4B-it | ✓ | timeout | timeout | ✗ | ✗ | incomplete | expert 62s / 6 calls | hard campaign wall-timeout 420s; reject |
 | Gemma-4-E4B-it | - | - | - | - | - | not run | - | raw 2/7; candidate only if needed |
