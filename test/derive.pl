@@ -199,6 +199,22 @@ bonsai :-
     ;   GotPL = PLResult
     ),
     check('a localized prose update fault is fixed by the model definition reply', GotPL, said),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\ncount_letters(s: string)', derive,
+            ['DEFINITION: count_letters(s) is the number of v from 0 to len(s) - 1 such that code(s, v) == 97.',
+             'RANGE: s is from 0 to 100.',
+             'FACT: count_letters("ab") is 2.',
+             'FACT: count_letters("aa") is 2.']),
+    td_stub('FAILING EXAMPLES (the example claim may be wrong)', derive_fact_fix,
+            ['FACT: count_letters("ab") is 1.']),
+    program_derive('count_letters(s: string) -> int: how many characters of s are a.',
+                   [name(count_letters), probes(0), infer(false)], CFResult),
+    (   CFResult = planned(_, _, CFRounds),
+        memberchk(round(derive_fact_fix(count_letters), []), CFRounds)
+    ->  GotCF = said
+    ;   GotCF = CFResult
+    ),
+    check('a localized wrong example FACT is fixed from the task meaning', GotCF, said),
     retractall(reason_live_stub(_, _, _)).
 
 td_bonsai_parses(Line, Sig, Kind) :-

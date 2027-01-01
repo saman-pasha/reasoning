@@ -414,6 +414,8 @@ dv_repairs_([N-Fs|Gs], S0, Asks, Result) :-
     ->  dv_loop(S1, Result)
     ;   dv_local_definition_fix(N, Fs, S0, S1)
     ->  dv_loop(S1, Result)
+    ;   dv_local_fact_fix(N, Fs, S0, S1)
+    ->  dv_loop(S1, Result)
     ;   (   memberchk(N-K, Tried) -> true ; K = 0 ),
         (   K >= R
         ->  Result = failed(Fs, Log)
@@ -680,6 +682,83 @@ dv_json_update_value(json(Ps), New, json(Ps1)) :-
     append(Pre, [value-_|Suf], Ps),
     append(Pre, [value-New|Suf], Ps1),
     !.
+
+%% When only example facts disagree with an already-valid formula, ask the
+%% model for the corrected FACT outcomes (from the task meaning) and patch
+%% those facts; formulas and code stay untouched.
+dv_local_fact_fix(N, Fs, S0, S1) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    Q > 0,
+    \+ memberchk('$fact'-N, Tried),
+    memberchk(c(N, Sig, Ans, def(Comp, Rq, Rg, Facts, Calls, Line)), Known),
+    findall(F, ( member(F, Fs), dv_example_value_fault(F) ), EFs),
+    EFs \== [],
+    length(Fs, NF), length(EFs, NF),
+    derive_fact_fix_system(System),
+    dv_local_fact_user(T, Sig, Line, EFs, User),
+    catch(lv_ask(derive_fact_fix, System, User, Reply), _, fail),
+    atom(Reply),
+    dv_fact_fix_parse(Reply, N, NF, NewFacts),
+    dv_replace_fact_list(NewFacts, Facts, Facts1),
+    Facts1 \== Facts,
+    NewC = c(N, Sig, Ans, def(Comp, Rq, Rg, Facts1, Calls, Line)),
+    dv_replace(Known, NewC, Known1),
+    Q1 is Q - 1,
+    append(Log, [round(derive_fact_fix(N), [])], Log1),
+    S1 = dv(T, NE, R, Root, Known1, Ws, Q1, Log1, ['$fact'-N|Tried]).
+
+dv_example_value_fault(F) :-
+    atom(F),
+    dv_starts(F, 'example ', _),
+    sub_atom(F, _, _, _, 'give the value '),
+    \+ sub_atom(F, _, _, _, 'loop progress fault'),
+    \+ sub_atom(F, _, _, _, 'range mismatch').
+
+derive_fact_fix_system('You check example FACT outcomes for the task meaning. Reply ONLY with corrected FACT lines, one per failing example in order: `FACT: name(JSON arguments) is VALUE.` or `FACT: name(JSON arguments) raises NAME.` Use JSON arguments and values: double-quoted strings, square-bracket lists, numbers, true, false. Decide each outcome from the TASK MEANING and the function definition; never copy a wrong claimed example value, and never write code, formulas, tags other than FACT, markdown or explanation.').
+
+dv_local_fact_user(T, Sig, Line, EFs, User) :-
+    dv_sig_text(Sig, ST),
+    findall(L, ( member(F, EFs), dv_fault_short(F, Short),
+                 format(atom(L), '- ~w', [Short]) ), Ls),
+    atomic_list_concat(Ls, '\n', LT),
+    length(EFs, NE),
+    format(atom(User),
+           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION:~nDEFINITION: ~w~n~nFAILING EXAMPLES (the example claim may be wrong):~n~w~n~nCheck each failing call from the TASK MEANING. Reply with exactly ~d line(s), one corrected FACT per failing example in this order.', [T, ST, Line, LT, NE]).
+
+dv_fault_short(F, Short) :-
+    (   sub_atom(F, B, _, _, ' [candidate formula nodes'),
+        sub_atom(F, 0, B, _, Short0)
+    ->  Short = Short0
+    ;   Short = F
+    ).
+
+dv_fact_fix_parse(Reply, N, NE, NewFacts) :-
+    atomic_list_concat(Lines0, '\n', Reply),
+    findall(L, ( member(L0, Lines0),
+                 dv_fix_clean_line(L0, L),
+                 L \== '' ), Lines),
+    length(Lines, NE),
+    findall(Fact,
+            ( member(L, Lines),
+              ( dv_starts(L, 'fact:', R) -> dv_trim(R, T0) ; T0 = L ),
+              dv_fact(T0, N, Fact),
+              Fact = fact(_, _, _)
+            ),
+            NewFacts),
+    length(NewFacts, NE).
+
+dv_replace_fact_list([], Facts, Facts).
+dv_replace_fact_list([NewF|NewFs], Facts0, Facts) :-
+    NewF = fact(_, As, _),
+    dv_replace_one_fact(Facts0, As, NewF, Facts1),
+    dv_replace_fact_list(NewFs, Facts1, Facts).
+
+dv_replace_one_fact([F|Fs], As, NewF, [NewF|Fs]) :-
+    F = fact(_, As0, _),
+    As0 == As,
+    !.
+dv_replace_one_fact([F|Fs], As, NewF, [F|Fs1]) :-
+    dv_replace_one_fact(Fs, As, NewF, Fs1).
 
 %% A concept is asked about once a cycle: its faults joined.
 dv_add_ask(ask(w(N, A, U), prev(Ans, Fs)), Asks0, Asks) :-
