@@ -54,3 +54,32 @@ Master class-API tasks remain passed by the carried class-kernel libraries
 (`master-all`, 2/2, model calls 0). Medium/hard/expert failures are dominated
 by model formula grammar; further gains need parser normalization or stronger
 model/repair guidance rather than backend changes.
+
+## Post-fix failed-task rerun (2027-01-01)
+
+`coding/plan/derive.pl` gained Bonsai formula support (quantifier order,
+`true when for every`, integer range `/`, string/list RANGE lengths, two-arg
+`char(s,i)` -> `code(s,i)`, equality chains, `is even/odd`, update `=`,
+comma-style `if C, ... else ...`, `/` -> `quot` in iteration states, and nested
+`else if` update chains). `prompt_workflow.pl` now makes caught/failed derive
+runs explicit faults instead of aborting a campaign; `campaign.pl` fixes the
+JSON `task-failed` kind. Formula regressions were added to `test/derive.pl`.
+
+Failed tasks were rerun with `run_evm_level.sh` (evidence in `formula-fix/`,
+details in `formula-fix/SUMMARY.md`):
+
+- **Fixed E:** `count_vowels` (hard), `is_palindrome` (hard), `collatz_steps`
+  (hard). Hard E rises 3/8 -> 6/8, hard 11/16 -> 14/16, **overall 46/60 ->
+  49/60 (E 21/30, M 28/30)**.
+- Still failing E: medium `is_prime` (definitions parse; formula says true for
+  0/1/823), hard `triangle_kind` (valid triangles get 0), hard `word_count`
+  (iteration/fact), expert `caesar` (prose shift/keep updates), expert
+  `to_binary` (repaired formula still emits leading-zero bits), expert
+  `second_largest` and `merge_sorted` (nested updates now parse; residual
+  truncated/oversized FACT lines block the plan), and master E/M (0/4 rerun;
+  E prose/iteration definitions, M class code wrong).
+- Master rerun completed without timeout stop in 1391.9 s, 11 calls, 155,517
+  prompt + 206,040 completion tokens, cost 0 (0/4). All 28 non-master M tasks
+  still pass; master classes remain carried by `master-all` 2/2, 0 calls.
+- No backend/VRAM/timeout failure; residual failures are model output semantics,
+  truncated/oversized facts, or weak algorithms/classes.

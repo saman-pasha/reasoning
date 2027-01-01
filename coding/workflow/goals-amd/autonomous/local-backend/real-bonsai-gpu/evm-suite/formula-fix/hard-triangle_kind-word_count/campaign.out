@@ -1,0 +1,16 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-hard  pass=false  repeat=1
+gate: pass_rate=0.5  min_pass_rate=1
+filters: only=[triangle_kind,word_count] skip=[]
+task: triangle_kind (prompt) passed=0/1 calls=3 time=109.238s
+task: triangle_kind (m) passed=1/1 calls=1 time=5.718s
+task: word_count (prompt) passed=0/1 calls=3 time=200.666s
+task: word_count (m) passed=1/1 calls=1 time=4.873s
+pair: triangle_kind E=false M=true passed_delta=1 calls_delta=-2
+pair: word_count E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/tmp/opencode/hard-remaining-fix/campaign/manifest.json files=43
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=4 passed=2 failed=2 calls=8 prompt_tokens=80552 completion_tokens=54077 model_seconds=320.44100000000003s
+tokens: json([calls-8,prompt_tokens-80552,completion_tokens-54077,seconds-320.495])
+time: 320.531s
+artifacts: /tmp/opencode/hard-remaining-fix/campaign

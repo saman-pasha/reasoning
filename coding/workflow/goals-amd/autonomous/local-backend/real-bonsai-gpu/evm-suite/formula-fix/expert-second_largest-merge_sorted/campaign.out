@@ -1,0 +1,16 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-expert  pass=false  repeat=1
+gate: pass_rate=0.5  min_pass_rate=1
+filters: only=[second_largest,merge_sorted] skip=[]
+task: second_largest (prompt) passed=0/1 calls=3 time=195.829s
+task: second_largest (m) passed=1/1 calls=1 time=5.419s
+task: merge_sorted (prompt) passed=0/1 calls=3 time=194.861s
+task: merge_sorted (m) passed=1/1 calls=1 time=5.71s
+pair: second_largest E=false M=true passed_delta=1 calls_delta=-2
+pair: merge_sorted E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/tmp/opencode/expert-nested-fix/campaign/manifest.json files=43
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=4 passed=2 failed=2 calls=8 prompt_tokens=97001 completion_tokens=75904 model_seconds=401.782s
+tokens: json([calls-8,prompt_tokens-97001,completion_tokens-75904,seconds-401.819])
+time: 401.843s
+artifacts: /tmp/opencode/expert-nested-fix/campaign

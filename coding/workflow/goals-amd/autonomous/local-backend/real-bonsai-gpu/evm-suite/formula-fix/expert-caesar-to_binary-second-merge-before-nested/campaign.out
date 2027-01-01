@@ -1,0 +1,22 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-expert  pass=false  repeat=1
+gate: pass_rate=0.5  min_pass_rate=1
+filters: only=[caesar,to_binary,second_largest,merge_sorted] skip=[]
+task: caesar (prompt) passed=0/1 calls=3 time=196.366s
+task: caesar (m) passed=1/1 calls=1 time=5.948s
+task: to_binary (prompt) passed=0/1 calls=3 time=60.992s
+task: to_binary (m) passed=1/1 calls=1 time=5.446s
+task: second_largest (prompt) passed=0/1 calls=3 time=196.027s
+task: second_largest (m) passed=1/1 calls=1 time=5.432s
+task: merge_sorted (prompt) passed=0/1 calls=3 time=274.212s
+task: merge_sorted (m) passed=1/1 calls=1 time=8.254s
+pair: caesar E=false M=true passed_delta=1 calls_delta=-2
+pair: to_binary E=false M=true passed_delta=1 calls_delta=-2
+pair: second_largest E=false M=true passed_delta=1 calls_delta=-2
+pair: merge_sorted E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/tmp/opencode/expert-fails-fix/campaign/manifest.json files=83
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=8 passed=4 failed=4 calls=16 prompt_tokens=157227 completion_tokens=119293 model_seconds=752.603s
+tokens: json([calls-16,prompt_tokens-157227,completion_tokens-119293,seconds-752.677])
+time: 752.708s
+artifacts: /tmp/opencode/expert-fails-fix/campaign

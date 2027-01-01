@@ -407,3 +407,16 @@ Status is updated after verified commands only.
   passes all 28 non-master function tasks but fails both master classes.
   Master class tasks remain via class-kernel 2/2. Evidence
   `real-bonsai-gpu/evm-suite/ALL_LEVELS.md`; service stays online.
+- 2027-01-01: Bonsai formula support added in `coding/plan/derive.pl`
+  (quantifier order/`true when for every`, range `/` and string/list lengths,
+  `char(s,i)` -> `code(s,i)`, equality chains, `is even/odd`, update `=`,
+  comma-if/else, iteration `/` -> `quot`, nested `else if`/semicolon chains);
+  workflow failures now returned as explicit faults and `campaign.pl`
+  `task-failed` JSON fixed; regressions added to `test/derive.pl`. Failed EVM
+  reruns fixed E `count_vowels`, `is_palindrome`, `collatz_steps`; totals now
+  49/60 (E21/30, M28/30), hard 14/16, easy12/12 medium15/16 expert8/12 master
+  0/4 (master rerun 1391.9 s, 11 calls, no timeout). Residual failures are
+  model algorithms, prose update actions, and oversized/truncated facts;
+  evidence `evm-suite/formula-fix/SUMMARY.md`. Post-fix regression suites:
+  `test/derive.pl` GREEN 0 failures (new Bonsai checks), `test/workflow.pl`
+  GREEN 0 failures.

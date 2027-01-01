@@ -84,13 +84,11 @@ described above.
 ## Boundary
 
 The running service is a real quantized Bonsai 9B model on the container GPU
-using <3GB VRAM, context 262144, effort low, zero provider cost. All six easy
-tasks were run for both arms; 11/12 passed and the single E failure is a
-small-model plan quality fault. Master tasks were exported and attempted but
-did not complete within the 20-minute test window under the 4GB-constrained
-CPU-layer profile; medium/hard/expert categories were not run end-to-end in
-this increment. The larger DeepSeek server on port 8080 is separate and
-untouched.
+with `-ngl 999` (8.224GB idle / 8.612GB active), context 262144, effort low,
+zero provider cost. All E-vs-M EVM levels were run end-to-end (see
+`evm-suite/ALL_LEVELS.md` and the formula-fix rerun summary). The earlier <3GB
+and 4GB-constrained CPU-layer notes above describe the prior `-ngl 0` profile;
+the larger DeepSeek server on port 8080 is separate and untouched.
 
 
 ## Full all-level E-vs-M run and fixes
@@ -102,3 +100,26 @@ overflow examples, lifting medium E from 3/8 to 7/8; remaining E failures are
 model formula-grammar/instruction failure and algorithms, while M passes all
 28 non-master function tasks and fails master classes. No VRAM/backend/timeout
 failure stopped any level.
+
+## Bonsai formula support and failed-task reruns (2027-01-01)
+
+`coding/plan/derive.pl` now normalizes Bonsai formula variants: quantifier
+order (`for every v from A to B, C`, optional `true when`), integer range `/`
+to `quot`, string/list RANGE endpoints to lengths, two-arg `char(s,i)` to
+standard `code(s,i)` (unary `char(n)` unchanged), chained equality
+alternatives (`x is 'a' or 'e'`), `is even/odd`, update `=` assignments,
+comma-style `if C, ... else ...`, iteration `/` to `quot`, and nested
+`else if`/semicolon update chains. `prompt_workflow.pl` converts derive
+exceptions/failures into explicit faults; `campaign.pl` fixes the JSON
+`task-failed` kind so pre-report failures are recorded. Regression checks were
+added in `test/derive.pl`.
+
+Failed EVM tasks were rerun (one repeat, same full-VRAM service/timeout
+profile): **fixed E** `count_vowels`, `is_palindrome`, `collatz_steps` (hard E
+3/8 -> 6/8, hard 11/16 -> 14/16, overall **49/60**, E 21/30, M 28/30, cost 0).
+Still failing: medium `is_prime` (algorithm/formula logic), hard
+`triangle_kind` and `word_count`, expert `caesar`, `to_binary`,
+`second_largest`, `merge_sorted` (last two nested updates now parse, residual
+oversized/truncated FACT lines), and master 0/4 (rerun 1391.9 s, 11 calls,
+155,517+206,040 tokens, no timeout stop). Evidence and details:
+`evm-suite/formula-fix/SUMMARY.md`.

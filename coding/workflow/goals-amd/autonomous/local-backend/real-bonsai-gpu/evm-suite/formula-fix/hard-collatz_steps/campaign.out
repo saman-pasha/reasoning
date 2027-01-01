@@ -1,0 +1,13 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-hard  pass=true  repeat=1
+gate: pass_rate=1  min_pass_rate=1
+filters: only=[collatz_steps] skip=[]
+task: collatz_steps (prompt) passed=1/1 calls=4 time=127.209s
+task: collatz_steps (m) passed=1/1 calls=1 time=5.539s
+pair: collatz_steps E=true M=true passed_delta=0 calls_delta=-3
+manifest: file=/tmp/opencode/hard-collatz-fix4/campaign/manifest.json files=28
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=2 passed=2 failed=0 calls=5 prompt_tokens=25082 completion_tokens=17191 model_seconds=132.687s
+tokens: json([calls-5,prompt_tokens-25082,completion_tokens-17191,seconds-132.748])
+time: 132.755s
+artifacts: /tmp/opencode/hard-collatz-fix4/campaign

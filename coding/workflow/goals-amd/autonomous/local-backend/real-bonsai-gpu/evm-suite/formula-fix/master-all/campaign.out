@@ -1,0 +1,15 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-master  pass=false  repeat=1
+gate: pass_rate=0  min_pass_rate=1
+task: btree_master (prompt) passed=0/1 calls=5 time=1081.206s
+task: btree_master (m) passed=0/1 calls=1 time=25.794s
+task: mvcc_acid (prompt) passed=0/1 calls=4 time=25.749s
+task: mvcc_acid (m) passed=0/1 calls=1 time=259.134s
+pair: btree_master E=false M=false passed_delta=0 calls_delta=-4
+pair: mvcc_acid E=false M=false passed_delta=0 calls_delta=-3
+manifest: file= files=0
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=4 passed=0 failed=4 calls=11 prompt_tokens=155517 completion_tokens=206040 model_seconds=1391.678s
+tokens: json([calls-11,prompt_tokens-155517,completion_tokens-206040,seconds-1391.883])
+time: 1391.889s
+artifacts: /tmp/opencode/master-fails-fix/campaign

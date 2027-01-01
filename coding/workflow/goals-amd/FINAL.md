@@ -378,6 +378,22 @@ Bonsai full VRAM (ngl999, ctx262144, effort low, budget1024, q4 KV):
 8.224GB idle/8.612GB active; canary pass 4.49s. All levels run one repeat,
 cost 0: easy 12/12 (E6/M6), medium 15/16 (E7/M8), hard 11/16 (E3/M8),
 expert 8/12 (E2/M6), master 0/4 (E0/M2); total 46/60 (E18/30, M28/30).
+
+### Bonsai formula support + failed-task rerun (2027-01-01)
+
+`coding/plan/derive.pl` accepts Bonsai formula variants (quantifier order,
+`true when for every`, range `/` and string/list lengths, two-arg `char(s,i)`
+to `code(s,i)`, equality chains, `is even/odd`, update `=`, comma-style
+if/else, iteration `/` -> `quot`, nested `else if`/semicolon updates);
+`prompt_workflow.pl` makes caught/failed derives explicit faults and
+`campaign.pl` fixes `task-failed` JSON. Regressions in `test/derive.pl`.
+Failed EVM reruns fixed hard E `count_vowels`, `is_palindrome`,
+`collatz_steps`: totals now **49/60 (E21/30, M28/30)**; easy 12/12, medium
+15/16, hard 14/16, expert 8/12, master 0/4 (rerun 1391.9 s, 11 calls, no
+timeout). Residual failures: model algorithms (`is_prime`, `triangle_kind`,
+`to_binary`), prose updates (`caesar`, `word_count`), oversized/truncated
+FACTs (`second_largest`, `merge_sorted`), master E prose/iteration and master
+M class code. Evidence `real-bonsai-gpu/evm-suite/formula-fix/SUMMARY.md`.
 Derive prompt loop/bitwise/overflow examples lifted medium E 3/8→7/8
 (fibonacci/leap_year/count_bits/power fixed); test_repairs propagation keeps
 easy 12/12. E failures from formula grammar/instruction following and weak

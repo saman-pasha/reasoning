@@ -1,0 +1,13 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-medium  pass=false  repeat=1
+gate: pass_rate=0.5  min_pass_rate=1
+filters: only=[is_prime] skip=[]
+task: is_prime (prompt) passed=0/1 calls=3 time=246.214s
+task: is_prime (m) passed=1/1 calls=1 time=5.679s
+pair: is_prime E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/tmp/opencode/med-isprime-fix/campaign/manifest.json files=23
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=2 passed=1 failed=1 calls=4 prompt_tokens=47219 completion_tokens=36238 model_seconds=251.875s
+tokens: json([calls-4,prompt_tokens-47219,completion_tokens-36238,seconds-251.893])
+time: 251.899s
+artifacts: /tmp/opencode/med-isprime-fix/campaign

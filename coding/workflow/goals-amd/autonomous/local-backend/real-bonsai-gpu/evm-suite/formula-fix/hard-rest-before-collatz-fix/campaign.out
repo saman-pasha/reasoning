@@ -1,0 +1,22 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-hard  pass=false  repeat=1
+gate: pass_rate=0.625  min_pass_rate=1
+filters: only=[triangle_kind,is_palindrome,word_count,collatz_steps] skip=[]
+task: triangle_kind (prompt) passed=0/1 calls=3 time=107.542s
+task: triangle_kind (m) passed=1/1 calls=1 time=5.675s
+task: is_palindrome (prompt) passed=1/1 calls=3 time=142.031s
+task: is_palindrome (m) passed=1/1 calls=1 time=5.273s
+task: word_count (prompt) passed=0/1 calls=3 time=200.596s
+task: word_count (m) passed=1/1 calls=1 time=4.89s
+task: collatz_steps (prompt) passed=0/1 calls=3 time=96.702s
+task: collatz_steps (m) passed=1/1 calls=1 time=5.534s
+pair: triangle_kind E=false M=true passed_delta=1 calls_delta=-2
+pair: is_palindrome E=true M=true passed_delta=0 calls_delta=-2
+pair: word_count E=false M=true passed_delta=1 calls_delta=-2
+pair: collatz_steps E=false M=true passed_delta=1 calls_delta=-2
+manifest: file=/tmp/opencode/hard-rest-fix/campaign/manifest.json files=88
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=8 passed=5 failed=3 calls=16 prompt_tokens=139695 completion_tokens=96929 model_seconds=567.7740000000001s
+tokens: json([calls-16,prompt_tokens-139695,completion_tokens-96929,seconds-568.243])
+time: 568.284s
+artifacts: /tmp/opencode/hard-rest-fix/campaign

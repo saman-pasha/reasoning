@@ -1,0 +1,13 @@
+tool: bugyguard campaign
+campaign: bonsai-evm-hard  pass=true  repeat=1
+gate: pass_rate=1  min_pass_rate=1
+filters: only=[count_vowels] skip=[]
+task: count_vowels (prompt) passed=1/1 calls=3 time=39.966s
+task: count_vowels (m) passed=1/1 calls=1 time=5.376s
+pair: count_vowels E=true M=true passed_delta=0 calls_delta=-2
+manifest: file=/tmp/opencode/hard-count-fix2/campaign/manifest.json files=28
+review: passed=0 failed=0 total=0 findings=0
+totals: tasks=2 passed=2 failed=0 calls=4 prompt_tokens=10870 completion_tokens=5008 model_seconds=45.271s
+tokens: json([calls-4,prompt_tokens-10870,completion_tokens-5008,seconds-45.342])
+time: 45.349s
+artifacts: /tmp/opencode/hard-count-fix2/campaign
