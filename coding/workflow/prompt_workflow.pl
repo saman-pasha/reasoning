@@ -315,10 +315,12 @@ wp_run_prompt(Text, Options, Report) :-
         wp_cache_disabled_json(plan, 'caller-supplied sheets', CacheJson),
         (   CharterFailure = charter_failed(CFaults)
         ->  Result = failed(CFaults, [])
-        ;   catch(program_plan_given(SheetJson,
-                                      [name(Name), edges(EdgesCheck)],
-                                      Result),
-                  E, Result = failed(['workflow raised ~w'-[E]], []))
+        ;   catch(( program_plan_given(SheetJson,
+                                       [name(Name), edges(EdgesCheck)],
+                                       Result) -> true
+                ; Result = failed(['workflow plan failed without a result'], [])
+                ),
+                  E, (wp_raised_fault(E, F), Result = failed([F], [])))
         )
     ;   Supplied = supplied_error(Why)
     ->  Source = supplied,
@@ -439,24 +441,31 @@ wp_atom_norm(X, A) :- atom_string(A, X).
 
 wp_plan_or_derive(plan, TaskText, Name, Repairs,
                   budget(_, _, _, _, EdgesCheck, _), Result, none) :- !,
-    catch(program_plan(TaskText,
-                       [name(Name), repairs(Repairs), edges(EdgesCheck)],
-                       Result),
-          E, Result = failed(['workflow raised ~w'-[E]], [])).
+    catch(( program_plan(TaskText,
+                         [name(Name), repairs(Repairs), edges(EdgesCheck)],
+                         Result) -> true
+          ; Result = failed(['workflow plan failed without a result'], [])
+          ),
+          E, (wp_raised_fault(E, F), Result = failed([F], []))).
 wp_plan_or_derive(_Method, TaskText, Name, Repairs,
                   budget(Questions, Probes, Infer, InferSeconds,
                          EdgesCheck, _), Result, Data) :-
-    catch(program_derive(TaskText,
-                         [name(Name), repairs(Repairs),
-                          questions(Questions), probes(Probes),
-                          infer(Infer), infer_seconds(InferSeconds),
-                          edges(EdgesCheck)], Result),
-          E, Result = failed(['workflow raised ~w'-[E]], [])),
+    catch(( program_derive(TaskText,
+                           [name(Name), repairs(Repairs),
+                            questions(Questions), probes(Probes),
+                            infer(Infer), infer_seconds(InferSeconds),
+                            edges(EdgesCheck)], Result) -> true
+          ; Result = failed(['workflow derive failed without a result'], [])
+          ),
+          E, (wp_raised_fault(E, F), Result = failed([F], []))),
     (   Result = planned(_, _, _)
     ->  catch(program_derive_concepts(Cs), _, Cs = []),
         Data = concepts(Cs)
     ;   Data = concepts([])
     ).
+
+wp_raised_fault(E, F) :-
+    format(atom(F), 'workflow raised ~w', [E]).
 
 %% ---- verified knowledge cache -----------------------------------------
 

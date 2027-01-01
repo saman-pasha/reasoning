@@ -2472,6 +2472,21 @@ dv_form(R, json([kind-first, var-V, from-A, to-B, where-C, Else]), Texts) :-
     ;   dv_find_top(O0, ' if there is none', O1, _),
         dv_e(O1, O), Else = otherwise-O, Texts = [A, B, C, O]
     ).
+%% Bonsai-style quantifier order: `for every v from A to B, C` (and for some),
+%% with or without a leading `true when `.
+dv_form(R, json([kind-Kind, var-V, from-A, to-B, where-C]), [A, B, C]) :-
+    ( dv_starts(R, 'for every ', R1), Kind = all
+    ; dv_starts(R, 'for some ', R1), Kind = any
+    ; dv_starts(R, 'true when for every ', R1), Kind = all
+    ; dv_starts(R, 'true when for some ', R1), Kind = any
+    ), !,
+    dv_find_top(R1, ' from ', V0, R2), dv_trim(V0, V), dv_is_name(V),
+    dv_find_top(R2, ' to ', A0, R3),
+    ( dv_find_top(R3, ', ', B0, C0) -> true
+    ; dv_find_top(R3, ',', B0, C0) -> true
+    ; dv_find_top(R3, ': ', B0, C0)
+    ),
+    dv_range_bound(A0, A), dv_range_bound(B0, B), dv_e(C0, C).
 dv_form(R, json([kind-Kind, var-V, from-A, to-B, where-C]), [A, B, C]) :-
     dv_starts(R, 'true when ', R1),
     member(Q-Kind, [' for every '-all, ' for some '-any]),
@@ -2565,8 +2580,9 @@ dv_range_of(R, V, A, B) :-
     dv_find_top(R, ' from ', V0, R1),
     dv_trim(V0, V),
     dv_is_name(V),
-    dv_find_top(R1, ' to ', A0, B),
-    dv_e(A0, A).
+    dv_find_top(R1, ' to ', A0, B0),
+    dv_range_bound(A0, A),
+    dv_range_bound(B0, B).
 
 %% `Start with x = E, y = E. While C, x becomes E, y becomes E. HEAD is E'
 dv_iterate(Rest, Head, json([kind-iterate, state-States, while-C, update-Updates, result-Res]), Texts, Faults) :-
@@ -2576,8 +2592,8 @@ dv_iterate(Rest, Head, json([kind-iterate, state-States, while-C, update-Updates
         length(SPs, NS), length(States, NS1),
         (   dv_starts(W0, 'while ', W1), dv_find_top(W1, ',', C0, U0)
         ->  dv_e(C0, C),
-            dv_split_top(U0, ',', UPs),
-            findall(json([name-X, value-E]), ( member(P, UPs), dv_assign(P, ' becomes ', X, E) ), Updates),
+            ( dv_update_list(U0, UPs0) -> UPs = UPs0 ; UPs = [U0] ),
+            findall(json([name-X, value-E]), ( member(P, UPs), dv_update_assign(P, X, E) ), Updates),
             length(UPs, NU), length(Updates, NU1)
         ;   C = '', Updates = [], NU = 1, NU1 = 0
         ),
@@ -2596,7 +2612,7 @@ dv_iterate(Rest, Head, json([kind-iterate, state-States, while-C, update-Updates
         ->  UF = ['DEFINITION: the second sentence must be `While C, x becomes E, y becomes E\', the condition and then each update, joined by commas']
         ;   NU1 =:= NU
         ->  UF = []
-        ;   findall(F, ( member(P, UPs), \+ dv_assign(P, ' becomes ', _, _), dv_trim(P, PT),
+        ;   findall(F, ( member(P, UPs), \+ dv_update_assign(P, _, _), dv_trim(P, PT),
                          format(atom(F), 'DEFINITION: `~w\' is not `x becomes E\', a state x (a name of lower-case letters, digits and _, a letter first) and its new value E; the updates are joined by commas', [PT]) ),
                     UF)
         ),
@@ -2608,20 +2624,233 @@ dv_iterate(Rest, Head, json([kind-iterate, state-States, while-C, update-Updates
         States = [], C = '', Updates = [], Res = '', Texts = []
     ).
 
+%% Bonsai may write an update as `if C then x becomes A, y becomes B else
+%% x becomes D, ...`; rewrite it into simultaneous updates with formula
+%% conditionals `x becomes if C then A else D`, preserving states omitted in
+%% one branch.
+dv_update_list(U0, Items) :-
+    dv_trim(U0, U1),
+    (   dv_starts(U1, 'if ', R1)
+    ->  (   dv_find_top(R1, ' then ', C0, Rest)
+        ->  dv_conditional_update(C0, Rest, Items)
+        ;   dv_find_top(R1, ', ', C0, Rest)
+        ->  dv_bonsai_if_comma_update(C0, Rest, Items)
+        ;   fail
+        )
+    ;   dv_update_items(U1, Items)
+    ).
+
+dv_update_items(T0, Items) :-
+    dv_split_top(T0, ',', Raw),
+    findall(P, ( member(R, Raw), dv_trim(R, P), P \== '' ), Items).
+
+dv_conditional_update(C0, Rest, Items) :-
+    dv_e(C0, C),
+    ( dv_find_top(Rest, ' else ', Then0, Else0) -> true ; Then0 = Rest, Else0 = '' ),
+    dv_update_assigns(Then0, TUs),
+    dv_update_assigns(Else0, EUs),
+    dv_conditional_items(C, TUs, EUs, Items).
+
+dv_conditional_items(C, TUs, EUs, Items) :-
+    findall(X, ( member(U, TUs), U = json(P), memberchk(name-X, P) ), TXs0),
+    findall(X, ( member(U, EUs), U = json(P), memberchk(name-X, P) ), EXs0),
+    append(TXs0, EXs0, Xs1), list_to_set(Xs1, Xs),
+    findall(Item,
+            ( member(X, Xs),
+              dv_update_value(TUs, X, A),
+              dv_update_value(EUs, X, B),
+              format(atom(Item), '~w becomes if ~w then ~w else ~w', [X, C, A, B])
+            ), Items).
+
+%% Bonsai also writes `if C, x becomes A, else x becomes B, y becomes D`
+%% (comma instead of `then`, and sometimes `, else`). In this comma form the
+%% if/else guards only the first update; the following updates run every step.
+dv_bonsai_if_comma_update(C0, Rest, Items) :-
+    dv_e(C0, C),
+    (   dv_find_top(Rest, ' else ', Then0, Else0)
+    ->  dv_strip_update_edges(Then0, Then1),
+        dv_strip_update_edges(Else0, Else1),
+        dv_update_items(Then1, Tups),
+        dv_update_items(Else1, Eups),
+        Tups = [TFirst|TMore],
+        Eups = [EFirst|EMore],
+        dv_update_assign(TFirst, TX, TA),
+        dv_update_assign(EFirst, _EX, EB),
+        format(atom(Item), '~w becomes if ~w then ~w else ~w', [TX, C, TA, EB]),
+        findall(CItem,
+                ( member(TUpd, TMore),
+                  dv_update_assign(TUpd, S, A),
+                  format(atom(CItem), '~w becomes if ~w then ~w else ~w', [S, C, A, S])
+                ), CMore),
+        append([Item|CMore], EMore, Items)
+    ;   dv_update_items(Rest, Ups),
+        Ups = [First|More],
+        dv_update_assign(First, X, E), !,
+        format(atom(Item), '~w becomes if ~w then ~w else ~w', [X, C, E, X]),
+        Items = [Item|More]
+    ).
+
+dv_strip_update_edges(T0, T) :-
+    dv_trim(T0, T1),
+    (   dv_starts(T1, ', ', R0) -> R = R0
+    ;   dv_starts(T1, ',', R0) -> R = R0
+    ;   R = T1
+    ),
+    dv_trim(R, R1),
+    atom_length(R1, N),
+    (   N > 0,
+        N1 is N - 1,
+        sub_atom(R1, N1, 1, _, ','),
+        sub_atom(R1, 0, N1, _, R2),
+        dv_trim(R2, T)
+    ;   T = R1
+    ).
+
+dv_update_assigns('', []) :- !.
+dv_update_assigns(T0, Us) :-
+    dv_split_top(T0, ',', Ps),
+    findall(json([name-X, value-E]),
+            ( member(P, Ps), dv_update_assign(P, X, E) ), Us),
+    length(Ps, N), length(Us, N).
+
+dv_update_assign(P, X, E) :-
+    ( dv_assign(P, ' becomes ', X, E) -> true
+    ; dv_assign(P, ' = ', X, E)
+    ).
+
+dv_update_for(Us, X, V) :-
+    member(U, Us), U = json(P),
+    memberchk(name-X, P), memberchk(value-V, P).
+
+dv_update_value(Us, X, V) :-
+    ( dv_update_for(Us, X, V0) -> V = V0 ; V = X ).
+
 dv_assign(P0, Sep, X, E) :-
     dv_trim(P0, P1),
     (   dv_starts(P1, 'and ', P) -> true ; P = P1 ),
     dv_find_top(P, Sep, X0, E0),
     dv_trim(X0, X),
     dv_is_name(X),
-    dv_e(E0, E).
+    dv_e(E0, E1),
+    dv_bonsai_quot(E1, E).
+
+%% Bonsai uses Python `/` on iteration states (e.g. x / 2); the formula
+%% language's int quotient is `quot`, so rewrite `/` to `quot` in iteration
+%% updates and state starts.
+dv_bonsai_quot(T0, T) :-
+    (   catch(( atom_codes(T0, Cs),
+                pls_tokens(Cs, Ts0),
+                dv_quot_tokens(Ts0, Ts),
+                (   Ts == Ts0
+                ->  T = T0
+                ;   maplist(pls_tok_text, Ts, As),
+                    atomic_list_concat(As, ' ', T)
+                ) ), _, fail)
+    ->  true
+    ;   T = T0
+    ).
+
+dv_quot_tokens([], []).
+dv_quot_tokens([op('/')|Rest], [kw(quot)|Out]) :- !,
+    dv_quot_tokens(Rest, Out).
+dv_quot_tokens([Tok|Rest], [Tok|Out]) :-
+    dv_quot_tokens(Rest, Out).
 
 %% A formula's text: trimmed, and English rewritten as the formula
 %% language's signs (outside the strings).
 dv_e(T0, T) :-
     dv_trim(T0, T1),
-    dv_english(T1, T2),
-    pls_normalize_formula(T2, T).
+    dv_bonsai_phrase(T1, T2),
+    dv_english(T2, T3),
+    dv_bonsai_chain(T3, T4),
+    pls_normalize_formula(T4, T5),
+    dv_bonsai_code_alias(T5, T).
+
+%% Bonsai often writes predicate phrases instead of operators.
+dv_bonsai_phrase(T0, T) :-
+    (   dv_find_top(T0, ' is even', X, R), dv_trim(R, '')
+    ->  dv_trim(X, XA), format(atom(T), 'rem(~w, 2) == 0', [XA])
+    ;   dv_find_top(T0, ' is odd', X, R), dv_trim(R, '')
+    ->  dv_trim(X, XA), format(atom(T), 'rem(~w, 2) != 0', [XA])
+    ;   T = T0
+    ).
+
+%% Bonsai chains equality alternatives: `char(s, i) is 'a' or 'e' or 'u'`
+%% becomes `(char(s, i) == 'a') or (char(s, i) == 'e') or ...`.
+dv_bonsai_chain(T0, T) :-
+    (   dv_find_top(T0, ' == ', A0, R0),
+        dv_trim(A0, A),
+        dv_split_top(R0, ' or ', Ps),
+        Ps = [_,_|_],
+        maplist(dv_bonsai_literal, Ps)
+    ->  findall(Side,
+                ( member(P, Ps), dv_trim(P, PT),
+                  format(atom(Side), '(~w == ~w)', [A, PT]) ),
+                Sides),
+        atomic_list_concat(Sides, ' or ', T)
+    ;   T = T0
+    ).
+
+dv_bonsai_literal(P) :-
+    dv_trim(P, PT),
+    catch(plan_formula(PT, ok(AST)), _, fail),
+    ( AST = str(_) -> true
+    ; AST = num(_, _) -> true
+    ; fail
+    ).
+
+%% Bonsai writes `char(s, i)` for the standard formula's `code(s, i)`
+%% (the standard `char` takes one code point). The two-argument call is
+%% otherwise a type error, so rewrite it safely at the token level.
+dv_bonsai_code_alias(T0, T) :-
+    (   catch(( atom_codes(T0, Cs),
+                pls_tokens(Cs, Ts0),
+                dv_alias_tokens(Ts0, Ts),
+                (   Ts == Ts0
+                ->  T = T0
+                ;   maplist(pls_tok_text, Ts, As),
+                    atomic_list_concat(As, ' ', T)
+                ) ), _, fail)
+    ->  true
+    ;   T = T0
+    ).
+
+dv_alias_tokens([], []).
+dv_alias_tokens([name(char), op('(')|Rest], Out) :- !,
+    dv_take_group(Rest, 0, Inner, After),
+    (   dv_top_commas(Inner, 1)
+    ->  append([name(code), op('(')|Inner], [op(')')], Mid),
+        dv_alias_tokens(After, After1),
+        append(Mid, After1, Out)
+    ;   dv_alias_tokens(Rest, RestOut),
+        Out = [name(char), op('(')|RestOut]
+    ).
+dv_alias_tokens([Tok|Rest], [Tok|Out]) :-
+    dv_alias_tokens(Rest, Out).
+
+dv_take_group([op(')')|Rest], 0, [], Rest) :- !.
+dv_take_group([op('(')|Rest], D, [op('(')|Inner], After) :- !,
+    D1 is D + 1, dv_take_group(Rest, D1, Inner, After).
+dv_take_group([op(')')|Rest], D, [op(')')|Inner], After) :- D > 0, !,
+    D1 is D - 1, dv_take_group(Rest, D1, Inner, After).
+dv_take_group([Tok|Rest], D, [Tok|Inner], After) :-
+    dv_take_group(Rest, D, Inner, After).
+
+dv_top_commas(Ts, N) :-
+    dv_top_commas_(Ts, 0, 0, N).
+dv_top_commas_([], _, N, N).
+dv_top_commas_([op('(')|Ts], D, N, N1) :- !,
+    D1 is D + 1, dv_top_commas_(Ts, D1, N, N1).
+dv_top_commas_([op(')')|Ts], D, N, N1) :- D > 0, !,
+    D1 is D - 1, dv_top_commas_(Ts, D1, N, N1).
+dv_top_commas_([op('[')|Ts], D, N, N1) :- !,
+    D1 is D + 1, dv_top_commas_(Ts, D1, N, N1).
+dv_top_commas_([op(']')|Ts], D, N, N1) :- D > 0, !,
+    D1 is D - 1, dv_top_commas_(Ts, D1, N, N1).
+dv_top_commas_([op(',')|Ts], 0, N, N1) :- !,
+    N2 is N + 1, dv_top_commas_(Ts, 0, N2, N1).
+dv_top_commas_([_|Ts], D, N, N1) :-
+    dv_top_commas_(Ts, D, N, N1).
 
 dv_english(T0, T) :-
     foldl(dv_rewrite,
@@ -2715,7 +2944,7 @@ dv_range(T0, Ps, R) :-
         dv_trim(P0, P),
         memberchk(P-_, Ps)
     ->  (   dv_starts(R0, 'from ', R1), dv_find_top(R1, ' to ', A0, B0),
-            dv_number(A0, A), dv_number(B0, B)
+            dv_bound(A0, A), dv_bound(B0, B)
         ->  R = range(P, A, B)
         ;   dv_starts(R0, 'at least ', A0), dv_number(A0, A)
         ->  R = range(P, A, any)
@@ -2724,6 +2953,27 @@ dv_range(T0, Ps, R) :-
         ;   format(atom(R), 'RANGE: `~w\' is not `P is from A to B.\' with two numbers', [T0])
         )
     ;   format(atom(R), 'RANGE: `~w\' does not name a parameter', [T0])
+    ).
+
+%% Bonsai may give a string/list literal as a RANGE endpoint; its length is
+%% the range bound the length-based range language means.
+dv_bound(A0, A) :- dv_number(A0, A), !.
+dv_bound(A0, A) :-
+    dv_e(A0, E), plan_formula(E, ok(AST)),
+    dv_bound_ast(AST, A).
+dv_bound_ast(str(S), A) :- !, string_codes(S, Cs), length(Cs, A).
+dv_bound_ast(lst(L), A) :- is_list(L), length(L, A).
+
+%% A range bound is an int; Bonsai writes Python's `/` for an integer
+%% quotient, e.g. `len(s) / 2`. Rewrite a top-level `/` bound to `quot`.
+dv_range_bound(T0, T) :-
+    dv_trim(T0, T1),
+    (   dv_find_top(T1, ' / ', A0, B0),
+        \+ dv_find_top(T1, ' + ', _, _),
+        \+ dv_find_top(T1, ' - ', _, _)
+    ->  dv_e(A0, A), dv_e(B0, B),
+        format(atom(T), 'quot(~w, ~w)', [A, B])
+    ;   dv_e(T1, T)
     ).
 
 %% A text with each run of white space made one space, and none at its

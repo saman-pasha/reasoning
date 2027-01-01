@@ -399,7 +399,7 @@ cb_run_task_failed(Task, I, R, TaskOut, Hash, Msg, Row) :-
     ( TaskOut == '' -> true
     ; wp_ensure_dir(TaskOut),
       wp_write_json_file(TaskOut, 'report.json',
-          json([tool-bugyguard, kind-task-failed, pass- @(false),
+          json([tool-bugyguard, kind-'task-failed', pass- @(false),
                 error-MsgAtom, quality-json([pass- @(false),
                     planned- @(false), proof_pass- @(false),
                     execution_pass- @(false), workspace_pass- @(false),
