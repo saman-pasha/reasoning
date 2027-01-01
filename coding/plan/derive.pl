@@ -510,8 +510,8 @@ dv_definition_reply_text(Reply, Line) :-
 
 %% A localized iterative update/loop fault can be repaired by asking the
 %% model for ONLY the corrected failing formula(s), then patching those
-%% exact formulas in the definition line and rechecking the concept. The
-%% model still supplies formulas only; no implementation code.
+%% exact update formulas in the computation and rechecking the concept.
+%% The model still supplies formulas only; no implementation code.
 dv_local_formula_fix(N, Fs, S0, S1) :-
     S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
     Q > 0,
@@ -531,7 +531,7 @@ dv_local_formula_fix(N, Fs, S0, S1) :-
     append(Log, [round(derive_formula_fix(N), [])], Log1),
     S1 = dv(T, NE, R, Root, Known1, Ws, Q1, Log1, ['$local'-N|Tried]).
 
-derive_local_formula_system('You correct exact formula parts in Bugyguard\'s formula language. These are formulas, never code. Reply with ONLY the corrected formulas, one per line in the same order, with no tags, labels, markdown or explanation. Use this formula syntax: numbers, single-quoted strings, [lists], names, + - * / quot rem, == != < <= > >=, and or not, parentheses, len/code(s,i)/substring(s,i,j)/char(n)/str/int, xs[i], set/insert/append/remove/sublist, and if C then A else B. Never use s[i], in, one of, append(x) to res, return, Python A if C else B, // % = && || ! or code.').
+derive_local_formula_system('You correct exact formula parts in Bugyguard\'s formula language. These are formulas, never code. Reply with ONLY the corrected formulas, one per line in the same order, with no tags, labels, markdown or explanation. Use this formula syntax: numbers, single-quoted strings, [lists], names, + - * / quot rem, == != < <= > >=, and or not, parentheses, len, code(s, i) for the character code of string s at i, substring(s, i, j), char(n) for the one-character string of code n, str, int, xs[i], set/insert/append/remove/sublist, and if C then A else B. Never use char(s, i), s[i], in, one of, append(x) to res, return, Python A if C else B, // % = && || ! or code. Every branch of a corrected update must change the controlled state; never keep the old state unchanged on a branch that can repeat.').
 
 dv_local_formula_user(T, Sig, Line, Targets, User) :-
     dv_sig_text(Sig, ST),
@@ -540,7 +540,7 @@ dv_local_formula_user(T, Sig, Line, Targets, User) :-
     atomic_list_concat(Ls, '\n', LT),
     length(Targets, NT),
     format(atom(User),
-           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION:~nDEFINITION: ~w~n~nTHE ERROR: the loop can repeat with a control state unchanged, because the target update formula(s) do not make progress on every path.~n~nTARGET FORMULAS TO REWRITE:~n~w~n~nRewrite each target formula so the state always changes on every path that can repeat and the loop terminates; keep the loop condition meaningful. Reply with exactly ~d line(s), one corrected formula per target in this order.',
+           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION:~nDEFINITION: ~w~n~nTHE ERROR: the loop can repeat with a control state unchanged, because the target update formula(s) do not make progress on every path.~n~nTARGET FORMULAS TO REWRITE:~n~w~n~nRewrite each target formula so the controlled state changes on EVERY branch (including the else branch), never leaving the old state unchanged; the loop must terminate. Use code(s, i) for string characters, not char(s, i). Reply with exactly ~d line(s), one corrected formula per target in this order.',
            [T, ST, Line, LT, NT]).
 
 dv_loop_fix_targets(Fs, Targets) :-
@@ -599,35 +599,61 @@ dv_fix_numbered_line(L0, R) :-
     forall(member(D, Digits), ( D >= 0'0, D =< 0'9 )),
     atom_codes(R, Rest).
 
-dv_fix_apply(Line, Ans, Sig, Known, N, Targets, News,
+%% Patch the exact iterate update values in the concept's computation JSON
+%% with the model's corrected formulas; the line and answer are left as
+%% provenance while the rechecked program uses the patched formulas.
+dv_fix_apply(_Line, _Ans, _Sig, Known, N, Targets, News,
              LineNew, AnsNew, CompNew, Calls) :-
     member(CCon, Known),
-    CCon = c(N, _, _, _),
+    CCon = c(N, _, Ans0, def(CompJSON, _, _, _, Calls, Line0)),
     !,
-    dv_sheet(CCon, Sheet, _),
-    Sheet = sheet(_, _, _, _, CompOld, _, _),
-    findall(Old-New,
-            ( nth1(I, Targets, slot(Label, OldF)),
-              nth1(I, News, New),
-              dv_target_old_text(CompOld, Line, Label, OldF, Old)
-            ),
-            Repls),
-    length(Targets, NR), length(Repls, NR),
-    foldl([R, A0, A1]>>dv_rewrite(R, A0, A1), Repls, Line, LineNew),
-    LineNew \== Line,
-    foldl([R, A0, A1]>>dv_rewrite(R, A0, A1), Repls, Ans, AnsNew),
-    dv_definition(LineNew, Sig, CompNew, Calls, Faults),
-    Faults == [].
+    length(Targets, NT), length(News, NT),
+    dv_fix_patch_targets(Targets, News, CompJSON, CompNew),
+    LineNew = Line0, AnsNew = Ans0.
 
-dv_target_old_text(CompOld, Line, Label, OldF, Old) :-
-    pls_comp_slots(CompOld, Slots),
-    member(slot(Label, _, Src), Slots),
-    (   sub_atom(Line, _, _, _, Src)
-    ->  Old = Src
-    ;   sub_atom(Line, _, _, _, OldF)
-    ->  Old = OldF
-    ;   fail
-    ),
+dv_fix_patch_targets([], [], JSON, JSON).
+dv_fix_patch_targets([slot(Label, _)|Ts], [New|Ns], JSON0, JSON) :-
+    dv_update_label_index(Label, Idx),
+    dv_json_update_control(JSON0, Idx, State),
+    plan_formula(New, ok(AST)),
+    \+ pls_self_paths(AST, State, [], [_|_]),
+    dv_json_patch_update(JSON0, Idx, New, JSON1),
+    dv_fix_patch_targets(Ts, Ns, JSON1, JSON).
+
+dv_json_update_control(json(Fields), Idx, State) :-
+    append(_, [update-Us|_], Fields),
+    nth1(Idx, Us, U),
+    U = json(UFields),
+    member(name-State, UFields),
+    !.
+
+dv_update_label_index(Label, N) :-
+    dv_starts(Label, 'iterate update ', Rest),
+    atom_codes(Rest, Cs),
+    append(DigitCs, [32|_], Cs),
+    DigitCs \== [],
+    forall(member(D, DigitCs), ( D >= 0'0, D =< 0'9 )),
+    atom_codes(Digits, DigitCs),
+    atom_number(Digits, N),
+    !.
+
+dv_json_patch_update(json(Fields), Idx, New, json(Fields1)) :-
+    append(Pre, [update-Us|Suf], Fields),
+    dv_update_nth1(Idx, Us, New, Us1),
+    append(Pre, [update-Us1|Suf], Fields1),
+    !.
+
+dv_update_nth1(1, [U0|T], New, [U1|T]) :-
+    !,
+    dv_json_update_value(U0, New, U1).
+dv_update_nth1(N, [H|T], New, [H|T1]) :-
+    N > 1,
+    N1 is N - 1,
+    dv_update_nth1(N1, T, New, T1).
+
+dv_json_update_value(json(Ps), New, json(Ps1)) :-
+    append(Pre, [value-_|Suf], Ps),
+    append(Pre, [value-New|Suf], Ps1),
     !.
 
 %% A concept is asked about once a cycle: its faults joined.
