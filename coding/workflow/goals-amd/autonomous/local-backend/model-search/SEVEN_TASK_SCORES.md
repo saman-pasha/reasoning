@@ -31,6 +31,45 @@ Spark-X2.5-4B reached completed E failures on `is_prime`, `triangle_kind`,
 `merge_sorted`/`to_binary` were unresolved. It needs an alone rerun with a
 longer wall if still a contender.
 
+## Retired Bonsai 9B reference (same seven tasks)
+
+Bonsai 9B remains retired; no persistent service is running and its weights
+are kept for reference/evidence only. The archived formula-fix EVM rerun
+contains campaigns for every task in this seven-task suite with the same
+prompts and external tests. Selecting the seven tasks gives the reference
+score below (Bonsai profile: `Ternary-Bonsai-2-9B-Q2_0.gguf`, context 262144,
+`--reasoning on --reasoning-effort low --reasoning-budget 1024`, temp 0,
+q4_0 KV, `-ngl 999`, raised max tokens 16384 / model timeout 7200 s / wall
+10800 s, loopback zero cost).
+
+| task | E | M | E calls / s | M calls / s |
+|---|---:|---:|---:|---:|
+| is_prime | fail | pass | 3 / 246.2 | 1 / 5.7 |
+| triangle_kind | fail | pass | 3 / 109.2 | 1 / 5.7 |
+| count_vowels | pass | pass | 3 / 40.0 | 1 / 5.4 |
+| is_palindrome | pass | pass | 3 / 142.0 | 1 / 5.3 |
+| second_largest | fail | pass | 3 / 195.8 | 1 / 5.4 |
+| merge_sorted | fail | pass | 3 / 194.9 | 1 / 5.7 |
+| to_binary | fail | pass | 3 / 61.0 | 1 / 5.4 |
+| **total** | **2/7** | **7/7** | **21 / 989.1** | **7 / 38.6** |
+
+`count_vowels` and `is_palindrome` are the Bonsai E passes; all 28 pairs
+calls and ~1027.8 model seconds are from `real-bonsai-gpu/evm-suite/formula-fix`.
+
+Fresh strict-candidate-profile rerun (`ctx 32768`, `--reasoning off`, max
+tokens 4096, model timeout 100 s, wall 600 s) was invalid: Bonsai ignored the
+short limit, generated >24k completion tokens, then its prompt reached 82997
+tokens against 32768; the live client rested after the failed call so the
+remaining tasks did not run (`bonsai-9b-q2`, no usable score).
+
+A fresh raised-profile run (`ctx 262144`, reasoning on/low/budget 1024, max
+tokens 4096, model timeout 300 s, wall 1200 s) was stopped after ~18 min with
+only the first five E/M pairs complete: E passed `is_prime` (new fix) and
+failed `triangle_kind`, pre-fact-fix `count_vowels`, `is_palindrome` (external
+case test `Aa`) and `second_largest`; M passed those five direct-code pairs;
+`merge_sorted`/`to_binary` had not started. It did not finish a full run, so
+the archived 2/7 E, 7/7 M table above remains the Bonsai reference score.
+
 ## Post-fix targeted correction evidence
 
 Updated as reruns finish. The focused formula/definition repair is committed
@@ -43,7 +82,20 @@ as `097d595a`; see `coding/plan/derive.pl` and `coding/plan/sheet.pl`.
 - `derive_definition_fix` asks for a corrected `DEFINITION:` line when a
   formula/definition parse/type/iterate fault is localized; it preserves
   ranges/refusals/facts for the ordinary repair loop.
-- Regression tests: `sh run-tests.sh derive`, `plan`, and `workflow` green.
+- Qwen3.5-4B `is_palindrome` focused-correction evidence (repeat 7/8):
+  `derive_definition_fix` fixed `s[i]` to `code(s,i)`; `derive_formula_fix`
+  then rewrote the non-progress updates to `i + 1` and `j - 1`, with the
+  effect that the 4 loop non-termination faults dropped to 1 mismatch. That
+  last mismatch was a wrong stored fact (`"a man a plan a canal panama"`
+  claimed `true`, while the task says spaces count and the formula gives
+  `false`). The model fact-correction reply still ignored spaces and returned
+  `true`, so the task remained failing; the formula correction itself worked.
+- Bonsai `count_vowels` in the fresh raised run similarly exposed wrong stored
+  facts after `derive_formula_fix` fixed its loop progress, motivating the
+  local fact-correction path.
+- Regression tests: `sh run-tests.sh derive`, `plan`, and `workflow` green,
+  including local loop-formula, definition-line, prose-update, wrong-FACT,
+  and non-progress rejection checks.
 
 ## Models still queued (ascending size)
 

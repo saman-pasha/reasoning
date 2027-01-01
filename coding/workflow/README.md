@@ -572,7 +572,10 @@ formulas in the concept's computation JSON, and rechecks the program. For a
 definition/formula fault in an incoming answer or a program check, it asks
 only for a corrected `DEFINITION:` line (`derive_definition_fix`), re-reads
 it, and preserves the accepted ranges/refusals/facts for the normal repair
-loop. Both paths use formula-language replies only, never code.
+loop. Both paths use formula-language replies only, never code. When only example outcomes disagree
+with a valid formula, a bounded fact-correction path (`derive_fact_fix`) asks
+the model for corrected `FACT:` line(s) from the task meaning and patches the
+matching stored facts; formulas and code are untouched.
 
 `report.json` records quality (proof/execution pass, obligations checked,
 traces, counterexamples, repairs succeeded), model token usage (`calls`,

@@ -714,7 +714,7 @@ dv_example_value_fault(F) :-
     \+ sub_atom(F, _, _, _, 'loop progress fault'),
     \+ sub_atom(F, _, _, _, 'range mismatch').
 
-derive_fact_fix_system('You check example FACT outcomes for the task meaning. Reply ONLY with corrected FACT lines, one per failing example in order: `FACT: name(JSON arguments) is VALUE.` or `FACT: name(JSON arguments) raises NAME.` Use JSON arguments and values: double-quoted strings, square-bracket lists, numbers, true, false. Decide each outcome from the TASK MEANING and the function definition; never copy a wrong claimed example value, and never write code, formulas, tags other than FACT, markdown or explanation.').
+derive_fact_fix_system('You check example FACT outcomes for the task meaning. Reply ONLY with corrected FACT lines, one per failing example in order: `FACT: name(JSON arguments) is VALUE.` or `FACT: name(JSON arguments) raises NAME.` Use JSON arguments and values: double-quoted strings, square-bracket lists, numbers, true, false. Decide each outcome from the TASK MEANING and the function definition, applying the wording exactly: every character counts as written (spaces, capitals and signs count unless the task says to ignore them); never copy a wrong claimed example value, and never write code, formulas, tags other than FACT, markdown or explanation.').
 
 dv_local_fact_user(T, Sig, Line, EFs, User) :-
     dv_sig_text(Sig, ST),
@@ -723,7 +723,7 @@ dv_local_fact_user(T, Sig, Line, EFs, User) :-
     atomic_list_concat(Ls, '\n', LT),
     length(EFs, NE),
     format(atom(User),
-           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION:~nDEFINITION: ~w~n~nFAILING EXAMPLES (the example claim may be wrong):~n~w~n~nCheck each failing call from the TASK MEANING. Reply with exactly ~d line(s), one corrected FACT per failing example in this order.', [T, ST, Line, LT, NE]).
+           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION:~nDEFINITION: ~w~n~nFAILING EXAMPLES (the example claim may be wrong):~n~w~n~nCheck each failing call from the TASK MEANING, applying the wording exactly: do not ignore spaces, capitals or signs unless the task says so. Reply with exactly ~d line(s), one corrected FACT per failing example in this order.', [T, ST, Line, LT, NE]).
 
 dv_fault_short(F, Short) :-
     (   sub_atom(F, B, _, _, ' [candidate formula nodes'),

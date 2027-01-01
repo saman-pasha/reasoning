@@ -32,6 +32,14 @@ expert 8/12 master 0/4. Failed E tasks after Bonsai fixes: `count_vowels`,
 `word_count`, `caesar`, `to_binary`, `second_largest`, `merge_sorted`, master
 E/M failed. See `../real-bonsai-gpu/evm-suite/formula-fix/SUMMARY.md`.
 
+On the fixed seven-task E-vs-M suite, the archived Bonsai formula-fix EVM
+subset is **E 2/7 (`count_vowels`, `is_palindrome`), M 7/7**, 28 calls,
+~1027.8 model seconds under the Bonsai raised reference profile (ctx 262144,
+reasoning on/low/budget 1024, max tokens 16384, temp 0, q4_0 KV, `-ngl 999`,
+loopback cost 0). Fresh strict-candidate-profile Bonsai run was invalid
+(context overflow/rested); fresh raised run was stopped partial after ~18 min.
+See `SEVEN_TASK_SCORES.md` for the per-task table and fresh-run notes.
+
 ## Raw strict-formula screen (7 tasks, one low-effort reply each)
 
 Method: exact Bugyguard derive system prompt, one user question per task,
