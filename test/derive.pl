@@ -141,7 +141,55 @@ bonsai :-
                ['DEFINITION: `x\' is not `x becomes E\', a state x and its new value E'],
                RemText), RemText, RemGot),
     ( sub_atom(RemGot, _, _, _, 'HOW TO CORRECT THESE FAULTS'), sub_atom(RemGot, _, _, _, 'While C, x becomes E, y becomes E') -> GotRem = said ; GotRem = RemGot ),
-    check('a formula fault gets a corrective formula remedy', GotRem, said).
+    check('a formula fault gets a corrective formula remedy', GotRem, said),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nstall(n: int)', derive,
+            ['DEFINITION: Start with i = 0, c = 0. While i < n, i becomes if n > 0 then i else i + 1, c becomes c + 1. stall(n) is c.',
+             'RANGE: n is from 0 to 100.',
+             'FACT: stall(1) is 1.',
+             'FACT: stall(3) is 3.']),
+    td_stub('TARGET FORMULAS TO REWRITE', derive_formula_fix, ['i + 1']),
+    program_derive('stall(n: int) -> int: returns the delay of n. Input range: n is between 0 and 100.',
+                   [name(stall), probes(0), infer(false)], LFResult),
+    (   LFResult = planned(_, _, LFRounds),
+        memberchk(round(derive_formula_fix(stall), []), LFRounds)
+    ->  GotLF = said
+    ;   GotLF = LFResult
+    ),
+    check('a localized loop fault is fixed by the model formula reply', GotLF, said),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nlinear_double(n: int)', derive,
+            ['DEFINITION: linear_double(n) is n * n n.',
+             'RANGE: n is from -100 to 100.',
+             'FACT: linear_double(2) is 4.',
+             'FACT: linear_double(3) is 6.']),
+    td_stub('Rewrite ONLY the DEFINITION line', derive_definition_fix,
+            ['DEFINITION: linear_double(n) is n * 2.']),
+    program_derive('linear_double(n: int) -> int: twice n. Input range: n is between -100 and 100.',
+                   [name(linear_double), probes(0), infer(false)], LDResult),
+    (   LDResult = planned(_, _, LDRounds),
+        memberchk(round(derive_definition_fix(linear_double), []), LDRounds)
+    ->  GotLD = said
+    ;   GotLD = LDResult
+    ),
+    check('a localized definition fault is fixed by the model definition reply', GotLD, said),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE CONCEPT TO DEFINE:\nplus_one(n: int)', derive,
+            ['DEFINITION: Start with i = 0. While i < n, if n > 0, increment i. plus_one(n) is i + 1.',
+             'RANGE: n is from 0 to 100.',
+             'FACT: plus_one(1) is 2.',
+             'FACT: plus_one(3) is 4.']),
+    td_stub('Rewrite ONLY the DEFINITION line', derive_definition_fix,
+            ['DEFINITION: Start with i = 0. While i < n, i becomes i + 1. plus_one(n) is i + 1.']),
+    program_derive('plus_one(n: int) -> int: returns n plus one. Input range: n is between 0 and 100.',
+                   [name(plus_one), probes(0), infer(false)], PLResult),
+    (   PLResult = planned(_, _, PLRounds),
+        memberchk(round(derive_definition_fix(plus_one), []), PLRounds)
+    ->  GotPL = said
+    ;   GotPL = PLResult
+    ),
+    check('a localized prose update fault is fixed by the model definition reply', GotPL, said),
+    retractall(reason_live_stub(_, _, _)).
 
 td_bonsai_parses(Line, Sig, Kind) :-
     answer(( dv_definition(Line, Sig, Comp, _, []),

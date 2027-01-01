@@ -410,6 +410,10 @@ dv_repairs_([N-Fs|Gs], S0, Asks, Result) :-
         dv_repairs_(Gs, S1, Asks1, Result)
     ;   dv_mend(N, Others, S0, S1)
     ->  dv_repairs_(Gs, S1, Asks, Result)
+    ;   dv_local_formula_fix(N, Fs, S0, S1)
+    ->  dv_loop(S1, Result)
+    ;   dv_local_definition_fix(N, Fs, S0, S1)
+    ->  dv_loop(S1, Result)
     ;   (   memberchk(N-K, Tried) -> true ; K = 0 ),
         (   K >= R
         ->  Result = failed(Fs, Log)
@@ -420,6 +424,211 @@ dv_repairs_([N-Fs|Gs], S0, Asks, Result) :-
             dv_repairs_(Gs, S0, Asks1, Result)
         )
     ).
+
+%% The same localized DEFINITION-line correction during the initial or
+%% repaired answer (before a concept is accepted into Known): ask only for
+%% the corrected definition line, splice it into the previous reply, and
+%% read the reply again.
+dv_local_definition_answer(W, _Round, Reply, C, Fs, S0, Then) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    Q > 0,
+    W = w(N, _, _),
+    \+ memberchk('$def'-N, Tried),
+    C = c(N, Sig, _, def(_, _, _, _, _, Line)),
+    findall(F, ( member(F, Fs), dv_definition_fix_fault(F) ), DFs),
+    DFs \== [],
+    derive_local_definition_system(System),
+    dv_local_definition_user(T, Sig, Line, DFs, User),
+    catch(lv_ask(derive_definition_fix, System, User, ReplyFix), _, fail),
+    atom(ReplyFix),
+    dv_definition_reply_text(ReplyFix, NewLine),
+    NewLine \== Line,
+    dv_definition(NewLine, Sig, _, _, NewFaults),
+    NewFaults == [],
+    dv_rewrite(Line-NewLine, Reply, ReplyNew),
+    ReplyNew \== Reply,
+    Q1 is Q - 1,
+    S1 = dv(T, NE, R, Root, Known, Ws, Q1, Log, ['$def'-N|Tried]),
+    dv_answer(S1, W, none, derive_definition_fix(N), ReplyNew, Then).
+%% A definition/formula fault that names the failing formula part can be
+%% repaired by asking the model for ONLY a corrected DEFINITION line, then
+%% patching that line and preserving the concept facts/ranges/refusals.
+%% This also keeps the model supplying formulas only, never code.
+dv_local_definition_fix(N, Fs, S0, S1) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    Q > 0,
+    \+ memberchk('$def'-N, Tried),
+    memberchk(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, Line)), Known),
+    findall(F, ( member(F, Fs), dv_definition_fix_fault(F) ), DFs),
+    DFs \== [],
+    derive_local_definition_system(System),
+    dv_local_definition_user(T, Sig, Line, DFs, User),
+    catch(lv_ask(derive_definition_fix, System, User, Reply), _, fail),
+    atom(Reply),
+    dv_definition_reply_text(Reply, NewLine),
+    NewLine \== Line,
+    dv_definition(NewLine, Sig, CompNew, CallsNew, NewFaults),
+    NewFaults == [],
+    dv_rewrite(Line-NewLine, Ans, AnsNew),
+    NewC = c(N, Sig, AnsNew, def(CompNew, Rq, Rg, Facts, CallsNew, NewLine)),
+    dv_replace(Known, NewC, Known1),
+    Q1 is Q - 1,
+    append(Log, [round(derive_definition_fix(N), [])], Log1),
+    S1 = dv(T, NE, R, Root, Known1, Ws, Q1, Log1, ['$def'-N|Tried]).
+
+dv_definition_fix_fault(F) :-
+    atom(F),
+    \+ sub_atom(F, _, _, _, 'candidate formula nodes'),
+    (   sub_atom(F, _, _, _, 'DEFINITION:')
+    ;   sub_atom(F, _, _, _, 'iterate')
+    ;   sub_atom(F, _, _, _, '[failing ')
+    ),
+    !.
+
+derive_local_definition_system('You correct ONLY one DEFINITION line in Bugyguard\'s formula language. These are formulas, never code. Reply with exactly one line starting `DEFINITION: `, with no facts, ranges, refusals, tags other than DEFINITION, markdown or explanation. Use these forms: H is E. | H is E1 when C1, E2 when C2, and E3 otherwise. | H is the number/sum/product/list/text/greatest/least of E for v from A to B [starting from S] [such that C]. | Start with x = E1, y = E2. While C, x becomes E3, y becomes E4. H is E5. Formula syntax: numbers, single-quoted strings, [lists], names, + - * / quot rem, == != < <= > >=, and or not, parentheses, len/code(s,i)/substring(s,i,j)/char(n)/str/int, xs[i], set/insert/append/remove/sublist, and if C then A else B. Never use s[i], in, one of, append(x) to res, return, Python A if C else B, // % = && || ! or code. An iteration is exactly three sentences: ONE Start with x = E, y = E.; ONE While C, x becomes E, y becomes E.; ONE HEAD is E. Every update is state becomes formula; every update state must be in Start; every control state of the While must change on every path that can repeat; never return or write prose inside an update. Join example: join(a, b) is Start with i = 0, j = 0, res = []. While i < len(a) or j < len(b), if i < len(a) and (j >= len(b) or a[i] <= b[j]) then res becomes res + [a[i]], i becomes i + 1, else res becomes res + [b[j]], j becomes j + 1. join(a, b) is res. Count example: count_matches(s) is the number of v from 0 to len(s) - 1 such that code(s, v) == 97 or code(s, v) == 101.').
+
+dv_local_definition_user(T, Sig, Line, DFs, User) :-
+    dv_sig_text(Sig, ST),
+    findall(L, ( member(F, DFs), format(atom(L), '- ~w', [F]) ), Ls),
+    atomic_list_concat(Ls, '\n', LT),
+    dv_fault_remedies_text(DFs, RM),
+    format(atom(User),
+           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION LINE:~nDEFINITION: ~w~n~nTHE RULES FOUND THESE DEFINITION/FORMULA FAULTS:~n~w~w~n~nRewrite ONLY the DEFINITION line so these faults are fixed, keeping the function meaning and parameter types. Reply with exactly one line: DEFINITION: <corrected definition line>.',
+           [T, ST, Line, LT, RM]).
+
+dv_definition_reply_text(Reply, Line) :-
+    atomic_list_concat(Lines0, '\n', Reply),
+    findall(L, ( member(L0, Lines0), dv_fix_clean_line(L0, L), L \== '' ), Lines),
+    Lines \== [],
+    findall(R, ( member(L, Lines), dv_starts(L, 'definition:', R) ), Rs),
+    (   Rs = [R0|_]
+    ->  dv_trim(R0, Line), Line \== ''
+    ;   Lines = [Line0], \+ dv_starts(Line0, 'definition:', _)
+    ->  dv_trim(Line0, Line), Line \== ''
+    ),
+    !.
+
+%% A localized iterative update/loop fault can be repaired by asking the
+%% model for ONLY the corrected failing formula(s), then patching those
+%% exact formulas in the definition line and rechecking the concept. The
+%% model still supplies formulas only; no implementation code.
+dv_local_formula_fix(N, Fs, S0, S1) :-
+    S0 = dv(T, NE, R, Root, Known, Ws, Q, Log, Tried),
+    Q > 0,
+    \+ memberchk('$local'-N, Tried),
+    memberchk(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, Line)), Known),
+    dv_loop_fix_targets(Fs, Targets),
+    Targets \== [],
+    derive_local_formula_system(System),
+    dv_local_formula_user(T, Sig, Line, Targets, User),
+    catch(lv_ask(derive_formula_fix, System, User, Reply), _, fail),
+    atom(Reply),
+    dv_fix_parse(Reply, Targets, News),
+    dv_fix_apply(Line, Ans, Sig, Known, N, Targets, News, LineNew, AnsNew, CompNew, Calls),
+    NewC = c(N, Sig, AnsNew, def(CompNew, Rq, Rg, Facts, Calls, LineNew)),
+    dv_replace(Known, NewC, Known1),
+    Q1 is Q - 1,
+    append(Log, [round(derive_formula_fix(N), [])], Log1),
+    S1 = dv(T, NE, R, Root, Known1, Ws, Q1, Log1, ['$local'-N|Tried]).
+
+derive_local_formula_system('You correct exact formula parts in Bugyguard\'s formula language. These are formulas, never code. Reply with ONLY the corrected formulas, one per line in the same order, with no tags, labels, markdown or explanation. Use this formula syntax: numbers, single-quoted strings, [lists], names, + - * / quot rem, == != < <= > >=, and or not, parentheses, len/code(s,i)/substring(s,i,j)/char(n)/str/int, xs[i], set/insert/append/remove/sublist, and if C then A else B. Never use s[i], in, one of, append(x) to res, return, Python A if C else B, // % = && || ! or code.').
+
+dv_local_formula_user(T, Sig, Line, Targets, User) :-
+    dv_sig_text(Sig, ST),
+    findall(L, ( nth1(I, Targets, slot(Label, OldF)),
+                 format(atom(L), '~d. ~w: `~w`', [I, Label, OldF]) ), Ls),
+    atomic_list_concat(Ls, '\n', LT),
+    length(Targets, NT),
+    format(atom(User),
+           'TASK:~n~w~n~nFUNCTION: ~w~n~nCURRENT DEFINITION:~nDEFINITION: ~w~n~nTHE ERROR: the loop can repeat with a control state unchanged, because the target update formula(s) do not make progress on every path.~n~nTARGET FORMULAS TO REWRITE:~n~w~n~nRewrite each target formula so the state always changes on every path that can repeat and the loop terminates; keep the loop condition meaningful. Reply with exactly ~d line(s), one corrected formula per target in this order.',
+           [T, ST, Line, LT, NT]).
+
+dv_loop_fix_targets(Fs, Targets) :-
+    findall(slot(Label, Formula),
+            ( member(F, Fs),
+              sub_atom(F, _, _, _, 'loop progress fault'),
+              atom(F),
+              sub_atom(F, B, Len, _, '[failing update in '),
+              B1 is B + Len,
+              sub_atom(F, B1, _, 0, Tail),
+              dv_fix_split_label(Tail, Label, Formula)
+            ),
+            Ts0),
+    sort(Ts0, Targets).
+
+dv_fix_split_label(Tail, Label, Formula) :-
+    atom_codes(Tail, Cs),
+    append(LabelCs, [58, 32|RestCs], Cs),
+    LabelCs \== [],
+    atom_codes(Label, LabelCs),
+    RestCs = [96|AfterOpen],
+    append(FormulaCs, [96|_], AfterOpen),
+    FormulaCs \== [],
+    atom_codes(Formula, FormulaCs),
+    !.
+
+dv_fix_parse(Reply, Targets, News) :-
+    atomic_list_concat(Lines0, '\n', Reply),
+    findall(L, ( member(L0, Lines0),
+                 dv_fix_clean_line(L0, L),
+                 L \== '' ), Lines),
+    length(Targets, N), length(Lines, N),
+    findall(New, ( member(L, Lines), dv_e(L, New), plan_formula(New, ok(_)) ), News),
+    length(News, N).
+
+dv_fix_clean_line(L0, L) :-
+    dv_trim(L0, L1),
+    atom_codes(L1, Cs0),
+    exclude(==(96), Cs0, Cs1),          % drop markdown backticks
+    atom_codes(L2, Cs1),
+    dv_fix_strip_list_prefix(L2, L).
+
+dv_fix_strip_list_prefix(L0, L) :-
+    (   ( sub_atom(L0, 0, 2, _, '- ') ; sub_atom(L0, 0, 2, _, '* ') )
+    ->  sub_atom(L0, 2, _, 0, R), dv_trim(R, L)
+    ;   dv_fix_numbered_line(L0, R)
+    ->  dv_trim(R, L)
+    ;   L = L0
+    ).
+
+dv_fix_numbered_line(L0, R) :-
+    atom_codes(L0, Cs),
+    append(Digits, [46, 32|Rest], Cs),
+    Digits \== [],
+    length(Digits, N), N =< 3,
+    forall(member(D, Digits), ( D >= 0'0, D =< 0'9 )),
+    atom_codes(R, Rest).
+
+dv_fix_apply(Line, Ans, Sig, Known, N, Targets, News,
+             LineNew, AnsNew, CompNew, Calls) :-
+    member(CCon, Known),
+    CCon = c(N, _, _, _),
+    !,
+    dv_sheet(CCon, Sheet, _),
+    Sheet = sheet(_, _, _, _, CompOld, _, _),
+    findall(Old-New,
+            ( nth1(I, Targets, slot(Label, OldF)),
+              nth1(I, News, New),
+              dv_target_old_text(CompOld, Line, Label, OldF, Old)
+            ),
+            Repls),
+    length(Targets, NR), length(Repls, NR),
+    foldl([R, A0, A1]>>dv_rewrite(R, A0, A1), Repls, Line, LineNew),
+    LineNew \== Line,
+    foldl([R, A0, A1]>>dv_rewrite(R, A0, A1), Repls, Ans, AnsNew),
+    dv_definition(LineNew, Sig, CompNew, Calls, Faults),
+    Faults == [].
+
+dv_target_old_text(CompOld, Line, Label, OldF, Old) :-
+    pls_comp_slots(CompOld, Slots),
+    member(slot(Label, _, Src), Slots),
+    (   sub_atom(Line, _, _, _, Src)
+    ->  Old = Src
+    ;   sub_atom(Line, _, _, _, OldF)
+    ->  Old = OldF
+    ;   fail
+    ),
+    !.
 
 %% A concept is asked about once a cycle: its faults joined.
 dv_add_ask(ask(w(N, A, U), prev(Ans, Fs)), Asks0, Asks) :-
@@ -662,6 +871,9 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
         dv_next(Then, dv(T, NE, R, Root1, Known1, Ws1, Q, Log1, Tried1))
     ;   K >= R
     ->  dv_done(Then, failed(Fs, Log1a))
+    ;   dv_local_definition_answer(W, Round, Reply, C, Fs,
+                                dv(T, NE, R, Root, Known, Ws, Q, Log1a, Tried1h), Then)
+    ->  true
     ;   dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log1a, Tried1h), W, prev(Reply, Fs), Then)
     ).
 

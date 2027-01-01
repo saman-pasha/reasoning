@@ -553,6 +553,26 @@ mismatches name the failing root formula node and its source span; other
 computations list their candidate formula nodes with spans alongside the
 example/expected/actual outcome.
 
+Repair questions use a focused correction guide with one `HOW TO CORRECT
+THESE FAULTS` remedy per recurring fault (update syntax, state starts,
+missing update state, ranges, refusals, facts, or the named formula part).
+A loop that runs out of steps also gets a loop-progress diagnosis: when every
+control state in the `While` formula can keep its old value along compatible
+update branches, Bugyguard names the exact control-state update formula(s)
+and span(s) so the model can rewrite those formulas instead of guessing from
+all candidate nodes. Complementary branches (`if C then i else i+1` with its
+mirror) are not reported as stalls. A mismatch whose outcome is
+`out_of_range` names the parameter `RANGE` as the failing part instead of
+blaming the formulas.
+
+For an exact formula/update fault, Bugyguard asks the model for only the
+corrected failing formula line(s) (`derive_formula_fix`), patches those slots
+in the definition line, and rechecks the program. For a definition/formula
+fault in an incoming answer or a program check, it asks only for a corrected
+`DEFINITION:` line (`derive_definition_fix`), re-reads it, and preserves the
+accepted ranges/refusals/facts for the normal repair loop. Both paths use
+formula-language replies only, never code.
+
 `report.json` records quality (proof/execution pass, obligations checked,
 traces, counterexamples, repairs succeeded), model token usage (`calls`,
 `prompt_tokens`, `completion_tokens`, `seconds`), per-stage timings and
