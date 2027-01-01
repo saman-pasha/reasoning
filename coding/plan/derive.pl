@@ -435,7 +435,7 @@ dv_add_ask(ask(w(N, A, U), prev(Ans, Fs)), Asks0, Asks) :-
 dv_ask_repairs(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Asks, Then) :-
     (   Q =< 0
     ->  dv_done(Then, failed(['the questions ran out before every concept was defined'], Log))
-    ;   derive_prompt(System),
+    ;   derive_focus_prompt(System),
         dv_repairs_question(T, Known, Asks, User),
         Q1 is Q - 1,
         findall(W, member(ask(W, _), Asks), Batch),
@@ -513,13 +513,45 @@ dv_repairs_question(Task, Known, Asks, User) :-
                  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
                  atomic_list_concat(Ls, '\n', FT),
                  dv_failing_subformulas_text(Fs, SN),
-                 dv_candidate_formulas_text(Fs, CN),
-                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w', [WT, Ans, FT, SN, CN]) ),
+                 dv_candidate_conditional_text(Fs, SN, CN),
+                 dv_fault_remedies_text(Fs, RM),
+                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w~w', [WT, Ans, FT, SN, CN, RM]) ),
             Bs),
     atomic_list_concat(Bs, '\n\n', BT),
     format(atom(User),
            'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
            [Task, KT, BT]).
+
+%% A short remedy for each recurring formula/definition fault, shown in
+%% the repair question so a small model is told how to correct that part.
+dv_fault_remedies_text(Fs, Text) :-
+    findall(R, ( member(F, Fs), dv_fault_remedy(F, R) ), Rs0),
+    sort(Rs0, Rs),
+    (   Rs == []
+    ->  Text = ''
+    ;   findall(L, ( member(R, Rs), format(atom(L), '- ~w', [R]) ), Ls),
+        atomic_list_concat(Ls, '\n', LT),
+        format(atom(Text), '~n~nHOW TO CORRECT THESE FAULTS:~n~w', [LT])
+    ).
+
+dv_fault_remedy(F, 'For an iteration update fault, write sentence 2 as `While C, x becomes E, y becomes E.`: each state has one `state becomes formula`, and an `if` belongs inside the formula (`x becomes if C then A else B`); never write `return`, prose or more than one assignment in one comma item.') :-
+    sub_atom(F, _, _, _, 'x becomes E'), !.
+dv_fault_remedy(F, 'For a state start fault, write `Start with x = E, y = E.` with only state names and formulas; conditions belong in the While sentence or in cases.') :-
+    sub_atom(F, _, _, _, 'x = E'), !.
+dv_fault_remedy(F, 'An iteration is exactly three sentences: `Start with ... .`, `While C, ... .`, and `HEAD is E.`; do not return early inside the loop.') :-
+    sub_atom(F, _, _, _, 'three sentences'), !.
+dv_fault_remedy(F, 'Every name in an update must be declared as a state in `Start with ...`; add that state there (with its start value and type) or remove it from the updates.') :-
+    sub_atom(F, _, _, _, 'which is no state'), !.
+dv_fault_remedy(F, 'For a string or list parameter, RANGE uses two lengths: `P is from 0 to 1000000000.` Never use negative element bounds, `[]`, `""`, or the word length.') :-
+    ( sub_atom(F, _, _, _, 'RANGE:') ; sub_atom(F, _, _, _, 'range mismatch') ), !.
+dv_fault_remedy(F, 'A refusal line is exactly `REFUSES: it raises NAME when CONDITION.` where CONDITION is a formula over the parameters, never `if`, TypeError or prose.') :-
+    sub_atom(F, _, _, _, 'REFUSES:'), !.
+dv_fault_remedy(F, 'Give 6 to 10 FACT lines with plain JSON literal arguments and values (double-quoted strings, square-bracket lists, numbers, true/false); never use `*`, `+`, slicing or huge/overflow string/list facts.') :-
+    sub_atom(F, _, _, _, 'FACT:'), !.
+dv_fault_remedy(F, 'The DEFINITION line must begin with `HEAD is ...`, or `Start with ...` for an iteration, and its last sentence must be `HEAD is E.`.') :-
+    ( sub_atom(F, _, _, _, 'it must begin with') ; sub_atom(F, _, _, _, 'its last sentence must be') ), !.
+dv_fault_remedy(F, 'Correct the named failing subformula/formula node in its formula slot; keep the rest of the definition valid and rewrite the whole concept lines.') :-
+    ( sub_atom(F, _, _, _, '[failing ') ; sub_atom(F, _, _, _, 'candidate formula nodes') ), !.
 
 %% The smallest failing subformula names in faults are pulled out as a
 %% short explicit list in the repair question, so the model sees the part
@@ -573,12 +605,18 @@ dv_candidate_block(F, Block) :-
     InnerLen is RestLen - 1,
     sub_atom(F, Pos, InnerLen, _, Block).
 
+dv_candidate_conditional_text(Fs, SN, CN) :-
+    (   SN == ''
+    ->  dv_candidate_formulas_text(Fs, CN)
+    ;   CN = ''
+    ).
+
 %% One question: asked, read, and the concept kept or asked again.
 dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
     W = w(N, _, _),
     (   Q =< 0
     ->  dv_done(Then, failed(['the questions ran out before every concept was defined'], Log))
-    ;   derive_prompt(System),
+    ;   ( Prev == none -> derive_prompt(System) ; derive_focus_prompt(System) ),
         dv_question(T, Known, W, Prev, Tried, User),
         (   Prev == none -> Round = derive(N) ; Round = derive_repair(N) ),
         Round =.. [RN|_],
@@ -1842,10 +1880,11 @@ dv_question(Task, Known, W, Prev, Tried, User) :-
     ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
         dv_failing_subformulas_text(Fs, SN),
-        dv_candidate_formulas_text(Fs, CN),
+        dv_candidate_conditional_text(Fs, SN, CN),
+        dv_fault_remedies_text(Fs, RM),
         format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
-               [Task, KT, WT, Ans, FT, SN, CN])
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
+               [Task, KT, WT, Ans, FT, SN, CN, RM])
     ;   format(atom(User),
                'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines. A concept that the definition calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
                [Task, KT, WT])
@@ -3205,6 +3244,31 @@ derive_prompt(System) :-
     findall(Ls, dv_prompt_lines(_, Ls), Lss),
     append(Lss, Lines),
     atomic_list_concat(Lines, '\n', System).
+
+%% A short, focused repair prompt: the model corrects one concept from its
+%% last answer and the localized faults, without the full derivation guide.
+derive_focus_prompt(System) :-
+    atomic_list_concat([
+'You correct ONE concept\'s definition and facts in Bugyguard\'s formula language. Reply ONLY with tagged lines: SIGNATURE: name(param: TYPE, ...) -> TYPE (if needed), exactly one DEFINITION:, RANGE:, REFUSES:, and FACT: lines. Keep facts/ranges/refusals unless a fault says they are wrong. Never write code or prose.',
+'',
+'DEFINITION forms:',
+'H is E.',
+'H is E1 when C1, E2 when C2, and E3 otherwise.',
+'H is the number of v from A to B such that C.',
+'H is the sum of E for v from A to B [starting from S]. Also the product/list/text/greatest/least forms; the least v from A to B such that C, or E if there is none.',
+'H is true when C for every v from A to B. (or for some)',
+'Start with x = E1, y = E2. While C, x becomes E3, y becomes E4. H is E5.',
+'',
+'FORMULAS: numbers, strings in single quotes, lists in [ ], names, + - * / quot rem, == != < <= > >=, and or not, parentheses, abs float trunc len code(s,i) substring(s,i,j) char(n) str int, xs[i] get set insert append remove sublist. / is a float; quot and rem take ints. Write if C then A else B, never A if C else B. Never // % = && || ! ** or min/max.',
+'STRINGS/LISTS: use code(s,i) for a character code, substring(s,i,j), len(s), res + [x] for appending. Never write s[i], in, one of, append(x) to res, for all, ord, floor, sqrt.',
+'ITERATION is EXACTLY three sentences: ONE Start with x = E, y = E.; ONE While C, x becomes E, y becomes E.; ONE HEAD is E. Every update is `state becomes formula`; put if/else inside the formula. Never return or write prose inside an update. Every state in an update must be declared in Start. Every control state of the While must change on every path that can repeat.',
+'JOIN example (use your own names): join(a, b) is Start with i = 0, j = 0, res = []. While i < len(a) or j < len(b), if i < len(a) and (j >= len(b) or a[i] <= b[j]) then res becomes res + [a[i]], i becomes i + 1, else res becomes res + [b[j]], j becomes j + 1. join(a, b) is res.',
+'COUNT example: count_matches(s) is the number of v from 0 to len(s) - 1 such that code(s, v) == 97 or code(s, v) == 101.',
+'RANGE for a string/list parameter uses two lengths: RANGE: s is from 0 to 1000000. Never negative element bounds, [], "", or words.',
+'REFUSES is exactly: REFUSES: it raises NAME when CONDITION.',
+'FACT: 6 to 10 lines with plain JSON arguments and values (double-quoted strings, square-bracket lists, numbers, true/false); never write arithmetic, *, +, slicing or huge facts.',
+'When a fault names a failing subformula/update/state/range or candidate formula nodes, compare it with the task and failing example, correct that exact part, and do not repeat the same wrong formula.'
+    ], '\n', System).
 
 dv_prompt_lines(1, [
 'You answer questions about the MEANING of one concept at a time, for a task that a program is to do. You do not write code and you do not design the program: rules read your definitions, find the other concepts that each one uses, ask you about each of those in turn, and write the code.',

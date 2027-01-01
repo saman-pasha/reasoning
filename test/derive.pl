@@ -136,7 +136,12 @@ bonsai :-
     answer(dv_failing_subformulas(
                ['example twice(3): wrong value [failing formula node in formula (value): `n * 2` at characters 1-5, line 1, column 1]'],
                Ss2), Ss2, SubGot2),
-    check('a formula-node mismatch is pulled out for the repair question', SubGot2, ['n * 2']).
+    check('a formula-node mismatch is pulled out for the repair question', SubGot2, ['n * 2']),
+    answer(dv_fault_remedies_text(
+               ['DEFINITION: `x\' is not `x becomes E\', a state x and its new value E'],
+               RemText), RemText, RemGot),
+    ( sub_atom(RemGot, _, _, _, 'HOW TO CORRECT THESE FAULTS'), sub_atom(RemGot, _, _, _, 'While C, x becomes E, y becomes E') -> GotRem = said ; GotRem = RemGot ),
+    check('a formula fault gets a corrective formula remedy', GotRem, said).
 
 td_bonsai_parses(Line, Sig, Kind) :-
     answer(( dv_definition(Line, Sig, Comp, _, []),

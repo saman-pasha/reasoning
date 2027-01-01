@@ -1994,6 +1994,8 @@ plan_mismatch_said(mismatch(F, Args, Said, Got, Comp), Text) :-
     ;   Text = Base
     ).
 
+pls_mismatch_formula_note(_, raised(out_of_range), Note) :- !,
+    Note = ' [range mismatch: the example arguments are outside a declared parameter RANGE (for a list/string RANGE is its length); fix the RANGE lines, or the example fact if its arguments break a task input condition. The formulas were not reached.]'.
 pls_mismatch_formula_note(formula(f(Where, AST, Src)), _, Note) :- !,
     pls_span_note(Src, AST, SpanNote),
     format(atom(Note), ' [failing formula node in ~w: ~w]', [Where, SpanNote]).
