@@ -874,21 +874,38 @@ pls_op_show(rem, rem, 6).
 %% a formula may read where it stands, Sigs the program's F-sig(PTs, T).
 %% A type error is thrown as pls_type(Message).
 
-pls_ir(num(int, N), _, _, int(N), int).
-pls_ir(num(float, F), _, _, float(F), float).
-pls_ir(bool(B), _, _, bool(B), bool).
-pls_ir(str(S), _, _, string(S), string) :-
+%% pls_ir/5 reports the smallest subformula that fails its type check. Each
+%% recursive call wraps its own node; an error already tagged by an inner
+%% node is passed through unchanged, so the first (smallest) failing node wins.
+pls_ir(AST, Env, Sigs, Expr, Type) :-
+    catch(pls_ir_(AST, Env, Sigs, Expr, Type),
+          pls_type(M),
+          ( pls_type_localize(AST, M, M1),
+            throw(pls_type(M1)) )).
+
+pls_type_localize(_, M, M) :-
+    sub_atom(M, _, _, _, ' [failing subformula: '), !.
+pls_type_localize(AST, M, M1) :-
+    (   catch(plan_said(AST, S), _, fail), atom(S)
+    ->  format(atom(M1), '~w [failing subformula: `~w\']', [M, S])
+    ;   M1 = M
+    ).
+
+pls_ir_(num(int, N), _, _, int(N), int).
+pls_ir_(num(float, F), _, _, float(F), float).
+pls_ir_(bool(B), _, _, bool(B), bool).
+pls_ir_(str(S), _, _, string(S), string) :-
     (   pgc_string(S) -> true
     ;   throw(pls_type('a string holds a NUL or a surrogate, which no string of the IR holds'))
     ).
-pls_ir(name(N), Env, _, var(N), T) :-
+pls_ir_(name(N), Env, _, var(N), T) :-
     (   memberchk(N-T, Env) -> true
     ;   findall(K, member(K-_, Env), Ks),
         atomic_list_concat(Ks, ', ', KT),
         format(atom(M), '`~w\' is no name here (the names here: ~w)', [N, KT]),
         throw(pls_type(M))
     ).
-pls_ir(lst(Items), Env, Sigs, list(ET, IEs), list(ET)) :- !,
+pls_ir_(lst(Items), Env, Sigs, list(ET, IEs), list(ET)) :- !,
     maplist(pls_ir_typed(Env, Sigs), Items, IEs0, Ts),
     (   foldl(pls_join_type, Ts, _, ET0) -> true
     ;   plan_said(lst(Items), S),
@@ -898,14 +915,14 @@ pls_ir(lst(Items), Env, Sigs, list(ET, IEs), list(ET)) :- !,
     ),
     ET = ET0,
     maplist(pls_coerce_item(ET, lst(Items)), Items, IEs0, Ts, IEs).
-pls_ir(call(F, As), Env, Sigs, E, T) :-
+pls_ir_(call(F, As), Env, Sigs, E, T) :-
     pls_list_call(F, N), !,
     length(As, NA),
     (   NA =:= N -> true
     ;   format(atom(M), '~w takes ~d arguments, not ~d', [F, N, NA]), throw(pls_type(M))
     ),
     pls_list_ir(F, As, Env, Sigs, E, T).
-pls_ir(call(F, As), Env, Sigs, E, T) :-
+pls_ir_(call(F, As), Env, Sigs, E, T) :-
     pls_builtin(F, Op), !,
     (   As = [A] -> true
     ;   format(atom(M), '~w takes one argument', [F]), throw(pls_type(M))
@@ -914,7 +931,7 @@ pls_ir(call(F, As), Env, Sigs, E, T) :-
     pls_number_or_say(TA, call(F, As)),
     pls_unary_type(Op, TA, T),
     E = unary(Op, IA).
-pls_ir(call(F, As), Env, Sigs, E, T) :-
+pls_ir_(call(F, As), Env, Sigs, E, T) :-
     pls_text_builtin(F, PTs, T), !,
     length(As, NA), length(PTs, NP),
     (   NA =:= NP -> true
@@ -922,7 +939,7 @@ pls_ir(call(F, As), Env, Sigs, E, T) :-
     ),
     maplist(pls_ir_exact(Env, Sigs, F), As, PTs, IAs),
     pls_text_ir(F, IAs, E).
-pls_ir(call(F, As), Env, Sigs, call(F, IAs), T) :-
+pls_ir_(call(F, As), Env, Sigs, call(F, IAs), T) :-
     (   memberchk(F-sig(PTs, T), Sigs) -> true
     ;   format(atom(M), '`~w\' is no function of this program, nor one of abs, float, trunc, len, code, substring, char, str, int, get, set, insert, append, remove, sublist', [F]),
         throw(pls_type(M))
@@ -933,13 +950,13 @@ pls_ir(call(F, As), Env, Sigs, call(F, IAs), T) :-
     ),
     (   T == none -> format(atom(M), '~w gives no value', [F]), throw(pls_type(M)) ; true ),
     maplist(pls_ir_arg(Env, Sigs, F), As, PTs, IAs).
-pls_ir(un(neg, A), Env, Sigs, unary(neg, IA), TA) :-
+pls_ir_(un(neg, A), Env, Sigs, unary(neg, IA), TA) :-
     pls_ir(A, Env, Sigs, IA, TA),
     pls_number_or_say(TA, un(neg, A)).
-pls_ir(un(not, A), Env, Sigs, unary(not, IA), bool) :-
+pls_ir_(un(not, A), Env, Sigs, unary(not, IA), bool) :-
     pls_ir(A, Env, Sigs, IA, TA),
     pls_bool_or_say(TA, un(not, A)).
-pls_ir(bin(Op, A, B), Env, Sigs, binary(Op1, IA, IB), T) :-
+pls_ir_(bin(Op, A, B), Env, Sigs, binary(Op1, IA, IB), T) :-
     pls_ir(A, Env, Sigs, IA0, TA),
     pls_ir(B, Env, Sigs, IB0, TB),
     (   memberchk(Op, [add, eq, ne]), pls_list_type(TA), pls_list_type(TB),
@@ -951,7 +968,7 @@ pls_ir(bin(Op, A, B), Env, Sigs, binary(Op1, IA, IB), T) :-
         pls_binary_type(Op, TA, TB, bin(Op, A, B), T)
     ),
     (   Op == add, ( TA == string ; pls_list_type(TA) ) -> Op1 = concat ; Op1 = Op ).
-pls_ir(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, unary(not, IC), IB)), bool) :-
+pls_ir_(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, unary(not, IC), IB)), bool) :-
     pls_lift(A, A1), pls_ir(A1, Env, Sigs, IA, TA),
     pls_lift(B, B1), pls_ir(B1, Env, Sigs, IB, TB),
     (   TA == bool, TB == bool
@@ -967,7 +984,7 @@ pls_ir_arg(Env, Sigs, F, A, PT, IA) :-
     (   TA == int, PT == float -> IA = IA0
     ;   pls_coerce(IA0, TA, PT, IA1) -> IA = IA1
     ;   plan_said(A, S), pls_ty(TA, TAT),
-        format(atom(M), '`~w\' is a ~w where ~w takes a ~w', [S, TAT, F, PT]),
+        format(atom(M), '`~w\' is a ~w where ~w takes a ~w [failing subformula: `~w\']', [S, TAT, F, PT, S]),
         throw(pls_type(M))
     ).
 
@@ -1006,7 +1023,7 @@ pls_coerce_elem(ET, W, E0, E) :- pls_coerce(E0, ET, W, E).
 pls_coerce_item(ET, AST, A, E0, T, E) :-
     (   pls_coerce(E0, T, ET, E1) -> E = E1
     ;   plan_said(AST, S), plan_said(A, SA), pls_ty(T, TT), pls_ty(ET, ETT),
-        format(atom(M), '`~w\': the element `~w\' is a ~w in a list of ~w', [S, SA, TT, ETT]),
+        format(atom(M), '`~w\': the element `~w\' is a ~w in a list of ~w [failing subformula: `~w\']', [S, SA, TT, ETT, SA]),
         throw(pls_type(M))
     ).
 
@@ -1015,7 +1032,7 @@ pls_ir_exact(Env, Sigs, F, A, PT, IA) :-
     pls_ir(A, Env, Sigs, IA, TA),
     (   TA == PT -> true
     ;   plan_said(A, S),
-        format(atom(M), '`~w\' is a ~w where ~w takes a ~w', [S, TA, F, PT]),
+        format(atom(M), '`~w\' is a ~w where ~w takes a ~w [failing subformula: `~w\']', [S, TA, F, PT, S]),
         throw(pls_type(M))
     ).
 
@@ -1267,7 +1284,7 @@ pls_cond(C, W, Env, Sigs, IC) :-
             (   T == bool
             ->  pls_ir(C1, Env, Sigs, IC, _)
             ;   plan_said(C, S),
-                format(atom(M0), '`~w\' is a ~w, and a condition must be a bool', [S, T]),
+                format(atom(M0), '`~w\' is a ~w, and a condition must be a bool [failing subformula: `~w\']', [S, T, S]),
                 throw(pls_type(M0))
             ) ),
           pls_type(M), ( format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) )).
@@ -1355,7 +1372,7 @@ pls_int(F, W, Env, Sigs, IE) :-
           pls_type(M), ( format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) )),
     (   T == int -> true
     ;   plan_said(F, S),
-        format(atom(M), '~w: `~w\' is a ~w, and a range\'s end must be an int', [W, S, T]),
+        format(atom(M), '~w: `~w\' is a ~w, and a range\'s end must be an int [failing subformula: `~w\']', [W, S, T, S]),
         throw(pls_type(M))
     ).
 
@@ -1386,7 +1403,7 @@ pls_value_ast(AST, W, Env, Sigs, Target, Want, [S]) :-
 pls_fit(T, Want, E, E1, _, _) :- pls_coerce(E, T, Want, E1), !.
 pls_fit(T, Want, _, _, AST, W) :-
     plan_said(AST, S), pls_ty(T, TT), pls_ty(Want, WT),
-    format(atom(M), '~w: `~w\' is a ~w where a ~w is wanted', [W, S, TT, WT]),
+    format(atom(M), '~w: `~w\' is a ~w where a ~w is wanted [failing subformula: `~w\']', [W, S, TT, WT, S]),
     throw(pls_type(M)).
 
 %% The type a value slot gives.

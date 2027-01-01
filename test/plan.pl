@@ -122,7 +122,9 @@ sheet_faults :-
                       check(L, Got, said) )) )).
 
 tq_bad('{"name":"b1","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n / 2"},"examples":[]}',
-       ['`n / 2\' is a float where an int is wanted']).
+       ['`n / 2\' is a float where an int is wanted', '[failing subformula: `n / 2\']']).
+tq_bad('{"name":"b_loc","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n + len(n)"},"examples":[]}',
+       ['len takes a string or a list', '[failing subformula: `len(n)\']']).
 tq_bad('{"name":"b2","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"n","from":"1","to":"n","start":"0","op":"add","term":"n"},"examples":[]}',
        ['the loop\'s variable must be a new name']).
 tq_bad('{"name":"b3","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[{"name":"j","value":"k - 1"}],"result":"k"},"examples":[]}',

@@ -116,6 +116,7 @@ reasoning plan + independent Python tests.
 | Qwen3.5-9B non-thinking (base prompt) | ✓ | ✓ | ✗ | ✗ | ✗ | 2/5 | 237s / 10 calls | ip 5.1s, tri 16.1s; 2nd 106.2s, merge 89.2s; raw v3 5/7, actual EVM pending |
 | Gemma-3-4B-it | ✓ | timeout | timeout | ✗ | ✗ | incomplete | expert 62s / 6 calls | hard campaign wall-timeout 420s; reject |
 | Gemma-4-E4B-it | - | - | - | - | - | not run | - | raw 2/7; candidate only if needed |
+| Gemma-4-12B-it QAT Q4_0 (v3, thinking off) | ✓ | timeout | timeout | timeout | timeout | incomplete | medium 13.2s | raw 6/7; actual is_prime E passed 12.0s; hard/expert candidate script hit wall timeout 420s with per-call timeout 90s, so those tasks are unresolved (needs longer wall run) |
 | Llama-3.1-8B / Mistral-7B / Qwen2.5 / Ministral / Qwen2.5-Coder | - | - | - | - | - | reject | - | raw 0/7 |
 
 Bonsai reference on the same 5-task subset was 1/5 E after parser fixes
@@ -135,6 +136,20 @@ This file is the persistent comparison table; selected-model results will be
 appended after the actual EVM rerun and production service switch.
 
 ## Additional candidate batch (downloaded / queued raw v3 screen)
+
+Heavier candidates (downloaded and verified, raw v3 screen pending):
+- `google/gemma-4-12B-it-qat-q4_0-gguf/gemma-4-12b-it-qat-q4_0.gguf`
+  (6,975,879,296 bytes, SHA-256 `93567e57…18a538b`, 11.95B, Apache-2.0,
+  256k context; thinking off recommended; IFEval measured 88.7/91.9).
+  Raw v3 = 6/7 valid (`is_prime`, `count_vowels`, `is_palindrome`,
+  `second_largest`, `merge_sorted`, `to_binary`; only `triangle_kind` failed
+  because `DEFINITION: if ...` omitted the head). Actual EVM subset:
+  `is_prime` E passed 12.0s; hard/expert test scripts timed out at 420s wall
+  with per-call timeout 90s and returned no campaign.json.
+- `unsloth/Qwen3-14B-GGUF/Qwen3-14B-Q4_K_M.gguf`
+  (9,001,753,984 bytes, SHA-256 `5eaa0870…b81f0`; 14B, Q4_K_M; raw v3 pending).
+- `TheStageAI/gemma-4-12B-it-GGUF` M-tier (6.72GB, Q4_K_M, matches BF16 IFEval
+  within variation) available if QAT official variant needs comparison.
 
 Downloaded for parallel raw-v3 screening after the media/instruction leaders:
 - `ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_K_M.gguf`

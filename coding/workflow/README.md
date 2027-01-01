@@ -539,6 +539,13 @@ prompt path.
 | 5 execution | runs the same traces in the workflow implementation and an independent reference implementation, comparing `observe` outputs | `execution.json` |
 | 6 counterexample analysis | preserves a failing state + trace + violated obligations; calls the domain repair rule, applies the corrected transformation, and replays the trace | `counterexample_analysis.json`, `counterexamples/` |
 
+Formula type faults in method B name the smallest failing AST subformula
+(for example `[failing subformula: `len(n)`]`), alongside the formula slot
+(`formula (value)`, `iterate update 2 (value)`, `count (where)`, etc.).
+Derive repair questions include that bracket-named fault and ask for the
+concept's corrected definition lines; parsing faults still report the whole
+formula and the parser's unexpected-token message.
+
 `report.json` records quality (proof/execution pass, obligations checked,
 traces, counterexamples, repairs succeeded), model token usage (`calls`,
 `prompt_tokens`, `completion_tokens`, `seconds`), per-stage timings and

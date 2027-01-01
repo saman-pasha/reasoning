@@ -516,7 +516,7 @@ dv_repairs_question(Task, Known, Asks, User) :-
             Bs),
     atomic_list_concat(Bs, '\n\n', BT),
     format(atom(User),
-           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
            [Task, KT, BT]).
 
 %% One question: asked, read, and the concept kept or asked again.
@@ -1788,7 +1788,7 @@ dv_question(Task, Known, W, Prev, Tried, User) :-
     ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
         format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~n~nAnswer with all the lines for this concept again, with each fault corrected. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
                [Task, KT, WT, Ans, FT])
     ;   format(atom(User),
                'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines. A concept that the definition calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
@@ -3242,4 +3242,23 @@ dv_prompt_lines(4, [
 'FACT: power(1000, 10) raises int_overflow.',
 'NEVER define a concept by calling itself (recursive definitions are not a form). NEVER use bitwise operators (&, |, ^, <<, >>): use rem and quot on bits like count_ones above. Updates after each comma are formulas, never a sentence like `if i is odd\'; use if C then A else B inside a formula. NEVER write prose such as `0 if n == 0, 1 if n == 1, ... otherwise\'; write a Start with/While definition or the when/otherwise form. FACT arguments and values must lie inside the stated RANGE and be small JSON numbers; never invent enormous integers: an int is 64 bits, so a result past 9223372036854775807 or below -9223372036854775808 is written `FACT: name(args) raises int_overflow.\' (for example power(1000, 10) raises int_overflow), never as a number longer than 19 digits.',
 'Write only tagged lines: no code, no markdown fences, one DEFINITION line using exactly the forms above, and JSON values in every FACT (double-quoted strings, square-bracket lists).'
+    ]).
+
+dv_prompt_lines(5, [
+'STRICT STRING/LIST SYNTAX RULES AND GENERIC EXAMPLES (use the task\'s own names and values; never copy these names):',
+'- Write exactly one SIGNATURE line and exactly one DEFINITION line for the task function. Never write a second DEFINITION line unless it follows a CONCEPT: name line. Never write code or prose.',
+'- Strings have no s[i], in, one of, list comprehensions, s[::-1], ord(), floor(), sqrt(), append() to x, for all, or for each. Use code(s, i) for the integer code point at index i, char(code(s, i)) for its character, substring(s, i, j) for a slice, len(s) for length. String concatenation is a + b. List concatenation is a + b and a one-element list is [x]. Never write append(x) to res; write res becomes res + [x].',
+'- To test membership in a set of values, write equality alternatives: code(s, v) == 97 or code(s, v) == 101 or code(s, v) == 105.',
+'- count_matches(s) is the number of v from 0 to len(s) - 1 such that code(s, v) == 97 or code(s, v) == 101 or code(s, v) == 105.',
+'- mirror(s) is true when code(s, v) == code(s, len(s) - 1 - v) for every v from 0 to quot(len(s), 2).',
+'- For EVERY string or list parameter, RANGE uses two integer lengths: RANGE: s is from 0 to 1000000. or RANGE: xs is from 0 to 1000000000. Never write string/list literals, repeated strings, the word length/elements/characters, or expressions in a RANGE. If the task gives an element range instead of a length range, leave RANGE out for that list parameter.',
+'- A list parameter is indexed xs[i], its length is len(xs), and a one-element list is [xs[i]]. Never use append(xs[i]) to res or in.',
+'- An iteration is EXACTLY three sentences: ONE sentence starting `Start with ... .`; ONE sentence starting `While C, ... .` using `x becomes E` (never append ... to x); and ONE sentence `name(args) is E.`. Never use two or three While sentences. Conditional updates in the while sentence use `if C then x becomes E else x becomes E` or a comma form; every state keeps its old value in a branch that does not update it.',
+'- second_max(xs) is Start with m1 = xs[0], m2 = -1000000000, i = 1. While i < len(xs), if xs[i] > m1 then m2 becomes m1, m1 becomes xs[i], else if xs[i] > m2 then m2 becomes xs[i], i becomes i + 1. second_max(xs) is m2.',
+'- join_sorted(a, b) is Start with i = 0, j = 0, res = []. While i < len(a) or j < len(b), if i < len(a) and (j >= len(b) or a[i] <= b[j]) then res becomes res + [a[i]], i becomes i + 1, else res becomes res + [b[j]], j becomes j + 1. join_sorted(a, b) is res.',
+'- bits_text(n) is Start with n1 = n, s = "". While n1 > 0, r becomes n1 rem 2, n1 becomes quot(n1, 2), s becomes char(r + 48) + s. bits_text(n) is if s == "" then "0" else s.',
+'- A REFUSES condition is a formula over the parameters, never English prose: write `REFUSES: it raises index_error when len(xs) < 2.` Never write `xs has one element` or `xs has two equal elements`.',
+'- NEVER write Python conditional expressions `A if C else B`; write `if C then A else B` in every formula, including an iteration result.',
+'- Every FACT argument and value is a plain JSON literal: double-quoted strings, square-bracket lists, numbers, true or false. Never write arithmetic, concatenation, multiplication, slicing, or Python expressions inside a FACT argument: never write "a" * 1000000 or "a" + "b" or xs[i]. Give 6 ordinary JSON facts within the RANGE; do not invent gigantic or overflowing string/list facts.',
+''
     ]).

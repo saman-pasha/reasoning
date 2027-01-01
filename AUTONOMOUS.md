@@ -420,3 +420,12 @@ Status is updated after verified commands only.
   evidence `evm-suite/formula-fix/SUMMARY.md`. Post-fix regression suites:
   `test/derive.pl` GREEN 0 failures (new Bonsai checks), `test/workflow.pl`
   GREEN 0 failures.
+- 2027-01-01: Bugyguard fault localization improved for formula type errors.
+  `coding/plan/sheet.pl` wraps recursive `pls_ir` checks so the smallest
+  failing AST subformula is named (`[failing subformula: `...`]`), with the
+  same marker added for value-fit, argument, list-element, condition and
+  range-end errors; `coding/plan/derive.pl` repair questions tell the model
+  to correct the bracket-named subformula. Added regression checks in
+  `test/plan.pl`; `test/plan.pl`, `test/derive.pl`, `test/workflow.pl` all
+  GREEN 0 failures. Also extended the derive prompt with generic string/list
+  formula syntax rules/examples (section 5), tested in the model search.
