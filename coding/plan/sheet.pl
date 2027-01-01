@@ -1989,15 +1989,15 @@ plan_mismatch_said(mismatch(F, Args, Said, Got, Comp), Text) :-
     pls_outcome_said(Got, G),
     format(atom(Base), 'example ~q: the example says ~w, and the sheet\'s formulas give ~w',
            [Call, S, G]),
-    (   pls_mismatch_formula_note(Comp, Note)
+    (   pls_mismatch_formula_note(Comp, Got, Note)
     ->  format(atom(Text), '~w~w', [Base, Note])
     ;   Text = Base
     ).
 
-pls_mismatch_formula_note(formula(f(Where, AST, Src)), Note) :- !,
+pls_mismatch_formula_note(formula(f(Where, AST, Src)), _, Note) :- !,
     pls_span_note(Src, AST, SpanNote),
     format(atom(Note), ' [failing formula node in ~w: ~w]', [Where, SpanNote]).
-pls_mismatch_formula_note(Comp, Note) :-
+pls_mismatch_formula_note(Comp, Got, Note) :-
     pls_comp_slots(Comp, Slots),
     Slots \== [],
     findall(Part,
@@ -2006,7 +2006,99 @@ pls_mismatch_formula_note(Comp, Note) :-
               format(atom(Part), '~w ~w', [W, SpanNote]) ),
             Parts),
     atomic_list_concat(Parts, '; ', PT),
-    format(atom(Note), ' [candidate formula nodes in this computation: ~w]', [PT]).
+    format(atom(CandNote), ' [candidate formula nodes in this computation: ~w]', [PT]),
+    (   pls_loop_progress_note(Comp, Got, LoopNote)
+    ->  format(atom(Note), '~w~w', [CandNote, LoopNote])
+    ;   Note = CandNote
+    ).
+
+%% A loop that runs out of steps has no answer because its while condition can
+%% remain true while every control state keeps its old value. Find control
+%% states (state names in the while formula) whose update has a self-preserving
+%% branch, and report the exact update formula(s) when those branches can hold
+%% together. Complementary branches (e.g. `if C then i else i+1' and its mirror)
+%% do not stall and are not reported.
+pls_loop_progress_note(Comp, limit, Note) :-
+    Comp = iterate(States, While, Updates, _),
+    While = f(_, WAST, _),
+    findall(N, member(state(N, _), States), StateNames),
+    pls_ast_names(WAST, UsedNames),
+    findall(N, ( member(N, StateNames), memberchk(N, UsedNames) ), Controls),
+    Controls \== [],
+    findall(C-Paths,
+            ( member(C, Controls),
+              pls_control_self_paths(C, Updates, Paths),
+              Paths \== []
+            ),
+            SelfPairs0),
+    length(SelfPairs0, NControls),
+    length(Controls, NControls),
+    SelfPairs0 \== [],
+    pls_choose_guards(SelfPairs0, Chosen),
+    findall(Part,
+            ( member(X-_, Chosen),
+              pls_loop_control_note(X, Updates, Part) ),
+            Parts),
+    Parts \== [],
+    atomic_list_concat(Parts, '; ', PT),
+    plan_said(WAST, WS),
+    format(atom(Note),
+           ' [loop progress fault: while `~w` can repeat with control state(s) unchanged; ~w. Give each named update progress on every path that can repeat, or make the while condition false.]',
+           [WS, PT]).
+
+pls_control_self_paths(X, Updates, Paths) :-
+    (   memberchk(X-F, Updates),
+        F = f(_, AST, _)
+    ->  pls_self_paths(AST, X, [], Paths)
+    ;   Paths = [[]]
+    ).
+
+pls_self_paths(AST, X, Path, Paths) :-
+    (   AST == name(X)
+    ->  Paths = [Path]
+    ;   AST = cond(C, A, B)
+    ->  pls_self_paths(A, X, [pos(C)|Path], PA),
+        pls_self_paths(B, X, [neg(C)|Path], PB),
+        append(PA, PB, Paths)
+    ;   Paths = []
+    ).
+
+pls_choose_guards([], []).
+pls_choose_guards([X-Gs|Rest], [X-G|Out]) :-
+    member(G, Gs),
+    pls_choose_guards(Rest, Out),
+    forall(member(_-G2, Out), pls_guards_compatible(G, G2)).
+
+pls_guards_compatible(G1, G2) :-
+    \+ ( member(L1, G1), member(L2, G2),
+         pls_guard_opposite(L1, L2) ).
+
+pls_guard_opposite(pos(C), neg(D)) :- C == D.
+pls_guard_opposite(neg(C), pos(D)) :- C == D.
+
+pls_loop_control_note(X, Updates, Part) :-
+    (   memberchk(X-F, Updates),
+        F = f(Where, AST, Src)
+    ->  pls_span_note(Src, AST, SpanNote),
+        format(atom(Part),
+               '[failing update in ~w: ~w can keep control state `~w` unchanged]',
+               [Where, SpanNote, X])
+    ;   format(atom(Part),
+               '[failing update: control state `~w` has no update, so the loop can repeat forever]',
+               [X])
+    ).
+
+pls_ast_names(AST, Names) :-
+    findall(N, pls_ast_name(AST, N), Ns0),
+    sort(Ns0, Names).
+
+pls_ast_name(name(N), N).
+pls_ast_name(lst(Items), N) :- member(I, Items), pls_ast_name(I, N).
+pls_ast_name(call(_, Args), N) :- member(A, Args), pls_ast_name(A, N).
+pls_ast_name(un(_, A), N) :- pls_ast_name(A, N).
+pls_ast_name(bin(_, A, B), N) :- ( pls_ast_name(A, N) ; pls_ast_name(B, N) ).
+pls_ast_name(cond(C, A, B), N) :-
+    ( pls_ast_name(C, N) ; pls_ast_name(A, N) ; pls_ast_name(B, N) ).
 
 pls_comp_slots(Comp, Slots) :-
     pls_collect_slots(Comp, [], Acc),
