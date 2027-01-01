@@ -2640,26 +2640,68 @@ dv_update_list(U0, Items) :-
     ).
 
 dv_update_items(T0, Items) :-
-    dv_split_top(T0, ',', Raw),
-    findall(P, ( member(R, Raw), dv_trim(R, P), P \== '' ), Items).
+    dv_split_top(T0, ';', SemiParts),
+    findall(P,
+            ( member(S, SemiParts),
+              dv_split_top(S, ',', Raw),
+              member(R, Raw),
+              dv_trim(R, P),
+              P \== ''
+            ), Items).
 
+%% A `then` update chain, including Bonsai's nested `else if ... then ...`.
 dv_conditional_update(C0, Rest, Items) :-
     dv_e(C0, C),
-    ( dv_find_top(Rest, ' else ', Then0, Else0) -> true ; Then0 = Rest, Else0 = '' ),
-    dv_update_assigns(Then0, TUs),
-    dv_update_assigns(Else0, EUs),
-    dv_conditional_items(C, TUs, EUs, Items).
-
-dv_conditional_items(C, TUs, EUs, Items) :-
-    findall(X, ( member(U, TUs), U = json(P), memberchk(name-X, P) ), TXs0),
-    findall(X, ( member(U, EUs), U = json(P), memberchk(name-X, P) ), EXs0),
-    append(TXs0, EXs0, Xs1), list_to_set(Xs1, Xs),
+    dv_parse_cond_tail(C, Rest, Chain),
+    dv_chain_names(Chain, Xs0),
+    list_to_set(Xs0, Xs),
     findall(Item,
             ( member(X, Xs),
-              dv_update_value(TUs, X, A),
-              dv_update_value(EUs, X, B),
-              format(atom(Item), '~w becomes if ~w then ~w else ~w', [X, C, A, B])
+              dv_chain_value(Chain, X, V),
+              format(atom(Item), '~w becomes ~w', [X, V])
             ), Items).
+
+dv_parse_cond_tail(C, Rest, chain(C, TUs, ElsePart)) :-
+    (   dv_find_top(Rest, ' else ', Then0, Else0)
+    ->  dv_strip_update_edges(Then0, Then1),
+        dv_update_assigns(Then1, TUs),
+        dv_trim(Else0, E0),
+        (   dv_starts(E0, 'if ', ER)
+        ->  dv_parse_if_update(ER, ElsePart)
+        ;   dv_strip_update_edges(E0, Else1),
+            dv_update_assigns(Else1, EUs),
+            ElsePart = updates(EUs)
+        )
+    ;   dv_strip_update_edges(Rest, Then1),
+        dv_update_assigns(Then1, TUs),
+        ElsePart = updates([])
+    ).
+
+dv_parse_if_update(R0, Chain) :-
+    dv_find_top(R0, ' then ', C0, Rest),
+    dv_e(C0, C),
+    dv_parse_cond_tail(C, Rest, Chain).
+
+dv_chain_names(updates(Us), Xs) :- !,
+    dv_update_names(Us, Xs).
+dv_chain_names(chain(_, TUs, Else), Xs) :-
+    dv_update_names(TUs, TXs),
+    dv_chain_names(Else, EXs),
+    append(TXs, EXs, Xs0),
+    list_to_set(Xs0, Xs).
+
+dv_update_names(Us, Xs) :-
+    findall(X, ( member(U, Us), U = json(P), memberchk(name-X, P) ), Xs).
+
+dv_chain_value(updates(Us), X, V) :- !,
+    dv_update_value(Us, X, V).
+dv_chain_value(chain(C, TUs, Else), X, V) :-
+    dv_update_value(TUs, X, A),
+    dv_chain_value(Else, X, B),
+    (   A == B
+    ->  V = A
+    ;   format(atom(V), '(if ~w then (~w) else (~w))', [C, A, B])
+    ).
 
 %% Bonsai also writes `if C, x becomes A, else x becomes B, y becomes D`
 %% (comma instead of `then`, and sometimes `, else`). In this comma form the
@@ -2693,13 +2735,16 @@ dv_strip_update_edges(T0, T) :-
     dv_trim(T0, T1),
     (   dv_starts(T1, ', ', R0) -> R = R0
     ;   dv_starts(T1, ',', R0) -> R = R0
+    ;   dv_starts(T1, '; ', R0) -> R = R0
+    ;   dv_starts(T1, ';', R0) -> R = R0
     ;   R = T1
     ),
     dv_trim(R, R1),
     atom_length(R1, N),
     (   N > 0,
         N1 is N - 1,
-        sub_atom(R1, N1, 1, _, ','),
+        sub_atom(R1, N1, 1, _, Edge),
+        ( Edge == ',' ; Edge == ';' ),
         sub_atom(R1, 0, N1, _, R2),
         dv_trim(R2, T)
     ;   T = R1
@@ -2707,7 +2752,7 @@ dv_strip_update_edges(T0, T) :-
 
 dv_update_assigns('', []) :- !.
 dv_update_assigns(T0, Us) :-
-    dv_split_top(T0, ',', Ps),
+    dv_update_items(T0, Ps),
     findall(json([name-X, value-E]),
             ( member(P, Ps), dv_update_assign(P, X, E) ), Us),
     length(Ps, N), length(Us, N).

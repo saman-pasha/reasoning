@@ -34,7 +34,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
+    forall(member(S, [forms, bonsai, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -112,6 +112,38 @@ td_form('Start with m = n, steps = 0. While m != 1, m becomes next(m), steps bec
 td_form('collatz(n) is Start with m = n, steps = 0. While m != 1, m becomes next(m), steps becomes steps + 1. collatz(n) is steps.', sig(collatz, [n-int], int),
         json([kind-iterate, state-[json([name-m, start-n]), json([name-steps, start-'0'])], while-'m != 1',
               update-[json([name-m, value-'next(m)']), json([name-steps, value-'steps + 1'])], result-steps]), [next/1]).
+%% Bonsai 9B formula variants read by the reasoning.
+td_form('is_palindrome(s) is true when for every v from 0 to len(s) / 2, code(s, v) == code(s, len(s) - 1 - v).', sig(is_palindrome, [s-string], bool),
+        json([kind-all, var-v, from-'0', to-'quot(len(s), 2)', where-'code(s, v) == code(s, len(s) - 1 - v)']), []).
+td_form('collatz_steps(n) is Start with x = n, c = 0. While x is not 1, if x is even, x becomes x / 2, else x becomes 3 * x + 1, c becomes c + 1. collatz_steps(n) is c.', sig(collatz_steps, [n-int], int),
+        json([kind-iterate, state-[json([name-x, start-n]), json([name-c, start-'0'])], while-'x != 1',
+              update-[json([name-x, value-'if rem(x, 2) == 0 then x quot 2 else 3 * x + 1']), json([name-c, value-'c + 1'])], result-c]), []).
+
+bonsai :-
+    section('Bonsai formula forms'),
+    td_bonsai_parses(
+        'f(s, i) is char(s, i) is \'a\' or \'e\' or \'U\'.',
+        sig(f, [s-string, i-int], bool), code),
+    answer(dv_range('s is from "" to "abc".', [s-string], R), R, RangeGot),
+    check('Bonsai string literal range bounds become lengths', RangeGot, range(s, 0, 3)),
+    td_bonsai_parses(
+        'm(a, b) is Start with i = 0, j = 0, res = []. While i < len(a) or j < len(b), if i < len(a) and j < len(b) and a[i] < b[j] then res becomes res + [a[i]], i becomes i + 1, else if i < len(a) then res becomes res + [a[i]], i becomes i + 1, else res becomes res + [b[j]], j becomes j + 1. m(a, b) is res.',
+        sig(m, [a-'list(int)', b-'list(int)'], 'list(int)'), nested_if).
+
+td_bonsai_parses(Line, Sig, Kind) :-
+    answer(( dv_definition(Line, Sig, Comp, _, []),
+             Comp = json(Pairs),
+             memberchk(kind-CompKind, Pairs),
+             ( Kind == code -> CompKind = formula, memberchk(value-V, Pairs),
+                   plan_formula(V, ok(_)), sub_atom(V, _, _, _, code)
+             ; Kind == nested_if -> CompKind = iterate,
+                   memberchk(update-Us, Pairs),
+                   member(json(UPairs), Us),
+                   memberchk(value-UV, UPairs),
+                   sub_atom(UV, _, _, _, 'if')
+             )
+           ), parsed, Got),
+    check('Bonsai variant reads', Got, parsed).
 
 td_form_refused('g(n) is n * n.', sig(f, [n-int], int), 'it must begin with `f(n) is \'').
 td_form_refused('f(n) is n // 2.', sig(f, [n-int], int), 'the formula `n // 2\' does not read').
