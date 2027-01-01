@@ -122,9 +122,14 @@ sheet_faults :-
                       check(L, Got, said) )) )).
 
 tq_bad('{"name":"b1","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n / 2"},"examples":[]}',
-       ['`n / 2\' is a float where an int is wanted', '[failing subformula: `n / 2\']']).
+       ['`n / 2\' is a float where an int is wanted',
+        '[failing subformula: `n / 2` at characters 1-5, line 1, column 1]']).
 tq_bad('{"name":"b_loc","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n + len(n)"},"examples":[]}',
-       ['len takes a string or a list', '[failing subformula: `len(n)\']']).
+       ['len takes a string or a list',
+        '[failing subformula: `len(n)` at characters 5-10, line 1, column 5]']).
+tq_bad('{"name":"b_loc2","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"if n > 0 then n / 2 else n"},"examples":[]}',
+       ['`n / 2\' is a float where an int is wanted',
+        '[failing subformula: `n / 2` at characters 15-19, line 1, column 15]']).
 tq_bad('{"name":"b2","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"n","from":"1","to":"n","start":"0","op":"add","term":"n"},"examples":[]}',
        ['the loop\'s variable must be a new name']).
 tq_bad('{"name":"b3","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[{"name":"j","value":"k - 1"}],"result":"k"},"examples":[]}',
@@ -300,6 +305,14 @@ templates :-
                        [assign(product, binary(mul, var(product), var(i))),
                         assign(i, binary(add, var(i), int(1)))]),
                  return(var(product))]),
+    plan_formula('n +', Rloc1),
+    Rloc1 = error(MLoc1),
+    ( sub_atom(MLoc1, _, _, _, 'near the end of the formula') -> GotLoc1 = located ; GotLoc1 = MLoc1 ),
+    check('a syntax fault says it is near the formula end', GotLoc1, located),
+    plan_formula('xs[]', Rloc2),
+    Rloc2 = error(MLoc2),
+    ( sub_atom(MLoc2, _, _, _, 'near characters 4-4, line 1, column 4') -> GotLoc2 = located ; GotLoc2 = MLoc2 ),
+    check('a syntax fault locates the unexpected token', GotLoc2, located),
     plan_formula('abs(if n > 0 then n else 0) + 1', ok(AB)),
     plan_program(lifted, [sheet(lifted, [param(n, int)], int, [], formula(f(v, AB)), [], [n-range(any, any)])], LP, LEs),
     check('a bracketed if makes a program', LEs, []),

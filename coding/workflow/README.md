@@ -540,11 +540,15 @@ prompt path.
 | 6 counterexample analysis | preserves a failing state + trace + violated obligations; calls the domain repair rule, applies the corrected transformation, and replays the trace | `counterexample_analysis.json`, `counterexamples/` |
 
 Formula type faults in method B name the smallest failing AST subformula
-(for example `[failing subformula: `len(n)`]`), alongside the formula slot
-(`formula (value)`, `iterate update 2 (value)`, `count (where)`, etc.).
-Derive repair questions include that bracket-named fault and ask for the
-concept's corrected definition lines; parsing faults still report the whole
-formula and the parser's unexpected-token message.
+(for example `[failing subformula: `len(n)` at characters 5-10, line 1, column 5]`),
+alongside the formula slot (`formula (value)`, `iterate update 2 (value)`,
+`count (where)`, etc.). Source spans are computed by matching the failing
+subformula's token sequence in the slot text (falling back to the subformula
+name where the source uses an equivalent spelling). Derive and plan repair
+questions pull the bracket-named subformulas into a separate
+`THE FAILING SUBFORMULAS` list and ask for corrected definition lines.
+Formula parsing faults now also locate the unexpected token or the formula
+end when possible.
 
 `report.json` records quality (proof/execution pass, obligations checked,
 traces, counterexamples, repairs succeeded), model token usage (`calls`,

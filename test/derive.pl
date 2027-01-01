@@ -128,7 +128,11 @@ bonsai :-
     check('Bonsai string literal range bounds become lengths', RangeGot, range(s, 0, 3)),
     td_bonsai_parses(
         'm(a, b) is Start with i = 0, j = 0, res = []. While i < len(a) or j < len(b), if i < len(a) and j < len(b) and a[i] < b[j] then res becomes res + [a[i]], i becomes i + 1, else if i < len(a) then res becomes res + [a[i]], i becomes i + 1, else res becomes res + [b[j]], j becomes j + 1. m(a, b) is res.',
-        sig(m, [a-'list(int)', b-'list(int)'], 'list(int)'), nested_if).
+        sig(m, [a-'list(int)', b-'list(int)'], 'list(int)'), nested_if),
+    answer(dv_failing_subformulas(
+               ['bad: `x\' is an int where len takes a string [failing subformula: `len(n)` at characters 5-10, line 1, column 5]'],
+               Ss), Ss, SubGot),
+    check('failing subformulas are pulled out for the repair question', SubGot, ['len(n)']).
 
 td_bonsai_parses(Line, Sig, Kind) :-
     answer(( dv_definition(Line, Sig, Comp, _, []),

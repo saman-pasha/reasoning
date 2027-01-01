@@ -433,7 +433,7 @@ pls_slot_formula(T0, Where, F) :-
     ;   atom(T), T \== ''
     ->  pls_normalize_formula(T, TN),
         plan_formula(TN, R),
-        (   R = ok(AST) -> F = f(Where, AST)
+        (   R = ok(AST) -> F = f(Where, AST, TN)
         ;   R = error(Msg), pls_error('~w: ~w', [Where, Msg]), F = bad(Where)
         )
     ;   pls_error('~w is missing', [Where]),
@@ -575,7 +575,76 @@ plan_formula(Text, Result) :-
             ),
             Result = ok(AST) ),
           pls_syntax(Msg),
-          ( format(atom(M2), '`~w\' does not read: ~w', [Text, Msg]), Result = error(M2) )).
+          ( format(atom(M2), '`~w\' does not read: ~w', [Text, Msg]),
+            (   catch(pls_syntax_near(Text, Msg, N0), _, fail)
+            ->  Near = N0
+            ;   Near = ''
+            ),
+            format(atom(M3), '~w~w', [M2, Near]),
+            Result = error(M3) )).
+
+%% Where a syntax error names a token (`unexpected `X'', `... where `X'' stands',
+%% `the character `X'', or starts with `X'...), locate that token in the text.
+%% If an expected closing token is absent (it ends where `)' was wanted),
+%% point at the end of the formula.
+pls_syntax_near(Text, Msg, Near) :-
+    (   pls_syntax_token(Msg, Token)
+    ->  pls_find_token_span(Text, Token, Start, End),
+        Start1 is Start + 1,
+        pls_text_line_col(Text, Start, Line, Col),
+        format(atom(Near), ' [near characters ~d-~d, line ~d, column ~d]',
+               [Start1, End, Line, Col])
+    ;   (   sub_atom(Msg, _, _, _, 'it ends')
+        ->  atom_length(Text, Len),
+            pls_text_line_col(Text, Len, Line, Col),
+            format(atom(Near), ' [near the end of the formula after character ~d, line ~d, column ~d]',
+                   [Len, Line, Col])
+        ;   Near = ''
+        )
+    ).
+
+pls_syntax_token(Msg, Token) :-
+    (   sub_atom(Msg, B, Len, _, 'unexpected `'),
+        B1 is B + Len,
+        sub_atom(Msg, B1, _, 0, Tail), pls_take_to_quote(Tail, Token)
+    ->  true
+    ;   sub_atom(Msg, B, Len, _, 'where `'),
+        B1 is B + Len,
+        sub_atom(Msg, B1, _, 0, Tail), pls_take_to_quote(Tail, Token)
+    ->  true
+    ;   sub_atom(Msg, B, Len, _, 'the character `'),
+        B1 is B + Len,
+        sub_atom(Msg, B1, _, 0, Tail), pls_take_to_quote(Tail, Token)
+    ->  true
+    ;   sub_atom(Msg, 0, 1, _, '`'),
+        sub_atom(Msg, 1, _, 0, Tail), pls_take_to_quote(Tail, Token)
+    ).
+
+pls_take_to_quote(Tail, Token) :-
+    atom_codes(Tail, Cs),
+    append(TokenCs, [0''|_], Cs),
+    TokenCs \== [],
+    atom_codes(Token, TokenCs),
+    !.
+
+%% Locate a token text as a whole source token first; fall back to a direct
+%% substring for lexical errors (the tokenizer cannot run on a bad string).
+pls_find_token_span(Text, Token, Start, End) :-
+    (   atom_codes(Text, Cs),
+        catch(pls_tokens_loc(Cs, Locs), _, fail),
+        member(loc(S, E, T), Locs),
+        catch(pls_tok_text(T, TokText), _, fail),
+        TokText == Token
+    ->  Start = S, End = E
+    ;   sub_atom(Text, B, L, _, Token),
+        Start = B, End is B + L
+    ), !.
+
+%% 1-based line and column of a 0-based source character offset.
+pls_text_line_col(Text, Off, Line, Col) :-
+    atom_codes(Text, Cs),
+    length(Prefix, Off), append(Prefix, _, Cs),
+    foldl(pls_line_col_code, Prefix, 1-1, Line-Col).
 
 %% -- tokens: num(Kind, N), str(S), name(N), kw(W), op(Text), bad(Text)
 
@@ -874,9 +943,11 @@ pls_op_show(rem, rem, 6).
 %% a formula may read where it stands, Sigs the program's F-sig(PTs, T).
 %% A type error is thrown as pls_type(Message).
 
-%% pls_ir/5 reports the smallest subformula that fails its type check. Each
-%% recursive call wraps its own node; an error already tagged by an inner
-%% node is passed through unchanged, so the first (smallest) failing node wins.
+%% pls_ir/5 reports the smallest subformula that fails its type check,
+%% with its source span when the subformula can be located in the current
+%% slot text. Each recursive call wraps its own node; an error already tagged
+%% by an inner node is passed through unchanged, so the smallest failing
+%% node wins.
 pls_ir(AST, Env, Sigs, Expr, Type) :-
     catch(pls_ir_(AST, Env, Sigs, Expr, Type),
           pls_type(M),
@@ -887,9 +958,101 @@ pls_type_localize(_, M, M) :-
     sub_atom(M, _, _, _, ' [failing subformula: '), !.
 pls_type_localize(AST, M, M1) :-
     (   catch(plan_said(AST, S), _, fail), atom(S)
-    ->  format(atom(M1), '~w [failing subformula: `~w\']', [M, S])
+    ->  (   pls_type_source_span(AST, span(Start, End)),
+            pls_source_line_col(Start, Line, Col),
+            Start1 is Start + 1,
+            format(atom(M1), '~w [failing subformula: `~w` at characters ~d-~d, line ~d, column ~d]',
+                   [M, S, Start1, End, Line, Col])
+        ;   format(atom(M1), '~w [failing subformula: `~w`]', [M, S])
+        )
     ;   M1 = M
     ).
+
+%% The source text of the slot currently being checked (set by pls_slot/3).
+pls_current_source(Src) :-
+    catch(nb_current('$pls_source', Src), _, fail),
+    atom(Src), Src \== none.
+
+%% Tokenize with source character positions: loc(Start, End, Token), with
+%% Start inclusive and End exclusive. A token's consumed codes give its span.
+pls_tokens_loc(Cs, Ls) :- pls_tokens_loc(Cs, 0, Ls).
+
+pls_tokens_loc([], _, []).
+pls_tokens_loc([Q|Cs], Pos, [loc(Pos, End, str(S))|Ls]) :-
+    ( Q =:= 0'' ; Q =:= 0'" ), !,
+    pls_quoted(Cs, Q, Body, Rest),
+    string_codes(S, Body),
+    length(Cs, L0), length(Rest, L1),
+    End is Pos + 1 + (L0 - L1),
+    pls_tokens_loc(Rest, End, Ls).
+pls_tokens_loc([C|Cs], Pos, Ls) :-
+    pls_space(C), !,
+    Pos1 is Pos + 1,
+    pls_tokens_loc(Cs, Pos1, Ls).
+pls_tokens_loc([C|Cs], Pos, [loc(Pos, End, T)|Ls]) :-
+    C >= 0'0, C =< 0'9, !,
+    pls_number([C|Cs], T, Rest),
+    length([C|Cs], L0), length(Rest, L1),
+    End is Pos + (L0 - L1),
+    pls_tokens_loc(Rest, End, Ls).
+pls_tokens_loc([C|Cs], Pos, [loc(Pos, End, T)|Ls]) :-
+    pls_letter(C), !,
+    pls_word([C|Cs], W, Rest),
+    (   memberchk(W, [and, or, not, quot, rem, if, then, else, true, false])
+    ->  T = kw(W)
+    ;   T = name(W)
+    ),
+    length([C|Cs], L0), length(Rest, L1),
+    End is Pos + (L0 - L1),
+    pls_tokens_loc(Rest, End, Ls).
+pls_tokens_loc([A, B|Cs], Pos, [loc(Pos, End, op(O))|Ls]) :-
+    atom_codes(O, [A, B]),
+    memberchk(O, ['==', '!=', '<=', '>=', '//', '&&', '||', '**']), !,
+    End is Pos + 2,
+    pls_tokens_loc(Cs, End, Ls).
+pls_tokens_loc([C|Cs], Pos, [loc(Pos, End, op(O))|Ls]) :-
+    atom_codes(O, [C]),
+    memberchk(O, ['<', '>', '+', '-', '*', '/', '(', ')', '[', ']', ',', '%', '=', '!']), !,
+    End is Pos + 1,
+    pls_tokens_loc(Cs, End, Ls).
+pls_tokens_loc([C|_], _, _) :-
+    atom_codes(A, [C]),
+    format(atom(M), 'the character `~w\' is no part of a formula', [A]),
+    throw(pls_syntax(M)).
+
+pls_locs_only([], []).
+pls_locs_only([loc(_, _, T)|Ls], [T|Ts]) :-
+    pls_locs_only(Ls, Ts).
+
+pls_token_seq_span([loc(Start, End, T)|Rest], [T|Canon], Start, EndOut) :-
+    pls_token_rest(Rest, Canon, End, EndOut).
+pls_token_seq_span([_|Rest], Canon, Start, EndOut) :-
+    pls_token_seq_span(Rest, Canon, Start, EndOut).
+
+pls_token_rest(_, [], End, End).
+pls_token_rest([loc(_, E, T)|Rest], [T|Canon], _, End) :-
+    pls_token_rest(Rest, Canon, E, End).
+
+%% Locate AST's smallest failing source span in the current slot text. The
+%% canonical subformula is matched as a contiguous token sequence so whitespace
+%% differences do not lose the span; it falls back to no span where the source
+%% used an equivalent spelling such as quot(x, 2) for x quot 2.
+pls_type_source_span(AST, span(Start, End)) :-
+    pls_current_source(Src),
+    catch(plan_said(AST, S), _, fail),
+    atom_codes(Src, Cs), pls_tokens_loc(Cs, SourceLocs),
+    atom_codes(S, SCs), pls_tokens_loc(SCs, CanonLocs),
+    pls_locs_only(CanonLocs, Canon),
+    Canon \== [],
+    pls_token_seq_span(SourceLocs, Canon, Start, End).
+
+pls_source_line_col(Off, Line, Col) :-
+    pls_current_source(Src),
+    pls_text_line_col(Src, Off, Line, Col).
+
+pls_line_col_code(10, L-_, L1-1) :- !, L1 is L + 1.
+pls_line_col_code(_, L-C, L-C1) :- C1 is C + 1.
+
 
 pls_ir_(num(int, N), _, _, int(N), int).
 pls_ir_(num(float, F), _, _, float(F), float).
@@ -984,7 +1147,8 @@ pls_ir_arg(Env, Sigs, F, A, PT, IA) :-
     (   TA == int, PT == float -> IA = IA0
     ;   pls_coerce(IA0, TA, PT, IA1) -> IA = IA1
     ;   plan_said(A, S), pls_ty(TA, TAT),
-        format(atom(M), '`~w\' is a ~w where ~w takes a ~w [failing subformula: `~w\']', [S, TAT, F, PT, S]),
+        format(atom(M0), '`~w\' is a ~w where ~w takes a ~w', [S, TAT, F, PT]),
+        pls_type_localize(A, M0, M),
         throw(pls_type(M))
     ).
 
@@ -1023,7 +1187,8 @@ pls_coerce_elem(ET, W, E0, E) :- pls_coerce(E0, ET, W, E).
 pls_coerce_item(ET, AST, A, E0, T, E) :-
     (   pls_coerce(E0, T, ET, E1) -> E = E1
     ;   plan_said(AST, S), plan_said(A, SA), pls_ty(T, TT), pls_ty(ET, ETT),
-        format(atom(M), '`~w\': the element `~w\' is a ~w in a list of ~w [failing subformula: `~w\']', [S, SA, TT, ETT, SA]),
+        format(atom(M0), '`~w\': the element `~w\' is a ~w in a list of ~w', [S, SA, TT, ETT]),
+        pls_type_localize(A, M0, M),
         throw(pls_type(M))
     ).
 
@@ -1032,7 +1197,8 @@ pls_ir_exact(Env, Sigs, F, A, PT, IA) :-
     pls_ir(A, Env, Sigs, IA, TA),
     (   TA == PT -> true
     ;   plan_said(A, S),
-        format(atom(M), '`~w\' is a ~w where ~w takes a ~w [failing subformula: `~w\']', [S, TA, F, PT, S]),
+        format(atom(M0), '`~w\' is a ~w where ~w takes a ~w', [S, TA, F, PT]),
+        pls_type_localize(A, M0, M),
         throw(pls_type(M))
     ).
 
@@ -1249,11 +1415,12 @@ pls_function(sheet(F, Ps, T, Requires, Comp, _, Ranges), Sigs, function(F, Ps, T
     ).
 
 pls_requires_ir([], _, _, []).
-pls_requires_ir([require(f(W, C), K)|Rs], Env, Sigs, [if(IC, [raise(K)], [])|Ss]) :- !,
-    pls_cond(C, W, Env, Sigs, IC),
-    pls_requires_ir(Rs, Env, Sigs, Ss).
 pls_requires_ir([require(bad(_), _)|_], _, _, _) :-
     throw(pls_type('a formula above did not read')).
+pls_requires_ir([require(F, K)|Rs], Env, Sigs, [if(IC, [raise(K)], [])|Ss]) :-
+    pls_slot(F, W, C),
+    pls_cond(C, W, Env, Sigs, IC),
+    pls_requires_ir(Rs, Env, Sigs, Ss).
 
 %% A RANGE IS KEPT (since 2.5.0): after the sheet's own refusals, an
 %% argument below its parameter's min or above its max raises
@@ -1284,7 +1451,8 @@ pls_cond(C, W, Env, Sigs, IC) :-
             (   T == bool
             ->  pls_ir(C1, Env, Sigs, IC, _)
             ;   plan_said(C, S),
-                format(atom(M0), '`~w\' is a ~w, and a condition must be a bool [failing subformula: `~w\']', [S, T, S]),
+                format(atom(M00), '`~w\' is a ~w, and a condition must be a bool', [S, T]),
+                pls_type_localize(C, M00, M0),
                 throw(pls_type(M0))
             ) ),
           pls_type(M), ( format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) )).
@@ -1372,11 +1540,15 @@ pls_int(F, W, Env, Sigs, IE) :-
           pls_type(M), ( format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) )),
     (   T == int -> true
     ;   plan_said(F, S),
-        format(atom(M), '~w: `~w\' is a ~w, and a range\'s end must be an int [failing subformula: `~w\']', [W, S, T, S]),
+        format(atom(M0), '~w: `~w\' is a ~w, and a range\'s end must be an int', [W, S, T]),
+        pls_type_localize(F, M0, M),
         throw(pls_type(M))
     ).
 
-pls_slot(f(W, AST), W, AST) :- !.
+pls_slot(f(W, AST), W, AST) :- !,
+    nb_setval('$pls_source', none).
+pls_slot(f(W, AST, Src), W, AST) :- !,
+    nb_setval('$pls_source', Src).
 pls_slot(bad(W), _, _) :-
     format(atom(M), '~w did not read', [W]),
     throw(pls_type(M)).
@@ -1403,7 +1575,8 @@ pls_value_ast(AST, W, Env, Sigs, Target, Want, [S]) :-
 pls_fit(T, Want, E, E1, _, _) :- pls_coerce(E, T, Want, E1), !.
 pls_fit(T, Want, _, _, AST, W) :-
     plan_said(AST, S), pls_ty(T, TT), pls_ty(Want, WT),
-    format(atom(M), '~w: `~w\' is a ~w where a ~w is wanted [failing subformula: `~w\']', [W, S, TT, WT, S]),
+    format(atom(M0), '~w: `~w\' is a ~w where a ~w is wanted', [W, S, TT, WT]),
+    pls_type_localize(AST, M0, M),
     throw(pls_type(M)).
 
 %% The type a value slot gives.

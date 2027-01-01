@@ -512,12 +512,39 @@ dv_repairs_question(Task, Known, Asks, User) :-
                  dv_want_text(W, WT),
                  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
                  atomic_list_concat(Ls, '\n', FT),
-                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w', [WT, Ans, FT]) ),
+                 dv_failing_subformulas_text(Fs, SN),
+                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w', [WT, Ans, FT, SN]) ),
             Bs),
     atomic_list_concat(Bs, '\n\n', BT),
     format(atom(User),
            'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
            [Task, KT, BT]).
+
+%% The smallest failing subformula names in faults are pulled out as a
+%% short explicit list in the repair question, so the model sees the part
+%% to correct separately from the full fault sentences.
+dv_failing_subformulas_text(Fs, Text) :-
+    dv_failing_subformulas(Fs, Ss),
+    (   Ss == []
+    ->  Text = ''
+    ;   findall(L, ( member(S, Ss), format(atom(L), '- ~w', [S]) ), Ls),
+        atomic_list_concat(Ls, '\n', LT),
+        format(atom(Text), '~n~nTHE FAILING SUBFORMULAS (correct these parts):~n~w', [LT])
+    ).
+
+dv_failing_subformulas(Fs, Ss) :-
+    findall(S, ( member(F, Fs), dv_failing_subformula(F, S) ), Ss0),
+    sort(Ss0, Ss).
+
+dv_failing_subformula(F, S) :-
+    atom(F),
+    sub_atom(F, B, Len, _, '[failing subformula: `'),
+    B1 is B + Len,
+    sub_atom(F, B1, _, 0, Tail),
+    atom_codes(Tail, Cs),
+    append(SCs, [96|_], Cs),
+    SCs \== [],
+    atom_codes(S, SCs).
 
 %% One question: asked, read, and the concept kept or asked again.
 dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
@@ -1787,9 +1814,10 @@ dv_question(Task, Known, W, Prev, Tried, User) :-
     (   Prev = prev(Ans, Fs)
     ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
+        dv_failing_subformulas_text(Fs, SN),
         format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
-               [Task, KT, WT, Ans, FT])
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
+               [Task, KT, WT, Ans, FT, SN])
     ;   format(atom(User),
                'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines. A concept that the definition calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
                [Task, KT, WT])

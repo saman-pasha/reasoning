@@ -429,3 +429,13 @@ Status is updated after verified commands only.
   `test/plan.pl`; `test/plan.pl`, `test/derive.pl`, `test/workflow.pl` all
   GREEN 0 failures. Also extended the derive prompt with generic string/list
   formula syntax rules/examples (section 5), tested in the model search.
+- 2027-01-01: subformula correction completed with source spans and parser
+  locations. `coding/plan/sheet.pl` stores each slot's normalized source text
+  (`f/3`), tokenizes it with character positions, locates the failing
+  subformula as a contiguous token sequence (`[failing subformula: `...` at
+  characters S-E, line L, column C]`), and adds near-token/end locations to
+  syntax faults. `coding/plan/derive.pl` extracts bracket-named subformulas
+  into an explicit `THE FAILING SUBFORMULAS (correct these parts)` list in
+  repair questions; `coding/plan/ask.pl` tells plan repair the same. New
+  `test/plan.pl`/`test/derive.pl` checks cover spans, syntax locations and
+  subformula extraction.
