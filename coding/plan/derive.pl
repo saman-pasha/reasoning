@@ -513,11 +513,12 @@ dv_repairs_question(Task, Known, Asks, User) :-
                  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
                  atomic_list_concat(Ls, '\n', FT),
                  dv_failing_subformulas_text(Fs, SN),
-                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w', [WT, Ans, FT, SN]) ),
+                 dv_candidate_formulas_text(Fs, CN),
+                 format(atom(B), 'THE CONCEPT TO DEFINE AGAIN:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w', [WT, Ans, FT, SN, CN]) ),
             Bs),
     atomic_list_concat(Bs, '\n\n', BT),
     format(atom(User),
-           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
            [Task, KT, BT]).
 
 %% The smallest failing subformula names in faults are pulled out as a
@@ -546,6 +547,31 @@ dv_failing_subformula(F, S) :-
     append(SCs, [96|_], AfterOpen),
     SCs \== [],
     atom_codes(S, SCs).
+
+%% Compound-computation mismatches list candidate formula nodes with their
+%% source spans. Pull those blocks out for the repair question and tell the
+%% model to choose the wrong part (or fix a fact that breaks a task input
+%% condition) before rewriting the concept.
+dv_candidate_formulas_text(Fs, Text) :-
+    findall(Block, ( member(F, Fs), dv_candidate_block(F, Block) ), Bs0),
+    sort(Bs0, Bs),
+    (   Bs == []
+    ->  Text = ''
+    ;   atomic_list_concat(Bs, '\n', BT),
+        format(atom(Text), '~n~nTHE CANDIDATE FORMULAS TO CHECK (find the wrong part and correct it):~n~w', [BT])
+    ).
+
+dv_candidate_block(F, Block) :-
+    atom(F),
+    sub_atom(F, B, Len, _, '[candidate formula nodes in this computation: '),
+    atom_length(F, Total),
+    Pos is B + Len,
+    RestLen is Total - Pos,
+    RestLen > 0,
+    Last is Total - 1,
+    sub_atom(F, Last, 1, _, ']'),
+    InnerLen is RestLen - 1,
+    sub_atom(F, Pos, InnerLen, _, Block).
 
 %% One question: asked, read, and the concept kept or asked again.
 dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
@@ -1816,9 +1842,10 @@ dv_question(Task, Known, W, Prev, Tried, User) :-
     ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
         dv_failing_subformulas_text(Fs, SN),
+        dv_candidate_formulas_text(Fs, CN),
         format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
-               [Task, KT, WT, Ans, FT, SN])
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
+               [Task, KT, WT, Ans, FT, SN, CN])
     ;   format(atom(User),
                'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines. A concept that the definition calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
                [Task, KT, WT])
