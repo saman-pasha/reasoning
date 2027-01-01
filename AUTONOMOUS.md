@@ -439,3 +439,11 @@ Status is updated after verified commands only.
   repair questions; `coding/plan/ask.pl` tells plan repair the same. New
   `test/plan.pl`/`test/derive.pl` checks cover spans, syntax locations and
   subformula extraction.
+- 2027-01-01: subformula correction completed equivalent spellings and
+  example-mismatch localization. Source spans now structurally match the AST
+  against located tokens (call-style `quot(x,2)`/`rem`, `get(xs,i)` indexing,
+  redundant parentheses and negative literals all keep exact spans). Formula
+  computation mismatches name the failing root formula node and span; compound
+  computations list candidate formula nodes with spans alongside the
+  example/expected/actual outcome. `test/plan.pl`, `test/derive.pl` and
+  `test/workflow.pl` remain GREEN (0 failures).

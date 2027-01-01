@@ -1034,17 +1034,126 @@ pls_token_rest([loc(_, E, T)|Rest], [T|Canon], _, End) :-
     pls_token_rest(Rest, Canon, E, End).
 
 %% Locate AST's smallest failing source span in the current slot text. The
-%% canonical subformula is matched as a contiguous token sequence so whitespace
-%% differences do not lose the span; it falls back to no span where the source
-%% used an equivalent spelling such as quot(x, 2) for x quot 2.
+%% AST is matched recursively against the located source tokens, so equivalent
+%% spellings (quot(x, 2) / x quot 2, get(xs, i) / xs[i], parentheses, negative
+%% literals) keep their exact source span; canonical token matching is a
+%% fallback for forms the structural matcher does not cover.
 pls_type_source_span(AST, span(Start, End)) :-
     pls_current_source(Src),
-    catch(plan_said(AST, S), _, fail),
-    atom_codes(Src, Cs), pls_tokens_loc(Cs, SourceLocs),
-    atom_codes(S, SCs), pls_tokens_loc(SCs, CanonLocs),
-    pls_locs_only(CanonLocs, Canon),
-    Canon \== [],
-    pls_token_seq_span(SourceLocs, Canon, Start, End).
+    pls_ast_span_in(Src, AST, span(Start, End)).
+
+pls_ast_span_in(Text, AST, span(Start, End)) :-
+    atom_codes(Text, Cs),
+    catch(pls_tokens_loc(Cs, Locs), _, fail),
+    (   pls_find_ast_span(Locs, AST, Start, End)
+    ;   catch(plan_said(AST, S), _, fail),
+        atom_codes(S, SCs), pls_tokens_loc(SCs, CanonLocs),
+        pls_locs_only(CanonLocs, Canon),
+        Canon \== [],
+        pls_token_seq_span(Locs, Canon, Start, End)
+    ).
+
+%% A source span rendered for a fault sentence.
+pls_span_note(Text, AST, Note) :-
+    plan_said(AST, S),
+    (   pls_ast_span_in(Text, AST, span(Start, End)),
+        Start1 is Start + 1,
+        pls_text_line_col(Text, Start, Line, Col)
+    ->  format(atom(Note), '`~w` at characters ~d-~d, line ~d, column ~d',
+               [S, Start1, End, Line, Col])
+    ;   format(atom(Note), '`~w`', [S])
+    ).
+
+pls_find_ast_span(Locs, AST, Start, End) :-
+    append(_, Suffix, Locs),
+    pls_locs_only(Suffix, Toks),
+    pls_match_ast_tokens(Toks, AST, Rest),
+    length(Toks, LT), length(Rest, LR),
+    Consumed is LT - LR,
+    Consumed > 0,
+    length(PrefixLoc, Consumed),
+    append(PrefixLoc, _, Suffix),
+    PrefixLoc = [loc(Start, _, _)|_],
+    last(PrefixLoc, loc(_, End, _)).
+
+pls_match_ast_tokens(Toks, AST, Rest) :-
+    (   Toks = [op('(')|T1],
+        pls_match_ast_tokens(T1, AST, T2),
+        T2 = [op(')')|Rest]
+    ->  true
+    ;   pls_match_ast_bare(Toks, AST, Rest)
+    ).
+
+pls_match_ast_bare([Tok|Rest], num(int, N), Rest) :-
+    N >= 0, Tok = num(int, N).
+pls_match_ast_bare([op('-'), Tok|Rest], num(int, N), Rest) :-
+    N < 0, Tok = num(int, A), A =:= -N.
+pls_match_ast_bare([Tok|Rest], num(float, F), Rest) :-
+    F >= 0, Tok = num(float, F).
+pls_match_ast_bare([op('-'), Tok|Rest], num(float, F), Rest) :-
+    F < 0, Tok = num(float, A), A =:= -F.
+pls_match_ast_bare([kw(B)|Rest], bool(B), Rest).
+pls_match_ast_bare([str(S)|Rest], str(S), Rest).
+pls_match_ast_bare([name(N)|Rest], name(N), Rest).
+pls_match_ast_bare(Toks, call(get, [L, I]), Rest) :-
+    pls_match_ast_tokens(Toks, L, T1),
+    T1 = [op('[')|T2],
+    pls_match_ast_tokens(T2, I, T3),
+    T3 = [op(']')|Rest].
+pls_match_ast_bare([name(F), op('(')|Toks], call(F, Args), Rest) :- !,
+    pls_match_call_args(Toks, Args, T1),
+    T1 = [op(')')|Rest].
+pls_match_ast_bare([op('[')|Toks], lst(Items), Rest) :- !,
+    pls_match_call_args(Toks, Items, T1),
+    T1 = [op(']')|Rest].
+pls_match_ast_bare([op('-')|Toks], un(neg, A), Rest) :- !,
+    pls_match_ast_tokens(Toks, A, Rest).
+pls_match_ast_bare([kw(not)|Toks], un(not, A), Rest) :- !,
+    pls_match_ast_tokens(Toks, A, Rest).
+pls_match_ast_bare(Toks, bin(Op, A, B), Rest) :-
+    memberchk(Op, [quot, rem]), !,
+    Toks = [kw(Op), op('(')|T1],
+    pls_match_ast_tokens(T1, A, T2),
+    T2 = [op(',')|T3],
+    pls_match_ast_tokens(T3, B, T4),
+    T4 = [op(')')|Rest].
+pls_match_ast_bare(Toks, bin(Op, A, B), Rest) :-
+    pls_op_token(Op, OpTok),
+    pls_match_ast_tokens(Toks, A, T1),
+    T1 = [OpTok|T2],
+    pls_match_ast_tokens(T2, B, Rest).
+pls_match_ast_bare(Toks, cond(C, A, B), Rest) :- !,
+    Toks = [kw(if)|T1],
+    pls_match_ast_tokens(T1, C, T2),
+    T2 = [kw(then)|T3],
+    pls_match_ast_tokens(T3, A, T4),
+    T4 = [kw(else)|T5],
+    pls_match_ast_tokens(T5, B, Rest).
+
+pls_match_call_args(Toks, [], Rest) :- !,
+    Rest = Toks.
+pls_match_call_args(Toks, [A], Rest) :- !,
+    pls_match_ast_tokens(Toks, A, Rest).
+pls_match_call_args(Toks, [A|As], Rest) :-
+    As \== [],
+    pls_match_ast_tokens(Toks, A, T1),
+    T1 = [op(',')|T2],
+    pls_match_call_args(T2, As, Rest).
+
+pls_op_token(and, kw(and)).
+pls_op_token(or, kw(or)).
+pls_op_token(eq, op('==')).
+pls_op_token(ne, op('!=')).
+pls_op_token(lt, op('<')).
+pls_op_token(le, op('<=')).
+pls_op_token(gt, op('>')).
+pls_op_token(ge, op('>=')).
+pls_op_token(add, op('+')).
+pls_op_token(sub, op('-')).
+pls_op_token(mul, op('*')).
+pls_op_token(div, op('/')).
+pls_op_token(quot, kw(quot)).
+pls_op_token(rem, kw(rem)).
 
 pls_source_line_col(Off, Line, Col) :-
     pls_current_source(Src),
@@ -1850,8 +1959,8 @@ pls_next_names([N-_|Us], Taken, [N-X|Xs]) :-
 %% a third of 100).
 
 plan_examples(Program, Sheets, Mismatches) :-
-    findall(mismatch(F, Args, Said, Got),
-            ( member(sheet(F, _, _, _, _, Exs, _), Sheets),
+    findall(mismatch(F, Args, Said, Got, Comp),
+            ( member(sheet(F, _, _, _, Comp, Exs, _), Sheets),
               member(example(Args, Said), Exs),
               program_call(Program, F, Args, [steps(1000000)], Got),
               \+ pls_same(Said, Got) ),
@@ -1869,12 +1978,48 @@ pls_same_value(A, B) :-
     is_list(A), is_list(B),
     maplist(pls_same_value, A, B).
 
-%% plan_mismatch_said(+Mismatch, -Text): a sentence for the model.
-plan_mismatch_said(mismatch(F, Args, Said, Got), Text) :-
+%% plan_mismatch_said(+Mismatch, -Text): a sentence for the model. A
+%% formula computation's mismatch names its failing root formula node and
+%% source span, because that node is the one whose value is the outcome.
+plan_mismatch_said(mismatch(F, Args, Said, Got), Text) :- !,
+    plan_mismatch_said(mismatch(F, Args, Said, Got, none), Text).
+plan_mismatch_said(mismatch(F, Args, Said, Got, Comp), Text) :-
     Call =.. [F|Args],
     pls_outcome_said(Said, S),
     pls_outcome_said(Got, G),
-    format(atom(Text), 'example ~q: the example says ~w, and the sheet\'s formulas give ~w', [Call, S, G]).
+    format(atom(Base), 'example ~q: the example says ~w, and the sheet\'s formulas give ~w',
+           [Call, S, G]),
+    (   pls_mismatch_formula_note(Comp, Note)
+    ->  format(atom(Text), '~w~w', [Base, Note])
+    ;   Text = Base
+    ).
+
+pls_mismatch_formula_note(formula(f(Where, AST, Src)), Note) :- !,
+    pls_span_note(Src, AST, SpanNote),
+    format(atom(Note), ' [failing formula node in ~w: ~w]', [Where, SpanNote]).
+pls_mismatch_formula_note(Comp, Note) :-
+    pls_comp_slots(Comp, Slots),
+    Slots \== [],
+    findall(Part,
+            ( member(slot(W, AST, Src), Slots),
+              pls_span_note(Src, AST, SpanNote),
+              format(atom(Part), '~w ~w', [W, SpanNote]) ),
+            Parts),
+    atomic_list_concat(Parts, '; ', PT),
+    format(atom(Note), ' [candidate formula nodes in this computation: ~w]', [PT]).
+
+pls_comp_slots(Comp, Slots) :-
+    pls_collect_slots(Comp, [], Acc),
+    reverse(Acc, Slots).
+
+pls_collect_slots(T, Acc, Out) :-
+    nonvar(T), T = f(W, AST, Src), atom(Src), !,
+    Out = [slot(W, AST, Src)|Acc].
+pls_collect_slots(T, Acc, Out) :-
+    compound(T), !,
+    T =.. [_|Args],
+    foldl([A, A0, A1]>>pls_collect_slots(A, A0, A1), Args, Acc, Out).
+pls_collect_slots(_, Acc, Acc).
 
 pls_outcome_said(value(V), T) :- format(atom(T), 'the value ~q', [V]).
 pls_outcome_said(raised(out_of_range), 'the error out_of_range (an argument is outside its parameter\'s min and max)') :- !.

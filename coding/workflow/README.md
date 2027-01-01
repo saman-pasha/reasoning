@@ -542,13 +542,16 @@ prompt path.
 Formula type faults in method B name the smallest failing AST subformula
 (for example `[failing subformula: `len(n)` at characters 5-10, line 1, column 5]`),
 alongside the formula slot (`formula (value)`, `iterate update 2 (value)`,
-`count (where)`, etc.). Source spans are computed by matching the failing
-subformula's token sequence in the slot text (falling back to the subformula
-name where the source uses an equivalent spelling). Derive and plan repair
-questions pull the bracket-named subformulas into a separate
-`THE FAILING SUBFORMULAS` list and ask for corrected definition lines.
-Formula parsing faults now also locate the unexpected token or the formula
-end when possible.
+`count (where)`, etc.). Source spans are computed by structurally matching the failing subformula
+against located source tokens, so equivalent spellings (`quot(x, 2)` /
+`x quot 2`, `get(xs, i)` / `xs[i]`, parentheses, negative literals) keep
+their exact span. Derive and plan repair questions pull the bracket-named
+subformulas into a separate `THE FAILING SUBFORMULAS` list and ask for
+corrected definition lines. Formula parsing faults locate the unexpected
+token or the formula end when possible. Formula-computation example
+mismatches name the failing root formula node and its source span; other
+computations list their candidate formula nodes with spans alongside the
+example/expected/actual outcome.
 
 `report.json` records quality (proof/execution pass, obligations checked,
 traces, counterexamples, repairs succeeded), model token usage (`calls`,

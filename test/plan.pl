@@ -130,6 +130,15 @@ tq_bad('{"name":"b_loc","params":[{"name":"n","type":"int"}],"result":"int","com
 tq_bad('{"name":"b_loc2","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"if n > 0 then n / 2 else n"},"examples":[]}',
        ['`n / 2\' is a float where an int is wanted',
         '[failing subformula: `n / 2` at characters 15-19, line 1, column 15]']).
+tq_bad('{"name":"b_loc3","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"len(quot(n, 2))"},"examples":[]}',
+       ['len takes a string or a list',
+        '[failing subformula: `len(n quot 2)` at characters 1-15, line 1, column 1]']).
+tq_bad('{"name":"b_loc4","params":[{"name":"xs","type":"list(int)"}],"result":"int","computation":{"kind":"formula","value":"len(get(xs, 0))"},"examples":[]}',
+       ['len takes a string or a list',
+        '[failing subformula: `len(xs[0])` at characters 1-15, line 1, column 1]']).
+tq_bad('{"name":"b_loc5","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"(n) / 2"},"examples":[]}',
+       ['`n / 2\' is a float where an int is wanted',
+        '[failing subformula: `n / 2` at characters 1-7, line 1, column 1]']).
 tq_bad('{"name":"b2","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"n","from":"1","to":"n","start":"0","op":"add","term":"n"},"examples":[]}',
        ['the loop\'s variable must be a new name']).
 tq_bad('{"name":"b3","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[{"name":"k","start":"n"}],"while":"k > 0","update":[{"name":"j","value":"k - 1"}],"result":"k"},"examples":[]}',
@@ -296,6 +305,20 @@ templates :-
     findall(T, ( member(M, Ms1), plan_mismatch_said(M, T) ), Ts1),
     check('a wrong example is said',
           Ts1, ['example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120']),
+    json_parse('{"name":"twice","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[3],"value":7}]}', TJ),
+    plan_sheet(TJ, TS, []),
+    plan_program(twice, [TS], TP, []),
+    plan_examples(TP, [TS], TMs),
+    findall(TT, ( member(M, TMs), plan_mismatch_said(M, TT) ), TTs),
+    check('a formula mismatch names its formula node and source span',
+          TTs, ['example twice(3): the example says the value 7, and the sheet\'s formulas give the value 6 [failing formula node in formula (value): `n * 2` at characters 1-5, line 1, column 1]']),
+    json_parse('{"name":"cnt","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"count","var":"v","from":"1","to":"n","where":"v rem 2 == 0"},"examples":[{"args":[5],"value":20}]}', CJ),
+    plan_sheet(CJ, CS, []),
+    plan_program(cnt, [CS], CP, []),
+    plan_examples(CP, [CS], CMs),
+    findall(CT, ( member(CM, CMs), plan_mismatch_said(CM, CT) ), CTs),
+    ( CTs = [CT|_], sub_atom(CT, _, _, _, 'count (where) `v rem 2 == 0` at characters 1-12, line 1, column 1') -> GotCN = said ; GotCN = CTs ),
+    check('a count mismatch lists candidate formula nodes with spans', GotCN, said),
     P = program(_, Defs),
     memberchk(function(factorial, _, _, Body), Defs),
     check('the fold template, as the IR',
@@ -662,9 +685,12 @@ rounds :-
     assertz(reason_live_stub('formulas give the value 120', plan_repair, GoodReply)),
     program_plan('the factorial of n', [name(fact)], R1),
     (   R1 = planned(P1, _, Log1)
-    ->  check('a wrong example, then a reply corrected: the rounds',
-              Log1, [round(plan, ['example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120']),
-                     round(plan_repair, [])]),
+    ->  (   Log1 = [round(plan, [Mismatch]), round(plan_repair, [])],
+            sub_atom(Mismatch, _, _, _, 'example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120')
+        ->  GotRounds = said
+        ;   GotRounds = Log1
+        ),
+        check('a wrong example, then a reply corrected: the rounds', GotRounds, said),
         plan_task_check(P1, factorial, W1),
         check('the program planned gives every case of the task', W1, [])
     ;   check('a wrong example, then a reply corrected', R1, planned)

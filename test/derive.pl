@@ -132,7 +132,11 @@ bonsai :-
     answer(dv_failing_subformulas(
                ['bad: `x\' is an int where len takes a string [failing subformula: `len(n)` at characters 5-10, line 1, column 5]'],
                Ss), Ss, SubGot),
-    check('failing subformulas are pulled out for the repair question', SubGot, ['len(n)']).
+    check('failing subformulas are pulled out for the repair question', SubGot, ['len(n)']),
+    answer(dv_failing_subformulas(
+               ['example twice(3): wrong value [failing formula node in formula (value): `n * 2` at characters 1-5, line 1, column 1]'],
+               Ss2), Ss2, SubGot2),
+    check('a formula-node mismatch is pulled out for the repair question', SubGot2, ['n * 2']).
 
 td_bonsai_parses(Line, Sig, Kind) :-
     answer(( dv_definition(Line, Sig, Comp, _, []),
@@ -309,10 +313,13 @@ repair :-
     plan_task(digit_sum, _, Text, _),
     program_derive(Text, [name(ds), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
-    ->  check('the question, the check\'s fault, the question again', Log,
-              [round(derive(digit_sum), []),
-               round(check, ['example digit_sum(12345): the example says the value 14, and the sheet\'s formulas give the value 15']),
-               round(derive_repair(digit_sum), [])]),
+    ->  (   Log = [round(derive(digit_sum), []), round(check, [Mismatch]),
+                   round(derive_repair(digit_sum), [])],
+            sub_atom(Mismatch, _, _, _, 'example digit_sum(12345): the example says the value 14, and the sheet\'s formulas give the value 15')
+        ->  GotLog = said
+        ;   GotLog = Log
+        ),
+        check('the question, the check\'s fault, the question again', GotLog, said),
         plan_task_check(P, digit_sum, W),
         check('the program gives every case of the task', W, [])
     ;   check('digit_sum derived', R, planned)

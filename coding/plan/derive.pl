@@ -538,11 +538,12 @@ dv_failing_subformulas(Fs, Ss) :-
 
 dv_failing_subformula(F, S) :-
     atom(F),
-    sub_atom(F, B, Len, _, '[failing subformula: `'),
+    sub_atom(F, B, Len, _, '[failing '),
     B1 is B + Len,
     sub_atom(F, B1, _, 0, Tail),
     atom_codes(Tail, Cs),
-    append(SCs, [96|_], Cs),
+    append(_, [96|AfterOpen], Cs),
+    append(SCs, [96|_], AfterOpen),
     SCs \== [],
     atom_codes(S, SCs).
 
