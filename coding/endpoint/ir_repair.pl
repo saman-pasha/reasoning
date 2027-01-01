@@ -836,8 +836,9 @@ ep_ir_post_(Url, Key, Timeout, Pairs, Status, Resp) :-
 %% from the file library(reasoning/reason) keeps its reply in
 %% (reason_api_cache_file/3: the SHA-256 of the URL and the body, never the
 %% key; REASON_API_CACHE, default cache/ in the repository's tree), with no
-%% call and no tokens counted; a reply of status 2xx that holds no error is
-%% kept.
+%% call and no tokens counted; a reply of status 2xx that holds no error, and
+%% holds a message, is kept: the page of a host on the way, kept, would answer
+%% the request for ever.
 ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
     nb_setval('$ep_ir_kept', no),
     (   catch(reason_api_cache_file(Url, Codes, File), _, fail)
@@ -845,13 +846,13 @@ ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
     ;   File = none
     ),
     (   File \== none,
-        reason_api_cache_get(File, Kept), \+ ep_wire_error(Kept, _)
+        reason_api_cache_get(File, Kept), \+ ep_wire_error(Kept, _), ep_wire_message(Kept)
     ->  nb_setval('$ep_ir_kept', yes),
         Status = 200,
         Resp = Kept
     ;   ep_wire_post(Url, Codes, Opts, Status, Resp),
         (   File \== none,
-            integer(Status), Status >= 200, Status < 300
+            integer(Status), Status >= 200, Status < 300, ep_wire_message(Resp)
         ->  reason_api_cache_put(File, Resp)
         ;   true
         )
@@ -872,6 +873,14 @@ ep_wire_post(Url, Codes, Opts, Status, Resp) :-
 ep_wire_error(Resp, E) :-
     catch(json_parse(Resp, J), _, fail),
     lv_error_in(J, E).
+
+%% a message of either wire
+ep_wire_message(Resp) :-
+    (   ep_reply_read(Resp)
+    ->  true
+    ;   catch(json_parse(Resp, json(Pairs)), _, fail),
+        memberchk(content-Content, Pairs), is_list(Content)
+    ).
 
 %% THE MODEL THINKS UNLESS IT IS TOLD HOW MUCH. claude-sonnet-5-5 thinks by
 %% default at effort high, the thinking is billed as output and counts

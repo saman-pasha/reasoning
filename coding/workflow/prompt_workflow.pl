@@ -570,15 +570,16 @@ wp_tool_closure(Out, Name, File) :-
 
 %% An artifact never takes the place of a file that this tool did not write:
 %% the directory may hold the user's own sources (each writer names itself at
-%% the head of its text), or a report.json of another program. A bundle asks
-%% it with no target, for its own directory and for that of each task.
+%% the head of its text), or a report.json of another program. An empty file is
+%% what a full disk leaves, and is nobody's work. A bundle asks it with no
+%% target, for its own directory and for that of each task.
 wp_out_is_free('', _, _, _) :- !.
 wp_out_is_free(Out, Targets, Name, Paths) :-
     (   (   member(T, Targets),
             catch(wp_target_file_for(T, Name, Paths, F), _, fail),
             wp_file(Out, F, Path), exists_file(Path),
             catch(read_file_to_codes(Path, Codes), _, fail),
-            \+ wp_writers_text(Codes)
+            Codes \== [], \+ wp_writers_text(Codes)
         ;   \+ wp_run_dir(Out),
             (   member(F, ['report.json', 'tests.json', 'tests.log', 'git.json',
                            'cache.json', 'backup.json', 'patch.json',
@@ -588,15 +589,25 @@ wp_out_is_free(Out, Targets, Name, Paths) :-
                            'transformations.json', 'workspace_verification.json',
                            'formal_representation.json',
                            'counterexample_analysis.json']),
-                wp_file(Out, F, Path), exists_file(Path)
+                wp_file(Out, F, Path), exists_file(Path), \+ size_file(Path, 0)
             ;   member(F, [backup, patches, counterexamples]),
                 wp_file(Out, F, Path), exists_directory(Path)
-            )
+            ),
+            \+ wp_closure_file(Out, F)
         )
     ->  format(atom(M), 'out holds ~w, which this tool did not write: name another directory', [F]),
         throw(wp_bad_paths(M))
     ;   true
     ).
+
+%% What stands beside a closure where no report.json is: a repository task that
+%% was refused has written its files beside its task.json, and an apply that was
+%% killed as it made its copies, beside the review of its source.
+wp_closure_file(Out, F) :-
+    (   memberchk(F, ['charter.json', 'repairs.json', 'patch.json', 'changes.patch']),
+        wp_tool_closure(Out, 'task.json', _)
+    ;   memberchk(F, ['patch.json', 'changes.patch', backup]), wp_killed_apply(Out)
+    ), !.
 
 %% A run has written in the directory: each one begins with its backup.json,
 %% and ends with its report.json. A bundle that was stopped has the directory
@@ -604,14 +615,17 @@ wp_out_is_free(Out, Targets, Name, Paths) :-
 wp_run_dir(Out) :-
     wp_file(Out, 'backup.json', BF), wp_read_json_file(BF, Backup),
     Backup = json(_), \+ wp_json_get(Backup, snapshots, none, none), !.
+wp_run_dir(Out) :- wp_run_report(Out), !.
 wp_run_dir(Out) :-
+    wp_file(Out, 'tasks/task-1', Task), exists_directory(Task), wp_run_dir(Task).
+
+%% The report.json of a run is there. One that was cut is none.
+wp_run_report(Out) :-
     wp_file(Out, 'report.json', RF), wp_read_json_file(RF, Report),
     Report = json(_),
     (   wp_json_get(Report, tool, none, bugyguard) -> true
     ;   \+ wp_json_get(Report, quality, none, none)
-    ), !.
-wp_run_dir(Out) :-
-    wp_file(Out, 'tasks/task-1', Task), exists_directory(Task), wp_run_dir(Task).
+    ).
 
 wp_writers_text(Codes) :-
     atom_codes(Text0, Codes),
@@ -630,8 +644,8 @@ wp_forget_last_run(Out) :-
     wp_forget_closures(Out),
     wp_forget_run_files(Out),
     wp_forget_reviews(Out),
-    (   wp_write_json_file(Out, 'backup.json',
-                           json([enabled- @(false), snapshots-[]]))
+    (   catch(wp_renew_json_file(Out, 'backup.json',
+                                 json([enabled- @(false), snapshots-[]])), _, fail)
     ->  true
     ;   format(atom(M), 'the artifact directory cannot be written: ~w', [Out]),
         throw(wp_bad_paths(M))
@@ -1294,7 +1308,11 @@ wp_stage_planned(Method, Name, Text, Program, Sheets, _Log, LogJson,
     wp_snapshot_workspace(Targets, Name, WriteDir, Out, Paths,
                           Snapshots, BackupJson),
     nb_setval('$bugyguard_snapshots', Snapshots),    % for wp_stage_stopped/4
-    ( Out == '' -> true ; wp_artifact(Out, 'backup.json', BackupJson) ),
+    % in one step: where it cannot be written, the one that the run began with still says whose the directory is
+    (   ( Out == '' ; catch(wp_renew_json_file(Out, 'backup.json', BackupJson), _, fail) )
+    ->  true
+    ;   format(atom(NoBackup), 'the file ~w/backup.json cannot be written', [Out]), throw(wp_stopped(NoBackup))
+    ),
     wp_targets_sources(Targets, Name, Program, Out, WriteDir, Paths,
                        Replace, Embed, SourceRows, AppliedRows, ConflictRows),
     % only what this run wrote is its own to take back
@@ -3687,26 +3705,36 @@ wp_forget_last_bundle(Out) :-
 %% A run that was stopped (a signal, a power cut) gave nothing back: its backup
 %% is the only copy of the files that it replaced, and that of a bundle or of a
 %% repository task stands in the directories of its tasks. The next run there
-%% makes one of its own, so this one gets another name. A run that has ended
-%% has left its report; the bundle of a repository task leaves one before the
-%% task has ended, and there task.json says it.
+%% makes one of its own, so this one gets another name.
 wp_keep_backups(Out) :-
-    wp_file(Out, 'report.json', RF), wp_file(Out, tasks, Tasks),
-    wp_file(Out, 'task.json', TF), wp_read_json_file(TF, Task),
-    (   exists_file(RF), \+ wp_json_get(Task, error, '', 'the run has not ended') -> true
-    ;   wp_keep_backup(Out),
-        ( catch(directory_files(Tasks, Names), _, fail) -> true ; Names = [] ),
-        forall(( member(N, Names), sub_atom(N, 0, _, _, 'task-') ),
-               ( wp_file(Tasks, N, TaskOut), wp_keep_backup(TaskOut) ))
-    ).
+    findall(Dir, wp_only_copy(Out, Dir), Dirs),
+    forall(( member(Dir, Dirs), wp_file(Dir, backup, Old), wp_store_free_name(Old, Kept),
+             catch(rename_file(Old, Kept), _, fail) ),
+           format(user_error, "warning: the last run in ~w left no report: the files of before it are kept in ~w~n", [Dir, Kept])).
 
-wp_keep_backup(Out) :-
-    wp_file(Out, 'backup.json', BF), wp_read_json_file(BF, Backup),
-    wp_file(Out, backup, Dir),
-    (   wp_json_get(Backup, snapshots, [], [_|_]), exists_directory(Dir),
-        wp_store_free_name(Dir, Kept),
-        catch(rename_file(Dir, Kept), _, fail)
-    ->  format(user_error, "warning: the last run in ~w left no report: the files of before it are kept in ~w~n", [Out, Kept])
+%% wp_only_copy(+Out, -Dir): a run was stopped in OUT, and Dir, OUT itself or the
+%% directory of a task in it, has the backup of what it replaced.
+wp_only_copy(Out, Dir) :-
+    \+ wp_run_over(Out),
+    (   Dir = Out
+    ;   wp_file(Out, tasks, Tasks), catch(directory_files(Tasks, Names), _, fail),
+        member(N, Names), sub_atom(N, 0, _, _, 'task-'), wp_file(Tasks, N, Dir)
+    ),
+    wp_file(Dir, 'backup.json', BF), wp_read_json_file(BF, Backup),
+    wp_json_get(Backup, snapshots, [], [_|_]),
+    wp_file(Dir, backup, Kept), exists_directory(Kept).
+
+%% A run that has ended has left its report. The bundle of a repository task
+%% leaves one before the task has ended, and there task.json says it. While the
+%% review gate is at work the closure of a run that passed has no `review' yet.
+wp_run_over(Out) :-
+    wp_run_report(Out),
+    wp_file(Out, 'task.json', TF),
+    (   exists_file(TF)
+    ->  wp_read_json_file(TF, Task), Task = json([_|_]),
+        \+ wp_json_get(Task, error, '', 'the run has not ended'),
+        \+ ( wp_json_get(Task, review_gate, @(false), @(true)), wp_json_get(Task, pass, @(false), @(true)),
+             wp_json_get(Task, review, none, none) )
     ;   true
     ).
 
@@ -4521,6 +4549,7 @@ wp_run_test_cmd(Cmd0, Timeout, WriteDir, Out, TestJson, false, []) :-
     wp_atom_norm(Cmd0, Cmd),
     wp_test_skipped(Cmd, Timeout, WriteDir, Out, TestJson0),
     format(atom(NoLog), 'the file ~w cannot be written', [LogPath]),
+    format(user_error, "warning: the test command was not run: ~w~n", [NoLog]),
     wp_json_replace(TestJson0, error, NoLog, TestJson).
 wp_run_test_cmd(Cmd0, Timeout, WriteDir, Out, TestJson, Pass, Wrongs) :-
     wp_atom_norm(Cmd0, Cmd),
@@ -4608,7 +4637,7 @@ wp_bool_norm(@(true), true) :- !.
 wp_bool_norm(true, true) :- !.
 wp_bool_norm(_, false).
 
-wp_tool_version('0.63.0').
+wp_tool_version('0.63.1').
 
 wp_history_append(Text, Options, Report) :-
     wp_history_file(Options, File),
@@ -4924,15 +4953,23 @@ wp_own_out(Out, Repo, Names) :-
     Names = [Report|_],
     (   wp_same_dir(Out, Repo)
     ->  throw(wp_bad_paths('the output directory is the repository: name another one'))
-    ;   wp_file(Out, Report, RF), wp_read_json_file(RF, J), J = json(_), wp_json_get(J, kind, '', Kind),
-        memberchk(Kind, ['repo-transform', 'counterexample-diagnosis', 'knowledge-acquisition',
-                         'autonomous-run', 'autonomous-repo-loop', 'class-kernel', 'class-synth', 'master-contracts',
-                         'bench-m', 'bench-plan-m'])
+    ;   wp_file(Out, Report, RF), wp_own_report(RF)
     ->  true
     ;   member(N, Names), wp_file(Out, N, F), exists_file(F), \+ size_file(F, 0)
     ->  format(atom(M), 'the output directory has a ~w that no run of this kind wrote: name another one', [N]),
         throw(wp_bad_paths(M))
     ;   true
+    ).
+
+%% A report of one of these runs, one that a full disk cut, or an empty file.
+wp_own_report(File) :-
+    exists_file(File), read_file_to_codes(File, Codes), atom_codes(Text, Codes),
+    Kinds = ['repo-transform', 'counterexample-diagnosis', 'knowledge-acquisition',
+             'autonomous-run', 'autonomous-repo-loop', 'class-kernel', 'class-synth', 'master-contracts',
+             'bench-m', 'bench-plan-m'],
+    (   Text == '' -> true
+    ;   catch(json_parse(Text, J), _, fail) -> J = json(_), wp_json_get(J, kind, '', Kind), memberchk(Kind, Kinds)
+    ;   member(Kind, Kinds), format(atom(Mark), '"kind":"~w"', [Kind]), sub_atom(Text, _, _, _, Mark) -> true
     ).
 
 %% wp_out_for(+Error, +Out, -Place): where the report of a run goes that ended

@@ -4,7 +4,7 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
-- **bugyguard: what its review left open** (3.1.0, 2027-01-01; `coding/workflow/README.md`
+- **bugyguard: what its review left open** (3.1.0 and 3.1.1, 2027-01-01; `coding/workflow/README.md`
   says what the tool does).
   - **No fair number of arm E against arm M exists.** Every recorded score was measured with
     version 1 of the task bank, with answers of the bank in arm E's prompt and with more
@@ -34,7 +34,10 @@ out of this file; when a release finds a new one, it comes here.
     nobody committed is called `changes of your own` by the next one, and its commit is refused.
     After a smaller bundle in the same directory the bigger one's `tasks/task-N` stays. An apply
     cannot commit more than 16 KB of file names, and is always refused in a repository with
-    `* text=auto eol=crlf`. A program that the three generators test (C, Cocolog) runs in the
+    `* text=auto eol=crlf`. An apply into a submodule, taken as the source for that submodule
+    itself in another clone, is refused until the spec says `"apply_dir": ""`. Where a full disk
+    cut `task.json` or `apply.json`, the next task in that directory is refused as in one of
+    somebody else, and the review of a good run there calls that file unreadable. A program that the three generators test (C, Cocolog) runs in the
     user's directory with the user's rights.
   - **What is judged.** A campaign that was resumed in its own directory and then moved is
     refused by the review. Text that a git filter of the repository makes is not compared with
@@ -61,6 +64,12 @@ out of this file; when a release finds a new one, it comes here.
     breaks are in no budget.
   - **The stores.** One of 20,000 lines takes hundreds of MB and many seconds at each read, and
     the time of an import grows with the square of its records.
+- **The search of method B can run far past its time** (found by the review of 3.1.0; the fault
+  is older). Up to 30 candidates that fit the facts are each tried on all of them, and the clock
+  is not asked between two (`inf_verify/2` in `coding/plan/infer.pl`). With a fact that has a big
+  input a search of 10 s took 96 s, and the endpoint serves nobody else meanwhile. To ask the
+  clock there is one line, but it can change which definition is found: the tasks of
+  `coding/plan/tasks.pl` have to be measured before and after.
 - **`reason.pl` keeps no past tense, and takes any capitalised word for a name** (found by a
   review of README.md, 2.107.1): `Mia was a nurse.` gives nurse(mia), and `Cognitive
   psychology.` gives psychology(cognitive). By this it reads 1,174 of the 8,000 real
@@ -84,8 +93,8 @@ out of this file; when a release finds a new one, it comes here.
   - Requests are answered one at a time. A connection that sends nothing holds the others
     for 15 s (`read_timeout` in `coding/endpoint/httpd.pl`). No client that was tried opens
     one.
-- **Two faults in Cocolog's libraries** (the same review). They are for Cocolog, which is
-  not changed from here.
+- **Three faults in Cocolog's libraries** (the same review, and that of 3.1.0). They are for
+  Cocolog, which is not changed from here.
   - library(tcp) opens its sockets so that every process a server starts inherits them.
     Since 2.106.0 `coding/endpoint/closed.sh` closes them, by bash. Where there is no bash,
     those with a number of two digits stay open. The cure: close-on-exec for the listener
@@ -96,6 +105,9 @@ out of this file; when a release finds a new one, it comes here.
     buffer. A client that reads at once has it whole, 2.105.0 cut none, and no agent's
     client that was tried sends more. The cure: end the sending side, and read what still
     comes, before the close.
+  - library(json) refuses a text with `\u0000` or half of a surrogate pair, and an integer
+    over 64 bits. A backend's reply that holds one goes to a client as it came where the
+    endpoint does not have to read it; a streamed chat and `/v1/responses` get a 502.
 - **cicilang and Cocolog are test fields, and are not improved from here** (the
   owner, 2026-12-24: "From now dont improve cicilang repo just use it for test
   reasoning coding", "And also From now dont improve cocolog repo just use it for

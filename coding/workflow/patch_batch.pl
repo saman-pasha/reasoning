@@ -226,7 +226,7 @@ pb_sources_loop([Entry|Rest], I, Repo, Out, ReviewRequired,
           pa_error(PM), pa_refuse('source ~d: ~w', [I, PM])),
     (   ApplyOpt = some(ApplyDir0)
     ->  true
-    ;   catch(pa_apply_dir(json([]), RunDir, ApplyDir0),
+    ;   catch(pa_apply_dir(json([]), RunDir, Repo, ApplyDir0),
               pa_error(ADer), throw(pb_error(ADer)))
     ),
     pb_real_dir(Repo, apply_dir, ApplyDir0, ApplyDir, _),

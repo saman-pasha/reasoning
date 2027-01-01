@@ -689,7 +689,18 @@ pt_killed :-
     pt_there(Out, 'changes.patch', C3),
     check('a run that fails early in this directory does not show its source review, and keeps its patch', V3-C3, not_run-yes),
     pt_apply(killed, [run-'no/such', repo-R, test_cmd-true], _, _), pt_there(Out, 'changes.patch', C4),
-    check('so does the next one', C4, yes).
+    check('so does the next one', C4, yes),
+    % a prompt run that replaced a file of the user: a killed one has all but its report
+    pt_sheet(double, Prompt, Sheet), pt_target(killed2, R5), pt_sh('echo mine > mine.txt', 0),
+    findall(P5-X5, ( member(Kind, [apply, batch]), atom_concat('killed-run-', Kind, Name5), pt_out(Name5, Out5), atom_concat(Out5, '-ws', Ws5),
+                     format(atom(Make), 'mkdir ''~w'' && cp mine.txt ''~w/util.py''', [Ws5, Ws5]), pt_sh(Make, 0),
+                     workflow_prompt_run(Prompt, [name(double), sheets(Sheet), method(plan), targets([python]), target_path(python, 'util.py'), replace(true),
+                                                  out(Out5), write_dir(Ws5), history_file(off), cache(off)], _),
+                     atom_concat(Out5, '/report.json', Report5), delete_file(Report5),
+                     ( Kind == apply -> pt_apply(Name5, [run-Pair, repo-R5, test_cmd-true, review_source- @(false)], P5, _)
+                     ; pt_batch(Name5, [runs-[Pair], repo-R5, test_cmd-true, review_source- @(false), dry_run- @(true)], P5, _) ),
+                     format(atom(Same), 'cmp mine.txt ''~w/backup.bak/util.py''', [Out5]), pt_sh(Same, _, X5) ), Got5),
+    check('an apply and a batch keep the text that a killed run in their directory replaced', Got5, [true-0, true-0]).
 
 %% A plain file stands where backup/ has to be, a directory where a staged
 %% copy has to be written.
@@ -706,7 +717,12 @@ pt_copies :-
               pt_says(Q, Says, E), pt_as_it_was(R, H, Left) ),
             Got),
     check('no file is left out: the run says which copy, and the target is as it was', Got,
-          [false-yes-yes, false-yes-yes, false-yes-yes]).
+          [false-yes-yes, false-yes-yes, false-yes-yes]),
+    pt_target(nolog, R4), pt_root(Root), pt_sh('mkdir -p out/nolog-apply/tests.log out/nolog-batch/tests.log', 0),
+    findall(X4-Said, ( member(Kind-Field, [apply-(run-Pair), batch-(runs-[Pair])]), pt_write_json(Root, 'nolog.json', json([Field, repo-R4, test_cmd-true, review_source- @(false), dry_run- @(true)])),
+                       format(atom(Args), '-s coding/workflow/bugyguard_~w.pl -- --file ''~w/nolog.json'' --out ''~w/out/nolog-~w'' --no-history 2>&1', [Kind, Root, Root, Kind]), cocolog_run(Args, Text, X4),
+                       format(atom(Why), 'the test command was not run: the file ~w/out/nolog-~w/tests.log cannot be written', [Root, Kind]), pt_in(Why, Text, Said) ), Got4),
+    check('where the log of the test cannot be written the command line says so', Got4, [1-yes, 1-yes]).
 
 %% realpath(1) of macOS and of busybox has no -m.
 pt_old_realpath :-
@@ -840,6 +856,11 @@ pt_source_directory :-
             Got),
     check('a preview in a subdirectory is applied there again, by an apply and by a batch', P1-Got,
           true-[apply-true-'sub/double.py', batch-true-'sub/double.py']),
+    pt_target(from7, R7), atom_concat(R7, '/sub', Sub7), pt_out(from7, From7), All = 'status --porcelain --untracked-files=all',
+    pt_apply(from7, [run-From, repo-Sub7, dry_run- @(false), test_cmd-true], P7, _), pt_git(R7, All, Where7),
+    pt_apply(from8, [run-From7, repo-R, dry_run- @(false), test_cmd-true], P8, _), pt_git(R, All, Where8), pt_clean(R, H0),
+    check('and where that directory of another clone is named as the target, and what is left there at the root of a third', P7-Where7-P8-Where8,
+          true-'?? sub/double.py'-true-'?? sub/double.py'),
     pt_apply(from3, [run-From, repo-R, apply_dir-'', test_cmd-'test -f double.py'], P3, _),
     check('an apply_dir of the spec goes before that, the empty one too', P3, true),
     pt_sh('cd targets/from1 && git rm -q sub/keep.txt && git commit -q -m gone', 0),
@@ -1123,6 +1144,16 @@ pt_whose_directory :-
     findall(P, ( member(Kind, [apply, batch]), pt_sh(Full, 0),
                  ( Kind == apply -> pt_apply(whose9, [run-Run, repo-R2|Base], P, _) ; pt_batch(whose9, [runs-[Run], repo-R2, dry_run- @(true)|Base], P, _) ) ), Got9),
     check('one where a full disk left the files of a run empty can be used again', Got9, [true, true]),
+    pt_run(new, New), pt_out(whose10, Out10), atom_concat(Out10, '/review.json', Review10),
+    findall(P, ( member(Kind, [apply, batch]), pt_sh('rm -rf out/whose10 && mkdir out/whose10', 0), workflow_review_run(New, [out_file(Review10)], _),
+                 ( Kind == apply -> pt_apply(whose10, [run-Run, repo-R2|Base], P, _) ; pt_batch(whose10, [runs-[Run], repo-R2, dry_run- @(true)|Base], P, _) ) ), Got10),
+    check('so can one that has no more of this tool than a review', Got10, [true, true]),
+    pt_run(pair, Pair), pt_out(whose11, Out11), atom_concat(Out11, '/backup/util.py', Copy11),
+    findall(P-Where, ( member(Kind, [apply, batch]), pt_sh('rm -rf out/whose11 && mkdir -p out/whose11/backup && echo "the only copy" > out/whose11/backup/util.py', 0),
+                       pt_write_json(Out11, 'backup.json', json([snapshots-[json([file-'util.py', old-modified, backup-Copy11])]])),
+                       ( Kind == apply -> pt_apply(whose11, [run-Pair, repo-R2|Base], P, _) ; pt_batch(whose11, [runs-[Pair], repo-R2, dry_run- @(true)|Base], P, _) ),
+                       pt_sh('grep -rl "the only copy" out/whose11', Where, _) ), Got11),
+    check('the copy that a killed run left in its directory is kept', Got11, [true-'out/whose11/backup.bak/util.py', true-'out/whose11/backup.bak/util.py']),
     atom_concat(R2, '/art', Out8),
     findall(P-E-Left, ( member(Pred-Spec0, [workflow_patch_apply-[run-Run|Base], workflow_patch_batch_run-[runs-[Run], dry_run- @(true)|Base]]),
                         pt_deliver_to(Pred, Out8, [repo-R2|Spec0], P, Q), pt_says(Q, 'a preview leaves the target as it is', E),

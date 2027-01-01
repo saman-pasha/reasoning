@@ -33,13 +33,13 @@ workflow_class_kernel_run(Options, Report) :-
     ck_abs(OutRaw, Out),
     wp_ensure_dir(Out),
     ( exists_directory(Out) -> true ; format(atom(NoDir), 'the directory ~w cannot be made', [Out]), throw(ck_error(NoDir)) ),
-    ck_own_out(Out, Ran),
+    catch(wp_own_out(Out, '', ['summary.json', 'report.md', 'rows.jsonl']), wp_bad_paths(NotOwn), throw(ck_error(NotOwn))),
     ck_forget_report(Out),
     ck_load_bank(BankFile, Tasks),
     ck_select(Tasks, IdFilter, Selected),
     ( Selected == [] -> throw(ck_error('no class-library master tasks selected')) ; true ),
     forall(member(T, Selected), ck_safe_id(T)),
-    ( Action == run, Ran == false -> forall(member(T1, Selected), ck_free_dir(T1, Out)) ; true ),
+    ( Action == run -> forall(member(T1, Selected), ck_free_dir(T1, Out)) ; true ),
     findall(Row, (member(T, Selected), ck_task(T, Out, Action, Row)), Rows),
     ck_write_outputs(Out, Rows),
     length(Rows, N),
@@ -65,21 +65,31 @@ ck_safe_id(Task) :-
         throw(ck_error(M))
     ).
 
-%% ck_own_out(+Out, -Ran): a report of somebody else is not written over. Ran is
-%% true where a run of this kernel has its summary there: only then a directory
-%% with the name of a task is a run's, and the next run clears it.
-ck_own_out(Out, Ran) :-
-    catch(wp_own_out(Out, '', ['summary.json', 'report.md', 'rows.jsonl']), wp_bad_paths(M), throw(ck_error(M))),
-    format(atom(Summary), '~w/summary.json', [Out]),
-    ( exists_file(Summary) -> Ran = true ; Ran = false ).
-
+%% A run clears the directory of each of its tasks. Where one stands that no run made, it
+%% does not begin.
 ck_free_dir(Task, Out) :-
-    ck_get(Task, id, '', Id),
+    ck_get(Task, id, '', Id), ck_get(Task, entry, '', Entry),
     format(atom(Dir), '~w/~w', [Out, Id]),
-    (   exists_directory(Dir)
+    (   exists_directory(Dir), \+ ck_run_dir(Dir, Entry)
     ->  format(atom(M), 'the output directory has a ~w that no run wrote: name another one', [Id]), throw(ck_error(M))
     ;   true
     ).
+
+%% The directory of a task in a run: test.py begins as the kernel writes it. Before that
+%% file is whole, no other stands there than the library's text, or as much of it as the
+%% disk took.
+ck_run_dir(Dir, Entry) :-
+    (   ck_text_in(Dir, 'test.py', Test), Test \== [] -> ck_test_head(Head), atom_codes(Head, H), append(H, _, Test)
+    ;   directory_files(Dir, Names),
+        forall(( member(N, Names), \+ memberchk(N, ['.', '..']) ), ck_first_file(N, Dir, Entry))
+    ), !.
+
+ck_first_file('test.py', Dir, _) :- ck_text_in(Dir, 'test.py', []).
+ck_first_file('solution.py', Dir, Entry) :-
+    ck_text_in(Dir, 'solution.py', Solution), ck_entry_lib(Entry, _), ck_library_for(Entry, Lib),
+    read_file_to_codes(Lib, Library), append(Solution, _, Library), !.
+
+ck_text_in(Dir, Name, Codes) :- format(atom(File), '~w/~w', [Dir, Name]), exists_file(File), read_file_to_codes(File, Codes).
 
 %% A run that an error ends leaves no report of an earlier one.
 ck_forget_report(Out) :-
@@ -202,11 +212,11 @@ ck_copy_file(Src, Dir, Name) :-
     format(atom(Dst), '~w/~w', [Dir, Name]),
     write_file_from_codes(Dst, Codes).
 
+ck_test_head('import os, sys\nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))\nfrom solution import ').
+
 ck_write_test(Dir, Entry, Tests) :-
-    atomic_list_concat(Tests, '\n', TestsText),
-    format(atom(Script),
-           'import os, sys~nsys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))~nfrom solution import ~w~n~w~nprint("class ok")~n',
-           [Entry, TestsText]),
+    atomic_list_concat(Tests, '\n', TestsText), ck_test_head(Head),
+    format(atom(Script), '~w~w~n~w~nprint("class ok")~n', [Head, Entry, TestsText]),
     atom_codes(Script, Codes),
     format(atom(File), '~w/test.py', [Dir]),
     write_file_from_codes(File, Codes).

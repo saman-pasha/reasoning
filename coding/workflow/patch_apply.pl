@@ -66,7 +66,7 @@ pa_take_out_dir(Options, Kind, Runs, Repo, DryRunJ, Out, Why) :-
             (   exists_directory(Out0), access_file(Out0, write) -> true
             ;   pa_refuse('the artifact directory cannot be written: ~w', [Out0])
             ),
-            pa_forget_last_apply(Out0),
+            wp_keep_backups(Out0), pa_forget_last_apply(Out0),
             wp_forget_manifest(Out0), wp_forget_reviews(Out0) ), E, true),
     (   var(E) -> Out = Out0, Why = ''
     ;   Out = '', pa_error_text(E, Why)
@@ -124,7 +124,7 @@ pa_own_dir(Out) :-
 pa_in_the_way(Out, N) :-
     pa_artifact_names(Ns), member(N, Ns),
     \+ memberchk(N, ['apply.json', 'report.json']),  % asked before this
-    wp_file(Out, N, File), exists_file(File).
+    wp_file(Out, N, File), exists_file(File), \+ rt_own_json(File).
 pa_in_the_way(Out, backup) :-
     wp_file(Out, backup, Dir), exists_directory(Dir).
 
@@ -208,7 +208,7 @@ pa_build_plan(Spec, Options, Out, Plan) :-
     rt_canonical_path(RepoRaw, Repo),
     pa_need(exists_directory(Repo), 'target repository directory does not exist'),
     pa_patch_metadata(RunDir, PatchJson, _PatchMetaFile, PatchCodes),
-    pa_apply_dir(Spec, RunDir, ApplyDir),
+    pa_apply_dir(Spec, RunDir, Repo, ApplyDir),
     pa_check_rel_dir(apply_dir, ApplyDir),
     (   ApplyDir == ''
     ->  TargetDir = Repo
@@ -454,18 +454,47 @@ pa_read_json_file(File, Json) :-
 
 %% The patch of a source that is an apply itself is of the directory where that
 %% one was applied. Its closure stands before a task.json, as for the review.
-pa_apply_dir(Spec, RunDir, ApplyDir) :-
+%% A target can be a directory of its repository itself: in another clone of
+%% the source's repository, one that knows its revision, the patch goes to the
+%% same place, and in any other one as far below `repo' as the source had it.
+pa_apply_dir(Spec, RunDir, Repo, ApplyDir) :-
     (   pa_given(Spec, apply_dir, _)
-    ->  pa_spec_text(Spec, apply_dir, ApplyDir0)
-    ;   (   member(Name-Key, ['apply.json'-apply_dir, 'task.json'-patch_apply_dir]),
-            wp_file(RunDir, Name, File), exists_file(File),
-            catch(pa_read_json_file(File, J), _, fail), J = json(_)
-        ->  wp_json_get(J, Key, '', AD0),
-            pa_atom_value(AD0, ApplyDir0)
-        ;   ApplyDir0 = ''
+    ->  pa_spec_text(Spec, apply_dir, ApplyDir)
+    ;   member(Name, ['apply.json', 'task.json']),
+        wp_file(RunDir, Name, File), exists_file(File),
+        catch(pa_read_json_file(File, J), _, fail), J = json(_)
+    ->  pa_patch_dir(Name, J, Below, FromRoot),
+        pa_way_to(Repo, Way), atom_concat(FromRoot, '/', F),
+        (   Way == '' -> ApplyDir = FromRoot
+        ;   atom_concat(Way, D, F), pa_knows_revision(Repo, J)
+        ->  ( atom_concat(ApplyDir, '/', D) -> true ; ApplyDir = '' )
+        ;   ApplyDir = Below
         )
-    ),
-    ApplyDir = ApplyDir0.
+    ;   ApplyDir = ''
+    ).
+
+%% pa_patch_dir(+Name, +Closure, -Below, -FromRoot): the directory of a run's
+%% patch, from the `repo' that the run had and from git's root.
+pa_patch_dir('apply.json', J, Below, FromRoot) :-
+    pa_spec_atom(J, apply_dir, '', Below), pa_spec_atom(J, repo, '', Repo),
+    pa_way_to(Repo, Way), atom_concat(Way, Below, F),
+    ( atom_concat(FromRoot, '/', F) -> true ; FromRoot = F ).
+pa_patch_dir('task.json', J, Below, FromRoot) :-
+    pa_spec_atom(J, patch_apply_dir, '', FromRoot),
+    pa_spec_atom(J, repository, '', Repo), pa_spec_atom(J, target_workspace, '', Dir),
+    (   ( FromRoot == '' ; Dir == Repo ) -> Below = ''
+    ;   atom_concat(Repo, '/', Repo1), atom_concat(Repo1, Below, Dir) -> true
+    ;   Below = FromRoot
+    ).
+
+%% `src/' for the directory src of a repository, '' for its root and for none.
+pa_way_to(Dir, Way) :-
+    ( exists_directory(Dir), wp_git_rev(Dir, '--show-prefix', Way) -> true ; Way = '' ).
+
+pa_knows_revision(Repo, J) :-
+    pa_spec_atom(J, revision_before, '', Rev),
+    atom_concat(Rev, '^{commit}', Commit), codegen_shell_quote(Commit, Q),
+    atom_concat('cat-file -e ', Q, Args), wp_git_run(Repo, Args, 0, _).
 
 pa_check_rel_dir(_, '') :- !.
 pa_check_rel_dir(_, Rel) :-
@@ -1074,11 +1103,13 @@ pa_do_apply(PatchFile, TargetDir, FileRows,
         format(atom(Error), 'patch does not apply cleanly: ~w', [CheckLog])
     ).
 
+%% -p1, for git guesses else: below the root it takes the name of its own
+%% directory off too, where a file of the patch begins with it (src/src/a.py).
 pa_git_apply(TargetDir, PatchFile, Mode, Exit, Log) :-
     codegen_shell_quote(TargetDir, QDir),
     codegen_shell_quote(PatchFile, QPatch),
-    memberchk(Mode-Args, [check-'apply --check', apply-apply,
-                          reverse_check-'apply -R --check']),
+    memberchk(Mode-Args, [check-'apply -p1 --check', apply-'apply -p1',
+                          reverse_check-'apply -p1 -R --check']),
     format(atom(Cmd), 'git -C ~w ~w ~w 2>&1', [QDir, Args, QPatch]),
     catch(proc_run(Cmd, 60000, Codes, Exit0), _, (Codes = [], Exit0 = 127)),
     ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ),

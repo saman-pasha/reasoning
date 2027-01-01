@@ -2060,7 +2060,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_DERIVE_REPAIRS` | `2`; repairs for one concept (`1` through 2.18.0) |
 | `CODING_ENDPOINT_DERIVE_QUESTIONS` | `8`; method B's questions for one function |
 | `CODING_ENDPOINT_DERIVE_PROBES` | `1`; the probe's rounds for one function |
-| `CODING_ENDPOINT_DERIVE_SECONDS` | `5`; cputime for one search |
+| `CODING_ENDPOINT_DERIVE_SECONDS` | `5`; cputime for one search, a fraction too |
 | `CODING_ENDPOINT_DERIVE_LIBRARY` | unset; a concept library file |
 | `CODING_ENDPOINT_DERIVE_MAX` | `12000`; a longer task gets no derived functions |
 | `CODING_ENDPOINT_PAGE_LIMIT` | `10000000000`; a page's inferences |
@@ -2178,7 +2178,8 @@ configurations name `low`, so set `CODING_ENDPOINT_EFFORT=none` for a model that
 takes no effort.
 
 The request's `max_completion_tokens` is sent to the backend as
-`max_tokens` and capped by `CODING_ENDPOINT_MAX_TOKENS`. `stream_options` is
+`max_tokens` and capped by `CODING_ENDPOINT_MAX_TOKENS`; with that limit at 0 a
+backend of the OpenAI wire gets it as it came. `stream_options` is
 removed because the backend call is not streamed. The OpenCode title request
 is answered by rule, with no backend call; with `CODING_ENDPOINT_TITLE=model` it
 is forwarded, without a language guide or reasoning pass.

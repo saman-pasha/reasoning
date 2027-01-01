@@ -55,6 +55,13 @@ ep_int(Name, Default, N) :-
         )
     ).
 
+%% a time in seconds may have a fraction
+ep_seconds(Name, Default, S) :-
+    (   ep_env(Name, '', V), V \== '', atom_number(V, S0), float(S0), S0 > 0
+    ->  S = S0
+    ;   ep_int(Name, Default, S)
+    ).
+
 ep_backend_url(Url) :-
     ep_backend_mode(Mode),
     (   Mode == anthropic
@@ -802,7 +809,11 @@ ep_reasoning_notes(Language, Setting, Text, Note, About, N, Terms) :-
 %% ---- backend -----------------------------------------------------------
 
 %% max_completion_tokens is max_tokens under its later name: the backend gets
-%% the number under the name that each of them reads
+%% the number under the name that each of them reads. Where the endpoint sets no
+%% limit an OpenAI host gets the client's as it came: one that takes the later
+%% name alone is asked so
+ep_max_tokens(Body, Body) :-
+    ep_int('CODING_ENDPOINT_MAX_TOKENS', 32768, 0), \+ ep_backend_mode(anthropic), !.
 ep_max_tokens(Body0, Body) :-
     ep_json_del(Body0, max_completion_tokens, Body1),
     (   ep_json_get(Body0, max_completion_tokens, N), integer(N),
@@ -3153,11 +3164,19 @@ ep_merge_continuation(Resp0, Resp1, Resp) :-
     ).
 
 %% a chat completion: a choice with its message. A page of a host on the way,
-%% or an empty object, is none, with a status of 200 too
+%% or an empty object, is none, with a status of 200 too. What json_parse/2 does
+%% not take (\u0000, half of a pair, an integer over 64 bits, a byte order mark)
+%% can be a whole reply for the client, which reads it itself: one that stands
+%% between braces and has choices goes on as it came
 ep_reply_read(Resp) :-
-    catch(json_parse(Resp, json(Pairs)), _, fail),
-    memberchk(choices-[json(Choice)|_], Pairs),
-    memberchk(message-json(_), Choice).
+    (   catch(json_parse(Resp, Body), _, fail)
+    ->  Body = json(Pairs),
+        memberchk(choices-[json(Choice)|_], Pairs),
+        memberchk(message-json(_), Choice)
+    ;   atom_codes(Text0, Resp), split_string(Text0, "", " \t\r\n\uFEFF", [Text1]), atom_string(Text, Text1),
+        sub_atom(Text, 0, 1, _, '{'), sub_atom(Text, _, 1, 0, '}'),
+        once(sub_atom(Text, _, _, _, '"choices"'))
+    ).
 
 ep_reply_text(Resp, Text) :-
     (   catch(json_parse(Resp, json(Pairs)), _, fail),
@@ -3239,8 +3258,8 @@ ep_responses_body(Request, Body, Reply) :-
         ChatReply = reply(Status, ChatHeaders, ChatReplyCodes),
         (   Status =\= 200
         ->  Reply = reply(Status, ChatHeaders, ChatReplyCodes)
-        ;   ep_responses_reply(Session, Request, Model, Stream,
-                               ChatReplyCodes, Reply)
+        ;   catch(ep_responses_reply(Session, Request, Model, Stream,
+                                     ChatReplyCodes, Reply), _, fail)
         ->  true
         ;   ep_error_reply(Request, 502, 'the backend reply could not be read', Reply)
         )
@@ -5296,23 +5315,24 @@ ep_tool_types(Kind, Body) :-
     (   member(K-V, Pairs), ep_tool_type(Kind, K, Type), \+ ep_tool_is(Type, V)
     ->  format(atom(Why), '~w must be ~w', [K, Type]),
         throw(ep_refused(Why))
-    ;   %% a clear takes all that its filters leave: one whose name is no
-        %% filter's would clear the whole file
-        memberchk(Kind, [history, regressions]), memberchk(action-A, Pairs), ep_tool_action(A, clear),
-        member(K-_, Pairs), \+ ep_tool_filter(Kind, K)
-    ->  format(atom(Why), 'clear knows no field ~w', [K]),
-        throw(ep_refused(Why))
     ;   true
     ).
 
-%% Null is not given, but a clear whose only filters are null does not take all:
-%% whoever sends it has a filter, and no value for it. Asked of the body as it came.
+%% A CLEAR TAKES ALL THAT ITS FILTERS LEAVE: one whose name is no filter's would
+%% clear the whole file, and so would one whose only filters are null, which is
+%% not given: whoever sends it has a filter, and no value for it. Asked of the
+%% body as it came.
 ep_tool_clears(Kind, Body) :-
-    (   memberchk(Kind, [history, regressions]), Body = json(Pairs), memberchk(action-A, Pairs), ep_tool_action(A, clear),
-        findall(K-V, ( member(K-V, Pairs), ep_tool_selects(Kind, K) ), Selects),
-        member(K1-(@(null)), Selects), \+ ( member(_-V1, Selects), V1 \== @(null) )
-    ->  format(atom(Why), 'clear: ~w is null: leave it out to clear every entry', [K1]),
-        throw(ep_refused(Why))
+    (   memberchk(Kind, [history, regressions]), Body = json(Pairs), memberchk(action-A, Pairs), ep_tool_action(A, clear)
+    ->  (   member(K-_, Pairs), \+ ep_tool_filter(Kind, K)
+        ->  format(atom(Why), 'clear knows no field ~w', [K]),
+            throw(ep_refused(Why))
+        ;   findall(K1-V1, ( member(K1-V1, Pairs), ep_tool_selects(Kind, K1) ), Selects),
+            member(K2-(@(null)), Selects), \+ ( member(_-V2, Selects), V2 \== @(null) )
+        ->  format(atom(Why), 'clear: ~w is null: leave it out to clear every entry', [K2]),
+            throw(ep_refused(Why))
+        ;   true
+        )
     ;   true
     ).
 

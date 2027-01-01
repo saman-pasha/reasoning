@@ -49,7 +49,7 @@ bpm_main(Args) :-
     bpm_abs(Out1, Out),
     findall(N, ( member(L-Ns, [python-['model.py', 'driver.py'], c-['model.c', 'driver.c', prog, 'compile.err'], cocolog-['model.pl', 'driver.pl']]),
                  ( member(F0, Ns) ; member(F0, ['reply.txt', 'cases.json', 'run.err', 'result.json']) ), atomic_list_concat([L, '/', F0], N) ), Files),
-    wp_own_out(Out, '', ['bench.json', 'summary.json'|Files]),
+    ( bpm_earlier_run(Out) -> true ; wp_own_out(Out, '', ['bench.json', 'summary.json'|Files]) ),
     bpm_ensure_dir(Out),
     bpm_write_json(Out, 'bench.json', json([tool-bugyguard, kind-'bench-plan-m', task-Task])),     % first: a run that is ended has no summary
     plan_task(Task, F, Text, Cases),
@@ -66,6 +66,12 @@ bpm_main(Args) :-
     bpm_write_summary(Out, Task, ModelJ, RefusedJ, Rows),
     bpm_all_pass(Rows, Pass),
     (   Pass == yes -> halt(0) ; halt(1) ).
+
+%% A run before 3.1.0 wrote no bench.json. Python is the first language, and its driver
+%% is the one of this program.
+bpm_earlier_run(Out) :-
+    bpm_file(Out, 'python/driver.py', File), exists_file(File), read_file_to_codes(File, Codes),
+    bpm_python_driver_lines(Lines), atomic_list_concat(Lines, '\n', Driver), atom_codes(Driver, Codes).
 
 bpm_parse(Args, Opts) :-
     bpm_loop(Args, bpm_opts(triangle_kind, ''), Opts).

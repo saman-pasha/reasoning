@@ -198,7 +198,11 @@ rt_forget_last_run(Out) :-
     Tasks = ['knowledge.json', 'formal_representation.json',
              'transformations.json', 'proof.json', 'execution.json',
              'workspace_verification.json', 'counterexample_analysis.json',
-             'cache.json', 'evidence.json', 'backup.json'],
+             'cache.json', 'evidence.json'],
+    %% the directory of a task says that it is this tool's (wp_run_dir/1) by a
+    %% backup.json with no file in it, the one that a run begins with
+    forall(member(Dir, TaskDirs),
+           wp_kept(wp_renew_json_file(Dir, 'backup.json', json([enabled- @(false), snapshots-[]])))),
     findall(F, ( ( Dir = Out, member(Names, [Both, Own])
                  ; member(Dir, TaskDirs), member(Names, [Both, Tasks]) ),
                  member(N, Names), wp_file(Dir, N, F) ), Files),
@@ -831,6 +835,7 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
     wp_json_get(QualityJson, target_unchanged, @(false), TargetUnchangedJ),
     wp_json_get(QualityJson, context, json([]), ContextJson),
     wp_json_get(ContextJson, pass, @(false), ContextPassJ),
+    wp_json_get(RunInfo, review_gate, @(false), GateJ),          % wp_run_over/1 reads it
     Charter = json([tool-bugyguard, kind-'repo-task', task_id-Id,
                     objective-Obj, repository-Repo,
                     revision_before-HeadB, branch_before-BranchB,
@@ -847,14 +852,14 @@ rt_write_closure(Out, Id, Obj, Repo, WriteDir, TestCmd, CommitMsg, BundleJson,
                     tasks_requested-Req, tasks_completed-Comp]),
     rt_put_json(Out, 'charter.json', Charter),
     rt_put_json(Out, 'selection.json', Selection),
-    rt_closure_artifacts(Out, ArtifactsJson),
+    rt_closure_artifacts(Out, WorkRepo, ArtifactsJson),
     TaskJson = json([tool-bugyguard, kind-'repo-task', task_id-Id,
                      objective-Obj, repository-Repo,
                      revision_before-HeadB, revision_after-HeadA,
                      branch_before-BranchB, branch_after-BranchA,
                      status_before-StatusB, status_after-StatusA,
                      workspace-WriteDir,
-                     dry_run-DryJ, work_repo-WorkRepo,
+                     dry_run-DryJ, review_gate-GateJ, work_repo-WorkRepo,
                      target_workspace-TargetWorkspace,
                      patch_apply_dir-ApplyDir,
                      target_unchanged-TargetUnchangedJ,
@@ -982,11 +987,12 @@ rt_patch_json(Out, RunInfo, PatchJson) :-
     ;   true
     ).
 
-rt_closure_artifacts('', json([])) :- !.
-rt_closure_artifacts(Out, ArtifactsJson) :-
-    wp_artifacts_there(Out,
-           [work-'work/',
-            review-'review.json',
+%% With no clone of this run, one in work/ is that of an earlier dry run.
+rt_closure_artifacts('', _, json([])) :- !.
+rt_closure_artifacts(Out, WorkRepo, ArtifactsJson) :-
+    ( WorkRepo == '' -> Work = [] ; Work = [work-'work/'] ),
+    append(Work,
+           [review-'review.json',
             repairs-'repairs.json',
             regressions-'regressions.json',
             charter-'charter.json',
@@ -1001,7 +1007,8 @@ rt_closure_artifacts(Out, ArtifactsJson) :-
             git-'git.json',
             rollback-'rollback.json',
             patch-'changes.patch',
-            patch_metadata-'patch.json'], ArtifactsJson).
+            patch_metadata-'patch.json'], Names),
+    wp_artifacts_there(Out, Names, ArtifactsJson).
 
 %% ---- preparation -------------------------------------------------------
 
@@ -1955,14 +1962,16 @@ rt_git_grep(Repo, Symbol, Files) :-
     format(atom(Args), 'grep -l -z -F -e ~w', [QSym]),
     ( rt_git_names(Repo, Args, Files0) -> Files = Files0 ; Files = [] ).
 
-%% A test by its name: a word of the path is `test' or `spec' (tests/a.py,
-%% test_core.py, core.spec.js, test2.c), or a name has it with a capital
-%% (CoreTest.java). Nothing in `latest.py' or `inspect_it.py' is.
+%% A test by its name: a word of the path is `test' or `spec' or one that is
+%% made of it (tests/a.py, test_core.py, core.spec.js, test2.c, testsuite/a.c),
+%% or a name has it with a capital (CoreTest.java). Nothing in `latest.py' or
+%% `inspect_it.py' is.
 rt_is_test_file(File) :-
     split_string(File, "/_-. ", "0123456789", Words),
     member(S, Words), atom_string(W, S), downcase_atom(W, L),
-    (   memberchk(L, [test, tests, testing, spec, specs, unittest, unittests, conftest])
-    ;   member(T, ['Test', 'Tests', 'Spec', 'Specs']),
+    (   memberchk(L, [test, tests, testing, spec, specs, unittest, unittests, conftest,
+                      testcase, testcases, testsuite, testsuites, selftest, selftests])
+    ;   member(T, ['Test', 'Tests', 'TestCase', 'TestCases', 'TestSuite', 'Spec', 'Specs']),
         (   atom_concat(_, T, W)
         ;   atom_concat(T, Rest, W), sub_atom(Rest, 0, 1, _, C), char_type(C, upper)
         )

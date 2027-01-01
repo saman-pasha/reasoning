@@ -47,11 +47,19 @@ bm_main(Args) :-
     ->  atom_concat('m-', Task, Kind), wp_runs_dir(Kind, Out)
     ;   Out = Out0
     ),
-    wp_own_out(Out, '', ['bench.json', 'spec.txt', 'reply.txt', 'm.c', prog, 'compile.txt', 'case_in.txt', 'result.json']),
+    (   bm_earlier_run(Out) -> true
+    ;   wp_own_out(Out, '', ['bench.json', 'spec.txt', 'reply.txt', 'm.c', prog, 'compile.txt', 'case_in.txt', 'result.json'])
+    ),
     bm_ensure_dir(Out),
     bm_write_json(Out, 'bench.json', json([tool-bugyguard, kind-'bench-m', task-Task])),     % first: a run that is ended has no result
     bm_run(Task, Spec, Cases, Out, Pass),
     (   Pass == true -> halt(0) ; halt(1) ).
+
+%% A run before 3.1.0 wrote no bench.json. Its spec.txt, which was the first file, is the
+%% text of a task.
+bm_earlier_run(Out) :-
+    bm_file(Out, 'spec.txt', File), exists_file(File), read_file_to_codes(File, Codes),
+    bench_task(_, Spec, _), atom_codes(Spec, Codes), !.
 
 bm_parse(Args, Opts) :-
     bm_loop(Args, bm_opts(mvccs, ''), Opts).

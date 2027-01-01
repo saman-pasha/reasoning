@@ -78,7 +78,7 @@ ep_review_shell(Body, Name) :-
 
 %% the user's words are a file the review reads the task's programs from
 ep_review_command(Request, Repo, Base, N, Command) :-
-    ep_tools_dir(Dir), ep_int('CODING_ENDPOINT_REVIEW_SECONDS', 180, S),
+    ep_tools_dir(Dir), ep_seconds('CODING_ENDPOINT_REVIEW_SECONDS', 180, S),
     ep_session_id(Request, Session), ep_review_text(Request, Session, File),
     ( File == none -> TextA = '' ; format(atom(TextA), ' --text ~w', [File]) ),
     maplist(ep_review_word, [Repo, Dir], [QRepo, QDir]),

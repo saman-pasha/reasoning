@@ -39,7 +39,7 @@ mv_handle_line(Line) :-
     mv_dispatch(json(Pairs), Response),
     mv_send(Response).
 
-mv_get(json(Pairs), Key, Default, Value) :-
+mv_field(json(Pairs), Key, Default, Value) :-
     ( memberchk(Key-V, Pairs) -> Value = V ; Value = Default ).
 
 mv_jbool(true, @(true)) :- !.
@@ -59,59 +59,59 @@ mv_reply_get(Present, Value, json([ok- @(true), present-JPresent, value-Value]))
     mv_jbool(Present, JPresent).
 
 mv_dispatch(Req, Response) :-
-    mv_get(Req, op, none, Op),
+    mv_field(Req, op, none, Op),
     ( Op == new ->
-        mv_get(Req, initial, [], Initial),
+        mv_field(Req, initial, [], Initial),
         mv_new(Initial, Id),
         Response = json([ok- @(true), id-Id])
     ; Op == version ->
-        mv_get(Req, id, none, Id),
+        mv_field(Req, id, none, Id),
         mv_version(Id, Version),
         Response = json([ok- @(true), value-Version])
     ; Op == get ->
-        mv_get(Req, id, none, Id),
-        mv_get(Req, key, none, Key),
+        mv_field(Req, id, none, Id),
+        mv_field(Req, key, none, Key),
         mv_get(Id, Key, Present, Value),
         mv_reply_get(Present, Value, Response)
     ; Op == snapshot ->
-        mv_get(Req, id, none, Id),
+        mv_field(Req, id, none, Id),
         mv_snapshot(Id, Pairs),
         Response = json([ok- @(true), value-Pairs])
     ; Op == begin ->
-        mv_get(Req, id, none, Id),
+        mv_field(Req, id, none, Id),
         mv_begin(Id, TxId),
         Response = json([ok- @(true), id-TxId])
     ; Op == tx_get ->
-        mv_get(Req, tx, none, TxId),
-        mv_get(Req, key, none, Key),
+        mv_field(Req, tx, none, TxId),
+        mv_field(Req, key, none, Key),
         mv_tx_get(TxId, Key, Present, Value),
         mv_reply_get(Present, Value, Response)
     ; Op == tx_put ->
-        mv_get(Req, tx, none, TxId),
-        mv_get(Req, key, none, Key),
-        mv_get(Req, value, none, Value),
+        mv_field(Req, tx, none, TxId),
+        mv_field(Req, key, none, Key),
+        mv_field(Req, value, none, Value),
         mv_tx_put(TxId, Key, Value),
         Response = json([ok- @(true)])
     ; Op == tx_delete ->
-        mv_get(Req, tx, none, TxId),
-        mv_get(Req, key, none, Key),
+        mv_field(Req, tx, none, TxId),
+        mv_field(Req, key, none, Key),
         mv_tx_delete(TxId, Key),
         Response = json([ok- @(true)])
     ; Op == tx_commit ->
-        mv_get(Req, tx, none, TxId),
+        mv_field(Req, tx, none, TxId),
         mv_tx_commit(TxId, Bool),
         mv_jbool(Bool, JBool),
         Response = json([ok- @(true), value-JBool])
     ; Op == tx_rollback ->
-        mv_get(Req, tx, none, TxId),
+        mv_field(Req, tx, none, TxId),
         mv_tx_rollback(TxId),
         Response = json([ok- @(true)])
     ; Op == tx_free ->
-        mv_get(Req, tx, none, TxId),
+        mv_field(Req, tx, none, TxId),
         mv_tx_free(TxId),
         Response = json([ok- @(true)])
     ; Op == free ->
-        mv_get(Req, id, none, Id),
+        mv_field(Req, id, none, Id),
         mv_free(Id),
         Response = json([ok- @(true)])
     ; throw(error(unknown_operation(Op), mv_dispatch/2))

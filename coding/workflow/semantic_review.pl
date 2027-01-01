@@ -908,7 +908,7 @@ sem_take_out(patch(Sections, PatchSub), Tmp, Copy, Work) :-
     findall(Q, ( nth1(I, Sections, Codes), format(atom(Name), 'section-~d.patch', [I]), sem_file(Tmp, Name, F),
                  write_file_from_codes(F, Codes), codegen_shell_quote(F, Q) ), Qs0),
     reverse(Qs0, Qs),                                   % the last one first
-    findall(C, ( member(Q, Qs), atom_concat('git apply -R --whitespace=nowarn ', Q, C) ), Cs),
+    findall(C, ( member(Q, Qs), atom_concat('git apply -p1 -R --whitespace=nowarn ', Q, C) ), Cs),
     atomic_list_concat(Cs, ' && ', Cmd),
     sem_file(Copy, PatchSub, Place), sem_in(Place, Cmd),
     % git before 2.35 removes the directory it is in where it leaves it empty

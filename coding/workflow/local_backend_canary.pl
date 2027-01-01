@@ -56,9 +56,10 @@ cl_canary_main(Args0, Pass) :-
     cl_write_report(OutAbs, Pass, Source, Calls, Prompt, Completion, Sec).
 
 %% What an earlier canary wrote is gone by now: a summary or a report that stands
-%% there is another program's, and no canary writes over it.
+%% there is another program's, and no canary writes over it. An empty file is what
+%% a full disk leaves.
 cl_own_out(Out) :-
-    (   member(Name, ['summary.json', 'report.md']), wp_file(Out, Name, File), exists_file(File)
+    (   member(Name, ['summary.json', 'report.md']), wp_file(Out, Name, File), exists_file(File), \+ size_file(File, 0)
     ->  format(atom(M), 'the output directory has a ~w that no canary wrote: name another one', [Name]),
         throw(M)
     ;   true

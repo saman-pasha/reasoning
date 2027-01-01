@@ -671,6 +671,9 @@ test_anthropic :-
     check('an Anthropic reply has status 200', Status, 200),
     findall(W0, ( member(A0, ['{}', '{"content":"x"}', '{"content":[]}']), atom_codes(A0, Cs0), once(ep_anthropic_reply(200, Cs0, _, Out0)), ( ep_reply_read(Out0) -> W0 = a_reply ; W0 = none ) ), Ws0),
     check('an object with no list of content is no reply, with status 200 too; a message with nothing in it is one', Ws0, [none, none, a_reply]),
+    findall(W1, ( member(A1, ['{"choices":[{"message":{"content":"a\\u0000b"}}]}', '{"choices":[{"message":{"content":"a\\ud83d b"}}]}', '{"seed":18446744073709551615,"choices":[{"message":{"content":"ab"}}]}\n', '\uFEFF{"choices":[{"message":{"content":"ab"}}]}',
+                              '{"choices":[{"message":{"content":"a', '<html>"choices"</html>']), atom_codes(A1, Cs1), ( ep_reply_read(Cs1) -> W1 = a_reply ; W1 = none ) ), Ws1),
+    check('what json_parse/2 does not take (a NUL, half of a pair, an integer over 64 bits, a byte order mark) is a reply like another; a cut one and a page are none (3.1.0: 502 for each)', Ws1, [a_reply, a_reply, a_reply, a_reply, none, none]),
     json_parse(ChatCodes, json(OutPairs)),
     memberchk(choices-[json(Choice)|_], OutPairs),
     memberchk(message-json(Message), Choice),
@@ -2010,7 +2013,10 @@ test_ir_kept :-
         atom_codes('{"error":{"message":"its own host is busy"}}', Busy),
         reason_api_cache_put(File, Busy),
         ( ep_ir_backend('S kept', 'U kept', Reply1) -> true ; Reply1 = none ),
-        check('an error that an older run kept is no reply', Reply1, none)
+        check('an error that an older run kept is no reply', Reply1, none),
+        atom_codes('<html>"choices" down</html>', Page), reason_api_cache_put(File, Page),
+        ( ep_ir_wire(Url, Codes, [timeout(2)], 200, _) -> Got2 = from_the_file ; Got2 = asked ),
+        check('and neither is the page of a host on the way: its request is asked again (through 3.1.0 it was answered from the file for ever)', Got2, asked)
     ;   check('the IR check''s request names a file (library(sha) is there)', none, file)
     ),
     forall(member(V, ['REASON_API_CACHE', 'CODING_ENDPOINT_IR_BACKEND',
@@ -2022,7 +2028,7 @@ test_ir_kept :-
     !.
 
 %% 1.183.0: the chat route keeps its replies only under
-%% CODING_ENDPOINT_CACHE=on. The backend is a server of three requests. The
+%% CODING_ENDPOINT_CACHE=on. The backend is a server of four requests. The
 %% first is answered 200 with an error in the body, which is a failed call
 %% and is not kept (3.1.0). With the cache off the same request is asked
 %% twice; with it on, the third time, the server gone, it is answered from
@@ -2037,8 +2043,8 @@ test_chat_kept :-
     Busy = '{"error":{"message":"its own host is busy","code":503}}',
     setup_call_cleanup(open(Srv, write, S),
         ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
-          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- atom_codes(A, B), ( sub_atom(A, _, _, _, 'GATEWAY') -> R = Busy ; R = Reply ))]),
-          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 3).']) ),
+          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- atom_codes(A, B), ( sub_atom(A, _, _, _, 'GATEWAY') -> R = Busy ; sub_atom(A, _, _, _, 'A PAGE') -> R = '<html>down</html>' ; R = Reply ))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 4).']) ),
         close(S)),
     ep_test_port(Port),
     current_prolog_flag(executable, Exe),
@@ -2056,6 +2062,10 @@ test_chat_kept :-
     ( catch(ep_forward(Body0, python, S0, R0a), _, fail), atom_codes(R0, R0a) -> true ; S0-R0 = none-none ),
     directory_files(Dir, Fs0), exclude([F]>>memberchk(F, ['.', '..', 'server.pl']), Fs0, Kept0),
     check('an error in a body of status 200 is a failed call, and is not kept', [S0, R0, Kept0], [503, Busy, []]),
+    Body4 = json([model-'python-r0', messages-[json([role-user, content-'A PAGE'])]]),
+    ( catch(ep_forward(Body4, python, _, R4a), _, fail), atom_codes(R4, R4a) -> true ; R4 = none ),
+    directory_files(Dir, Fs4), exclude([F]>>memberchk(F, ['.', '..', 'server.pl']), Fs4, Kept4),
+    check('a page of status 200 is not kept', R4-Kept4, '<html>down</html>'-[]),
     unsetenv('CODING_ENDPOINT_CACHE'),
     %% libcurl would give the request to the proxy, where nobody listens
     findall(V-X, ( member(V, [http_proxy, no_proxy, 'NO_PROXY']), ( getenv(V, X) -> true ; X = none ) ), Olds),
@@ -4056,6 +4066,9 @@ test_client_text :-
     unsetenv('CODING_ENDPOINT_TRACE'), read_file_to_codes(Tr7, TrCs7), atom_codes(TrA7, TrCs7), atomic_list_concat(TrLs7, '\n', TrA7),
     findall(S, ( member(TL7, TrLs7), TL7 \== '', json_parse(TL7, TJ7), ep_json_get(TJ7, status, S) ), Ss7),
     check('and the trace has the status that the client got', Ss7, [502, 502, 502, 502, 502, 502]),
+    ep_text_test_nul(NulA), ep_tool_test_ask(post, '/v1/chat/completions', [authorization-'Bearer test-token'], json([model-python, messages-[json([role-user, content-'a NUL, please'])], stream- @(false)]), SNul, XNul, _),
+    ( XNul == NulA -> Nul = as_it_came ; Nul = XNul ), ep_tool_test_ask(post, '/v1/responses', [authorization-'Bearer test-token'], json([model-python, input-'a NUL, please']), SNul2, _, _),
+    check('a reply whose text holds a NUL goes to the client as it came (3.1.0: a 502); made into the items of the other route, which needs its text, it is the backend''s fault', [SNul, Nul, SNul2], [200, as_it_came, 502]),
     findall(S-W, ( member(P-B, ['/v1/chat/completions'-[messages-[json([role-user, content-hello])]], '/v1/responses'-[input-hello]]), ep_tool_test_ask(post, P, [authorization-'Bearer test-token'], json([model-nosuch|B]), S, X, _),
                    ( sub_atom(X, _, _, _, 'unknown model nosuch') -> W = named ; W = X ) ), Ws7m),
     check('a model that the endpoint has not is refused by its name', Ws7m, [400-named, 400-named]),
@@ -4063,6 +4076,9 @@ test_client_text :-
     findall(M7t-G7t, ( member(M7t, [anthropic, openai]), setenv('CODING_ENDPOINT_API', M7t),
                        ( ep_bad_message([json([role-user, content-hello]), json([role-tool, content-done])], Why7t) -> G7t = Why7t ; G7t = none ) ), Ws7t),
     check('a tool''s answer with no call is the client''s fault on the Messages wire', Ws7t, [anthropic-'message 2 is the answer of a tool and has no tool_call_id', openai-none]),
+    setenv('CODING_ENDPOINT_MAX_TOKENS', '0'),
+    findall(M8t-P8t, ( member(M8t, [openai, anthropic]), setenv('CODING_ENDPOINT_API', M8t), ep_max_tokens(json([max_completion_tokens-77]), json(P8t)) ), Ls8t), unsetenv('CODING_ENDPOINT_MAX_TOKENS'),
+    check('with no limit of the endpoint''s own an OpenAI backend gets the client''s limit under the client''s name (3.1.0: under the earlier one, which a model may refuse)', Ls8t, [openai-[max_completion_tokens-77], anthropic-[max_tokens-77]]),
     ( Api7t == none -> unsetenv('CODING_ENDPOINT_API') ; setenv('CODING_ENDPOINT_API', Api7t) ),
     %% what a client says goes to the backend, in each form that the API has for it
     format(atom(Asked), '~w/asked', [D]),
@@ -4120,15 +4136,17 @@ ep_text_test_write(F, Text) :- atom_codes(Text, Cs), write_file_from_codes(F, Cs
 ep_text_test_mode(F, Mode) :-
     format(atom(C), 'stat -c %a ''~w'' 2>/dev/null || stat -f %Lp ''~w''', [F, F]), proc_run(C, 10000, Cs, _), atom_codes(Mode, Cs).
 
-%% a backend that looks again when it is told what does not hold, sends a page
-%% when it is asked for one, and whose every other reply is an empty object. The
-%% body of the last request is in D/asked
+ep_text_test_nul('{"id":"x","created":1,"choices":[{"index":0,"message":{"role":"assistant","content":"a\\u0000b"},"finish_reason":"stop"}]}').
+
+%% a backend that looks again when it is told what does not hold, sends a page or
+%% a NUL when it is asked for one, and whose every other reply is an empty object.
+%% The body of the last request is in D/asked
 ep_text_test_server(D, SPid) :-
-    format(atom(Srv), '~w/server.pl', [D]), format(atom(Asked), '~w/asked', [D]), claims_reply_atom('I look again.', Again),
+    format(atom(Srv), '~w/server.pl', [D]), format(atom(Asked), '~w/asked', [D]), claims_reply_atom('I look again.', Again), ep_text_test_nul(Nul),
     setup_call_cleanup(open(Srv, write, S),
         ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
           format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- atom_codes(A, B), write_file_from_codes(Asked, B),
-                                 ( sub_atom(A, _, _, _, 'The reasoner ran your checks') -> R = Again ; sub_atom(A, _, _, _, 'a page, please') -> R = '<html><body>down</body></html>' ; R = '{}' ))]),
+                                 ( sub_atom(A, _, _, _, 'The reasoner ran your checks') -> R = Again ; sub_atom(A, _, _, _, 'a page, please') -> R = '<html><body>down</body></html>' ; sub_atom(A, _, _, _, 'a NUL, please') -> R = Nul ; R = '{}' ))]),
           format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 20).~n", []) ),
         close(S)),
     ep_test_port(Port), current_prolog_flag(executable, Exe),
@@ -4162,10 +4180,16 @@ test_tool_fields :-
     ep_field_test_ask(history, [action-clear, kinds-bundle], S3, M3), read_file_to_codes(Hist, HCs3), atom_codes(HA3, HCs3), ( HA3 == Kept -> H3 = kept ; H3 = HA3 ),
     ep_field_test_ask(history, [action-clear, kind-bundle, task_id- @(null)], S4, _), read_file_to_codes(Hist, HCs4), ( HCs4 == HCs -> H4 = kept ; H4 = HCs4 ),
     check('a clear whose filter is none is refused; one that matches nothing clears nothing', [S3, M3, H3, S4, H4], [400, 'clear knows no field kinds', kept, 200, kept]),
+    ep_field_test_ask(history, [file-Hist, action-clear, kinds- @(null)], S4n, M4n), ( read_file_to_codes(Hist, Hs4n), Hs4n \== [] -> H4n = kept ; H4n = cleared ),
+    check('so it is where that name has no value (through 3.1.0 the whole file was cleared)', [S4n, M4n, H4n], [400, 'clear knows no field kinds', kept]),
     ep_field_test_ask(history, [action-clear, kind- @(null), file-Hist], S51, M51), read_file_to_codes(Hist, HCs51), ( HCs51 == HCs -> H51 = kept ; H51 = HCs51 ),
     check('so is one whose only filter is null: whoever sends it has no value for it', [S51, M51, H51], [400, 'clear: kind is null: leave it out to clear every entry', kept]),
     findall(V61-N61, ( member(V61, ['12', abc, '1.5', '']), setenv('CODING_ENDPOINT_CONTEXT', V61), ep_int('CODING_ENDPOINT_CONTEXT', 7, N61) ), Ns61), unsetenv('CODING_ENDPOINT_CONTEXT'),
     check('a setting that is no whole number is not used', Ns61, ['12'-12, abc-7, '1.5'-7, ''-7]),
+    forall(member(V62, ['CODING_ENDPOINT_DERIVE_SECONDS', 'CODING_ENDPOINT_REVIEW_SECONDS']), setenv(V62, '2.5')),
+    ep_derive_options(Os62), ( memberchk(infer_seconds(Is62), Os62) -> true ; Is62 = none ), ep_review_command(request(post, '/', [], http(1, 1), [], []), '/r', abc, 1, Cm62), ( sub_atom(Cm62, _, _, _, ' --seconds 2.5 ') -> Rs62 = 2.5 ; Rs62 = Cm62 ),
+    forall(member(V62, ['CODING_ENDPOINT_DERIVE_SECONDS', 'CODING_ENDPOINT_REVIEW_SECONDS']), unsetenv(V62)),
+    check('but the seconds of a search and of a review may have a fraction (3.1.0: 5 and 180 were used)', Is62-Rs62, 2.5-2.5),
     format(atom(Reg), '~w/regressions.jsonl', [D]), ep_text_test_write(Reg, '{"ts":1,"repo":"/x","task_id":"A","command":"true"}\n'),
     findall(P-A-S-M, ( member(P-File, [history-Hist, regressions-Reg]), member(A, ['Clear', 'CLEAR']), ep_field_test_ask(P, [file-File, action-A, kinds-bundle], S, M), \+ ( S == 400, M == 'clear knows no field kinds' ) ), Caps),
     findall(File-Left, ( member(File, [Hist, Reg]), read_file_to_codes(File, Left), Left == [] ), Emptied),

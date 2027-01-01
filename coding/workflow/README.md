@@ -193,8 +193,10 @@ the verdict stay. A repository task asks for its evidence after a commit too (se
 below). A run that is
 killed rolls nothing back and has no `report.json`: the old texts are in its
 `backup/` (in `tasks/task-N/backup/` for a bundle and for a repository task). The
-next run into that artifact directory keeps them in `backup.bak` beside it and
-says so.
+next run into that artifact directory, an apply and a batch too, keeps them in
+`backup.bak` beside it and says so; a campaign that is run again gives the whole
+directory of such a task another name, `task-N.bak`. A `report.json` that a full
+disk cut counts as none.
 
 `bugyguard.pl` is the tool's CLI; `run_prompt.pl` is kept as an alias. Both, and
 `bugyguard_tasks.pl`, print a line `reason:` for a run that did not pass, where
@@ -222,7 +224,8 @@ origin: where such a file stands by a name that the run writes (`task.json`, or
 `manifest.json` with the review gate), the task is refused with the name. A task
 that is refused writes and removes nothing where a run or such a file stands:
 the earlier run stays as it is, and `artifacts` is empty in the report. While a
-run is at work its `task.json` says `the run has not ended`. A run that stops
+run is at work its `task.json` says `the run has not ended`; while its review gate
+is at work, `review_gate` is true there and there is no `review`. A run that stops
 part way (a file of it that cannot be written, a repository that git cannot read
 any more) is a failed run with the reason in `error`, and its files go back
 where `rollback_on_failure` is on; where a commit was made by then, the commit
@@ -393,7 +396,7 @@ repository is left untouched; closure, charter and quality record `dry_run`,
 `patch_apply_dir` (empty for repo root, relative subdirectory otherwise), and
 closure and quality `git_committed: false`. The generated `changes.patch` applies
 to the target repository root with `git apply`, or under `patch_apply_dir` for a
-subdirectory workspace.
+subdirectory workspace (there with `git apply -p1`: git guesses else).
 `POST /v1/bugyguard/task` is the endpoint route.
 
 Semantic adversarial review is separate from closure review:
@@ -931,7 +934,10 @@ closure/CLI/endpoint record `dry_run`, `work_repo`, `target_workspace`,
 `dry_run_evidence`. The target is known by its real path, so a link, a dot or a
 slash at the end of `repo` names the same repository. `apply_dir` defaults
 to the source repo-task closure's `patch_apply_dir`, to the `apply_dir` of a
-source that is an apply itself, or to the repo root, and can be overridden. The
+source that is an apply itself, or to the repo root, and can be overridden. A
+`repo` that is a directory of its repository gets the patch at the same place of
+that repository, where it is another clone of the source's, and else as far
+below `repo` as the source had it below its own. The
 directory must be there in the target: where the source run made it, make it
 first (git shows no empty directory). One that leaves the target or is git's own
 is refused. With one in a submodule the commit is made in that submodule. A
@@ -964,8 +970,9 @@ was applied is left as it is: its row in `rollback` says `changed_since`, and
 the files go to git in one command of 16 KB at most: a patch with more of them
 (some hundred files) cannot be committed, and the run fails with this reason. A
 run that is killed gives nothing back and writes no `apply.json`; `git -C
-TARGET apply -R OUT/changes.patch` (with `TARGET/APPLY_DIR` where there is an
-`apply_dir`) takes its patch out. An apply that is refused in this directory
+TARGET apply -p1 -R OUT/changes.patch` (with `TARGET/APPLY_DIR` where there is an
+`apply_dir`) takes its patch out. The next apply in this directory keeps the
+`backup/` of the killed run as `backup.bak`; one that is refused there
 meanwhile, as the target is not clean, leaves that patch there.
 
 Artifacts: `apply.json`, `report.json`, `source-review.json`,

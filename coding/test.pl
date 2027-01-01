@@ -14,7 +14,12 @@
 :- use_module('coding/compile.pl').
 :- use_module('coding/python/names.pl').
 
+%% A red check is said once: no section is gone back into
 main :-
+    once(sections),
+    checks_done.
+
+sections :-
     clang_required,
     obligations,
     contract,
@@ -48,8 +53,7 @@ main :-
     python_names,
     bench_references,
     bench_efforts,
-    bench_bound,
-    checks_done.
+    bench_bound.
 
 clang_required :-
     (   catch(proc_run('command -v clang >/dev/null 2>&1', 10000, _, Exit), _, fail)

@@ -815,6 +815,8 @@ el_canary :-
     findall(F-X, ( member(F, ['n * n', 'n * 2']), el_canary_run(Bin, F, X) ), L3),
     check('a formula that is right for 2 alone does not pass; the right one does, in the same directory',
           L3, ['n * n'-1, 'n * 2'-0]),
+    el_path('canary-out/summary.json', F8), write_file_from_codes(F8, []), el_path('canary-out/report.md', F9), delete_file(F9), el_canary_run(Bin, 'n * 2', X8),
+    check('a summary that a full disk left empty is no other program''s: the canary runs there', X8, 0),
     el_path('stub-status', F7), el_text(F7, S7),
     check('the stand-in server answers a request that is no JSON object', S7, '400\n'),
     %% python takes the bytecode of a file of the same size and the same second

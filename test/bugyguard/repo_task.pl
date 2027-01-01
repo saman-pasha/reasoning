@@ -832,6 +832,21 @@ rt_s_used_directory(Root) :-
     rt_t_task(R, OutM, Manifest, P5, _), rt_t_task(R, OutM, Manifest, P6, Q6),
     rt_t_get(Q6, [manifest, created], M6),
     check('a good task with a manifest passes twice', P5-P6-M6, true-true-(@(true))),
+    % what a refused task leaves, one that is killed as it begins, and one that has fewer tasks than the one before
+    rt_t_sheets(double, int, 'n * 2', [2-4, -3 - -6], Sh8), rt_t_sheets(triple, int, 'n * 3', [2-6, -3 - -9], Sh9), Core = [paths-json([python-'src/core.py']), embed- @(true)],
+    D8 = [prompt-'double(n: int) -> int: twice n.', name-double, method-plan, sheets-Sh8, targets-[python]],
+    T8 = [prompt-'triple(n: int) -> int: three times n.', name-triple, method-plan, sheets-Sh9, targets-[python]], append(T8, Core, C8),
+    findall(W8-P8, ( member(W8, [refused, begun, fewer]), rt_t_path([Root, '/out-other-', W8], Out8),
+                     (   W8 == refused
+                     ->  rt_t_write(R, 'src/core.py', 'x = 3\n'), rt_t_task(R, Out8, [], _, _), rt_t_git(R, 'checkout -q -- .', _)
+                     ;   W8 == begun
+                     ->  rt_t_task(R, Out8, Core, _, _), rt_take_out_dir(Out8, [pass- @(false), error-'the run has not ended']), rt_forget_last_run(Out8)
+                     ;   rt_t_task(R, Out8, [tasks-[json(D8), json(C8)]], _, _), rt_t_task(R, Out8, [], _, _)
+                     ),
+                     rt_t_path([Out8, '-ws'], Ws8), rt_t_mkdir(Ws8),
+                     catch(workflow_bundle_run(json([tasks-[json(D8), json(T8)]]), [out(Out8), write_dir(Ws8), history_file(off), cache(off)], wp_report(P8, _, _, _, _, _)), wp_bad_paths(P8), true) ), Bs8),
+    check('a bundle takes the directory of a task that was refused, of one that was killed as it began, and of one that had fewer tasks than the one before', Bs8,
+          [refused-true, begun-true, fewer-true]),
     % a campaign names the directories of its tasks itself, and is run again into them
     rt_t_spec(R, [], Spec7), rt_t_path([Root, '/out-campaign'], Out7), rt_t_path([Out7, '/runs/run-1/task-1'], D7),
     findall(P7-E7-V7, ( member(Text7, ['x = 1\n', 'x = 2\n']), rt_t_write(R, 'src/core.py', Text7),
@@ -858,6 +873,7 @@ rt_s_killed_run(Root) :-
     rt_t_path([Root, '/out-killed-late'], Late), format(atom(Copy), 'cp -a ''~w'' ''~w''', [Out, Late]), shell(Copy, _, 0),
     rt_t_write(Late, 'report.json', '{"tool":"bugyguard","kind":"bundle","pass":true}\n'),
     rt_t_path([Root, '/out-killed-bundle'], Late2), format(atom(Copy2), 'cp -a ''~w'' ''~w''', [Late, Late2]), shell(Copy2, _, 0),
+    rt_t_path([Root, '/out-killed-campaign'], Late3), format(atom(Copy3), 'cp -a ''~w'' ''~w''', [Late, Late3]), shell(Copy3, _, 0),
     forall(member(Dir-L, [Out-'the next run into its directory keeps that copy', Late-'so it does where the tests were over']),
            ( rt_t_task(R, Dir, Replace, P, _), rt_t_path([Dir, '/tasks/task-1/backup.bak/src/double.py'], Kept), rt_t_kept(Kept, User, K),
              check(L, P-K, true-same) )),
@@ -866,7 +882,20 @@ rt_s_killed_run(Root) :-
                                            paths-json([python-'src/double.py']), replace- @(true)])]]),
                         [out(Late2), write_dir(R), history_file(off), cache(off)], wp_report(P2, _, _, _, _, _)),
     rt_t_path([Late2, '/tasks/task-1/backup.bak/src/double.py'], Kept2), rt_t_kept(Kept2, User, K2),
-    check('and so does a bundle that comes next', P2-K2, true-same).
+    check('and so does a bundle that comes next', P2-K2, true-same),
+    workflow_campaign_run(json([name-between, review- @(false), tasks-[json([kind-prompt, name-double, prompt-'double(n: int) -> int: twice n.', method-plan, repairs-0, targets-[python], sheets-Sheets2])]]),
+                          [out(Late3), history_file(off)], wp_report(P3m, _, _, _, _, _)),
+    rt_t_task(R, Late3, Replace, P4m, _), rt_t_path([Late3, '/tasks/task-1/backup.bak/src/double.py'], Kept3m), rt_t_kept(Kept3m, User, K3m),
+    check('a campaign that runs there before the next task loses it no more', P3m-P4m-K3m, true-true-same),
+    % while the gate is at work the closure is there, and has no review yet
+    rt_t_path([Root, '/out-killed-gate'], Gate), rt_t_write(R, 'src/double.py', User), rt_t_task(R, Gate, [review_gate-default|Replace], P3, _),
+    rt_t_json(Gate, 'task.json', json(Ps3)), findall(K3-V3, ( member(K3-V3, Ps3), K3 \== review ), Qs3), json_codes(json(Qs3), Cs3), atom_codes(A3, Cs3),
+    rt_t_write(Gate, 'task.json', A3),
+    rt_t_task(R, Gate, Replace, P4, _), rt_t_path([Gate, '/tasks/task-1/backup.bak/src/double.py'], Kept4), rt_t_kept(Kept4, User, K4),
+    check('so does a task after one that was killed in its review gate', P3-P4-K4, true-true-same),
+    rt_t_write(R, 'src/double.py', User), rt_t_task(R, Gate, [review_gate-default|Replace], P5, _), rt_t_task(R, Gate, Replace, P6, _),
+    rt_t_path([Gate, '/tasks/task-1'], Names6), rt_t_names(Names6, Ns6), findall(N6, ( member(N6, Ns6), sub_atom(N6, 0, _, _, backup) ), Bs6),
+    check('a task whose gate has ended has nothing to keep', P5-P6-Bs6, true-true-[backup, 'backup.bak', 'backup.json']).
 
 %% ---- an edit while the model is asked ------------------------------------------------------------
 
@@ -958,7 +987,25 @@ rt_s_patch_programs(Root) :-
                               rt_t_apply(one, Run6, R6, Out, '"dry_run":false', Pass6), rt_t_git(R6, 'status --porcelain --untracked-files=all', G6),
                               rt_t_reset(R, S0), rt_t_reset(R6, S0) ), Rs6),
     check('the patch of a delivery goes where its run wrote, also from a directory of the repository', Rs6,
-          [write_dir-src-true-'?? src/double.py', repo-src-true-'?? src/double.py']).
+          [write_dir-src-true-'?? src/double.py', repo-src-true-'?? src/double.py']),
+    % to the root of the clone and to its directory src, which holds another src, as a project its package
+    rt_t_write(R, 'src/src/core.py', 'y = 1\n'), rt_t_commit(R, inner), rt_t_state(R, S7),
+    format(atom(Pull7), 'git -C ''~w'' pull -q', [R6]), shell(Pull7, _, 0), rt_t_state(R6, S8),
+    findall(F7-Row7, ( member(Fields7-F7, [[write_dir-src, paths-json([python-'double.py'])]-'src/double.py', [repo-Src6, paths-json([python-'double.py'])]-'src/double.py',
+                                           [write_dir-src]-'src/src/double.py', [repo-Src6]-'src/src/double.py']),
+                       rt_t_task(R, Run6, [dry_run- @(false)|Fields7], _, _), atom_concat('?? ', F7, Want7),
+                       ( member(To7, ['', '/src']), atom_concat(R6, To7, Target7),
+                         rt_t_apply(one, Run6, Target7, Out, '"dry_run":false', Pass7), rt_t_git(R6, 'status --porcelain --untracked-files=all', G7),
+                         rt_t_reset(R6, S8), \+ Pass7-G7 == true-Want7, Row7 = To7-Pass7-G7
+                       ; rt_t_reset(R, S7), fail ) ), Bad7),
+    check('and to the same place where the target is itself that directory of its repository', Bad7, []),
+    rt_t_repo(Root, 'no-clone', ['src/src/core.py'-'y = 1\n'], R9), rt_t_state(R9, S9), atom_concat(R9, '/src', Src9),
+    findall(L9-Pass9-G9, ( member(L9-Fields9, [write_dir-[write_dir-src], repo-[repo-Src6]]),
+                           rt_t_task(R, Run6, [dry_run- @(false), paths-json([python-'double.py'])|Fields9], _, _),
+                           rt_t_apply(one, Run6, Src9, Out, '"dry_run":false', Pass9), rt_t_git(R9, 'status --porcelain --untracked-files=all', G9),
+                           rt_t_reset(R, S7), rt_t_reset(R9, S9) ), Rs9),
+    check('a target that is no clone of the repository: as far below it as the source had it', Rs9,
+          [write_dir-true-'?? src/src/double.py', repo-true-'?? src/double.py']).
 
 rt_t_apply(How, Run, Repo, Out, Text, Pass) :-
     rt_t_fields(Text, Fields), Options = [out(Out), history_file(off)],
@@ -1174,6 +1221,8 @@ rt_s_stores(Root) :-
                               findall(N6, ( member(N6, ['charter.json', 'report.json', 'review.json', 'work/']), memberchk(_-N6, Ps6) ), Some6) ), Rs6),
     check('a closure names the artifacts that are there, after a refusal too', Rs6,
           [false-[]-['charter.json'], true-[]-['charter.json', 'report.json', 'review.json', 'work/']]),
+    rt_t_path([Root, '/out-names-true'], Out7), rt_t_task(R, Out7, [dry_run- @(false)], P7, _), rt_t_json(Out7, 'task.json', J7), rt_t_get(J7, [artifacts, work], W7), rt_t_git(R, 'clean -fdq', _),
+    check('and not the clone that an earlier preview left there', P7-W7, true-missing),
     rt_t_text('.gitignore', I5), rt_t_repo(Root, ignore, ['.gitignore'-I5, 'coding/workflow/runs/task-1/report.json'-'{}'], R5),
     rt_t_git(R5, 'ls-files coding', L5),
     check('the default directory of the artifacts is no change of this repository', L5, '').
@@ -1242,9 +1291,11 @@ rt_s_git_says(Root) :-
 rt_s_discovery(Root) :-
     section('discovery in an ordinary repository'),
     findall(F0, ( member(F0, ['tests/a.py', 'test_core.py', 'core.spec.js', 'test2.c', 'CoreTest.java', 'src/TestCore.java', 'run-tests.sh', 'conftest.py',
+                              'testsuite/a.c', 'testcases/a.py', 'selftest.sh', 'CoreTestCase.java',
                               'latest.py', 'src/inspect_it.py', 'contest/a.c', 'SpecialCase.java', 'specific.txt', 'attestation.md']), rt_is_test_file(F0) ), Tests0),
     check('a test has the word in its path, and not only the letters', Tests0,
-          ['tests/a.py', 'test_core.py', 'core.spec.js', 'test2.c', 'CoreTest.java', 'src/TestCore.java', 'run-tests.sh', 'conftest.py']),
+          ['tests/a.py', 'test_core.py', 'core.spec.js', 'test2.c', 'CoreTest.java', 'src/TestCore.java', 'run-tests.sh', 'conftest.py',
+           'testsuite/a.c', 'testcases/a.py', 'selftest.sh', 'CoreTestCase.java']),
     Files = ['Makefile'-'all:\n\ttrue\n', 'LICENSE'-'free\n',
              'src/fact.pl'-'q(1).\nq(2).\n',
              'src/lines.pl'-'p(X) :-\n    q(X),\n    r(X).\n\nr(_).\n',

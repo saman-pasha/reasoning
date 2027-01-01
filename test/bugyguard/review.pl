@@ -517,7 +517,11 @@ rw_oracles :-
     rw_in(D, ws4, Ws4), rw_gate(Gate4), Options4 = [write_dir(Ws4), targets([python]), test_cmd(Gate4)],
     rw_in(D, run4, Run4), rw_run(double, Run4, Options4, P4), rw_in(D, run5, Run5), rw_run(double, Run5, Options4, P5),
     rw_status(Run5, S5), rw_semantic_said('the run changed no file', Said5),
-    check('a run that changed nothing: its test is no oracle, and the review says why', P4-P5-S5-Said5, true-true-(consistent_only-true)-said).
+    check('a run that changed nothing: its test is no oracle, and the review says why', P4-P5-S5-Said5, true-true-(consistent_only-true)-said),
+    rw_in(D, repo6, Repo6), rw_repo(Repo6),
+    rw_spec(Repo6, [write_dir-src, paths-json([python-'src/double.py']), test_cmd-'PYTHONPATH=src python3 -B -c "import double; assert double.double(4) == 8"', acceptance-[]], Spec6),
+    rw_in(D, inner, Inner), rw_repo_task(Spec6, Inner, P6), rw_status(Inner, S6),
+    check('a file whose name in the patch begins with the directory of the run, as src/src has it', P6-S6, true-(externally_verified-true)).
 
 %% Whatever it is given, the semantic review has a result.
 rw_results :-
@@ -1003,7 +1007,11 @@ rw_killed :-
            ( rw_in(D, Kind, Out), rw_stopped(Program, [repo-Repo, dry_run-(@(true))|Fields], Out),
              rw_in(Out, 'source-review.json', SR), rw_there(SR, T1), rw_in(Out, 'apply.json', A), rw_there(A, T2),
              rw_tested(Kind, Source, Repo, Out, true, P), rw_verdict(Out, V),
-             check(Label, T1-T2-P-V, there-missing-true-accepted) )).
+             check(Label, T1-T2-P-V, there-missing-true-accepted) )),
+    % killed before it had its backup.json
+    rw_in(D, early, Out4), rw_stopped('bugyguard_apply.pl', [repo-Repo, dry_run-(@(true)), run-Source], Out4), rw_sh('rm ~w/backup.json ~w/tests.log', [Out4, Out4]),
+    rw_tested(bundle, Source, Repo, Out4, true, P4), rw_verdict(Out4, V4),
+    check('a bundle where an apply was killed as it made its copies', P4-V4, true-accepted).
 
 %% rw_stopped(+Program, +Spec, +Out): the program is killed as soon as its tests run.
 rw_stopped(Program, Spec, Out) :-

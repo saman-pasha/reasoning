@@ -21,7 +21,7 @@ main :-
                       same_directory, used_directory, what_a_pair_compares, reply_kept,
                       reply_forms, plan_m, hand_written, seconds, master_facts,
                       report_fields, wrong_inputs, wrong_fields, task_names, repository_rows,
-                      user_files, no_key, their_files, new_directories, endpoint_routes]),
+                      user_files, left_files, no_key, their_files, new_directories, endpoint_routes]),
            cp_section(S)),
     retractall(reason_live_stub(_, _, _)),
     cp_remove(Root),
@@ -1004,7 +1004,13 @@ cp_repository_rows :-
     %% the task is refused, and writes no file into the repository itself
     delete_file(F5), cp_campaign('repository/inside', [name-inside, review- @(false), tasks-[json([sheets-S|Own])]], [], Q6), cp_rows(Q6, rows, [pass, source], G6),
     cp_read_in('repository/inside/runs/run-1/task-1', 'report.json', J6), cp_get(J6, [error], E6),
-    check('a task whose campaign writes into its repository is a failed row', G6, [[@(false), none]]), has('and its report says why', 'dry_run requires a clean repository', E6).
+    check('a task whose campaign writes into its repository is a failed row', G6, [[@(false), none]]), has('and its report says why', 'dry_run requires a clean repository', E6),
+    %% a task that writes into the repository, killed after its tests: the directory has the only copy of what it replaced
+    Direct = json([id-'T', objective-'replace a file', sheets-S, replace- @(true), dry_run- @(false), review_gate- @(false)|Own]), atom_concat(R, '/double.py', F7), Mine = '# mine\n', At_work = [pass- @(false), error-'the run has not ended'],
+    cp_codes(F7, Mine), cp_campaign(killed_task, [review- @(false), tasks-[Direct]], [], _), cp_path('killed_task/runs/run-1/task-1', D7), rt_take_out_dir(D7, At_work), cp_campaign(killed_task, [review- @(false), tasks-[Direct]], [], Q7),
+    cp_codes(F7, Mine), cp_path(killed_here, D8), workflow_repo_task_run(Direct, [out(D8), history_file(off), cache(off)], _), rt_take_out_dir(D8, At_work), cp_campaign(killed_here, [review- @(false), tasks-[Direct]], [], Q8), cp_get(Q7, [pass], P7), cp_get(Q8, [pass], P8),
+    cp_text_in(killed_task, 'runs/run-1/task-1.bak/tasks/task-1/backup/double.py', T7), cp_text_in(killed_here, 'tasks/task-1/backup.bak/double.py', T8),
+    check('a campaign keeps the text that a killed task replaced, in its own directory and in that of the task', [P7, T7, P8, T8], [@(true), Mine, @(true), Mine]).
 
 %% ---- a directory with files of the user ---------------------------------------------
 
@@ -1033,6 +1039,31 @@ cp_said(Error, Dir, File, Named-Left) :-
     ;   atom(Error) -> Named = Error ; Named = 'no refusal' ),
     cp_path(Dir, D), directory_files(D, Ns), findall(N, ( member(N, Ns), \+ memberchk(N, ['.', '..']) ), There), cp_text(File, T),
     ( T \== 'the text of somebody else' -> Left = lost ; There = [_] -> Left = kept ; Left = There ).
+
+%% ---- what a full disk, a stop or an earlier version left -----------------------------
+
+%% None of these files is somebody else's: the next run goes on there.
+cp_left_files :-
+    section('a directory as a full disk, a stopped run or an earlier version leaves it'),
+    cp_stubs([stub('task a', m_codegen, 'x = 1\n')]), cp_m(a, true, A), cp_numbers(Bank), cp_path('one/campaign.json', Old),
+    Spec1 = [name-cut, review- @(false), tasks-[A]], cp_path('cut/rows.jsonl', R1),
+    cp_campaign(cut, Spec1, [], _), cp_cut(cut, 'campaign.json', ['campaign.md']), cp_campaign(cut, Spec1, [resume(R1)], Q1), cp_used(Q1, U1),
+    check('a campaign whose report a full disk cut is resumed in its directory', U1, 1-0),
+    findall(N-S, ( member(W-N-Later, [list-'summary.json'-[], export-'suite.json'-['summary.json'], report-'report.json'-['report.md', 'summary.json']]), atom_concat('cut ', W, D),
+                   cp_suite(D, Bank, [action(W), id(double), campaign(Old)], _), cp_cut(D, N, Later),
+                   cp_suite(D, Bank, [action(W), id(double), campaign(Old)], Q), ( Q = json(_) -> S = goes_on ; S = Q ) ), G2),
+    check('so does each action of a suite go on beside a file that was cut', G2, ['summary.json'-goes_on, 'suite.json'-goes_on, 'report.json'-goes_on]),
+    cp_sheet(double, 'n * 2', [2-4, 0-0], S3),
+    Spec3 = [name-older, review- @(false), tasks-[json([kind-prompt, name-double, prompt-'double(n: int) -> int: twice n.', method-plan, repairs-0, targets-[python], sheets-S3])]],
+    cp_campaign(older, Spec3, [], _), cp_gone(older, ['campaign.json', 'campaign.md', 'rows.jsonl']), cp_campaign(older, Spec3, [], Q3), cp_get(Q3, [pass], P3),
+    check('a campaign before 3.1.0 that was stopped has its runs/ alone: another one goes on there', P3, @(true)).
+
+%% the file as a full disk leaves it, which takes none of those that come Later
+cp_cut(Dir, Name, Later) :-
+    cp_text_in(Dir, Name, T), atom_length(T, N), Half is N // 2, sub_atom(T, 0, Half, _, A),
+    cp_path(Dir, D), atomic_list_concat([D, '/', Name], F), cp_codes(F, A), cp_gone(Dir, Later).
+
+cp_gone(Dir, Names) :- forall(( member(N, Names), cp_path(Dir, D), atomic_list_concat([D, '/', N], F), exists_file(F) ), delete_file(F)).
 
 %% ---- the keys -----------------------------------------------------------------------
 
@@ -1067,6 +1098,10 @@ cp_their_files :-
     ( exists_file('cp_made_by_a_model.txt') -> G1 = here, delete_file('cp_made_by_a_model.txt') ; G1 = none ),
     check('what the program writes stays in the directory of its run', T1-G1, made-none),
     cocolog_run(A1, _, _), cp_read_in(made_c, 'result.json', J1), cp_get(J1, [task], K1), check('a second run may have that directory', K1, mvccs),
+    cp_triangle(python, Py), cp_path(older_plan, D3), cp_plan_m_run(Py, none, none, D3, _, _),
+    findall(S3, ( member(Dir3-T3-Run3, [made_c-Tm-cocolog_run(A1, Tm, _), older_plan-Tp-cp_plan_m_run(Py, none, none, D3, Tp, _)]), member(Gone3, [['bench.json'], ['bench.json', 'result.json', 'summary.json']]),
+                  cp_gone(Dir3, Gone3), call(Run3), ( sub_atom(T3, _, _, _, 'pass=') -> S3 = goes_on ; S3 = T3 ) ), G3),
+    check('so may one of an earlier version, which wrote no bench.json, also one that was stopped', G3, [goes_on, goes_on, goes_on, goes_on]),
     forall(member(Cmd-Dir-File, ['bench_m.pl'-taken_m-'result.json', 'bench_plan_m.pl'-taken_plan-'c/model.c', 'bench.pl -- --tasks running_max'-taken_domains-'summary.json']),
            ( atomic_list_concat([Dir, '/', File], N2), cp_path(N2, F2), cp_path(Dir, D2), cp_quoted(D2, QD2), file_directory_name(F2, P2), make_directory_path(P2), fixture(F2, ['the text of somebody else']),
              ( sub_atom(Cmd, _, _, _, ' -- ') -> Dash = ' --out ' ; Dash = ' -- --out ' ),

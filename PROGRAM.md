@@ -2374,7 +2374,9 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   specs, the tasks of a bundle and the command lines refuse by its name what
   they do not read. An apply and a batch need one check at least and roll back
   on failure by default. What was found, what was repaired and what stays open:
-  `STATUS.md`, 3.1.0; the checks: `test/bugyguard/`.
+  `STATUS.md`, 3.1.0; the checks: `test/bugyguard/`. Version `0.63.1` (reasoning
+  3.1.1): the texts that a killed run replaced are kept by an apply, a batch and a
+  campaign too.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates

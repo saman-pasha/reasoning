@@ -263,12 +263,6 @@ cb_cli_name_list(N0, Names) :-
             ),
             Names).
 
-cb_atom(X, A) :-
-    ( atom(X) -> A = X
-    ; string(X) -> atom_string(A, X)
-    ; A = ''
-    ), !.
-
 cb_ensure_dir(Dir) :-
     (   exists_directory(Dir)
     ->  true

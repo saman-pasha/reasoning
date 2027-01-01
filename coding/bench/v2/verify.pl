@@ -96,9 +96,13 @@ v2_read_codes(File, Codes) :-
     ;   Codes = []
     ).
 
+%% '-' stands for a file that was not written
 v2_remove_files([]).
 v2_remove_files([File|Files]) :-
-    catch(delete_file(File), _, true),
+    (   File == '-'
+    ->  true
+    ;   catch(delete_file(File), _, true)
+    ),
     v2_remove_files(Files).
 
 v2_case_failure(Index, Input, Expected, ExpectedExit, Exit, Actual, Match,

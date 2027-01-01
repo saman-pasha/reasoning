@@ -523,6 +523,12 @@ tre_s_own_out(Root) :-
     tre_t_path([Root, '/own-again'], O5),
     findall(N5-P5, ( member(N5, [transform, counterexample, knowledge, transform]), tre_t_engine(N5, Other, Root, O5, P5, _, _) ), Vs5),
     check('a directory where one of these engines ran is used again', Vs5, [transform-true, counterexample-true, knowledge-true, transform-true]),
+    %% a full disk leaves the report empty beside what was written before it, or cut
+    findall(N7-Size7-P7, ( member(N7, [transform, counterexample, knowledge]), member(Size7, [0, 200]), tre_t_path([Root, '/own-full-', N7, '-', Size7], O7),
+                           tre_t_engine(N7, Other, Root, O7, _, _, _), tre_t_path([O7, '/report.json'], F7), read_file_to_codes(F7, Cs7), length(Left7, Size7), append(Left7, _, Cs7),
+                           write_file_from_codes(F7, Left7), tre_t_engine(N7, Other, Root, O7, P7, _, _) ), Vs7),
+    check('so is one where a full disk took its report, or the end of it', Vs7,
+          [transform-0-true, transform-200-true, counterexample-0-true, counterexample-200-true, knowledge-0-true, knowledge-200-true]),
     %% a directory stands where the report goes
     findall(N6-P6-S6, ( member(N6, [counterexample, knowledge]), tre_t_path([Root, '/own-taken-', N6], O6), tre_t_path([O6, '/report.json'], T6), tre_t_mkdir(T6),
                         tre_t_engine(N6, Other, Root, O6, P6, E6, _), tre_t_says(E6, ['the report cannot be written'], S6) ), Vs6),

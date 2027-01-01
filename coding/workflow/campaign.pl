@@ -83,7 +83,8 @@ cb_out_dir(Options, Out) :-
 
 %% A campaign and a suite write over what stands in their directory under the names of their
 %% files, and a task's directory below runs/ is emptied. So each of these must be this
-%% tool's: a JSON file says whose it is, and a text begins as the tool's own do.
+%% tool's: a JSON file says whose it is, and a text begins as the tool's own do, also where
+%% a full disk cut it.
 cb_out_is_free(Out) :-
     cb_out_is_free(Out, ['campaign.json', 'campaign.md', 'rows.jsonl', runs, 'manifest.json']).
 
@@ -95,16 +96,20 @@ cb_out_is_free(Out, Names) :-
     ).
 
 cb_own_file(runs, Out, _) :- !,
-    member(N, ['rows.jsonl', 'campaign.json']), wp_file(Out, N, F), cb_own_file(N, Out, F), !.
+    (   member(N, ['rows.jsonl', 'campaign.json']), wp_file(Out, N, F), cb_own_file(N, Out, F)
+    ;   wp_file(Out, 'runs/run-1/task-1', First), rt_own_closure(First)        % before 3.1.0 a campaign wrote its rows at its end
+    ), !.
 cb_own_file('suite.json', Out, F) :-
     (   wp_read_json_file(F, J), \+ wp_json_get(J, bank_version, none, none)
     ;   wp_file(Out, 'summary.json', S), rt_own_json(S)
+    ;   exists_file(F), read_file_to_codes(F, Cs), atom_codes(Cut, Cs), \+ catch(json_parse(Cut, _), _, fail),
+        sub_atom(Cut, 0, _, _, '{"name":'), sub_atom(Cut, _, _, _, '"bank_version":')
     ), !.
 cb_own_file('manifest.json', _, F) :- wp_own_manifest(F), !.       % one that was cut too
 cb_own_file(_, _, F) :- rt_own_json(F), !.
 cb_own_file(_, _, F) :-
     exists_file(F), read_file_to_codes(F, Codes),
-    member(Head, ["# Bugyguard ", "{\"index\":", "{\"resumed_from\":",
+    member(Head, ["{\"tool\":\"bugyguard\",", "# Bugyguard ", "{\"index\":", "{\"resumed_from\":",
                   "import atexit, os, sys\n_bg_end",
                   "import os, sys\nsys.path.insert(0, os.getcwd())\nfrom solution import "]),
     ( Codes == [] ; append(Head, _, Codes) ), !.
@@ -338,6 +343,8 @@ cb_reply_cache(_, Goal) :-
 %% the rows stand until the last task has ended, so a run ended again loses none of them;
 %% then campaign.json gets another name there too.
 %% Base is the baseline's file, or its new name where it was that campaign.json.
+%% A repository task that was killed there has the only copy of what it replaced. That is
+%% kept before task.json goes, the one file that says that the task did not end.
 cb_open_rows(Out, ResumeFile, Base0, Base) :-
     wp_file(Out, 'rows.jsonl', RowsFile),
     wp_file(Out, 'campaign.json', CampaignFile),
@@ -348,7 +355,7 @@ cb_open_rows(Out, ResumeFile, Base0, Base) :-
         ( Base0 \== '', same_file(Base0, CampaignFile) -> Base = Kept ; Base = Base0 ),
         cb_keep_report(Out, Kept)
     ),
-    wp_forget_task_closure(Out), wp_forget_reviews(Out),
+    wp_keep_backups(Out), wp_forget_task_closure(Out), wp_forget_reviews(Out),
     forall(( member(N-Kinds-Fs, ['report.json'-['suite-report']-['report.md'], 'summary.json'-[suite]-[]]),
              wp_file(Out, N, F), exists_file(F), wp_read_json_file(F, J),
              wp_json_get(J, tool, '', bugyguard), wp_json_get(J, kind, '', K), memberchk(K, Kinds) ),
@@ -1050,12 +1057,16 @@ cb_run_kind(m, Task, I, R, TaskOut, _Review, CacheMode, Hash, Row) :-
 
 %% A directory used again holds the program of the run before, the files that it made and
 %% its results: no program of this run may find them, and no file there may be taken for
-%% one of this run.
+%% one of this run. Where a run was stopped that had replaced files, the directory has the
+%% only copy of them, and gets another name.
 cb_empty_dir(Dir) :-
-    (   exists_directory(Dir)
-    ->  codegen_shell_quote(Dir, Q), atom_concat('rm -rf -- ', Q, Cmd),
+    (   \+ exists_directory(Dir)
+    ->  true
+    ;   once(wp_only_copy(Dir, _))
+    ->  wp_store_free_name(Dir, Kept), rename_file(Dir, Kept),
+        format(user_error, "campaign: the last run in ~w left no report: its directory, with the files of before it, is now ~w~n", [Dir, Kept])
+    ;   codegen_shell_quote(Dir, Q), atom_concat('rm -rf -- ', Q, Cmd),
         proc_run(Cmd, 60000, _, 0)
-    ;   true
     ),
     wp_ensure_dir(Dir).
 

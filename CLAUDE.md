@@ -93,7 +93,10 @@ and no network. What a session must keep:
   the digest of what the run put there, and the files of an earlier run in the same
   directory are never read as this one's (`wp_forget_last_run/1`, `wp_forget_closures/1`,
   `wp_forget_reviews/1`). Whoever begins in a directory asks `wp_keep_backups/1` before
-  it takes anything away: a run that was killed has the only copy of what it replaced.
+  it takes anything away (a campaign, which empties a task's directory, asks
+  `wp_only_copy/2`): a run that was killed, or whose report a full disk cut, has the only
+  copy of what it replaced. A directory is the tool's by its `backup.json`
+  (`wp_run_dir/1`): a run writes it first, and again in one step (`wp_renew_json_file/3`).
   A text that somebody changed since is kept: a prompt run and a bundle put it into
   `OUT/backup/FILE.changed-N` and give the file back; an apply and a batch leave the file
   as it is and name it (`changed_since`).
@@ -110,7 +113,9 @@ and no network. What a session must keep:
   files of somebody else is refused (`wp_out_is_free/4`; `wp_own_out/3` for the engines over
   a repository, the classes and the benches of the model alone; `cb_out_is_free/2` for
   campaigns and suites), and a run with none named makes a new one
-  (`wp_fresh_dir/3`, `wp_runs_dir/2`: a name made of the second alone is shared).
+  (`wp_fresh_dir/3`, `wp_runs_dir/2`: a name made of the second alone is shared). Each `git
+  apply` gets `-p1`: below the root of a repository git guesses else, and takes the name of
+  that directory off a path too.
 * **One helper for one thing**, all in `prompt_workflow.pl`: a digest
   (`wp_file_sha256/2`, `wp_codes_sha256/2`: `sha_hash/3` ends at a NUL byte and refuses
   64 KB), a line of a store (`wp_store_append/2`, `wp_history_put/2`), git's word on the
@@ -123,7 +128,8 @@ and no network. What a session must keep:
   repository, as every client of the port can have the model say a block.
 * **A call that failed is not kept.** A body that holds an error is a failed call, with
   any status (`lv_error_in/2`, `lv_is_reply/2` in live.pl, `ep_wire_error/2` in the
-  endpoint), and a backend on this machine is asked through no proxy (`lv_no_proxy/1`).
+  endpoint), and so is the page of a host on the way (`ep_wire_message/1`). A backend on
+  this machine is asked through no proxy (`lv_no_proxy/1`).
 * **A benchmark is fair or it is no benchmark.** No definition of a task of the bank
   stands in a prompt (`test/bugyguard/campaign.pl` reads the prompts and the bank), both
   arms get one text and one number of tries, a repeat asks the model again, and a row

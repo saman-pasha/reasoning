@@ -35,7 +35,7 @@ main :-
                       pw_names_read, pw_odd_path, pw_not_passed_over, pw_same_again,
                       pw_formatter, pw_commit_later,
                       pw_evidence_files, pw_stopped_says, pw_same_tested,
-                      pw_bundle_own_directory, pw_left_over,
+                      pw_bundle_own_directory, pw_full_disk_again, pw_left_over,
                       pw_cache_clear, pw_slow_hook(Slow)]),
            pw_section(S)),
     pw_remove(Root),
@@ -1425,6 +1425,25 @@ pw_bundle_own_directory :-
                                 pw_bundle([T1, T2], [out(Out), write_dir(Ws), test_cmd(false)], P, _), pw_text(Out, File, Text), pw_sh(Ws, 'ls', Files) ), Rows),
     Refused = [refused, Mine, ''],
     check('it is refused, in the directory of a task too, and each file stays', Rows, [Refused, Refused, Refused, Refused, [false, Mine, '']]).
+
+%% A disk that is full cuts the files: here none may be longer than N units of 512
+%% bytes. What stands there is the tool's, and can be the only copy of a file of the user.
+%% 0: each file is empty; 1: backup.json cannot be written; 4: report.json is cut.
+pw_full_disk_again :-
+    section('the same command again after a disk was full'),
+    atomic_list_concat([a_directory_that_has_a_long_name, so_that_the_paths_of_the_run, make_its_backup_json_longer_than_one_unit, 'of_the_limit_that_is_set_for_it_here/double.py'], '_', Long),
+    pw_mine(Mine), pw_times(double, 2, S), pw_prompt(double, 2, Prompt), pw_task(double, 2, [paths-json([python-Long])], T1), pw_task(triple, 3, [], T2),
+    findall([Kind, Before, N, P, Kept], ( member(Kind, [one, many]), member(Before, [new, used]), member(N, [0, 1, 4]), atomic_list_concat([full, Kind, Before, N], '_', Name),
+                                          pw_place(Name, D, Ws, Out), pw_put(D, 'mine.txt', Mine), pw_put(Ws, Long, Mine), Opts = [out(Out), write_dir(Ws), replace(true)],
+                                          append(Opts, [targets([python]), history_file(off), cache(off)], All),
+                                          ( Kind == one -> Goal = workflow_prompt_run(Prompt, [name(double), sheets(S), target_path(python, Long)|All], _) ; Goal = workflow_bundle_run(json([tasks-[T1, T2]]), All, _) ),
+                                          ( Before == used -> \+ \+ call(Goal), pw_put(Ws, Long, Mine) ; true ),
+                                          pw_child(D, 'catch(~q, _, true)', [Goal], File), cocolog(C),
+                                          format(atom(Cmd), 'trap "" XFSZ; ulimit -f ~d; "~w" -s "~w" > /dev/null 2>&1', [N, C, File]), shell(Cmd, _, _),
+                                          ( Kind == one -> pw_run(double, 2, [target_path(python, Long)|Opts], P, _) ; pw_bundle([T1, T2], Opts, P, _) ),
+                                          pw_sh(Out, 'find . -name double.py -exec cmp -s {} ../mine.txt \\; -print', Copies), ( Copies == '' -> Kept = lost ; Kept = kept ) ), Rows),
+    findall([Kind, Before, N, true, kept], ( member(Kind, [one, many]), member(Before, [new, used]), member(N, [0, 1, 4]) ), Right),
+    check('a run and a bundle begin again in the directory, and keep the text that the one before replaced', Rows, Right).
 
 %% The reviews of an earlier run, and what a run of the other kind left.
 pw_left_over :-

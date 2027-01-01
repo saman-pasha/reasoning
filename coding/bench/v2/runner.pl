@@ -679,14 +679,6 @@ v2_limit(Text, Limited) :-
     ;   sub_atom(Text, 0, Max, _, Limited)
     ).
 
-v2_remove_files([]).
-v2_remove_files([File|Files]) :-
-    (   File == '-'
-    ->  true
-    ;   catch(delete_file(File), _, true)
-    ),
-    v2_remove_files(Files).
-
 %% ---- paired once and plain ---------------------------------------------
 %%
 %% One first attempt per task and trial, then two arms over the same code:
@@ -1053,12 +1045,6 @@ v2_make_dirs(Dir) :-
     ;   catch(make_directory(Dir), _, fail)
     ).
 
-v2_empty_string(S) :-
-    (   string(S)
-    ->  string_length(S, 0)
-    ;   S == ''
-    ).
-
 %% A deterministic Fisher-Yates over a list, so the trial order is seeded
 %% and reproduced by the row's seed. Lists are short (tasks x modes). The
 %% cuts keep a permutation from leaving choicepoints: a caller asks for one
@@ -1115,12 +1101,6 @@ v2_write_row(Stream, Row) :-
 
 v2_error_atom(Ball, Text) :-
     v2_error_text(Ball, Text).
-
-v2_error_text(Ball, Text) :-
-    (   Ball = error(Formal, _)
-    ->  format(atom(Text), '~w', [Formal])
-    ;   format(atom(Text), '~w', [Ball])
-    ).
 
 %% ---- summary -----------------------------------------------------------
 

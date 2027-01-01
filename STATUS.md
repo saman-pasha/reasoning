@@ -12,6 +12,54 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 3.1.1: the last change before 3.1.0, tried by itself
+
+The same word of the owner, 2027-01-01: "review changes and bugyguard, fix any bug."
+
+**How.** The last repairs before 3.1.0 were some 1,600 lines. Four readers that had not seen them
+(language models that the session ran) tried only these, each on one part, beside the tree from
+before. They gave 29 faults, two of them twice: 4 serious, 12 middle, 13 minor. That change had
+made 20 of them, none of these serious; the other 9 are older, and the 4 serious ones are among
+them. All but two minor ones are repaired, each with a check. No person has looked at it, and
+nobody tried to refute them. Tests of a full disk and of a run that is killed at each of its
+steps found most of them.
+
+**What was wrong.**
+
+- *The only copy of the user's text.* A run that is killed leaves what it replaced in its
+  `backup/`. 3.1.0 says that whatever begins next in that directory keeps it. An apply, a batch
+  and a campaign did not: a campaign that was killed while a task wrote into the repository, and
+  was started again, deleted that copy. Nor was it kept where a full disk had cut `report.json`,
+  or where a task was killed while its review gate was at work. It is kept now in each of these.
+- *A directory of the tool's own that was refused*, with the words that the tool did not write
+  it: after a run that was stopped or refused, after a full disk, after an earlier version, and
+  where only a review stood.
+- *A patch in the wrong place.* An apply to a `repo` that is itself a directory of another clone
+  was refused, or went into a directory of the same name below it, with `pass: true`. Where a
+  run's directory and the first part of its file have one name (`src/src/a.py`), git took both off.
+- *The endpoint.* A right reply that library(json) cannot read was a 502, also where the endpoint
+  need not read it. `CODING_ENDPOINT_DERIVE_SECONDS=2.5` was not taken. Older ones: with
+  `CODING_ENDPOINT_CACHE=on` the page of a host on the way was kept as a reply, and answered the
+  same request for ever; and a clear of a store whose filter has an unknown name and the value
+  null cleared every entry.
+- Four helpers had their clauses twice, and one name had two meanings, in files that are loaded
+  together. No result was wrong.
+
+**What a user meets.** A campaign that is run again after it was killed as a task wrote into the
+repository gives that task's directory another name, `task-N.bak`, and says so. An apply and a
+batch keep the texts of a killed run as `backup.bak`. An apply to a directory of its repository
+puts the patch at the same place as the source had it. With `CODING_ENDPOINT_MAX_TOKENS=0` a
+client's `max_completion_tokens` goes to an OpenAI host under that name. The tool's own version is
+0.63.1.
+
+**Not done**: NOTDONE.md's first item.
+
+**Checked** (2027-01-01), beside Cocolog 5.4.0 with its embedded store, and cicilang 1.6.294.
+The twenty cases again, green, with the numbers of the entry below but for `bugyguard`: 1,682
+checks in its eleven programs. The endpoint's own test, 554 checks, that of the second benchmark,
+261, and lessons 15 and 16. What is skipped and what was not run is the same. No model of the API
+was called.
+
 ## 3.1.0: bugyguard, reviewed and repaired
 
 The owner, 2027-01-01: "Pull repos, rebuild, review changes and bugyguard, fix any bug."
@@ -33,11 +81,9 @@ looked at it yet, and the weights below are the models' own.
 - Second pass: after the repairs were joined, 13 parts were read again. 277 more faults were
   found: 50 serious, 129 middle, 98 minor. Nobody tried to refute these. 269 of them are
   repaired.
-- Third pass: the joined tree in 8 parts, and the statements of its documents tried. Seven of
-  the eight readers gave 167 more: 17 serious, 58 middle, 92 minor. 36 of these had been made by
-  the repairs of the first two passes, and 22 by their joining. All but 3 are repaired, and
-  nobody tried to refute them. The eighth reader (the formulas and the writers) had not ended
-  when this was written; its repairs so far are in.
+- Third pass: the joined tree in 8 parts, and the statements of its documents tried. 185 more
+  faults: 20 serious, 65 middle, 100 minor. 38 of these had been made by the repairs of the first
+  two passes, and 23 by their joining. All but 3 are repaired, and nobody tried to refute them.
 
 Some faults were found in two parts, so the number of different faults is smaller. **Each pass
 still found serious faults, so more of them are to be expected.**

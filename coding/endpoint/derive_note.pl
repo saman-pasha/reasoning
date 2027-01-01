@@ -191,7 +191,7 @@ ep_derive_options([repairs(R), questions(Q), probes(P), infer_seconds(S)|Lib]) :
     ep_int('CODING_ENDPOINT_DERIVE_REPAIRS', 2, R),
     ep_int('CODING_ENDPOINT_DERIVE_QUESTIONS', 8, Q),
     ep_int('CODING_ENDPOINT_DERIVE_PROBES', 1, P),
-    ep_int('CODING_ENDPOINT_DERIVE_SECONDS', 5, S),
+    ep_seconds('CODING_ENDPOINT_DERIVE_SECONDS', 5, S),
     (   ep_env('CODING_ENDPOINT_DERIVE_LIBRARY', '', LF), LF \== ''
     ->  Lib = [library(LF)]
     ;   Lib = []
