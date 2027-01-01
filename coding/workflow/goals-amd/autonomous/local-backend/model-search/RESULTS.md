@@ -49,6 +49,7 @@ bin=`to_binary`. ✓ = `dv_read` valid; ✗ = rejected.
 | Qwen3.5-4B (base prompt) | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | 3/7 |
 | Qwen3.5-4B (prompt +string/list reminders, v1) | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | 2/7 |
 | Qwen3.5-4B (prompt v2, task-word examples) | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ | ✓ | 3/7 |
+| Qwen3.5-4B (generic prompt v3, no task-specific names) | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ | 5/7 |
 | Qwen3-4B-Instruct-2507 (base) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 1/7 |
 | Qwen3-8B (base) | ✓ | ✗ | ✗ | ✓ | ✗ | ✗ | ✓ | 3/7 |
 | Qwen3-8B (prompt v2) | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | 6/7 |
@@ -63,6 +64,10 @@ bin=`to_binary`. ✓ = `dv_read` valid; ✗ = rejected.
 | Qwen2.5-Coder-7B-Instruct (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
 | Qwen2.5-7B-Instruct (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
 | Ministral-8B-Instruct-2410 (base) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
+| Granite-4.1-3B-Instruct (generic v3) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 1/7 |
+| MiniCPM5-2B (generic v3) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | 2/7 |
+| Spark-X2.5-4B (generic v3) | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | 4/7 |
+| Gemma-4-E2B-it (generic v3) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
 
 Raw failures observed:
 - Qwen models: Python-ish `s[v]`, `code(s,i) == in [...]`, `one of ...`,
@@ -110,3 +115,24 @@ current container session; EVM candidate logs are in
 `eval-qwen35-9b`, `eval-qwen35-4b-think`, and `eval-qwen-medium-fails`.
 This file is the persistent comparison table; selected-model results will be
 appended after the actual EVM rerun and production service switch.
+
+## Additional candidate batch (downloaded / queued raw v3 screen)
+
+Downloaded for parallel raw-v3 screening after the media/instruction leaders:
+- `ibm-granite/granite-4.1-3b-GGUF/granite-4.1-3b-Q4_K_M.gguf`
+  (2,099,501,664 bytes, SHA-256 `662b0626…9fb32eb29`; 3B class, top
+  openweights-bench instruction-following score 93.9, 128k context)
+- `openbmb/MiniCPM5-2B-GGUF/MiniCPM5-2B-Q4_K_M.gguf` (1,561,318,368 bytes,
+  SHA-256 `ec2d5801…386602fd`; IFEval 86.7 / IFBench 66.3)
+- `unsloth/gemma-4-E2B-it-GGUF/gemma-4-E2B-it-Q4_K_M.gguf` (3,106,738,272 bytes,
+  SHA-256 `740185b2…e4ec34b8`; 128k context, small Gemma-4)
+- `XHToken/Spark-X2.5-4B-GGUF/Spark-X2.5-4B-Q4_K_M.gguf` (2,600,224,352 bytes,
+  SHA-256 `adfcfa19…c40109428`; Spark hybrid attention, IFEval 93.0, 1M context,
+  llama.cpp b10828+; our b13741 supports spark2_5)
+- `ibm-granite/granite-4.1-8b-GGUF/granite-4.1-8b-Q4_K_M.gguf` (5,347,914,400 bytes,
+  SHA-256 `ed902ac9…fafac5309e`; IFEval 87.1, 8B class)
+
+Also checked current small-model instruction-following benchmarks: Granite 4.1
+3B leads 3-4B class at 93.9 on OpenWeightsBench instruction following;
+Spark-X2.5-4B IFEval 93.0; MiniCPM5-2B IFEval 86.7; Gemma-4-E4B/E2B vendor
+IFEval 96.7/94.6 but Gemma4 E4B raw base only 2/7.
