@@ -70,6 +70,7 @@ bin=`to_binary`. ✓ = `dv_read` valid; ✗ = rejected.
 | MiniCPM5-2B (generic v3) | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✓ | 2/7 |
 | Spark-X2.5-4B (generic v3) | ✓ | ✗ | ✓ | ✗ | ✗ | ✓ | ✓ | 4/7 |
 | Gemma-4-E2B-it (generic v3) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | 0/7 |
+| Gemma-4-12B-it QAT Q4_0 (generic v3, thinking off) | ✓ | ✗ | ✓ | ✓ | ✓ | ✓ | ✓ | 6/7 |
 
 Raw failures observed:
 - Qwen models: Python-ish `s[v]`, `code(s,i) == in [...]`, `one of ...`,
@@ -88,6 +89,10 @@ Raw failures observed:
 - MiniCPM5-2B: valid `is_prime`, `to_binary`; iteration/range/list failures.
 - Gemma-4-E2B: 0/7 raw v3; multiple DEFINITION lines, iteration faults, and
   empty/parse-rejected replies.
+- Gemma-4-12B-it QAT Q4_0 (thinking off): raw v3 valid 6/7; only
+  `triangle_kind` failed (`DEFINITION: it must begin with ...`); valid on
+  `is_prime`, `count_vowels`, `is_palindrome`, `second_largest`,
+  `merge_sorted`, `to_binary`. Actual EVM subset run in progress.
 Generic prompt v3 added string/list syntax rules and renamed generic examples
 (no benchmark task names); it was the best prompt for Qwen3-8B (6/7) and is
 the basis for the production prompt update.
@@ -103,8 +108,8 @@ reasoning plan + independent Python tests.
 |---|:--:|:--:|:--:|:--:|:--:|---:|---|---|
 | Qwen3.5-4B non-thinking | ✓ | ✓ | ✗ | ✗ | ✗ | 2/5 | 462s? / 16 calls | hard 261.9s, expert 191.7s, medium 8.9s; count_vowels/pal/word/collatz/caesar/to_binary also fail separate screens |
 | Qwen3.5-4B thinking budget 1024 | ✓ | ✓ | ✗ | ✗ | ✗ | 2/5 | 277s / 16 calls | same passes, much slower (ip 49.5s vs 8.4s; cv 65.5s, merge 80.4s) |
-| Qwen3.5-4B non-thinking (generic v3 prompt) | pending | pending | pending | pending | pending | pending | raw 5/7; actual EVM in progress |
-| Qwen3.5-9B non-thinking (generic v3 prompt) | pending | pending | pending | pending | pending | pending | raw 5/7; actual EVM in progress |
+| Qwen3.5-4B non-thinking (generic v3 prompt) | ✓ | ✗ | ✗ | n/a | n/a | incomplete | medium 8.0s; hard 63.4s; expert stopped | raw 5/7; actual EVM is_prime passed, triangle/count failed; run stopped for heavier search |
+| Qwen3.5-9B non-thinking (generic v3 prompt) | ✗ | n/a | n/a | n/a | n/a | incomplete | medium 33.6s | raw 5/7; actual EVM is_prime failed; stopped for heavier search |
 | Qwen3-4B-Instruct-2507 | ✓ | ✗ | ✗ | ✗ | ✗ | 1/5 | 62s / 10 calls | ip 9.1s; all other subset fail |
 | Qwen3-8B non-thinking (base prompt) | ✓ | ✗ | ✗ | ✗ | ✗ | 1/5 | 101s / 10 calls | ip 32.1s; formula-mining failures |
 | Qwen3-8B non-thinking (generic v3 prompt) | ✗ | ✓ | hang | n/a | n/a | incomplete | medium 62s; hard stopped after 15m | raw 6/7, but actual EVM `is_prime` failed: spurious `REFUSES: zero_division` / fact error at n=1; `triangle_kind` passed; `count_vowels` hung/slow and run was stopped |
