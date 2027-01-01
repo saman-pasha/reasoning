@@ -7,7 +7,7 @@
 %% Shared options:
 %%   --out DIR             bundle artifact directory
 %%   --write-dir DIR       workspace directory for task outputs
-%%   --targets A,B,C       cocolog,python,c (default all three)
+%%   --targets A,B,C       cocolog,python,c,cicilang (default the first three)
 %%   --method M            plan or derive (task may override)
 %%   --repairs N           model fact repairs (2)
 %%   --questions N         method B questions at most (40)
@@ -143,7 +143,7 @@ bt_loop(['--no-edges'|As], bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, CM, CD, 
     bt_loop(As, bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, false, EL, RC, RS), O).
 bt_loop(['--targets', L0|As], bt_opts(F, Out, W, _, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, RS), O) :- !,
     split_string(L0, ",", "", Parts),
-    findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c]) ), Ts),
+    findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c, cicilang]) ), Ts),
     Ts \== [],
     bt_loop(As, bt_opts(F, Out, W, Ts, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, RS), O).
 bt_loop(['--method', M0|As], bt_opts(F, Out, W, T, _, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, RS), O) :- !,

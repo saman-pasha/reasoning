@@ -47,7 +47,7 @@ main :-
                       faulty_repair, knowledge_validation, knowledge_stub,
                       workflow_tasks, prompt_workflow, prompt_charter,
                       prompt_apply, prompt_cache, prompt_tests,
-                      prompt_sheets, prompt_embed, prompt_rollback,
+                      prompt_sheets, cicilang_target, prompt_embed, prompt_rollback,
                       prompt_bundle, prompt_paths, prompt_git,
                       prompt_limits, prompt_repair, repo_task, review, patch, repo_dry_run, patch_apply, apply_dry_run, patch_batch, notdone_board, artifact_manifest, apply_regression, apply_review_gate, repo_repair, repo_review_gate, regression_corpus, regression_manage, campaign, campaign_m, history, hardening, bench_suite, derive_reliability, repo_safety_intel, repo_transform_tests,
                       parallel_acceptance_tests, knowledge_loop_tests, counterexample_tests,
@@ -1007,6 +1007,35 @@ prompt_tests :-
     ),
     check('test counterexample includes failure detail', CeDetail, yes),
     retractall(reason_live_stub(_, _, _)).
+
+%% ---- Cicilang C target (when cicilang's checkout is built) -------------------
+
+cicilang_target :-
+    section('bugyguard Cicilang C target (offline)'),
+    (   cicilang_available([])
+    ->  no_model,
+        scratch(Root),
+        atom_concat(Root, '/out', Out),
+        atom_concat(Root, '/sheet.json', SheetFile),
+        SheetText = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+        atom_codes(SheetText, SheetCodes),
+        write_file_from_codes(SheetFile, SheetCodes),
+        workflow_prompt_run('double(n: int) -> int: twice n.',
+            [out(Out), method(plan), repairs(0), name(double),
+             targets([cicilang]), paths(json([cicilang-'double.c'])),
+             sheet_file(SheetFile), history_file(off), cache(off)], R),
+        R = wp_report(Pass, Q, _, Source, _, _),
+        check('Cicilang target plan passes offline', Pass, true),
+        check('Cicilang target source is supplied', Source, supplied),
+        wf_json_get(Q, proof_pass, no, Proof),
+        wf_json_get(Q, execution_pass, no, Exec),
+        check('Cicilang target proof and execution pass',
+              Proof-Exec, (@(true))-(@(true))),
+        wf_t_file(Out, 'double.c', CFile),
+        wf_t_exists_file(CFile, CYes),
+        check('Cicilang target wrote its C source', CYes, yes)
+    ;   format("  SKIP: no cicilang built (CICILANG_HOME)~n", [])
+    ).
 
 %% ---- caller-supplied plan sheets (offline) -----------------------------
 

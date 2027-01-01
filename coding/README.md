@@ -178,10 +178,21 @@ the rules' work, and the reference says what it must do.
   list, and all of it kept in the list that `PG_free_all()` frees. A
   writer adds its list helpers only to a program with a list in it
   (`program_has_lists/1`).
+- `compiler/cicilang.pl`: writes the program IR as C for
+  Cicilang's C mode. It uses `compiler/c.pl`'s C17 writer with the
+  adaptations Cicilang's safe part requires (the `PG_block` memory list and
+  the `PG_str`/`PG_list` pointers live in `uintptr_t` slots and are cast at
+  use), and runs the result through Cicilang's `bin/cicilang` (checkout from
+  `CICILANG_HOME`, `cicilang_home(Dir)`, or the usual checkout places; the
+  compiler wrapper and the target's `-I` expose the checkout's
+  `library/ccllib`, Cicilang's standard library for C). `program_run` and
+  `program_source` take target `cicilang`; `cicilang++` is for when a C++
+  writer joins Bugyguard.
 - `compiler/run.pl`: `program_run/4,5` writes the program and a driver
   into a directory and runs them as a process of their own (`cocolog -s`,
-  `python3 -I -B`, `clang -std=c17 -O2` and the binary); each outcome
-  (`value(V)`, `raised(Kind)`) is the same term `program_call/4` gives.
+  `python3 -I -B`, `clang -std=c17 -O2`, `cicilang -std=c17 -O2` and the
+  binary); each outcome (`value(V)`, `raised(Kind)`) is the same term
+  `program_call/4` gives.
 - `programs/calculator.pl` (19 functions, 44 stated cases),
   `programs/shapes.pl` (14 functions, 26 cases), since 2.6.0
   `programs/texts.pl` (13 functions of strings, 39 cases) and, since

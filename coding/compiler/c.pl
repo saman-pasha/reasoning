@@ -70,6 +70,21 @@
 :- use_module('coding/ir/program.pl').
 
 program_c(Program, Text) :-
+    program_c_dialect(Program, c, Text).
+
+%% The same writer for the C that cicilang accepts (its safe part refuses
+%% pointers hidden in plain slots, so the memory list and PG_str/PG_list
+%% pointers live as uintptr_t there and are cast at use). The ccllib
+%% standard library is found by cicilang's own library directory.
+program_c_dialect(Program, Dialect, Text) :-
+    (   nb_current('$pgw_dialect', Old) -> true ; Old = c ),
+    nb_setval('$pgw_dialect', Dialect),
+    catch(( program_c_body(Program, Text) ),
+          E,
+          ( nb_setval('$pgw_dialect', Old), throw(E) )),
+    nb_setval('$pgw_dialect', Old).
+
+program_c_body(Program, Text) :-
     program_check(Program, Errors),
     (   Errors == []
     ->  true
@@ -223,6 +238,10 @@ pgw_assigned1(_, Acc, Acc).
 %% ---- the file's head ----------------------------------------------------------------
 
 pgw_prelude(Name, Lines) :-
+    pgw_prelude_base(Name, L0),
+    pgw_ci_convert(prelude, L0, Lines).
+
+pgw_prelude_base(Name, Lines) :-
     format(atom(L1), '/* ~w.c -- written by the reasoning library\'s C writer', [Name]),
     Lines = [L1,
              '   (coding/compiler/c.pl) from the program IR. Change the IR, not',
@@ -331,8 +350,108 @@ pgw_prelude(Name, Lines) :-
              '}',
              ''].
 
+%% Dialect line conversion for Cicilang's C (the safe part refuses
+%% pointers stored in plain slots, so the PG runtime keeps them in
+%% uintptr_t and casts them at use). The clang C output is byte for byte
+%% unchanged.
+pgw_cicilang :- nb_current('$pgw_dialect', cicilang).
+
+pgw_ci_convert(Kind, L0, L) :-
+    (   pgw_cicilang
+    ->  pgw_ci_convert_(Kind, L0, L)
+    ;   L = L0
+    ).
+
+pgw_ci_convert_(list, L0, L) :- !,
+    pgw_ci_extra(list, Extra),
+    pgw_ci_list_lines(L0, normal, L1),
+    append(Extra, L1, L).
+pgw_ci_convert_(Kind, L0, L) :-
+    (   pgw_ci_extra(Kind, Extra)
+    ->  true
+    ;   Extra = []
+    ),
+    maplist(pgw_ci_line(Kind), L0, L1),
+    append(Extra, L1, L).
+
+%% PG_set and PG_insert write a fresh buffer v; the in-place forms write the
+%% list's own buffer through PG_LV(l). The same line `v[i] = x;' therefore
+%% changes only inside PG_set_in/PG_insert_in.
+pgw_ci_list_lines([], _, []).
+pgw_ci_list_lines([L0|Ls0], St0, [L|Ls]) :-
+    (   sub_atom(L0, 0, _, _, 'static inline PG_list PG_set_in(') -> St1 = inplace
+    ;   sub_atom(L0, 0, _, _, 'static inline PG_list PG_insert_in(') -> St1 = inplace
+    ;   sub_atom(L0, 0, _, _, 'static inline PG_list PG_remove_in(') -> St1 = inplace
+    ;   St1 = St0
+    ),
+    (   St1 == inplace, L0 == '    v[i] = x;'
+    ->  L = '    PG_LV(l)[i] = x;'
+    ;   pgw_ci_line(list, L0, L)
+    ),
+    (   St1 == inplace, L0 == '}'
+    ->  St2 = normal
+    ;   St2 = St1
+    ),
+    pgw_ci_list_lines(Ls0, St2, Ls).
+
+pgw_ci_extra(string,
+    ['#define PG_SC(x) ((const int32_t *)(uintptr_t)((x).c))',
+     '#define PG_LV(x) ((PG_val *)(uintptr_t)((x).v))',
+     '#define PG_LVP(x) ((PG_val *)(uintptr_t)((x)->v))',
+     '' ]).
+pgw_ci_extra(list, []).
+
+pgw_ci_line(prelude, 'jmp_buf *PG_handler;', 'jmp_buf PG_handler;').
+pgw_ci_line(prelude, '    if (PG_handler)', '').
+pgw_ci_line(prelude, '        longjmp(*PG_handler, 1);', '    longjmp(PG_handler, 1);').
+pgw_ci_line(string, '    const int32_t *c;', '    uintptr_t c;').
+pgw_ci_line(string, '    struct PG_block *next;', '    uintptr_t next;').
+pgw_ci_line(string, 'static PG_block *PG_blocks;', 'static uintptr_t PG_blocks;').
+pgw_ci_line(string, '    while (PG_blocks != NULL) {', '    while (PG_blocks != 0) {').
+pgw_ci_line(string, '        PG_block *b = PG_blocks;', '        PG_block *b = (PG_block *)(uintptr_t)PG_blocks;').
+pgw_ci_line(string, '    PG_blocks = b;', '    PG_blocks = (uintptr_t)b;').
+pgw_ci_line(string, '    memcpy(c, a.c, (size_t) a.n * sizeof (int32_t));', '    memcpy(c, PG_SC(a), (size_t) a.n * sizeof (int32_t));').
+pgw_ci_line(string, '    memcpy(c + a.n, b.c, (size_t) b.n * sizeof (int32_t));', '    memcpy(c + a.n, PG_SC(b), (size_t) b.n * sizeof (int32_t));').
+pgw_ci_line(string, '    return (PG_str){a.n + b.n, c};', '    return (PG_str){a.n + b.n, (uintptr_t)c};').
+pgw_ci_line(string, '    return s.c[i];', '    return PG_SC(s)[i];').
+pgw_ci_line(string, '        return (PG_str){0, NULL};', '        return (PG_str){0, 0};').
+pgw_ci_line(string, '    return (PG_str){j - i, s.c + i};', '    return (PG_str){j - i, (uintptr_t)(PG_SC(s) + i)};').
+pgw_ci_line(string, '    return (PG_str){1, c};', '    return (PG_str){1, (uintptr_t)c};').
+pgw_ci_line(string, '    return (PG_str){n, c};', '    return (PG_str){n, (uintptr_t)c};').
+pgw_ci_line(string, '    bool neg = s.n > 0 && s.c[0] == \'-\';', '    bool neg = s.n > 0 && PG_SC(s)[0] == \'-\';').
+pgw_ci_line(string, '        if (s.c[k] < \'0\' || s.c[k] > \'9\')', '        if (PG_SC(s)[k] < \'0\' || PG_SC(s)[k] > \'9\')').
+pgw_ci_line(string, '        if (__builtin_mul_overflow(v, 10, &v) || __builtin_sub_overflow(v, s.c[i] - \'0\', &v))', '        if (__builtin_mul_overflow(v, 10, &v) || __builtin_sub_overflow(v, PG_SC(s)[i] - \'0\', &v))').
+pgw_ci_line(string, '        if (a.c[i] != b.c[i])', '        if (PG_SC(a)[i] != PG_SC(b)[i])').
+pgw_ci_line(string, '            return a.c[i] < b.c[i] ? -1 : 1;', '            return PG_SC(a)[i] < PG_SC(b)[i] ? -1 : 1;').
+pgw_ci_line(list, '    const PG_val *v;', '    uintptr_t v;').
+pgw_ci_line(list, '        return (PG_list){0, NULL};', '        return (PG_list){0, 0, 0};').
+pgw_ci_line(list, '    return (PG_list){n, v, n};', '    return (PG_list){n, (uintptr_t)v, n};').
+pgw_ci_line(list, '    return l.v[i];', '    return PG_LV(l)[i];').
+pgw_ci_line(list, '    memcpy(v, l.v, (size_t) l.n * sizeof (PG_val));', '    memcpy(v, PG_LV(l), (size_t) l.n * sizeof (PG_val));').
+pgw_ci_line(list, '    return (PG_list){l.n, v, l.n};', '    return (PG_list){l.n, (uintptr_t)v, l.n};').
+pgw_ci_line(list, '        memcpy(v, l.v, (size_t) i * sizeof (PG_val));', '        memcpy(v, PG_LV(l), (size_t) i * sizeof (PG_val));').
+pgw_ci_line(list, '        memcpy(v + i + 1, l.v + i, (size_t) (l.n - i) * sizeof (PG_val));', '        memcpy(v + i + 1, PG_LV(l) + i, (size_t) (l.n - i) * sizeof (PG_val));').
+pgw_ci_line(list, '        memcpy(v + i, l.v + i + 1, (size_t) (l.n - 1 - i) * sizeof (PG_val));', '        memcpy(v + i, PG_LV(l) + i + 1, (size_t) (l.n - 1 - i) * sizeof (PG_val));').
+pgw_ci_line(list, '    return (PG_list){l.n + 1, v, l.n + 1};', '    return (PG_list){l.n + 1, (uintptr_t)v, l.n + 1};').
+pgw_ci_line(list, '    return (PG_list){l.n - 1, v, l.n - 1};', '    return (PG_list){l.n - 1, (uintptr_t)v, l.n - 1};').
+pgw_ci_line(list, '    return (PG_list){j - i, l.v + i};', '    return (PG_list){j - i, (uintptr_t)(PG_LV(l) + i), 0};').
+pgw_ci_line(list, '        memcpy(v, a.v, (size_t) a.n * sizeof (PG_val));', '        memcpy(v, PG_LV(a), (size_t) a.n * sizeof (PG_val));').
+pgw_ci_line(list, '        memcpy(v + a.n, b.v, (size_t) b.n * sizeof (PG_val));', '        memcpy(v + a.n, PG_LV(b), (size_t) b.n * sizeof (PG_val));').
+pgw_ci_line(list, '    return (PG_list){a.n + b.n, v, a.n + b.n};', '    return (PG_list){a.n + b.n, (uintptr_t)v, a.n + b.n};').
+pgw_ci_line(list, '    return PG_list_of(l.n, l.v);', '    return PG_list_of(l.n, PG_LV(l));').
+pgw_ci_line(list, '        return (PG_val *) l->v;', '        return PG_LVP(l);').
+pgw_ci_line(list, '        memcpy(v, l->v, (size_t) l->n * sizeof (PG_val));', '        memcpy(v, PG_LVP(l), (size_t) l->n * sizeof (PG_val));').
+pgw_ci_line(list, '    l->v = v;', '    l->v = (uintptr_t)v;').
+pgw_ci_line(list, '        PG_val x = a.v[k], y = b.v[k];', '        PG_val x = PG_LV(a)[k], y = PG_LV(b)[k];').
+pgw_ci_line(list, '    PG_val *v = PG_mine(&l, l.n);', '    (void) PG_mine(&l, l.n);').
+pgw_ci_line(list, '    PG_val *v = PG_mine(&l, l.n + 1);', '    (void) PG_mine(&l, l.n + 1);').
+pgw_ci_line(list, '        memmove(v + i + 1, v + i, (size_t) (l.n - i) * sizeof (PG_val));', '        memmove(PG_LV(l) + i + 1, PG_LV(l) + i, (size_t) (l.n - i) * sizeof (PG_val));').
+pgw_ci_line(list, '        memmove(v + i, v + i + 1, (size_t) (l.n - 1 - i) * sizeof (PG_val));', '        memmove(PG_LV(l) + i, PG_LV(l) + i + 1, (size_t) (l.n - 1 - i) * sizeof (PG_val));').
+pgw_ci_line(list_driver, '        PG_val x = l.v[k];', '        PG_val x = PG_LV(l)[k];').
+pgw_ci_line(_, L, L).
+
 %% The string helpers, for a program with a string in it.
-pgw_string_helpers(
+pgw_string_helpers_base(
     ['#include <stddef.h>',
      '#include <stdlib.h>',
      '#include <string.h>',
@@ -467,9 +586,13 @@ pgw_string_helpers(
      '}',
      '']).
 
+pgw_string_helpers(SH) :-
+    pgw_string_helpers_base(SH0),
+    pgw_ci_convert(string, SH0, SH).
+
 %% The list helpers, for a program with a list in it (after the string
 %% helpers, whose memory list and PG_str they use).
-pgw_list_helpers(
+pgw_list_helpers_base(
     ['typedef struct PG_list PG_list;',
      'typedef union PG_val PG_val;',
      '',
@@ -660,6 +783,11 @@ pgw_list_helpers(
      '    return true;',
      '}',
      '']).
+
+pgw_list_helpers(LH) :-
+    pgw_list_helpers_base(LH0),
+    pgw_ci_convert(list, LH0, LH).
+
 
 %% The member of a PG_val that holds a value of the type, and the text
 %% that says a list's element type to PG_leq() and PG_put_list().
@@ -961,13 +1089,14 @@ pgw_expr(bool(true), _, _, d(9, true), bool).
 pgw_expr(bool(false), _, _, d(9, false), bool).
 pgw_expr(string(S), Ctx, _, d(9, T), string) :-
     (   string_length(S, 0)
-    ->  T = '(PG_str){0, NULL}'
+    ->  pgw_empty_str(T)
     ;   Ctx = x(Program, _, _, _),
         pgw_literals(Program, Ls),
         nth1(I, Ls, S0), S0 == S, !,
         string_length(S, N),
-        format(atom(T), '(PG_str){~d, PG_s~d}', [N, I])
+        pgw_str_ref(N, I, T)
     ).
+
 pgw_expr(slice(S, I, J), Ctx, Env, d(9, T), string) :-
     pgw_expr(S, Ctx, Env, DS, _),
     pgw_expr(I, Ctx, Env, DI, _),
@@ -976,7 +1105,7 @@ pgw_expr(slice(S, I, J), Ctx, Env, d(9, T), string) :-
     format(atom(T), 'PG_slice(~w, ~w, ~w)', [XS, XI, XJ]).
 pgw_expr(list(ET, Items), Ctx, Env, d(9, T), list(ET)) :-
     (   Items == []
-    ->  T = '(PG_list){0, NULL}'
+    ->  pgw_empty_list(T)
     ;   length(Items, N), length(Ts, N), maplist(=(ET), Ts),
         pgw_args(Items, Ts, Ctx, Env, Xs),
         pgw_member(ET, M),
@@ -984,6 +1113,7 @@ pgw_expr(list(ET, Items), Ctx, Env, d(9, T), list(ET)) :-
         atomic_list_concat(Vs, ', ', In),
         format(atom(T), 'PG_list_of(~d, (const PG_val[]){~w})', [N, In])
     ).
+
 pgw_expr(get(L, I), Ctx, Env, d(9, T), ET) :-
     pgw_list_args(L, [I], [int], Ctx, Env, ET, Xs),
     atomic_list_concat(Xs, ', ', In),
@@ -1043,6 +1173,18 @@ pgw_expr(binary(Op, A, B), Ctx, Env, D, T) :-
 pgw_expr(unary(Op, A), Ctx, Env, D, T) :-
     pgw_expr(A, Ctx, Env, DA, TA),
     pgw_unary(Op, DA, TA, D, T).
+
+pgw_empty_str('(PG_str){0, 0}') :- pgw_cicilang, !.
+pgw_empty_str('(PG_str){0, NULL}').
+
+pgw_str_ref(N, I, T) :-
+    pgw_cicilang, !,
+    format(atom(T), '(PG_str){~d, (uintptr_t)PG_s~d}', [N, I]).
+pgw_str_ref(N, I, T) :-
+    format(atom(T), '(PG_str){~d, PG_s~d}', [N, I]).
+
+pgw_empty_list('(PG_list){0, 0, 0}') :- pgw_cicilang, !.
+pgw_empty_list('(PG_list){0, NULL}').
 
 %% A list construct's operands: the list first, its element type ET
 %% taken from it, then the others, each made the type it goes to.
@@ -1196,6 +1338,17 @@ pgw_string_fn(parse, 'PG_parse', int).
 %% point, a bool as true or false, a raise as raised('kind').
 
 program_c_driver(Program, File, Calls, Text) :-
+    program_c_driver_dialect(Program, File, Calls, c, Text).
+
+program_c_driver_dialect(Program, File, Calls, Dialect, Text) :-
+    (   nb_current('$pgw_dialect', Old) -> true ; Old = c ),
+    nb_setval('$pgw_dialect', Dialect),
+    catch(( program_c_driver_body(Program, File, Calls, Text) ),
+          E,
+          ( nb_setval('$pgw_dialect', Old), throw(E) )),
+    nb_setval('$pgw_dialect', Old).
+
+program_c_driver_body(Program, File, Calls, Text) :-
     Program = program(_, Defs),
     pgw_fnames(Defs, FNames),
     with_output_to(atom(Text), pgw_driver(Program, Defs, FNames, File, Calls)).
@@ -1213,7 +1366,8 @@ pgw_driver(Program, Defs, FNames, File, Calls) :-
     (   pgw_texts(Program)
     ->  format("static void PG_put_str(PG_str s)~n{~n    putchar('\"');~n", []),
         format("    for (int64_t i = 0; i < s.n; i++) {~n", []),
-        format("        int32_t c = s.c[i];~n", []),
+        (   pgw_cicilang -> format("        int32_t c = PG_SC(s)[i];~n", [])
+        ;   format("        int32_t c = s.c[i];~n", []) ),
         format("        if (c >= 32 && c <= 126 && c != '\"' && c != '\\\\')~n            putchar(c);~n", []),
         format("        else~n            printf(\"\\\\x%X\\\\\", (unsigned) c);~n    }~n", []),
         format("    putchar('\"');~n}~n~n", [])
@@ -1246,7 +1400,11 @@ pgw_driver(Program, Defs, FNames, File, Calls) :-
     format("    return 0;~n}~n", []).
 
 %% The driver's writer of a list, by the text of its element type.
-pgw_put_list_lines(
+pgw_put_list_lines(PL) :-
+    pgw_put_list_lines_base(PL0),
+    pgw_ci_convert(list_driver, PL0, PL).
+
+pgw_put_list_lines_base(
     ['static void PG_put_list(PG_list l, const char *t)',
      '{',
      '    putchar(\'[\');',
@@ -1274,8 +1432,12 @@ pgw_runner(F, Ps, T, FNames, Free) :-
     findall(A, ( member(I, Is), format(atom(A), 'PG_a~w', [I]) ), Names),
     atomic_list_concat(['long PG_id'|As], ', ', Params),
     atomic_list_concat(Names, ', ', CallArgs),
-    format("static void PG_run_~w(~w)~n{~n    jmp_buf PG_env;~n    PG_handler = &PG_env;~n", [F, Params]),
-    format("    if (setjmp(PG_env) == 0) {~n", []),
+    (   pgw_cicilang
+    ->  format("static void PG_run_~w(~w)~n{~n", [F, Params]),
+        format("    if (setjmp(PG_handler) == 0) {~n", [])
+    ;   format("static void PG_run_~w(~w)~n{~n    jmp_buf PG_env;~n    PG_handler = &PG_env;~n", [F, Params]),
+        format("    if (setjmp(PG_env) == 0) {~n", [])
+    ),
     (   T == none
     ->  format("        ~w(~w);~n        printf(\"case(%ld, value(none))\\n\", PG_id);~n", [CF, CallArgs])
     ;   pgw_ctype(T, CT),
@@ -1287,7 +1449,9 @@ pgw_runner(F, Ps, T, FNames, Free) :-
     format("    } else {~n        printf(\"case(%ld, raised(\", PG_id);~n", []),
     format("        PG_put_atom(PG_raised);~n        fputs(\"))\\n\", stdout);~n    }~n", []),
     (   Free == true -> format("    PG_free_all();~n", []) ; true ),
-    format("    PG_handler = NULL;~n}~n~n", []).
+    (   pgw_cicilang -> format("}~n~n", [])
+    ;   format("    PG_handler = NULL;~n}~n~n", [])
+    ).
 
 pgw_put(int) :- format("        printf(\"%lld\", (long long) PG_v);~n", []).
 pgw_put(float) :- format("        PG_put_double(PG_v);~n", []).
@@ -1313,7 +1477,8 @@ pgw_literals_of([T|Ts], [A|As], [X|Xs], Decls) :-
 
 %% Ref the initializer {N, PG_dK} of a list of the element type ET, and
 %% the declarations of the arrays it names, the innermost first.
-pgw_list_data(_, [], '{0, NULL}', []) :- !.
+pgw_list_data(_, [], Ref, []) :- !,
+    (   pgw_cicilang -> Ref = '{0, 0, 0}' ; Ref = '{0, NULL}' ).
 pgw_list_data(ET, L, Ref, Decls) :-
     pgw_data_name(Name),
     length(L, N),
@@ -1322,6 +1487,12 @@ pgw_list_data(ET, L, Ref, Decls) :-
     atomic_list_concat(Inits, ', ', Body),
     format(atom(D), 'static const PG_val ~w[] = {~w};', [Name, Body]),
     append(Decls0, [D], Decls),
+    pgw_list_data_ref(N, Name, Ref).
+
+pgw_list_data_ref(N, Name, Ref) :-
+    pgw_cicilang, !,
+    format(atom(Ref), '{~d, (uintptr_t)~w, 0}', [N, Name]).
+pgw_list_data_ref(N, Name, Ref) :-
     format(atom(Ref), '{~d, ~w}', [N, Name]).
 
 pgw_elems_data([], _, _, [], []).
@@ -1336,13 +1507,20 @@ pgw_elems_data([V|Vs], ET, M, [I|Is], Decls) :-
     pgw_elems_data(Vs, ET, M, Is, D1),
     append(D0, D1, Decls).
 
-pgw_string_data(S, '{0, NULL}', []) :- string_length(S, 0), !.
+pgw_string_data(S, Ref, []) :- string_length(S, 0), !,
+    (   pgw_cicilang -> Ref = '{0, 0}' ; Ref = '{0, NULL}' ).
 pgw_string_data(S, Ref, [D]) :-
     pgw_data_name(Name),
     string_codes(S, Cs),
     length(Cs, N),
     atomic_list_concat(Cs, ', ', Body),
     format(atom(D), 'static const int32_t ~w[] = {~w};', [Name, Body]),
+    pgw_string_data_ref(N, Name, Ref).
+
+pgw_string_data_ref(N, Name, Ref) :-
+    pgw_cicilang, !,
+    format(atom(Ref), '{~d, (uintptr_t)~w}', [N, Name]).
+pgw_string_data_ref(N, Name, Ref) :-
     format(atom(Ref), '{~d, ~w}', [N, Name]).
 
 pgw_data_name(Name) :-
@@ -1356,10 +1534,17 @@ pgw_literal(float, A, X) :- integer(A), !, F is float(A), format(atom(X), '~w', 
 pgw_literal(int, A, 'INT64_MIN') :- A =:= -9223372036854775808, !.
 pgw_literal(string, S, X) :- !,
     (   string_length(S, 0)
-    ->  X = '(PG_str){0, NULL}'
+    ->  pgw_empty_str(X)
     ;   string_codes(S, Cs),
         length(Cs, N),
         atomic_list_concat(Cs, ', ', Body),
-        format(atom(X), '(PG_str){~d, (const int32_t[]){~w}}', [N, Body])
+        pgw_string_literal(N, Body, X)
     ).
+
 pgw_literal(_, A, X) :- format(atom(X), '~w', [A]).
+
+pgw_string_literal(N, Body, X) :-
+    pgw_cicilang, !,
+    format(atom(X), '(PG_str){~d, (uintptr_t)(const int32_t[]){~w}}', [N, Body]).
+pgw_string_literal(N, Body, X) :-
+    format(atom(X), '(PG_str){~d, (const int32_t[]){~w}}', [N, Body]).

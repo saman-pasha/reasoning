@@ -15,7 +15,7 @@ prompt -> knowledge acquisition (model facts only)
 ```
 
 The model supplies facts/definitions *only*; the reasoning rules build the
-program IR and the Cocolog, Python and C writers emit the sources. This
+program IR and the Cocolog, Python, C and Cicilang C writers emit the sources. This
 generic path is `prompt_workflow.pl` with CLI `run_prompt.pl`, and the
 endpoint's method B calls its `workflow_derive_one/4` bridge so an OpenCode
 session through the reasoning endpoint uses the same generic workflow.
@@ -38,7 +38,9 @@ only for knowledge acquisition. Example and fields are in
 `patches/` (unified diffs when `--replace` overwrites a workspace file),
 `tests.json` / `tests.log` (external test command), `cache.json` (verified
 knowledge cache status), `counterexample_analysis.json`, `report.json`, and
-the source files for the requested targets (`--targets cocolog,python,c`).
+the source files for the requested targets (`--targets cocolog,python,c`;
+`cicilang` is the opt-in Cicilang C mode, built by `bin/cicilang` with
+Cicilang's ccllib standard library when its checkout is available).
 `evidence.json` records provenance honestly: definitions/facts checked
 against model-supplied examples are `consistent` (`independent: false`), not
 `verified`; compiled target checks are `target_equivalent`; configured passing

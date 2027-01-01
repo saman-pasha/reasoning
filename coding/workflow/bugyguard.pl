@@ -1,7 +1,7 @@
 %% coding/workflow/bugyguard.pl -- bugyguard coding tool CLI
 %% Any task prompt goes through the six stages; no task-specific domain is
 %% required. The model supplies facts only and the reasoning compiler writes
-%% Cocolog, Python and C programs.
+%% Cocolog, Python, C and Cicilang C programs.
 %%
 %%     cocolog -s coding/workflow/bugyguard.pl -- --prompt TEXT [OPTION ...]
 %%     cocolog -s coding/workflow/bugyguard.pl -- --prompt-file FILE [OPTION ...]
@@ -19,7 +19,7 @@
 %%   --test-repairs N    model fact repairs from failing external tests (0)
 %%   --random-cases N    deterministic random differential cases (0)
 %%   --random-seed S     random seed for differential cases (20261228)
-%%   --targets A,B,C     cocolog,python,c (default all three)
+%%   --targets A,B,C     cocolog,python,c,cicilang (default the first three)
 %%   --name N            program name for the written sources (task)
 %%   --write-dir DIR     also write the generated sources into DIR
 %%   --charter-file FILE supply a JSON task charter instead of extracting one
@@ -196,7 +196,7 @@ wpr_loop(['--repairs', R0|As], wpr_opts(T, F, Out, M, _, Ts, N, W, C, Rep, H, CM
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
 wpr_loop(['--targets', L0|As], wpr_opts(T, F, Out, M, R, _, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     split_string(L0, ",", "", Parts),
-    findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c]) ), Ts),
+    findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c, cicilang]) ), Ts),
     Ts \== [],
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
 wpr_loop(['--test-timeout', T0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, _, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,

@@ -1240,6 +1240,7 @@ wp_random_calls(Sheets, Program, Offset, MaxId, Seed, Calls, Refs, N, Skipped) :
 wp_target_ext(cocolog, 'pl').
 wp_target_ext(python, 'py').
 wp_target_ext(c, 'c').
+wp_target_ext(cicilang, 'c').
 
 wp_target_file(Target, Name, File) :-
     wp_target_ext(Target, Ext),
@@ -1381,7 +1382,7 @@ wp_target_paths(Options, Paths) :-
     ;   true
     ),
     findall(T-P,
-            ( member(T, [cocolog, python, c]),
+            ( member(T, [cocolog, python, c, cicilang]),
               wp_target_path_for(T, Options, PJson, P)
             ),
             Paths).
@@ -2372,7 +2373,7 @@ wp_bundle_task_value(TaskJson, Key, Default, Value) :-
 wp_bundle_target(X, T) :-
     ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; fail ),
     downcase_atom(A, T),
-    memberchk(T, [cocolog, python, c]).
+    memberchk(T, [cocolog, python, c, cicilang]).
 
 %% ---- bundle unified patch aggregation ---------------------------------
 

@@ -36,7 +36,8 @@ main :-
                       written_cases(python), written_edges(python),
                       python_text, refusal(python), names(python),
                       written_cases(c), written_edges(c),
-                      c_text, refusal(c), names(c)]),
+                      c_text, refusal(c), names(c),
+                      cicilang_target]),
            once(S)),
     checks_done.
 
@@ -72,11 +73,12 @@ systems :-
     check('the check says what systems code may not do: an end outside a predicate, a path of a predicate that does not end, a return in one, a term read of no term, an unknown host, an unknown table, a table''s types',
           E1, [table_type(bad, float, int), end_outside_pred(f, succeed), missing_end(g), return_in_pred(h),
                type(k, t_is(atom, var(x)), term, int), unknown_host(q, nope), unknown_table(r, nt)]),
-    findall(Tg-S, ( member(Tg, [cocolog, python, c]),
+    findall(Tg-S, ( member(Tg, [cocolog, python, c, cicilang]),
                     catch(( program_source(Tg, P, _), S = written ),
                           error(invalid_program([systems_code(Tg, S0)]), _), S = S0) ), Ws),
     check('each writer of values alone refuses a program of systems code, naming its parts',
-          Ws, [cocolog-[host, pred, table, term], python-[host, pred, table, term], c-[host, pred, table, term]]),
+          Ws, [cocolog-[host, pred, table, term], python-[host, pred, table, term],
+               c-[host, pred, table, term], cicilang-[host, pred, table, term]]),
     calculator_program(CP),
     program_systems(CP, CS),
     check('a program of values alone has no systems part', CS, []),
@@ -291,6 +293,31 @@ cicili_views :-
 tp_here(cocolog).
 tp_here(python) :- shell('command -v python3', _, 0).
 tp_here(c) :- shell('command -v clang', _, 0).
+tp_here(cicilang) :- cicilang_available([]).
+
+%% Cicilang's C mode: the C writer's Cicilang-safe output, run by its own
+%% compiler and ccllib standard library. Only a small program is proved in
+%% this suite; the stated programs are the target's full check where built.
+cicilang_target :-
+    section('the cicilang writer: C mode'),
+    Bad = program(t, [function(f, [param(a, int)], int, [return(var(b))])]),
+    catch(( program_source(cicilang, Bad, _), E = none ), error(E0, _), E = E0),
+    check('the cicilang writer refuses a program that fails the check', E,
+          invalid_program([undefined(f, b)])),
+    atom_string(abc, SAbc),
+    P = program(ci_demo, [
+        function(inc, [param(n, int)], int,
+                 [return(binary(add, var(n), int(1)))]),
+        function(slen, [param(s, string)], int,
+                 [return(unary(len, var(s)))])
+    ]),
+    Calls = [1-call(inc, [41]), 2-call(slen, [SAbc])],
+    (   cicilang_available([])
+    ->  program_run(cicilang, P, Calls, R),
+        check('the cicilang C target writes, builds and runs a small program',
+              R, outcomes([1-value(42), 2-value(3)]))
+    ;   format("     (skipped: no cicilang built; set CICILANG_HOME)~n", [])
+    ).
 
 tp_section(Target, Title) :-
     format(atom(T), 'the ~w writer: ~w', [Target, Title]),

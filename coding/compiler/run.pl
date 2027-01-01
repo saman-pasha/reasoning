@@ -4,8 +4,8 @@
 %%     program_run(+Target, +Program, +Calls, +Options, -Result)
 %%     program_source(+Target, +Program, -Text)
 %%
-%% program_run/4 writes Program in Target (cocolog, python, c) into a fresh
-%% temporary directory, with a driver that makes each call of Calls --
+%% program_run/4 writes Program in Target (cocolog, python, c, cicilang)
+%% into a fresh temporary directory, with a driver that makes each call of Calls --
 %% Id-call(Function, Args) -- and runs the driver as a process of its own,
 %% as a user of the program would. Result is outcomes(Pairs), each
 %% Id-Outcome in the order of Calls, Outcome what the program gave:
@@ -21,6 +21,7 @@
 :- use_module('coding/compiler/cocolog.pl').
 :- use_module('coding/compiler/python.pl').
 :- use_module('coding/compiler/c.pl').
+:- use_module('coding/compiler/cicilang.pl').
 :- use_module('coding/compile.pl').
 :- use_module('coding/shell.pl').
 :- use_module(library(process)).
@@ -39,6 +40,8 @@ program_source(python, Program, Text) :-
     program_python(Program, Text).
 program_source(c, Program, Text) :-
     program_c(Program, Text).
+program_source(cicilang, Program, Text) :-
+    program_cicilang(Program, Text).
 
 pgr_run(Target, Program, Calls, Options, Result) :-
     program_source(Target, Program, Source),
@@ -48,7 +51,7 @@ pgr_run(Target, Program, Calls, Options, Result) :-
     ),
     (   memberchk(timeout(Ms), Options) -> true ; Ms = 120000 ),
     Program = program(Name, _),
-    pgr_files(Target, Program, Name, Dir, Source, Calls, Cmd),
+    pgr_files(Target, Program, Name, Dir, Source, Calls, Options, Cmd),
     atom_concat(Dir, '/stderr.txt', ErrFile),
     codegen_shell_quote(ErrFile, QErr),
     format(atom(Full), '{ ~w ; } 2>~w', [Cmd, QErr]),
@@ -63,7 +66,7 @@ pgr_run(Target, Program, Calls, Options, Result) :-
     (   Clean == true -> c_clean_dir(Dir) ; true ).
 
 %% The files of one target, and the command that runs the driver.
-pgr_files(cocolog, Program, Name, Dir, Source, Calls, Cmd) :-
+pgr_files(cocolog, Program, Name, Dir, Source, Calls, _, Cmd) :-
     format(atom(File), '~w.pl', [Name]),
     format(atom(Driver), '~w_cases.pl', [Name]),
     atomic_list_concat([Dir, '/', File], Path),
@@ -78,7 +81,7 @@ pgr_files(cocolog, Program, Name, Dir, Source, Calls, Cmd) :-
     codegen_shell_quote(Exe, QExe),
     format(atom(Cmd), 'cd ~w && ~w -s ~w', [QDir, QExe, Driver]).
 
-pgr_files(python, Program, Name, Dir, Source, Calls, Cmd) :-
+pgr_files(python, Program, Name, Dir, Source, Calls, _, Cmd) :-
     format(atom(File), '~w.py', [Name]),
     format(atom(Driver), '~w_cases.py', [Name]),
     atomic_list_concat([Dir, '/', File], Path),
@@ -93,7 +96,7 @@ pgr_files(python, Program, Name, Dir, Source, Calls, Cmd) :-
 
 %% C: the driver includes the program's file; clang builds the two as
 %% one C17 program, as coding/compile.pl's checks build C, and runs it.
-pgr_files(c, Program, Name, Dir, Source, Calls, Cmd) :-
+pgr_files(c, Program, Name, Dir, Source, Calls, _, Cmd) :-
     format(atom(File), '~w.c', [Name]),
     format(atom(Driver), '~w_cases.c', [Name]),
     format(atom(Exe), '~w_cases', [Name]),
@@ -107,6 +110,36 @@ pgr_files(c, Program, Name, Dir, Source, Calls, Cmd) :-
     codegen_shell_quote(Dir, QDir),
     format(atom(Cmd), 'cd ~w && clang -std=c17 -O2 -Wall -Wextra -o ~w ~w -lm && ./~w',
            [QDir, Exe, Driver, Exe]).
+
+%% Cicilang's C mode: the C writer's Cicilang-safe output, built by
+%% bin/cicilang (its checkout's library/ carries ccllib, its standard
+%% library; an explicit -I ccllib path is passed where the checkout is
+%% known) and run as its binary.
+pgr_files(cicilang, Program, Name, Dir, Source, Calls, Options, Cmd) :-
+    format(atom(File), '~w.c', [Name]),
+    format(atom(Driver), '~w_cases.c', [Name]),
+    format(atom(Exe), '~w_cases', [Name]),
+    atomic_list_concat([Dir, '/', File], Path),
+    atomic_list_concat([Dir, '/', Driver], DriverPath),
+    atom_codes(Source, SC),
+    c_write_file(Path, SC, program_run/4),
+    program_cicilang_driver(Program, File, Calls, DriverText),
+    atom_codes(DriverText, DC),
+    c_write_file(DriverPath, DC, program_run/4),
+    codegen_shell_quote(Dir, QDir),
+    codegen_shell_quote(Exe, QExe),
+    codegen_shell_quote(Driver, QDriver),
+    cicilang_binary(Options, Bin),
+    codegen_shell_quote(Bin, QBin),
+    cicilang_ccllib_flags(Options, CcllibFlags),
+    cicilang_cocolog_prefix(CocologPrefix),
+    format(atom(Cmd),
+           'cd ~w && ~w~w -std=c17 -O2 -Wall -Wextra ~w-o ~w ~w -lm && ./~w',
+           [QDir, CocologPrefix, QBin, CcllibFlags, QExe, QDriver, QExe]).
+
+%% Compatibility: files and command with no options.
+pgr_files(Target, Program, Name, Dir, Source, Calls, Cmd) :-
+    pgr_files(Target, Program, Name, Dir, Source, Calls, [], Cmd).
 
 %% Each line case(Id, Outcome), read back as a term, a "..." a string (a
 %% string value, since 2.6.0); a call no line names is missing.

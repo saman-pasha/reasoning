@@ -43,6 +43,7 @@ main :-
 td_here(cocolog).
 td_here(python) :- shell('command -v python3', _, 0).
 td_here(c) :- shell('command -v clang', _, 0).
+td_here(cicilang) :- cicilang_available([]).
 
 %% A stub's reply: its lines joined.
 td_stub(Key, Round, Lines) :-
@@ -444,7 +445,7 @@ no_inputs :-
     program_derive('plus_base(n: int) -> int: n plus ten.', [name(pb), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  check('two questions, no repair', Log, [round(derive(plus_base), []), round(derive(base_value), [])]),
-        forall(member(T, [cocolog, python, c]),
+        forall(member(T, [cocolog, python, c, cicilang]),
                (   td_here(T)
                ->  program_run(T, P, [1-call(plus_base, [5])], O),
                    format(atom(L), 'run as ~w', [T]),

@@ -948,7 +948,7 @@ rt_targets_value(V, Ts) :-
 rt_target_atom(X, T) :-
     ( atom(X) -> A = X ; string(X) -> atom_string(A, X) ; fail ),
     downcase_atom(A, T),
-    memberchk(T, [cocolog, python, c]).
+    memberchk(T, [cocolog, python, c, cicilang]).
 
 rt_bool(V, B) :-
     ( memberchk(V, [@(true), true, on, yes]) -> B = true ; B = false ).

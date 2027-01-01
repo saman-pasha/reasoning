@@ -5044,7 +5044,7 @@ ep_code_target(X, T) :-
     ;   atom_string(A, X)
     ),
     downcase_atom(A, T),
-    memberchk(T, [cocolog, python, c]).
+    memberchk(T, [cocolog, python, c, cicilang]).
 
 ep_code_method(Body, Method) :-
     (   ep_json_get(Body, method, M0), atom(M0), memberchk(M0, [plan, derive])

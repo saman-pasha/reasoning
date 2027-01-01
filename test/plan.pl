@@ -41,6 +41,7 @@ main :-
 tq_here(cocolog).
 tq_here(python) :- shell('command -v python3', _, 0).
 tq_here(c) :- shell('command -v clang', _, 0).
+tq_here(cicilang) :- cicilang_available([]).
 
 %% ---- the formula language --------------------------------------------------------
 
@@ -284,7 +285,7 @@ cases :-
              (   sub_atom(BET, _, _, _, Part) -> Got = said ; Got = BET ),
              format(atom(L), 'refused: ~w', [Part]),
              check(L, Got, said) )),
-    forall(( member(Tg, [cocolog, python, c]), tq_here(Tg) ),
+    forall(( member(Tg, [cocolog, python, c, cicilang]), tq_here(Tg) ),
            ( findall(call(piecewise, [A]), member(A, [-3, -1, 0, 3, 100, 101, 200]), Cs),
              format(atom(Pre), 'the cases, written as ~w: ', [Tg]),
              tq_written(Tg, P, Cs, Pre) )).
