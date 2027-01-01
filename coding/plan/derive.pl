@@ -602,14 +602,39 @@ dv_fix_numbered_line(L0, R) :-
 %% Patch the exact iterate update values in the concept's computation JSON
 %% with the model's corrected formulas; the line and answer are left as
 %% provenance while the rechecked program uses the patched formulas.
-dv_fix_apply(_Line, _Ans, _Sig, Known, N, Targets, News,
+dv_fix_apply(Line0, Ans0, Sig, Known, N, Targets, News,
              LineNew, AnsNew, CompNew, Calls) :-
     member(CCon, Known),
-    CCon = c(N, _, Ans0, def(CompJSON, _, _, _, Calls, Line0)),
+    CCon = c(N, _, _, def(CompJSON0, _, _, _, _, _)),
     !,
     length(Targets, NT), length(News, NT),
-    dv_fix_patch_targets(Targets, News, CompJSON, CompNew),
-    LineNew = Line0, AnsNew = Ans0.
+    dv_fix_patch_targets(Targets, News, CompJSON0, CompJSON1),
+    dv_fix_rebuild_definition(CompJSON1, Sig, LineNew),
+    dv_definition(LineNew, Sig, CompNew, Calls, Faults),
+    Faults == [],
+    dv_rewrite(Line0-LineNew, Ans0, AnsNew),
+    AnsNew \== Ans0.
+
+dv_fix_rebuild_definition(json(Fields), Sig, Line) :-
+    Sig = sig(Name, Ps, _),
+    findall(P, member(P-_, Ps), ParamNames),
+    atomic_list_concat(ParamNames, ', ', ArgTxt),
+    format(atom(Head), '~w(~w)', [Name, ArgTxt]),
+    memberchk(state-States, Fields),
+    memberchk(while-W, Fields),
+    memberchk(update-Us, Fields),
+    memberchk(result-R, Fields),
+    findall(S, ( member(json(SJ), States),
+                 member(name-SN, SJ),
+                 member(start-SV, SJ),
+                 format(atom(S), '~w = ~w', [SN, SV]) ), Ss),
+    atomic_list_concat(Ss, ', ', ST),
+    findall(U, ( member(json(UJ), Us),
+                 member(name-UN, UJ),
+                 member(value-UV, UJ),
+                 format(atom(U), '~w becomes ~w', [UN, UV]) ), Us1),
+    atomic_list_concat(Us1, ', ', UT),
+    format(atom(Line), 'Start with ~w. While ~w, ~w. ~w is ~w.', [ST, W, UT, Head, R]).
 
 dv_fix_patch_targets([], [], JSON, JSON).
 dv_fix_patch_targets([slot(Label, _)|Ts], [New|Ns], JSON0, JSON) :-
