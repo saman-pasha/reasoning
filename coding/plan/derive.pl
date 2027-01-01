@@ -2444,7 +2444,7 @@ dv_form(R, json([kind-count, var-V, from-A, to-B, where-C]), [A, B, C]) :-
     dv_starts(R, 'the number of ', R1), !,
     dv_range_of(R1, V, A, B0),
     dv_find_top(B0, ' such that ', B1, C1),
-    dv_e(B1, B), dv_e(C1, C).
+    dv_range_bound(B1, B), dv_e(C1, C).
 dv_form(R, json([kind-fold, var-V, from-A, to-B, start-S, op-Op, term-T]), [A, B, S, T]) :-
     member(P-Op-S0-Wrap, ['the sum of '-add-'0'-no, 'the product of '-mul-'1'-no,
                           'the list of '-add-'[]'-list, 'the text of '-add-'\'\''-no,
@@ -2455,7 +2455,7 @@ dv_form(R, json([kind-fold, var-V, from-A, to-B, start-S, op-Op, term-T]), [A, B
     ->  dv_e(S1, S)
     ;   S0 \== none, R3 = R2, S = S0
     ),
-    dv_range_of(R3, V, A, B0), dv_e(B0, B),
+    dv_range_of(R3, V, A, B0), dv_range_bound(B0, B),
     dv_e(T0, T1),
     ( Wrap == list -> format(atom(T), '[~w]', [T1]) ; T = T1 ).
 dv_form(R, json([kind-first, var-V, from-A, to-B, where-C, Else]), Texts) :-
@@ -2463,7 +2463,7 @@ dv_form(R, json([kind-first, var-V, from-A, to-B, where-C, Else]), Texts) :-
     \+ dv_starts(R1, 'of ', _), !,
     dv_range_of(R1, V, A, B0),
     dv_find_top(B0, ' such that ', B1, R2),
-    dv_e(B1, B),
+    dv_range_bound(B1, B),
     dv_find_top(R2, ', or ', C1, O0),
     dv_e(C1, C),
     (   dv_starts(O0, 'it raises ', O1),
@@ -2492,7 +2492,7 @@ dv_form(R, json([kind-Kind, var-V, from-A, to-B, where-C]), [A, B, C]) :-
     member(Q-Kind, [' for every '-all, ' for some '-any]),
     dv_find_top(R1, Q, C1, R2), !,
     dv_range_of(R2, V, A, B0),
-    dv_e(B0, B), dv_e(C1, C).
+    dv_range_bound(B0, B), dv_e(C1, C).
 dv_form(R, json([kind-formula, value-E]), [C]) :-
     dv_starts(R, 'true when ', C0),
     \+ dv_find_top(C0, ' for every ', _, _),
@@ -2580,9 +2580,8 @@ dv_range_of(R, V, A, B) :-
     dv_find_top(R, ' from ', V0, R1),
     dv_trim(V0, V),
     dv_is_name(V),
-    dv_find_top(R1, ' to ', A0, B0),
-    dv_range_bound(A0, A),
-    dv_range_bound(B0, B).
+    dv_find_top(R1, ' to ', A0, B),
+    dv_range_bound(A0, A).
 
 %% `Start with x = E, y = E. While C, x becomes E, y becomes E. HEAD is E'
 dv_iterate(Rest, Head, json([kind-iterate, state-States, while-C, update-Updates, result-Res]), Texts, Faults) :-
