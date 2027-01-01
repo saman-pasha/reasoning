@@ -58,9 +58,10 @@ v2_case_failures([Case|Cases], Exe, Policy, TimeoutMs, Index, Failures) :-
     codegen_shell_quote(InFile, QIn),
     codegen_shell_quote(OutFile, QOut),
     codegen_shell_quote(ErrFile, QErr),
-    format(atom(Cmd),
-           'ASAN_OPTIONS=detect_leaks=0 ~w < ~w > ~w 2> ~w',
-           [QExe, QIn, QOut, QErr]),
+    codegen_env_prefix('', EnvPrefix),          % no key for the program
+    format(atom(Cmd),                           % and 4 MB for what it writes
+           'ulimit -f 8192; ~sASAN_OPTIONS=detect_leaks=0 ~w < ~w > ~w 2> ~w',
+           [EnvPrefix, QExe, QIn, QOut, QErr]),
     catch(proc_run(Cmd, TimeoutMs, _OutCodes, Exit0),
           Ball,
           ( Exit0 = -1,

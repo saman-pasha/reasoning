@@ -14,7 +14,7 @@ comparison remain in Cocolog.
 |---|---|---|---|---|---|---|---|
 | `prototype` supplied | offline supplied sheet | 6 / 24 | 7 / 56 | **56/56** | **56/56** | **56/56** | agree |
 | `live-model` prompt | live AMD model, 1 call | 1 / 3 (Counter) | 1 / 7 | **7/7** | **7/7** | **7/7** | agree |
-| Cocolog self-test `class_synth_tests.pl` | supplied + negatives | — | 56 + 1 wrong + negative sheet | all checks | all checks | all checks | **SELFTEST PASS** |
+| Cocolog self-test `class_synth_tests.pl` (30 checks, `selftest.log`) | supplied + negatives | — | 56 + 1 wrong + negative sheet | all checks | all checks | all checks | **SELFTEST PASS** |
 
 Prototype classes: `Counter` (increment/apply/reset/value), `BankAccount`
 (deposit/withdraw/get_balance with `invalid_amount` and `insufficient_funds`),
@@ -38,8 +38,10 @@ Source (new):
 - `coding/workflow/bugyguard_class_synth.pl` — CLI (`--sheet-file`,
   `--cases-file`, `--prompt`, `--languages`, `--action validate|run|list`,
   `--out`, `--repairs`, `--timeout`).
-- `coding/workflow/class_synth_tests.pl` — Cocolog self-test (prototype pass,
-  validation-only, unsupported-formula rejection, wrong-expectation mismatch).
+- `coding/workflow/class_synth_tests.pl` — runs the self-test, which is
+  `test/bugyguard/class_synth.pl` now. `selftest.log` is of an earlier self-test
+  (prototype pass, validation-only, unsupported-formula rejection,
+  wrong-expectation mismatch).
 - `coding/workflow/class_sheets/` — `prototype.json`, `prototype_cases.json`,
   `live_counter_cases.json`, `invalid_string_builtin.json`,
   `wrong_counter_cases.json`, `README.md`.
@@ -55,8 +57,12 @@ Evidence (this directory):
 
 ## Commands run
 
+From the root of this repository, which is a directory `reasoning` beside the
+checkout of Cocolog. The run writes over the recorded files of this directory:
+name another `--out` to keep them.
+
 ```sh
-export COCOLOG_LIBRARY="/root/work:/root/work/cocolog/library"
+export COCOLOG_LIBRARY="$(dirname "$PWD"):$(dirname "$PWD")/cocolog/library"
 
 # Offline supplied-sheet prototype: 56 cases x 3 languages
 ../cocolog/cocolog -s coding/workflow/bugyguard_class_synth.pl -- \
@@ -65,13 +71,12 @@ export COCOLOG_LIBRARY="/root/work:/root/work/cocolog/library"
   --out coding/workflow/goals-amd/class-synth --languages python,c,cocolog
 
 # Cocolog self-test (all checks, negative cases)
-../cocolog/cocolog -s coding/workflow/class_synth_tests.pl \
-  > coding/workflow/goals-amd/class-synth/selftest.log
+../cocolog/cocolog -s coding/workflow/class_synth_tests.pl
 
 # Live model class-sheet acquisition + 3-language test
 export REASON_LIVE_API=openai \
        REASON_LIVE_URL=http://127.0.0.1:8080/v1/chat/completions \
-       REASON_LIVE_KEY="$(cat /root/llm/api-key)" \
+       REASON_LIVE_KEY="$(cat KEYFILE)" \
        REASON_LIVE_MODEL=deepseek-v41-flash-1214 \
        REASON_LIVE_EFFORT=none REASON_API_CACHE=off
 ../cocolog/cocolog -s coding/workflow/bugyguard_class_synth.pl -- \
@@ -96,7 +101,9 @@ sequential `requires` raising named kinds; `let`/`set`/`return`/`raise`/`if`
 statements; formula subset (arithmetic, comparisons, boolean ops,
 abs/neg/float/trunc, string concat/len, list int literal and
 len/get/set/insert/append/remove/sublist); transactional errors (refused calls
-leave state unchanged); C lists bounded to 256 elements, C string concat arena
+leave state unchanged; the generated files in this directory are from an earlier
+writer, in which a return formula that raised came after the commit in Python and
+C); C lists bounded to 256 elements, C string concat arena
 1 MiB; Python/C/Cocolog differential comparison on ordered scenarios.
 
 Not supported: loops, recursion, method-to-method calls, nested objects/classes
@@ -104,7 +111,8 @@ as fields, inheritance/interfaces, user helper functions, constructor
 parameters, parameter mutation, `list(T)` other than `int`, nested lists/maps,
 early returns inside `if`, string slicing/code/char/str/parse, class-level
 invariants/proof obligations beyond expected scenario outcomes. BTree and
-MVCCStore remain carried Python libraries in `class_kernel.pl`.
+MVCCStore remain carried libraries (Python in `class_kernel.pl`, C and Cocolog in
+`class_backend_runner.pl`).
 
 ## Exactly what remains toward arbitrary class/object synthesis
 

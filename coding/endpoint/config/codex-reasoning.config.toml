@@ -5,6 +5,6 @@
 
 model = "auto"
 model_provider = "reasoning"
-model_reasoning_effort = "none"
+model_reasoning_effort = "low"
 model_context_window = 1000000
 model_auto_compact_token_limit = 900000

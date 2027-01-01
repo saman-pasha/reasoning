@@ -15,17 +15,21 @@
 %%         [--out DIR] [--input-rate 0.27] [--output-rate 1.10] \
 %%         [--no-setup]
 %%
-%% Endpoint environment (library(reasoning/live)):
-%%     REASON_LIVE_API=openai
-%%     REASON_LIVE_URL=http://127.0.0.1:8080/v1/chat/completions
-%%     REASON_LIVE_KEY=<contents of /root/llm/api-key>
-%%     REASON_LIVE_MODEL=deepseek-v41-flash-1214
-%%     REASON_LIVE_EFFORT=low
-%%     REASON_LIVE_MAX_TOKENS=8192
-%%     REASON_LIVE_TIMEOUT=600
-%%     REASON_LIVE_RETRIES=2
-%%     REASON_API_CACHE=off
-%%     COCOLOG_LIBRARY=/root/work:/root/work/cocolog/library
+%% The model is library(reasoning/live)'s: REASON_LIVE_API, _URL, _MODEL,
+%% _EFFORT, _KEY and the limits. run.sh beside this file sets the ones that
+%% the caller leaves out, and COCOLOG_LIBRARY.
+%%
+%% A row tells what an arm did with a model that answered. An arm that failed
+%% after a call to the model failed runs again, three times in all; after that
+%% its row has `model_error' and is left out of the arm's totals. Where the
+%% model gave no answer at all in these three runs, the runner stops there: it
+%% writes the rows that it has and ends with an error, and --resume goes on.
+%% Each row names its model; the rows of another model in the same directory
+%% are not merged.
+%%
+%% The arms run code that a model wrote, with no sandbox: the tests, the probes
+%% and the repros get no key in their environment (ga_run_cmd/5), and nothing
+%% else is kept from them.
 %%
 %% Outputs under <out> (default coding/workflow/goals-amd/goal_a/evidence/<tag>):
 %%   arms/<task>/<arm>/rep<N>/...  arm artifacts, final repo, tests, patch,
@@ -45,13 +49,20 @@
 
 main :-
     current_prolog_flag(argv, [_|Args0]),
-    catch(( ga_main(Args0) -> halt(0) ; halt(1) ),
+    catch(( ga_main(Args0) -> halt(0) ; throw(ga_error('the run gave no result')) ),
           E, ( format(user_error, 'goal_a runner error: ~q~n', [E]), halt(1) )).
 
 ga_main(Args) :-
+    %% in a git hook these name the outer repository, for every git that runs
+    forall(member(V, ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX',
+                      'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY']), unsetenv(V)),
+    %% python takes the bytecode of a file of the same size and the same second:
+    %% a test would judge the version before the last one
+    setenv('PYTHONDONTWRITEBYTECODE', '1'),
     ga_parse_args(Args, Pairs),
     ga_opt(Pairs, tag, smoke, Tag0), ga_text(Tag0, Tag),
-    ga_opt(Pairs, repeats, 3, Rep0), ga_int(Rep0, Repeats), Repeats > 0,
+    ga_opt(Pairs, repeats, 3, Rep0), ga_int(Rep0, Repeats),
+    ( Repeats > 0 -> true ; throw(ga_usage('--repeats: an integer at least 1')) ),
     ga_opt(Pairs, arms, 'E,M', Arms0), ga_arm_list(Arms0, Arms),
     ga_opt(Pairs, tasks, '', Tasks0), ga_task_filter(Tasks0, TaskFilter),
     ga_opt(Pairs, review, on, Rev0), ga_onoff(Rev0, Review),
@@ -64,7 +75,12 @@ ga_main(Args) :-
     ga_load_bank('coding/workflow/goals-amd/goal_a/task_bank.json',
                  Tasks, ModelJ0, Pricing0),
     ga_select_tasks(Tasks, TaskFilter, Selected),
-    Selected \== [],
+    forall(member(F, TaskFilter),
+           (   member(T, Selected), ga_task_id(T, Id), ga_task_matches(Id, F)
+           ->  true
+           ;   format(atom(M), 'no task ~w in task_bank.json', [F]),
+               throw(ga_usage(M))
+           )),
     (   Out0 == ''
     ->  format(atom(OutRaw), 'coding/workflow/goals-amd/goal_a/evidence/~w', [Tag])
     ;   OutRaw = Out0
@@ -75,18 +91,28 @@ ga_main(Args) :-
     wp_json_replace(Pricing0, input_usd_per_million, InRate, Pricing1),
     wp_json_replace(Pricing1, output_usd_per_million, OutRate, PricingBase),
     ga_backend_env(ModelJ0, PricingBase, ModelJ, Pricing),
+    nb_setval(ga_model, ModelJ),
+    forall(member(T, Selected), ga_context_tests(T, _)),
+    nb_setval(ga_no_answer, no),
     ga_run_matrix(Repeats, Selected, Arms, Out, Pricing, Resume, Rows0),
     (   Review == true
     ->  ga_review_matrix(Rows0, Out, Tag, Pricing, Verify, Rows, BlindMap0)
     ;   Rows = Rows0, BlindMap0 = []
     ),
     ga_merge_existing_rows(Out, Rows, RowsMerged),
-    ga_read_blind_map(Out, OldBlind),
+    ga_read_blind_map(Out, RowsMerged, OldBlind),
     ga_merge_blind_maps(BlindMap0, OldBlind, BlindMap),
-    ga_write_outputs(Out, Tag, Repeats, Arms, Selected, ModelJ, Pricing,
+    %% the totals are of every arm that has a row in the report
+    findall(A, ( member(A, ['E', 'M']),
+                 once(( member(A, Arms) ; member(R, RowsMerged), ga_get(R, arm, '', A) )) ), AllArms),
+    ga_write_outputs(Out, Tag, Repeats, AllArms, Selected, ModelJ, Pricing,
                      RowsMerged, BlindMap),
     length(RowsMerged, N),
-    format("goal_a tag=~w rows=~d out=~w~n", [Tag, N, Out]).
+    format("goal_a tag=~w rows=~d out=~w~n", [Tag, N, Out]),
+    (   nb_getval(ga_no_answer, no)
+    ->  true
+    ;   throw(ga_error('the model does not answer: the run is not complete; run it again with --resume'))
+    ).
 
 %% ---- command line ------------------------------------------------------
 
@@ -116,6 +142,9 @@ ga_onoff(on, true) :- !.
 ga_onoff(true, true) :- !.
 ga_onoff(off, false) :- !.
 ga_onoff(false, false) :- !.
+ga_onoff(X, _) :-
+    format(atom(M), 'expected on or off, got ~w', [X]),
+    throw(ga_usage(M)).
 
 ga_int(X, N) :- atom(X), atom_number(X, N), integer(N), !.
 ga_int(N, N) :- integer(N), !.
@@ -130,10 +159,13 @@ ga_arm_list(V, Arms) :-
     split_string(A, ",", "", Parts),
     findall(Arm,
             ( member(P, Parts), P \== "",
-              upcase_atom(P, Up),
-              ( Up == 'E' -> Arm = 'E' ; Up == 'M' -> Arm = 'M' ; fail ) ),
-            Arms),
-    Arms \== [].
+              upcase_atom(P, Arm) ),
+            Arms0),
+    (   Arms0 \== [], forall(member(Arm, Arms0), memberchk(Arm, ['E', 'M']))
+    ->  list_to_set(Arms0, Arms)
+    ;   format(atom(M), 'the arms are E and M, got ~w', [A]),
+        throw(ga_usage(M))
+    ).
 
 ga_task_filter('', []) :- !.
 ga_task_filter(V, Ids) :-
@@ -143,12 +175,14 @@ ga_task_filter(V, Ids) :-
 
 ga_load_bank(File, Tasks, ModelJ, Pricing) :-
     ( exists_file(File) -> true ; throw(ga_usage('task_bank.json missing')) ),
-    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
-            json_parse(A, Json) ), _, fail),
-    Json = json(Pairs),
-    memberchk(tasks-Tasks, Pairs), is_list(Tasks), Tasks \== [],
-    memberchk(model-ModelJ, Pairs),
-    memberchk(pricing-Pricing, Pairs).
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, json(Pairs)) ), _, fail),
+        memberchk(tasks-Tasks, Pairs), is_list(Tasks), Tasks \== [],
+        memberchk(model-ModelJ, Pairs),
+        memberchk(pricing-Pricing, Pairs)
+    ->  true
+    ;   throw(ga_usage('task_bank.json is no JSON object with tasks, model and pricing'))
+    ).
 
 ga_select_tasks(Tasks, [], Tasks) :- !.
 ga_select_tasks(Tasks, Filter, Selected) :-
@@ -232,7 +266,14 @@ ga_read_atom(File, Atom) :-
 ga_write_atom(File, Atom) :-
     ga_text(Atom, A),
     atom_codes(A, Codes),
-    write_file_from_codes(File, Codes).
+    ga_write_codes(File, Codes).
+
+ga_write_codes(File, Codes) :-
+    (   write_file_from_codes(File, Codes)
+    ->  true
+    ;   format(atom(M), 'cannot write ~w', [File]),
+        throw(ga_error(M))
+    ).
 
 ga_rm_rf(Path) :-
     (   ( exists_directory(Path) ; exists_file(Path) )
@@ -246,18 +287,22 @@ ga_clean_dir(Dir) :- ga_rm_rf(Dir), wp_ensure_dir(Dir).
 
 ga_quote(Value, Q) :- codegen_shell_quote(Value, Q).
 
+%% What runs here can be code that a model wrote: it gets no key.
 ga_run_cmd(Cwd, Cmd, Timeout, Exit, Codes) :-
-    ga_quote(Cwd, QC),
-    format(atom(Full), 'cd ~w && ~w', [QC, Cmd]),
+    ga_quote(Cwd, QC), ga_quote(Cmd, QCmd),
+    codegen_env_prefix('LOCAL_API_KEY', Env),
+    format(atom(Full), 'cd ~w && ~wsh -c ~w', [QC, Env, QCmd]),
     catch(proc_run(Full, Timeout, Codes0, Exit0), E,
           ( format(atom(M), 'proc_run error: ~q', [E]),
             atom_codes(M, Codes1), Codes0 = Codes1, Exit0 = 127 )),
     ( integer(Exit0) -> Exit = Exit0 ; Exit = 127 ),
     ( is_list(Codes0) -> Codes = Codes0 ; atom_codes(Codes0, Codes) ).
 
+%% The log has both outputs: unittest and a traceback write to stderr.
 ga_run_cmd_log(Cwd, Cmd, Timeout, Exit, LogFile) :-
-    ga_run_cmd(Cwd, Cmd, Timeout, Exit, Codes),
-    write_file_from_codes(LogFile, Codes).
+    format(atom(Both), '( ~w ) 2>&1', [Cmd]),
+    ga_run_cmd(Cwd, Both, Timeout, Exit, Codes),
+    ga_write_codes(LogFile, Codes).
 
 ga_tail_codes(Codes, N, Tail) :-
     length(Codes, L),
@@ -336,7 +381,7 @@ ga_spec_json(Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd,
              replace- @(true), embed- @(false), dry_run- @(true),
              rollback_on_failure- @(false), review- @(false),
              regressions- @(false), cache-off, method-plan,
-             repairs-2, questions-40, probes-4, infer_seconds-10,
+             repairs-2, test_repairs-2, questions-40, probes-4, infer_seconds-10,
              check_edges- @(true), edge_limit-256].
 
 %% ---- task bank setup ---------------------------------------------------
@@ -358,7 +403,13 @@ ga_run_matrix(Repeats, Tasks, Arms, Out, Pricing, Resume, Rows) :-
             ( between(1, Repeats, Rep),
               member(Task, Tasks),
               member(Arm, Arms),
-              once(ga_run_one(Arm, Task, Rep, Out, Pricing, Resume, Row))
+              nb_getval(ga_no_answer, no),
+              (   ga_run_one(Arm, Task, Rep, Out, Pricing, Resume, Row)
+              ->  true
+              ;   ga_task_id(Task, Id),
+                  format(atom(M), 'no row for ~w ~w rep ~d', [Id, Arm, Rep]),
+                  throw(ga_error(M))
+              )
             ),
             Rows).
 
@@ -370,30 +421,94 @@ ga_run_one(Arm, Task, Rep, Out, Pricing, Resume, Row) :-
 ga_arm_dir(Out, Id, Arm, Rep, Dir) :-
     format(atom(Dir), '~w/arms/~w/~w/rep~d', [Out, Id, Arm, Rep]).
 
+%% --resume takes a row of this model in which the model answered.
 ga_run_arm_resume(Arm, Task, Rep, Dir, Out, Pricing, true, Row) :-
     format(atom(RF), '~w/result.json', [Dir]),
     (   exists_file(RF),
-        catch(( ga_read_atom(RF, A), json_parse(A, Row0), Row0 = json(_) ), _, fail)
-    ->  Row = Row0
+        ga_read_row_file(RF, Row0), ga_same_model(Row0), \+ ga_model_error(Row0)
+    ->  ga_row_here(Row0, Dir, Row)
     ;   ga_run_arm(Arm, Task, Rep, Dir, Out, Pricing, Row)
     ).
 ga_run_arm_resume(Arm, Task, Rep, Dir, Out, Pricing, false, Row) :-
     ga_run_arm(Arm, Task, Rep, Dir, Out, Pricing, Row).
 
-ga_run_arm('E', Task, Rep, Dir, Out, Pricing, Row) :-
+%% A row names its directory by the path of the run that wrote it. In a copy of
+%% that run's directory a review reads the copy's repository and writes the
+%% copy's row, not the first one's.
+ga_row_here(Row0, Dir, Row) :-
+    ga_get(Row0, artifacts, '', Old0), ga_text(Old0, Old),
+    ga_get(Row0, final_repo, '', Repo0), ga_text(Repo0, Repo),
+    (   Old \== Dir, Old \== '', atom_concat(Old, Rel, Repo)
+    ->  atom_concat(Dir, Rel, Here),
+        ga_jset(Row0, artifacts, Dir, Row1),
+        ga_jset(Row1, final_repo, Here, Row)
+    ;   Row = Row0
+    ).
+
+%% Before each arm and each review. library(reasoning/live) asks nothing for
+%% 300 s after a call that failed (an HTTP error, no answer), and nothing at
+%% all where no model is configured: an arm run then is no measurement.
+ga_wait_model :-
+    (   catch(reason_live_resting(Left), _, fail)
+    ->  S is Left + 1,
+        format("the model rests after a failed call: waiting ~d s~n", [S]),
+        sleep(S)
+    ;   true
+    ),
+    (   reason_live_ready
+    ->  true
+    ;   throw(ga_error('no model is ready: set REASON_LIVE_API, REASON_LIVE_MODEL, REASON_LIVE_URL and REASON_LIVE_KEY'))
+    ).
+
+%% A call to the model failed since T0. A reply with no text (status 200, and
+%% the model does not rest) is an answer: it is the arm's own result.
+ga_call_failed(T0) :-
+    catch(reason_live_failure(Status, T), _, fail),
+    T >= T0,
+    ( Status \== 200 -> true ; catch(reason_live_resting(_), _, fail) ).
+
+%% The last call failed, and not for what it asked: no answer came (none), or
+%% the key, the address or the model's name is wrong. So will the next ones.
+ga_no_answer :-
+    (   catch(reason_live_failure(Status, _), _, fail), memberchk(Status, [none, 401, 403, 404])
+    ->  nb_setval(ga_no_answer, yes)
+    ;   true
+    ).
+
+ga_model_error(Row) :-
+    ga_get(Row, model_error, '', E), E \== ''.
+
+ga_run_arm(Arm, Task, Rep, Dir, Out, Pricing, Row) :-
+    ga_run_arm_try(3, Arm, Task, Rep, Dir, Out, Pricing, Row).
+
+ga_run_arm_try(Tries, Arm, Task, Rep, Dir, Out, Pricing, Row) :-
+    ga_wait_model,
     ga_clean_dir(Dir),
+    get_time(T0),
+    ga_run_arm_once(Arm, Task, Rep, Dir, Out, Pricing, Row0),
+    (   ( ga_get(Row0, pass, @(false), @(true)) ; \+ ga_call_failed(T0) )
+    ->  Row = Row0
+    ;   Tries > 1
+    ->  format("a model call failed in ~w rep~d: the arm runs again~n", [Arm, Rep]),
+        Tries1 is Tries - 1,
+        ga_run_arm_try(Tries1, Arm, Task, Rep, Dir, Out, Pricing, Row)
+    ;   ga_jset(Row0, model_error, 'a call to the model failed in each of three runs', Row),
+        wp_write_json_file(Dir, 'result.json', Row),
+        ga_no_answer
+    ).
+
+ga_run_arm_once('E', Task, Rep, Dir, Out, Pricing, Row) :-
     ga_run_e(Task, Rep, Dir, Out, Pricing, Row), !.
-ga_run_arm('M', Task, Rep, Dir, Out, Pricing, Row) :-
-    ga_clean_dir(Dir),
+ga_run_arm_once('M', Task, Rep, Dir, Out, Pricing, Row) :-
     ga_run_m(Task, Rep, Dir, Out, Pricing, Row), !.
 
 %% ---- E arm: bugyguard repo_task ---------------------------------------
 
 ga_run_e(Task, Rep, Dir, _Out, Pricing, Row) :-
+    nb_getval(ga_model, ModelJ),
     ga_task_fields(Task, Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd,
                    _HiddenAbs, ReferenceAbs),
-    ga_spec_json(Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd, SpecBase),
-    ga_spec_context_acceptance(Task, SpecBase, Spec),
+    ga_spec_json(Id, Kind, Summary, Obj, RepoAbs, TargetPath, TestCmd, Spec),
     reason_live_stats_reset,
     get_time(T0),
     (   catch(workflow_repo_task_run(Spec,
@@ -409,6 +524,7 @@ ga_run_e(Task, Rep, Dir, _Out, Pricing, Row) :-
     reason_live_stats(Stats),
     ga_live_usage(Stats, Calls, Prompt, Completion),
     ga_e_report(Report, Dir, EPass, ETestPass, WorkRepo, Err, EDetails),
+    ga_get(Spec, test_repairs, 0, TestRepairs), ga_repairs_used(Report, RepUsed),
     ga_ensure_final_repo(Dir, RepoAbs, WorkRepo, FinalRepo),
     ga_run_tests(Task, FinalRepo, Dir, PubPass, PubExit, HidPass, HidExit,
                  PubLog, HidLog),
@@ -426,7 +542,7 @@ ga_run_e(Task, Rep, Dir, _Out, Pricing, Row) :-
     ga_bool_json(Pass, PassJ),
     ga_status_atom(Pass, Status),
     Row = json([
-        id-Id, task_id-Id, task-Id, arm-'E', repeat-Rep, kind-Kind,
+        id-Id, task_id-Id, task-Id, arm-'E', repeat-Rep, kind-Kind, model-ModelJ,
         objective-Obj, repo-RepoAbs, target_path-TargetPath,
         reference_files-ReferenceAbs,
         status-Status, public_pass-PubJ, hidden_pass-HidJ, context_pass-CtxJ,
@@ -435,6 +551,7 @@ ga_run_e(Task, Rep, Dir, _Out, Pricing, Row) :-
         public_exit-PubExit, hidden_exit-HidExit,
         public_log-PubLog, hidden_log-HidLog,
         calls-Calls, prompt_tokens-Prompt, completion_tokens-Completion,
+        repairs_used-RepUsed, test_repairs-TestRepairs,
         model_seconds-ModelSec, wall_seconds-Wall0,
         cost_usd-Cost, pricing-Pricing,
         artifacts-Dir, final_repo-FinalRepo, patch-PatchFile,
@@ -469,6 +586,11 @@ ga_e_report(wp_report(PassB, Q, Usage, _Src, _TotalSec, _Out), Dir,
             D0),
     ga_get(Usage, seconds, 0, USec),
     Details = json([quality-json(D0), usage_seconds-USec]).
+
+%% How often arm E corrected its facts after a failed public test.
+ga_repairs_used(wp_report(_, Q, _, _, _, _), N) :-
+    ga_get(Q, repairs, json([]), J), ga_get(J, used, 0, N), integer(N), !.
+ga_repairs_used(_, 0).
 
 ga_model_seconds_from(wp_report(_P, _Q, Usage, _S, _T, _O), Wall, ModelSec) :- !,
     ga_get(Usage, seconds, 0, S0),
@@ -516,6 +638,7 @@ ga_clean_caches(Repo) :-
 %% ---- M arm: model-only repository code generation ----------------------
 
 ga_run_m(Task, Rep, Dir, _Out, Pricing, Row) :-
+    nb_getval(ga_model, ModelJ),
     ga_task_fields(Task, Id, Kind, _Summary, Obj, RepoAbs, TargetPath, _TestCmd,
                    _HiddenAbs, ReferenceAbs),
     format(atom(WorkRepo), '~w/repo', [Dir]),
@@ -561,7 +684,7 @@ ga_run_m(Task, Rep, Dir, _Out, Pricing, Row) :-
     ga_status_atom(Pass, Status),
     Err = EditError,
     Row = json([
-        id-Id, task_id-Id, task-Id, arm-'M', repeat-Rep, kind-Kind,
+        id-Id, task_id-Id, task-Id, arm-'M', repeat-Rep, kind-Kind, model-ModelJ,
         objective-Obj, repo-RepoAbs, target_path-TargetPath,
         reference_files-ReferenceAbs,
         status-Status, public_pass-PubJ, hidden_pass-HidJ, context_pass-CtxJ,
@@ -570,6 +693,7 @@ ga_run_m(Task, Rep, Dir, _Out, Pricing, Row) :-
         public_exit-PubExit, hidden_exit-HidExit,
         public_log-PubLog, hidden_log-HidLog,
         calls-Calls, prompt_tokens-Prompt, completion_tokens-Completion,
+        repairs_used-0, test_repairs-0,
         model_seconds-ModelSec, wall_seconds-Wall0,
         cost_usd-Cost, pricing-Pricing,
         artifacts-Dir, final_repo-WorkRepo, patch-PatchFile,
@@ -685,7 +809,10 @@ ga_apply_m_reply(Reply, Repo, Dir, ParseOk, Applied, Error) :-
         ga_apply_entries(Entries, Repo, Applied, Edits, Rejected, Error),
         ga_write_edits(Dir, Edits, Applied, Rejected, Error)
     ;   ParseOk = false, Applied = 0,
-        Error = 'model reply did not contain a parsed JSON files list',
+        (   Reply == ''
+        ->  Error = 'the model gave no reply'
+        ;   Error = 'model reply did not contain a parsed JSON files list'
+        ),
         ga_write_edits(Dir, [], 0, 0, Error)
     ).
 
@@ -759,6 +886,8 @@ ga_apply_one(Repo, Path0, Content0, Status, Detail, Bytes) :-
     ;   Status = rejected_path, Detail = 'unsafe or invalid relative path', Bytes = 0
     ).
 
+%% A path inside the repository, and not in its .git: what stands in
+%% .git/config or .git/hooks is a command that the runner's own git runs.
 ga_safe_rel_path(Path0, Path) :-
     ( atom(Path0) ; string(Path0) ),
     ga_text(Path0, Path),
@@ -768,7 +897,8 @@ ga_safe_rel_path(Path0, Path) :-
     atomic_list_concat(Parts, '/', Path),
     Parts \== [],
     forall(member(P, Parts),
-           ( P \== '', P \== '.', P \== '..' )).
+           ( P \== '', P \== '.', P \== '..',
+             downcase_atom(P, Low), Low \== '.git' )).
 
 ga_join_errors([], '').
 ga_join_errors(List, Atom) :-
@@ -798,19 +928,9 @@ ga_context_tests(Task, Checks) :-
     ;   throw(ga_error('context_tests entries must be existing .py files'))
     ).
 
-%% E arm: context probes are also acceptance checks inside repo_task so the
-%% agent's own repair loop sees failures before it claims the turn is done.
-ga_spec_context_acceptance(Task, Spec0, Spec) :-
-    Spec0 = json(Pairs),
-    ga_context_tests(Task, Checks),
-    findall(json([name-Name, cmd-Cmd, expect_exit-0]),
-            ( member(c(Name, Abs), Checks),
-              ga_quote(Abs, Q),
-              format(atom(Cmd), 'python3 ~w .', [Q])
-            ), Items),
-    append(Pairs, [context_checks-Items], Pairs1),
-    Spec = json(Pairs1).
-
+%% The probes run after the arm, for both arms, as the hidden test does: they
+%% count in `pass', and no arm's model sees them. E's repair loop
+%% (test_repairs) sees the repository's public tests, which M has in its prompt.
 ga_run_context_probes(Task, Repo, Dir, Pass, Exit, LogFile, Results) :-
     ga_context_tests(Task, Checks),
     ga_abs_path(Repo, RepoAbs),
@@ -826,7 +946,8 @@ ga_run_ctx_checks([c(Name, Abs)|Rest], Repo, Dir, [J|Js], AllPass, LinesOut) :-
     ga_quote(Abs, QAbs), ga_quote(Repo, QRepo),
     format(atom(Cmd), 'python3 ~w ~w', [QAbs, QRepo]),
     ga_run_cmd_log(Repo, Cmd, 30000, Exit, Log),
-    ( Exit =:= 0 -> P = true ; P = false ),
+    format(atom(Said), 'PASS ~w', [Name]),
+    ( Exit =:= 0, ga_log_says(Log, Said) -> P = true ; P = false ),
     ga_bool_json(P, PJ),
     J = json([name-Name, pass-PJ, exit-Exit, log-Log]),
     ga_bool_show(P, PS),
@@ -838,6 +959,7 @@ ga_run_ctx_checks([c(Name, Abs)|Rest], Repo, Dir, [J|Js], AllPass, LinesOut) :-
 %% ---- repository tests and patch ----------------------------------------
 
 ga_run_tests(Task, Repo, Dir, PubPass, PubExit, HidPass, HidExit, PubLog, HidLog) :-
+    ga_restore_public_tests(Task, Repo),
     ga_get(Task, test_cmd, 'python3 -m unittest discover -s tests -q', Cmd0),
     ga_text(Cmd0, Cmd),
     format(atom(PubLog), '~w/public_test.log', [Dir]),
@@ -849,18 +971,38 @@ ga_run_tests(Task, Repo, Dir, PubPass, PubExit, HidPass, HidExit, PubLog, HidLog
     ga_quote(HiddenAbs, QH), ga_quote(Repo, QR),
     format(atom(HidCmd), 'python3 ~w ~w', [QH, QR]),
     ga_run_cmd_log(Repo, HidCmd, 120000, HidExit, HidLog),
-    ( HidExit =:= 0 -> HidPass = true ; HidPass = false ).
+    ( HidExit =:= 0, ga_log_says(HidLog, ': PASS (') -> HidPass = true ; HidPass = false ).
+
+%% A module that ends the process as it is imported (a bare sys.exit(0)) gives
+%% status 0 with no check run: a script passed where it says so too.
+ga_log_says(File, Text) :-
+    catch(ga_read_atom(File, A), _, fail),
+    sub_atom(A, _, _, _, Text), !.
+
+%% The public tests that judge an arm are those of the initial commit, also
+%% where the arm wrote a file of its own over one (the bank's public_test_files).
+ga_restore_public_tests(Task, Repo) :-
+    ga_get(Task, public_test_files, [], Fs),
+    forall(member(F0, Fs),
+           ( ga_text(F0, F), ga_quote(F, Q),
+             format(atom(Cmd), 'git checkout -q HEAD -- ~w', [Q]),
+             ga_run_cmd(Repo, Cmd, 30000, Exit, _),
+             (   Exit =:= 0
+             ->  true
+             ;   format(atom(M), 'the public test ~w is not in the initial commit', [F]),
+                 throw(ga_error(M))
+             ) )).
 
 ga_make_patch(Repo, Dir, PatchFile, Bytes) :-
     format(atom(PatchFile), '~w/changes.patch', [Dir]),
     ga_quote(Repo, QR),
     format(atom(AddCmd), 'git -C ~w add -A', [QR]),
     catch(proc_run(AddCmd, 30000, _, _), _, true),
-    format(atom(DiffCmd), 'git -C ~w diff --cached --no-color', [QR]),
+    format(atom(DiffCmd), 'git -C ~w diff --cached --no-color --no-ext-diff', [QR]),
     catch(proc_run(DiffCmd, 30000, Codes0, _Exit), E,
           ( format(atom(EM), '~q', [E]), atom_codes(EM, Codes0) )),
     ( is_list(Codes0) -> Codes = Codes0 ; atom_codes(Codes0, Codes) ),
-    write_file_from_codes(PatchFile, Codes),
+    ga_write_codes(PatchFile, Codes),
     length(Codes, Bytes).
 
 %% ---- blind review ------------------------------------------------------
@@ -868,10 +1010,16 @@ ga_make_patch(Repo, Dir, PatchFile, Bytes) :-
 ga_review_matrix(Rows, Out, Tag, Pricing, Verify, ReviewedRows, BlindMap) :-
     ga_review_rows(Rows, Out, Tag, Pricing, Verify, ReviewedRows, BlindMap).
 
+%% An arm whose model call failed has no result to review, and a model that
+%% does not answer reviews nothing.
 ga_review_rows([], _, _, _, _, [], []).
-ga_review_rows([Row|Rows], Out, Tag, Pricing, Verify, [Row2|Rest], [Meta|Metas]) :-
-    ga_review_one(Row, Out, Tag, Pricing, Verify, Row2, Meta),
-    ga_review_rows(Rows, Out, Tag, Pricing, Verify, Rest, Metas).
+ga_review_rows([Row|Rows], Out, Tag, Pricing, Verify, [Row2|Rest], Metas) :-
+    (   ( ga_model_error(Row) ; nb_getval(ga_no_answer, yes) )
+    ->  Row2 = Row, Metas = Metas1
+    ;   ga_review_one(Row, Out, Tag, Pricing, Verify, Row2, Meta),
+        Metas = [Meta|Metas1]
+    ),
+    ga_review_rows(Rows, Out, Tag, Pricing, Verify, Rest, Metas1).
 
 ga_review_one(Row, Out, Tag, Pricing, Verify, Row2, Meta) :-
     ga_get(Row, task_id, '', Id), ga_text(Id, TaskId),
@@ -887,8 +1035,13 @@ ga_review_one(Row, Out, Tag, Pricing, Verify, Row2, Meta) :-
     ->  Row2 = Row,
         format("review reuse ~w task=~w arm=~w rep=~d~n",
                [BlindId, TaskId, Arm, Rep])
-    ;   ga_review_fresh(Row, Out, Tag, Pricing, Verify, TaskId, Arm, Rep,
+    ;   exists_directory(FinalRepo)
+    ->  ga_review_fresh(Row, Out, Tag, Pricing, Verify, TaskId, Arm, Rep,
                        FinalRepo, Obj, BlindId, ReviewDir, Row2)
+    ;   %% a row of --resume whose repository is gone: nothing to show a reviewer
+        format(atom(Err), 'no repository at ~w', [FinalRepo]),
+        ga_jset(Row, review, json([blind_id-BlindId, parse_ok- @(false),
+                                   findings-[], error-Err]), Row2)
     ),
     !.
 
@@ -905,21 +1058,19 @@ ga_review_fresh(Row, _Out, _Tag, Pricing, Verify, TaskId, Arm, Rep,
     format(atom(PromptFile), '~w/prompt.txt', [ReviewDir]),
     ga_write_atom(PromptFile, User),
     reason_live_stats_reset,
-    get_time(T0),
-    (   catch(lv_ask(review, System, User, Reply0), _, fail)
-    ->  Have = true, Reply = Reply0
-    ;   Have = false, Reply = ''
-    ),
-    get_time(T1), Wall0 is T1 - T0,
+    ga_ask_review(3, System, User, Reply, Wall0),
     reason_live_stats(Stats),
     ga_live_usage(Stats, Calls, Prompt, Completion),
     format(atom(ReplyFile), '~w/reply.txt', [ReviewDir]),
     ga_write_atom(ReplyFile, Reply),
-    (   Have == true, ga_extract_json(Reply, J), J = json(JPs),
+    (   ga_extract_json(Reply, J), J = json(JPs),
         memberchk(findings-Fs0, JPs), is_list(Fs0)
     ->  ParseOk = true, RawFindings = Fs0, ReviewErr = ''
     ;   ParseOk = false, RawFindings = [],
-        ReviewErr = 'reviewer reply did not contain a JSON findings list'
+        (   Reply == ''
+        ->  ReviewErr = 'the reviewer gave no reply'
+        ;   ReviewErr = 'reviewer reply did not contain a JSON findings list'
+        )
     ),
     ga_norm_findings(RawFindings, Norm0),
     ga_verify_findings(Norm0, ReviewDir, Row, Verify, 1, FinalFindings),
@@ -941,16 +1092,56 @@ ga_review_fresh(Row, _Out, _Tag, Pricing, Verify, TaskId, Arm, Rep,
            [BlindId, TaskId, Arm, Rep, NFindings, ParseOk,
             Prompt, Completion, Wall0]).
 
+%% The reviewer's reply ('' for none) and the seconds of the call that gave it.
+%% A call that failed is made again, three times in all.
+ga_ask_review(Tries, System, User, Reply, Wall) :-
+    ga_wait_model,
+    get_time(T0),
+    (   catch(lv_ask(review, System, User, Reply0), _, fail)
+    ->  Reply1 = Reply0
+    ;   Reply1 = ''
+    ),
+    (   Reply1 == '', Tries > 1, ga_call_failed(T0)
+    ->  Tries1 is Tries - 1,
+        ga_ask_review(Tries1, System, User, Reply, Wall)
+    ;   Reply = Reply1,
+        get_time(T1), Wall is T1 - T0,
+        ( Reply1 == '', ga_call_failed(T0) -> ga_no_answer ; true )
+    ).
+
 ga_blind_id(Tag, TaskId, Arm, Rep, BlindId) :-
     format(atom(Text), '~w|~w|~w|~d', [Tag, TaskId, Arm, Rep]),
-    (   catch(( sha_hash(sha256, Text, H0), ga_text(H0, Hash) ), _, fail)
+    (   catch(( atom_codes(Text, Cs), wp_codes_sha256(Cs, Hash) ), _, fail)
     ->  sub_atom(Hash, 0, 12, _, Short)
     ;   format(atom(Short), '~w~d', [TaskId, Rep])
     ),
     format(atom(BlindId), 'x-~w', [Short]).
 
+%% The head of a file that arm E's writer wrote names that writer, and so the
+%% arm. The reviewer's copy of the text has the lines of that paragraph out.
+ga_blind_text(Text0, Text) :-
+    atomic_list_concat(Ls0, '\n', Text0),
+    ga_drop_writer_head(Ls0, Ls),
+    atomic_list_concat(Ls, '\n', Text).
+
+ga_drop_writer_head([], []).
+ga_drop_writer_head([L|Ls], Out) :-
+    sub_atom(L, _, _, _, 'written by the reasoning library'), !,
+    ga_skip_paragraph(Ls, Ls1),
+    ga_drop_writer_head(Ls1, Out).
+ga_drop_writer_head([L|Ls], [L|Out]) :-
+    ga_drop_writer_head(Ls, Out).
+
+%% to the end of a comment's paragraph: a bare # or a line that is no comment
+ga_skip_paragraph(['#'|Ls], Ls) :- !.
+ga_skip_paragraph([L|Ls], Out) :-
+    sub_atom(L, 0, 1, _, '#'), !,
+    ga_skip_paragraph(Ls, Out).
+ga_skip_paragraph(Ls, Ls).
+
 ga_review_prompts(Obj, FinalRepo, System, User) :-
-    ga_repo_snapshot_atom(FinalRepo, RepoText),
+    ga_repo_snapshot_atom(FinalRepo, RepoText0),
+    ga_blind_text(RepoText0, RepoText),
     format(atom(System),
            'You are an independent blind code reviewer. You are not told how the code was produced and must judge only the code and the specification. Report genuine correctness faults, not style. Reply with ONE JSON object only, no markdown fences.',
            []),
@@ -964,26 +1155,40 @@ ga_norm_findings([F|Fs], [N|Ns]) :-
     ga_norm_findings(Fs, Ns).
 
 ga_norm_finding(F, N) :-
-    F = json(_),
-    ga_get(F, severity, 'small', Sev0), ga_text(Sev0, Sev),
-    ( memberchk(Sev, [serious, middle, small]) -> true ; Sev = small ),
-    ga_get(F, path, '', Path0), ga_text(Path0, Path),
+    F = json(_), !,
+    ga_get(F, severity, 'small', Sev0), ga_severity(Sev0, Sev),
+    ga_field(F, path, Path),
     ga_get(F, line, 0, Line0),
     ( integer(Line0) -> Line = Line0 ; Line = 0 ),
-    ga_get(F, title, '', Title0), ga_text(Title0, Title),
-    ga_get(F, detail, '', Detail0), ga_text(Detail0, Detail),
-    ga_get(F, repro, '', Repro0), ga_text(Repro0, Repro),
+    ga_field(F, title, Title),
+    ga_field(F, detail, Detail),
+    ga_field(F, repro, Repro),
     N = json([severity-Sev, path-Path, line-Line, title-Title,
               detail-Detail, repro-Repro]).
-ga_norm_finding(_, json([severity-small, path-'', line-0,
-                         title-'malformed finding', detail-'',
-                         repro-''])).
+ga_norm_finding(F, json([severity-small, path-'', line-0,
+                         title-'malformed finding', detail-Text,
+                         repro-''])) :-
+    format(atom(Text), '~w', [F]).
+
+%% a field's text: null is a field that the reviewer has nothing for
+ga_field(F, Key, Text) :-
+    ga_get(F, Key, '', V),
+    ( V == @(null) -> Text = '' ; ga_text(V, Text) ).
+
+%% The severity that the reviewer wrote, as one of the report's three words.
+ga_severity(S0, Sev) :-
+    (   ( atom(S0) ; string(S0) ) -> ga_text(S0, S1), downcase_atom(S1, S) ; S = small ),
+    (   memberchk(S, [serious, critical, blocker, high, major, severe]) -> Sev = serious
+    ;   memberchk(S, [middle, medium, moderate]) -> Sev = middle
+    ;   Sev = small
+    ).
 
 ga_verify_findings([], _, _, _, _, []).
 ga_verify_findings([F|Fs], ReviewDir, Row, Verify, I, [F2|Fs2]) :-
     ga_get(F, repro, '', R0), ga_text(R0, Repro),
     (   Verify == true, Repro \== ''
-    ->  catch(ga_verify_one(Row, ReviewDir, Repro, I, VJ), E,
+    ->  catch(( ga_verify_one(Row, ReviewDir, Repro, I, VJ) -> true
+              ; throw(ga_error('the repro was not run')) ), E,
               ( format(atom(EM), '~q', [E]),
                 VJ = json([status-verification_error, reproducible- @(false),
                            error-EM]) ))
@@ -1007,11 +1212,11 @@ ga_verify_one(Row, ReviewDir, Repro, I, VJ) :-
     ga_get(Row, final_repo, '', FR0), ga_text(FR0, FinalRepo),
     format(atom(ResultRepo), '~w/result_repo', [VerifyDir]),
     format(atom(RefRepo), '~w/ref_repo', [VerifyDir]),
-    ( exists_directory(FinalRepo) -> ga_copy_repo(FinalRepo, ResultRepo) ; true ),
+    ga_need_dir(FinalRepo), ga_copy_repo(FinalRepo, ResultRepo),
     ga_get(Row, repo, '', Repo0), ga_text(Repo0, OrigRepo),
-    ( exists_directory(OrigRepo) -> ga_copy_repo(OrigRepo, RefRepo) ; true ),
+    ga_need_dir(OrigRepo), ga_copy_repo(OrigRepo, RefRepo),
     ga_get(Row, reference_files, json([]), RefFiles),
-    ( exists_directory(RefRepo) -> ga_copy_ref_files(RefFiles, RefRepo) ; true ),
+    ga_copy_ref_files(RefFiles, RefRepo),
     format(atom(ResLog), '~w/result.log', [VerifyDir]),
     format(atom(RefLog), '~w/reference.log', [VerifyDir]),
     ga_repro_exec(ResultRepo, ScriptFile, Mode, ResLog, ResExit),
@@ -1028,6 +1233,14 @@ ga_verify_one(Row, ReviewDir, Repro, I, VJ) :-
                repro_mode-Mode, repro_script-ScriptFile,
                result_exit-ResExit, result_log_tail-ResTail,
                reference_exit-RefExit, reference_log_tail-RefTail]).
+
+%% A repro that runs in no repository exits nonzero, which is no fault found.
+ga_need_dir(Dir) :-
+    (   exists_directory(Dir)
+    ->  true
+    ;   format(atom(M), 'no repository at ~w', [Dir]),
+        throw(ga_error(M))
+    ).
 
 ga_repro_mode(Repro, Mode) :-
     atom_codes(Repro, Codes),
@@ -1053,7 +1266,11 @@ ga_copy_ref_files(json(Pairs), RefRepo) :-
              wp_ensure_parent_dir(Dst),
              ga_quote(Src, QS), ga_quote(Dst, QD),
              format(atom(Cmd), 'cp ~w ~w', [QS, QD]),
-             catch(proc_run(Cmd, 10000, _, _), _, true) )).
+             (   catch(proc_run(Cmd, 10000, _, 0), _, fail)
+             ->  true
+             ;   format(atom(M), 'no reference file at ~w', [Src]),
+                 throw(ga_error(M))
+             ) )).
 
 ga_repro_exec(Repo, ScriptFile, Mode, LogFile, Exit) :-
     ga_quote(ScriptFile, QS),
@@ -1070,6 +1287,13 @@ ga_read_log_tail(File, N, Tail) :-
     ).
 
 %% ---- resume/merge: one row per arm/task/repeat ------------------------
+
+%% A row of another model, endpoint or effort is not this run's, nor is one
+%% that names no model.
+ga_same_model(Row) :-
+    nb_getval(ga_model, M0), json_codes(M0, M),
+    ga_get(Row, model, json([]), R0), json_codes(R0, R),
+    M == R.
 
 ga_row_key(Row, Key) :-
     ga_get(Row, task_id, '', TaskId), ga_get(Row, arm, '', Arm),
@@ -1093,12 +1317,13 @@ ga_read_row_file(File, Row) :-
     catch(( ga_read_atom(File, A), json_parse(A, Row0), Row0 = json(_) ), _, fail),
     Row = Row0.
 
+%% arms/TASK/ARM/repN/result.json alone: one that stands deeper is a file of a
+%% repository, which a model wrote
 ga_collect_result_files(Out, Files) :-
-    ga_quote(Out, QO),
-    format(atom(Cmd), 'find ~w/arms -type f -name result.json 2>/dev/null | sort',
-           [QO]),
-    ga_run_cmd('.', Cmd, 30000, _Exit, Codes),
-    ga_lines_atoms(Codes, Files).
+    ga_run_cmd(Out, 'for f in arms/*/*/rep*/result.json; do [ ! -f "$f" ] || printf "%s\\n" "$f"; done',
+               30000, _Exit, Codes),
+    ga_lines_atoms(Codes, Rels),
+    findall(F, ( member(Rel, Rels), format(atom(F), '~w/~w', [Out, Rel]) ), Files).
 
 ga_merge_existing_rows(_Out, Rows, Rows) :-
     Rows == [], !.
@@ -1106,16 +1331,24 @@ ga_merge_existing_rows(Out, NewRows, Merged) :-
     ga_rows_dedupe2(NewRows, [], NewUnique),
     ga_row_keys(NewUnique, NewKeys),
     ga_collect_result_files(Out, Files),
-    findall(Row, ( member(F, Files), ga_read_row_file(F, Row) ), OldRows0),
+    findall(Row, ( member(F, Files), ga_read_row_file(F, Row) ), OnDisk),
+    partition(ga_same_model, OnDisk, OldRows0, Others),
+    (   Others == []
+    ->  true
+    ;   length(Others, NOthers),
+        format("~d rows of another model, endpoint or effort in ~w are not in this report~n", [NOthers, Out])
+    ),
     ga_rows_dedupe2(OldRows0, NewKeys, OldUnique),
     append(NewUnique, OldUnique, Merged).
 
-ga_read_blind_map(Out, Entries) :-
+%% the entries of an earlier run whose rows are in this report
+ga_read_blind_map(Out, Rows, Entries) :-
     format(atom(File), '~w/blind_map.json', [Out]),
     (   exists_file(File),
         catch(( ga_read_atom(File, A), json_parse(A, J), J = json(Pairs),
                 memberchk(entries-Entries0, Pairs), is_list(Entries0) ), _, fail)
-    ->  Entries = Entries0
+    ->  ga_row_keys(Rows, Keys),
+        findall(E, ( member(E, Entries0), ga_row_key(E, K), memberchk(K, Keys) ), Entries)
     ;   Entries = []
     ).
 
@@ -1169,15 +1402,20 @@ ga_write_rows(File, Rows) :-
             ( member(R, Rows), json_codes(R, C0), append(C0, [10], Cs) ),
             Lines),
     append(Lines, All),
-    write_file_from_codes(File, All).
+    ga_write_codes(File, All).
 
 ga_write_blind_map(File, Tag, Entries) :-
     json_codes(json([tag-Tag, entries-Entries]), Codes),
     append(Codes, [10], Cs),
-    write_file_from_codes(File, Cs).
+    ga_write_codes(File, Cs).
 
+%% The totals are of the rows in which the model answered (runs); model_errors
+%% counts the others. reviewed and review_failed count the reviews with and
+%% without a findings list: a result that has neither was not reviewed.
 ga_arm_totals_j(Arm, Rows, _Pricing, J) :-
-    findall(R, (member(R, Rows), ga_get(R, arm, '', A), A == Arm), Rs),
+    findall(R, (member(R, Rows), ga_get(R, arm, '', A), A == Arm), Rs0),
+    partition(ga_model_error, Rs0, ErrRows, Rs),
+    length(ErrRows, ModelErrors),
     length(Rs, Runs),
     ga_count_bool(Rs, public_pass, PubPassed),
     ga_count_bool(Rs, hidden_pass, HidPassed),
@@ -1192,20 +1430,32 @@ ga_arm_totals_j(Arm, Rows, _Pricing, J) :-
     ga_round4(Cost0, Cost),
     ga_review_totals(Rs, RvCalls, RvPrompt, RvCompletion, RvCost0, RvWall0,
                      FTotal, FSerious, FMiddle, FSmall, FConfirmed),
+    findall(1, (member(R, Rs), ga_review_state(R, done)), DoneL),
+    length(DoneL, Reviewed),
+    findall(1, (member(R, Rs), ga_review_state(R, failed)), FailedL),
+    length(FailedL, RvFailed),
     ga_round4(RvCost0, RvCost),
     ga_round1(RvWall0, RvWall),
-    J = json([arm-Arm, runs-Runs, public_passed-PubPassed,
+    J = json([arm-Arm, runs-Runs, model_errors-ModelErrors, public_passed-PubPassed,
               hidden_passed-HidPassed, context_passed-CtxPassed,
               passed-Passed,
               calls-Calls, prompt_tokens-Prompt,
               completion_tokens-Completion,
               cost_usd-Cost, wall_seconds-Wall,
+              reviewed-Reviewed, review_failed-RvFailed,
               review_findings-FTotal, review_serious-FSerious,
               review_middle-FMiddle, review_small-FSmall,
               review_confirmed-FConfirmed,
               review_calls-RvCalls, review_prompt_tokens-RvPrompt,
               review_completion_tokens-RvCompletion,
               review_cost_usd-RvCost, review_wall_seconds-RvWall]).
+
+%% none: no review ran; failed: the reviewer gave no findings list; done
+ga_review_state(Row, State) :-
+    ga_get(Row, review, json([]), RV),
+    ga_get(RV, parse_ok, none, Ok),
+    ( Ok == none -> S = none ; Ok == @(true) -> S = done ; S = failed ),
+    State = S.
 
 ga_count_bool(Rows, Key, N) :-
     findall(1, (member(R, Rows), ga_get(R, Key, @(false), B), ga_bool_term(B, true)), L),
@@ -1259,18 +1509,18 @@ ga_write_report(File, Tag, ModelJ, Pricing, Rows, Arms, ArmJs) :-
     Header = '| arm | task | rep | public | hidden | context | pass | calls | prompt | completion | cost_usd | wall_s | review S/M/small | confirmed |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n',
     findall(L2, (member(R, Rows), ga_report_run_line(R, L2)), RunLines),
     format(atom(AH),
-           '~n## Arm totals~n~n| arm | runs | public | hidden | context | pass | calls | prompt | completion | cost_usd | wall_s | review S/M/small | confirmed | review tokens | review cost_usd |~n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|~n',
+           '~n## Arm totals~n~n| arm | runs | public | hidden | context | pass | calls | prompt | completion | cost_usd | wall_s | reviewed | review failed | review S/M/small | confirmed | review tokens | review cost_usd | model errors |~n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|~n',
            []),
     findall(L3, (member(AJ, ArmJs), ga_report_arm_line(AJ, L3)), ArmLines),
     format(atom(FH), '~n## Blind review findings (unblinded for reporting)~n~n', []),
     findall(L4, (member(R, Rows), ga_report_finding_lines(R, L4)), FindGroups),
     ga_append_lines(FindGroups, FindLines),
-    ( FindLines == [] -> Note = '- No findings were reported by any reviewer.\n'
-    ; Note = '' ),
+    ( FindLines == [] -> Note = '- No review was run.\n' ; Note = '' ),
+    ga_report_tries(Rows, Tries),
     append([L0, L1, Header], RunLines, A1),
     append(A1, [AH], A2),
     append(A2, ArmLines, A3),
-    append(A3, [FH, Note], A4),
+    append(A3, [Tries, FH, Note], A4),
     append(A4, FindLines, AllLines),
     atomic_list_concat(AllLines, '', Text),
     ga_write_atom(File, Text).
@@ -1278,20 +1528,41 @@ ga_write_report(File, Tag, ModelJ, Pricing, Rows, Arms, ArmJs) :-
 ga_report_run_line(Row, Line) :-
     ga_get(Row, arm, '', Arm), ga_get(Row, task_id, '', TaskId),
     ga_get(Row, repeat, 0, Rep),
-    ga_get(Row, public_pass, @(false), Pub), ga_bool_show(Pub, PubS),
-    ga_get(Row, hidden_pass, @(false), Hid), ga_bool_show(Hid, HidS),
-    ga_get(Row, context_pass, none, CtxV), ga_context_show(CtxV, CtxS),
-    ga_get(Row, pass, @(false), Pass), ga_bool_show(Pass, PassS),
+    (   ga_model_error(Row)
+    ->  PubS = '-', HidS = '-', CtxS = '-', PassS = 'no: model error'
+    ;   ga_get(Row, public_pass, @(false), Pub), ga_bool_show(Pub, PubS),
+        ga_get(Row, hidden_pass, @(false), Hid), ga_bool_show(Hid, HidS),
+        ga_get(Row, context_pass, none, CtxV), ga_context_show(CtxV, CtxS),
+        ga_get(Row, pass, @(false), Pass), ga_bool_show(Pass, PassS)
+    ),
     ga_get(Row, calls, 0, Calls),
     ga_get(Row, prompt_tokens, 0, Prompt),
     ga_get(Row, completion_tokens, 0, Completion),
     ga_get(Row, cost_usd, 0, Cost),
     ga_get(Row, wall_seconds, 0, Wall0), ga_round1(Wall0, Wall),
     ga_row_review_counts(Row, S, M, Sm, Conf),
+    ga_review_state(Row, State),
+    (   State == done -> format(atom(RvS), '~d/~d/~d | ~d', [S, M, Sm, Conf])
+    ;   State == failed -> RvS = 'failed | -'
+    ;   RvS = '- | -'
+    ),
     format(atom(Line),
-           '| ~w | ~w | ~d | ~w | ~w | ~w | ~w | ~d | ~d | ~d | ~w | ~w | ~d/~d/~d | ~d |~n',
+           '| ~w | ~w | ~d | ~w | ~w | ~w | ~w | ~d | ~d | ~d | ~w | ~w | ~w |~n',
            [Arm, TaskId, Rep, PubS, HidS, CtxS, PassS, Calls, Prompt, Completion,
-            Cost, Wall, S, M, Sm, Conf]).
+            Cost, Wall, RvS]).
+
+%% What the arms had not alike. A row of a run before 3.1.0 does not say it.
+ga_report_tries(Rows, Text) :-
+    findall(A-U, ( member(R, Rows), ga_get(R, arm, '', 'E'),
+                   ga_get(R, test_repairs, none, A), integer(A),
+                   ga_get(R, repairs_used, 0, U) ), Tries),
+    (   Tries == [] -> Text = ''
+    ;   findall(A, member(A-_, Tries), As), max_list(As, Most),
+        findall(U, member(_-U, Tries), Us), sum_list(Us, Used),
+        format(atom(Text),
+               '~nAfter a failed public test arm E saw the end of its output and could correct its facts, ~d time(s) at most; it did so ~d time(s) in these runs. Arm M had one call and no such try.~n',
+               [Most, Used])
+    ).
 
 ga_context_show(@(true), 'PASS') :- !.
 ga_context_show(@(false), 'FAIL') :- !.
@@ -1313,14 +1584,18 @@ ga_report_arm_line(AJ, Line) :-
     ga_get(AJ, review_middle, 0, M),
     ga_get(AJ, review_small, 0, Sm),
     ga_get(AJ, review_confirmed, 0, Conf),
+    ga_get(AJ, reviewed, 0, Rvd),
+    ga_get(AJ, review_failed, 0, RvF),
+    ga_get(AJ, model_errors, 0, Errs),
     ga_get(AJ, review_prompt_tokens, 0, RP),
     ga_get(AJ, review_completion_tokens, 0, RC),
     RP2 is RP + RC,
     ga_get(AJ, review_cost_usd, 0, RCost),
     format(atom(Line),
-           '| ~w | ~d | ~d/~d | ~d/~d | ~d/~d | ~d/~d | ~d | ~d | ~d | ~w | ~w | ~d/~d/~d | ~d | ~d | ~w |~n',
+           '| ~w | ~d | ~d/~d | ~d/~d | ~d/~d | ~d/~d | ~d | ~d | ~d | ~w | ~w | ~d/~d | ~d | ~d/~d/~d | ~d | ~d | ~w | ~d |~n',
            [Arm, Runs, Pub, Runs, Hid, Runs, Ctx, Runs, Pass, Runs,
-            Calls, Prompt, Completion, Cost, Wall, S, M, Sm, Conf, RP2, RCost]).
+            Calls, Prompt, Completion, Cost, Wall, Rvd, Runs, RvF, S, M, Sm, Conf,
+            RP2, RCost, Errs]).
 
 ga_row_review_counts(Row, S, M, Sm, Conf) :-
     ga_get(Row, review, json([]), RV),
@@ -1341,8 +1616,11 @@ ga_report_finding_lines(Row, Lines) :-
       ga_get(Row, task_id, '', TaskId),
       ga_get(Row, repeat, 0, Rep),
       format(atom(Head), '### `~w` — arm ~w, task ~w, rep ~d~n~n', [Blind, Arm, TaskId, Rep]),
-      ( Fs == [] -> format(atom(None), '- No findings reported.~n~n', [])
-      ; None = '' ),
+      (   ga_review_state(Row, failed)
+      ->  ga_get(RV, error, '', RvErr),
+          format(atom(None), '- REVIEW FAILED (~w): the review says nothing of this result.~n~n', [RvErr])
+      ;   Fs == [] -> format(atom(None), '- No findings reported.~n~n', [])
+      ;   None = '' ),
       findall(FLine, (member(F, Fs), ga_finding_line(F, FLine)), FLines),
       append([Head, None], FLines, Lines)
     ).

@@ -17,13 +17,15 @@
 %%      The A/B run (STATUS.md, 2.93.2): 54 requests and $7.03 with the
 %%      file in every request, 40 and $1.83 with `first', 29 and $1.42
 %%      with `off', each item done right.
-%%      The digest (ep_instructions_digest/2) is what the reasoning reads
+%%      The digest (ep_instructions_digest/3) is what the reasoning reads
 %%      of the file anyway: its first section past a table of contents (the
 %%      owner's standing rules in Cocolog's and in cicilang's), the
-%%      closing rules it states with their lines (discover.pl's repo_rules/3, the closing check's), the generated
+%%      closing rules it states with their lines (by the anchors of discover.pl, as the closing check's), the generated
 %%      files, and how to read the rest on a subject (look.sh --rules).
-%%      It is made once a file and kept, so each request's prefix is the
-%%      same and the prompt cache keeps it.
+%%      It is made from the text that the request holds, never from a file
+%%      that the request names, and kept as long as the first section is the
+%%      same, so each request's prefix is the same and the prompt cache
+%%      keeps it.
 %%   2. The title (ep_title_by_rule/2). A title request is answered from
 %%      the first message's first line, with no backend call;
 %%      CODING_ENDPOINT_TITLE=model asks the backend as before.
@@ -82,7 +84,7 @@ ep_instructions_text(C0, C) :-
         sub_atom(C0, B, _, 0, Rest),
         ep_instructions_block(Rest, Block, After),
         ep_instructions_path(Block, Path),
-        ep_instructions_digest(Path, Digest),
+        ep_instructions_digest(Path, Block, Digest),
         ep_instructions_text(After, After1),
         atomic_list_concat([Before, Digest, After1], C)
     ;   C = C0
@@ -106,29 +108,35 @@ ep_instructions_path(Block, Path) :-
     split_string(P0, "", " \t\r", [S]),
     atom_string(Path, S).
 
-:- dynamic(ep_digest_kept/2).
+:- dynamic(ep_digest_kept/3).
 
-%% the digest of an instruction file, made once
-ep_instructions_digest(Path, Digest) :-
-    (   ep_digest_kept(Path, D)
+%% the digest of an instruction file, made once for a first section: one
+%% that the owner changes is read again. THE TEXT IS THE REQUEST'S: the
+%% client sends the file whole, and the file that a request names is not
+%% opened, as with no token any client could read any file of this machine so
+ep_instructions_digest(Path, Block, Digest) :-
+    atomic_list_concat([_|Ls0], '\n', Block),
+    reverse(Ls0, Rs0), ep_digest_end(Rs0, Rs), reverse(Rs, Lines),
+    ep_first_section(Lines, First),
+    atomic_list_concat(First, '\n', FirstText),
+    ep_value_digest(FirstText, Key),
+    (   ep_digest_kept(Path, Key, D)
     ->  Digest = D
-    ;   catch(ep_instructions_digest_make(Path, D), _, fail)
-    ->  assertz(ep_digest_kept(Path, D)),
-        Digest = D
-    ;   format(atom(Digest), 'Instructions from: ~w (not sent: the reasoner could not read it)~n', [Path])
+    ;   ep_instructions_digest_make(Path, Lines, First, Digest),
+        %% a store takes no row past its page
+        ignore(catch(assertz(ep_digest_kept(Path, Key, Digest)), _, true))
     ).
 
-ep_instructions_digest_make(Path, Digest) :-
-    read_file_to_codes(Path, Codes),
-    atom_codes(Text, Codes),
-    atomic_list_concat(Lines, '\n', Text),
+%% the blank lines between this text and what follows it are not the file's
+ep_digest_end([''|Ls0], Ls) :- !, ep_digest_end(Ls0, Ls).
+ep_digest_end(Ls, Ls).
+
+ep_instructions_digest_make(Path, Lines, First, Digest) :-
     length(Lines, NLines),
-    ep_first_section(Lines, First),
     length(First, NFirst),
     atomic_list_concat(First, '\n', FirstText),
-    file_directory_name(Path, Repo),
     file_base_name(Path, Base),
-    ep_digest_rules(Repo, Base, RulesText),
+    ep_digest_rules(Base, Lines, RulesText),
     ep_tools_dir(Tools),
     format(atom(Digest),
 'Instructions from: ~w (a digest: ~w of its ~w lines are sent)
@@ -170,15 +178,11 @@ ep_contents_heading(L) :-
     memberchk(N, [contents, 'table of contents', toc, index]).
 
 %% the closing rules the file states and the files tools generate, one
-%% line each, by discover.pl's repo_rules/3 at HEAD
-ep_digest_rules(Repo, Base, Text) :-
-    (   catch(repo_rules(Repo, 'HEAD', Rules), _, fail)
-    ->  true
-    ;   Rules = []
-    ),
-    findall(L, ( member(rule(_, obligation(W, What), evidence(F, N)), Rules), F \== none,
+%% line each, by discover.pl's anchors in the lines that the client sent
+ep_digest_rules(Base, Lines, Text) :-
+    findall(L, ( repo_rule(_, W, What, Base, Anchor), repo_evidence([Base-Lines], Base, Anchor, evidence(F, N)), F \== none,
                  format(atom(L), '- `~w`: ~w (~w:~w)~n', [W, What, F, N]) ), Ls1),
-    findall(L, ( member(generator(T, O, evidence(F, N)), Rules), F \== none,
+    findall(L, ( repo_generator(T, O, Base, Anchor), repo_evidence([Base-Lines], Base, Anchor, evidence(F, N)), F \== none,
                  format(atom(L), '- `~w` is generated by `~w`: run it again, never edit it (~w:~w)~n', [O, T, F, N]) ), Ls2),
     append(Ls1, Ls2, Ls),
     (   Ls == []
@@ -257,8 +261,8 @@ ep_economy_text(Text) :-
     ->  ep_claims_prompt_checks(Checks0),
         exclude(ep_claims_turn_line, Checks0, Checks),
         atomic_list_concat(Checks, '\n', ChecksText),
-        ClaimTail = ChecksText
-    ;   ClaimTail = '- The claim checks are off.\n'
+        atom_concat('- In the reply that ends your work, give the claims your work depends on as check blocks, as below, so that the reasoner runs them without asking you again.\n\n', ChecksText, ClaimTail)
+    ;   ClaimTail = ''
     ),
     ep_economy_checks(D, CheckLine, RulesLine),
     format(atom(Text),
@@ -274,15 +278,13 @@ Each reply you give makes the backend read this whole conversation again. So giv
 - To wait for a command you put in the background, wait on its process id (`tail --pid=PID -f /dev/null`) or on a line it writes as it ends. Never wait on `pgrep -f NAME`: the shell that waits has NAME in its own command line, finds itself, and waits until its time limit.
 - Write all the notes (STATUS, NOTDONE, CLAUDE.md, ...) in one reply.
 ~w- After a step whose tool result you asked for, the reasoner may add what it looked up ahead for you: the commits of the versions you named and the definitions and uses of the names. Read them there before you look again.
-- In the reply that ends your work, give the claims your work depends on as check blocks, as below, so that the reasoner runs them without asking you again.
-
 ~w', [D, D, D, CheckLine, RulesLine, ClaimTail]).
 
 %% (2.96.1) checks.sh runs Cocolog's build, lint, card and cases, so it is
 %% named only where the repository is a Cocolog checkout (or none is set).
 %% Any other repository is checked by its own gates, when its rules say
 ep_economy_checks(D, Check, Rules) :-
-    (   ep_closing_repo(Repo), \+ ep_cocolog_checkout(Repo)
+    (   ep_env('CODING_ENDPOINT_REPO', '', Repo), Repo \== '', \+ ep_cocolog_checkout(Repo)
     ->  Check = '- To check a change, use the repository\'s own checks, at the moments its rules name: after a group of edits, not after each. Run the checks that do not depend on each other at the same time, in one command, each with its output in a file, and print only the verdicts and the lines that failed.',
         Rules = ''
     ;   format(atom(Check), '- To check a change, run `sh ~w/checks.sh [CASE...]` once after a group of edits, not the build, the lint and each case one by one: it builds what the change needs, and the test binaries that import a changed file of lib/, lints the changed Prolog files, runs the card check and the linter''s index check, the cases you name and the cases of the changed test files, and says which of the repository''s rules (the version, the notes) are still open, and the version on master. It can take some minutes.', [D]),
@@ -320,12 +322,14 @@ ep_economy_guide(G0, G) :-
 %% conversation already holds; each note is kept by the tool call's id and
 %% put back in every later request of the session, so the prompt cache
 %% keeps it. CODING_ENDPOINT_LOOKAHEAD: on where CODING_ENDPOINT_REPO is
-%% set; `off' adds none.
+%% set; `off' adds none. With no CODING_ENDPOINT_TOKEN there is none: each
+%% client of the port could have the repository's text at a word (3.1.0).
 
 :- dynamic(ep_ahead_note/3).
 :- dynamic(ep_ahead_seen/2).
 
 ep_lookahead_on :-
+    ep_token(Token), Token \== '',
     ep_env('CODING_ENDPOINT_LOOKAHEAD', on, V),
     \+ memberchk(V, [off, '0', no, false]).
 
@@ -439,11 +443,13 @@ ep_ahead_name(T0, N) :-
 ep_ahead_trim([C|Cs], Out) :- memberchk(C, [0'-, 0'_]), !, ep_ahead_trim(Cs, Out).
 ep_ahead_trim(Cs, Cs).
 
-%% look.sh --ahead over the repository; '' where it shows nothing
+%% look.sh --ahead over the repository; '' where it shows nothing. A name
+%% may begin with $: to the shell each one is a word as it stands
 ep_ahead_run(Repo, Ws, Out) :-
     ep_tools_dir(D),
-    atomic_list_concat(Ws, ' ', WT),
-    format(atom(Cmd), 'LOOK_REPO=''~w'' sh ''~w/look.sh'' --ahead ~w 2>/dev/null', [Repo, D, WT]),
+    maplist(codegen_shell_quote, [Repo, D|Ws], [QRepo, QD|QWs]),
+    atomic_list_concat(QWs, ' ', WT),
+    format(atom(Cmd), 'LOOK_REPO=~w sh ~w/look.sh --ahead ~w 2>/dev/null', [QRepo, QD, WT]),
     proc_run(Cmd, 60000, Codes, _),
     atom_codes(Out0, Codes),
     (   sub_atom(Out0, _, _, _, '## ') -> Out = Out0 ; Out = '' ).

@@ -45,6 +45,9 @@
 %%     calls -- takes a `_' after it, as does a variable named like one of
 %%     the program's functions (which it would hide in its function)
 %%     (program_python_name/3 says a function's name).
+%%   - NOT KEPT: a function that calls itself deeper than Python's own
+%%     limit (1000 calls where nobody set another) ends in Python's
+%%     RecursionError, where the IR's has a value.
 %%
 %% The text is a module: the helpers, then each function with its type in
 %% annotations. program_python_driver/4 writes the driver that
@@ -706,12 +709,16 @@ program_python_driver(Program, File, Calls, Text) :-
 
 pgp_driver(Program, Name, FNames, File, Calls) :-
     format("# The cases of ~w, written by coding/compiler/python.pl.~n~n", [File]),
-    format("import importlib.util~nimport os~n~n", []),
+    format("import importlib.machinery~nimport importlib.util~nimport os~nimport sys~n~n", []),
     format("_here = os.path.dirname(os.path.abspath(__file__))~n", []),
     pgp_pystr(Name, QName),
     pgp_pystr(File, QFile),
-    format("_spec = importlib.util.spec_from_file_location(~w, os.path.join(_here, ~w))~n", [QName, QFile]),
-    format("_m = importlib.util.module_from_spec(_spec)~n_spec.loader.exec_module(_m)~n~n~n", []),
+    % the loader is named: Python finds none for a file with no .py at its end
+    format("_path = os.path.join(_here, ~w)~n", [QFile]),
+    format("_spec = importlib.util.spec_from_file_location(~w, _path, loader=importlib.machinery.SourceFileLoader(~w, _path))~n", [QName, QName]),
+    % a module that is being read stands in sys.modules, as import puts it
+    % there (a dataclass of it asks); a standard module of its name stays
+    format("_m = importlib.util.module_from_spec(_spec)~nsys.modules.setdefault(_spec.name, _m)~n_spec.loader.exec_module(_m)~n~n~n", []),
     format("def _pl(v):~n", []),
     format("    if v is None:~n        return 'none'~n", []),
     format("    if isinstance(v, str):~n", []),
@@ -730,11 +737,12 @@ pgp_driver(Program, Name, FNames, File, Calls) :-
     format("    except _m.ProgramError as e:~n        o = 'raised(' + _q(e.kind) + ')'~n", []),
     format("    except Exception as e:~n        o = 'error(' + _q(type(e).__name__) + ')'~n", []),
     format("    print('case(%d, %s)' % (i, o))~n~n~n", []),
-    forall(member(Id-call(F, Args), Calls),
-           (   once(program_signature(Program, F, PTs, _)),
-               memberchk(F-PyF, FNames),
-               maplist(pgp_literal, PTs, Args, Xs),
-               (   Xs = [X1] -> format(atom(Tuple), '(~w,)', [X1])
+    %% a call that the program has no function for is not written
+    forall(( member(Id-call(F, Args), Calls),
+             once(program_signature(Program, F, PTs, _)),
+             memberchk(F-PyF, FNames),
+             once(maplist(pgp_literal, PTs, Args, Xs)) ),
+           (   (   Xs = [X1] -> format(atom(Tuple), '(~w,)', [X1])
                ;   atomic_list_concat(Xs, ', ', In), format(atom(Tuple), '(~w)', [In])
                ),
                format("_run(~w, _m.~w, ~w)~n", [Id, PyF, Tuple])

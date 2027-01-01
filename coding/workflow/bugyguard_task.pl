@@ -5,7 +5,8 @@
 %% TASK.json is the repository task spec read by workflow_repo_task_run/3:
 %% id, objective, repo, prompt (or tasks), test_cmd, optional write_dir,
 %% revision, select/notdone_file, paths, sheets/charter, commit_message,
-%% replace/embed/rollback_on_failure and reasoning/edge budget fields.
+%% replace/embed/rollback_on_failure and reasoning/edge budget fields. A field
+%% of another kind than its name says is refused; null is `not given'.
 %%
 %% Options:
 %%   --file FILE         task spec JSON (required)
@@ -28,29 +29,26 @@ main :-
 
 btk_error(btk_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+btk_error(rt_error(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 btk_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 btk_main(Args) :-
     btk_parse(Args, btk_opts(File, Out0, HistFile, CacheMode, CacheDir, Refresh)),
-    File \== '',
-    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
-                json_parse(A, Spec) ), _, fail)
-    ->  true
-    ;   format(atom(Why), 'cannot read task JSON ~w', [File]),
-        throw(btk_usage(Why))
-    ),
-    (   Out0 == ''
-    ->  btk_ensure_dir('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/task-~d', [Ti])
-    ;   Out = Out0
-    ),
-    btk_ensure_dir(Out),
-    Options = [out(Out), history_file(HistFile), cache(CacheMode),
-               cache_dir(CacheDir), refresh_cache(Refresh)],
+    ( File == '' -> throw(btk_usage('--file TASK.json is required')) ; true ),
+    btk_read_spec(File, Spec),
+    %% only what the command line says: an option here stands before the
+    %% same field of the spec
+    findall(O, ( member(O, [out(Out0), history_file(HistFile),
+                            cache(CacheMode), cache_dir(CacheDir),
+                            refresh_cache(Refresh)]),
+                 \+ memberchk(O, [out(''), history_file(''), cache(auto),
+                                  cache_dir(''), refresh_cache(false)]) ),
+            Options),
     workflow_repo_task_run(Spec, Options, Report),
-    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, _Out),
+    Report = wp_report(Pass, Quality, Usage, _Source, TotalSec, Out1),
+    ( Out1 == '' -> format(atom(Out), 'none, ~w stays as it was', [Out0]) ; Out = Out1 ),
     wp_json_get(Quality, task_id, '', TaskId),
     wp_json_get(Quality, objective, '', Objective),
     wp_json_get(Quality, tasks_completed, 0, Completed),
@@ -67,6 +65,7 @@ btk_main(Args) :-
     wp_json_get(Quality, repairs, json([]), RepairsJ),
     wp_json_get(RepairsJ, requested, 0, RepReq),
     wp_json_get(RepairsJ, used, 0, RepUsed),
+    wp_json_get(RepairsJ, not_tried, '', NotTried),
     wp_json_get(Quality, regressions, json([]), RegJ),
     wp_json_get(RegJ, loaded, 0, RegLoaded),
     wp_json_get(RegJ, added, 0, RegAdded),
@@ -94,6 +93,7 @@ btk_main(Args) :-
            [PassS, TestS, RolledBackS, GitCommittedS, DryRunS, UnchangedS]),
     format("revision: ~w -> ~w~n", [RevB, RevA]),
     format("repairs: requested=~w used=~w~n", [RepReq, RepUsed]),
+    ( NotTried \== '' -> format("no further repair: ~w~n", [NotTried]) ; true ),
     format("regressions: loaded=~w added=~w recorded=~w~n",
            [RegLoaded, RegAdded, RegRecorded]),
     (   ManifestField = json(_)
@@ -109,6 +109,18 @@ btk_main(Args) :-
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~npatch: ~w~n",
            [Usage, TotalSec, Out, PatchPath]),
     ( Pass == true -> halt(0) ; halt(1) ).
+
+%% The task file is JSON in UTF-8; a byte order mark before it is passed.
+btk_read_spec(File, Spec) :-
+    (   catch(read_file_to_codes(File, Codes0), _, fail) -> true
+    ;   format(atom(Why0), 'cannot read the task file ~w', [File]), throw(btk_usage(Why0))
+    ),
+    ( Codes0 = [0xFEFF|Codes] -> true ; Codes = Codes0 ),
+    (   member(C, Codes), C >= 0xDC80, C =< 0xDCFF
+    ->  format(atom(Why1), 'the task file ~w is not UTF-8', [File]), throw(btk_usage(Why1))
+    ;   catch(( atom_codes(A, Codes), json_parse(A, Spec) ), _, fail) -> true
+    ;   format(atom(Why2), 'the task file ~w is not valid JSON', [File]), throw(btk_usage(Why2))
+    ).
 
 btk_bool(@(true), true) :- !.
 btk_bool(@(false), false) :- !.
@@ -135,15 +147,3 @@ btk_loop(['--refresh-cache'|As], btk_opts(F, Out, H, CM, CD, _), O) :- !,
 btk_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(btk_usage(Why)).
-
-btk_ensure_dir(Dir) :-
-    (   exists_directory(Dir)
-    ->  true
-    ;   (   catch(file_directory_name(Dir, Parent), _, fail),
-            Parent \== Dir,
-            btk_ensure_dir(Parent),
-            catch(make_directory(Dir), _, true)
-        ->  true
-        ;   catch(make_directory(Dir), _, true)
-        )
-    ), !.

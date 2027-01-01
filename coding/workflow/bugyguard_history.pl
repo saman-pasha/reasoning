@@ -8,12 +8,14 @@
 %% per-kind aggregates, dry-run totals, review/repair/regression totals,
 %% recent runs, or filtered raw records for list. Optional filters narrow the
 %% ledger before aggregation. action export writes matching valid records as
-%% JSONL. Writes <out>/history.json.
+%% JSONL. Writes <out>/history.json. passed, failed, pass_rate and metrics
+%% count a run once: the entries of a repository task's bundle and prompts
+%% are left out of them where the task's own entry matches too (runs).
 %%
 %% Options:
 %%   --file FILE         history JSONL file (default via wp_history_file)
 %%   --out DIR           summary artifact directory
-%%   --limit N           recent rows to include (10)
+%%   --limit N           recent rows, or records for list (10; 1000 at most)
 %%   --kind KIND         only entries of this kind (prompt, repo-task, ...)
 %%   --repo PATH         only entries for this repository
 %%   --task ID           only entries with this task_id/name/task label
@@ -25,7 +27,8 @@
 %%   --until TS          only entries with ts <= TS
 %%   --action ACTION     stats (default), clear, list or export
 %%   --stats             same as --action stats
-%%   --clear             same as --action clear (with <file>.bak backup)
+%%   --clear             same as --action clear; the history of before is kept
+%%                       in <file>.bak, or the first free <file>.bak.N
 %%   --list              same as --action list (matching raw records)
 %%   --export            same as --action export
 %%   --export-file FILE  write matching valid records as JSONL (export)
@@ -42,6 +45,8 @@ main :-
 
 bh_error(bh_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+bh_error(hist_error(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 bh_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
@@ -50,9 +55,7 @@ bh_main(Args) :-
                             Dry, PassFilter, Since, Until, Action,
                             ExportFile)),
     (   Out0 == ''
-    ->  wp_mkdir_p('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/status-~d', [Ti])
+    ->  wp_runs_dir(status, Out)
     ;   Out = Out0
     ),
     wp_ensure_dir(Out),
@@ -72,6 +75,7 @@ bh_main(Args) :-
     wp_json_get(Q, scanned, 0, Scanned),
     wp_json_get(Q, entries, 0, Entries),
     wp_json_get(Q, filtered_out, 0, FilteredOut),
+    wp_json_get(Q, runs, 0, Runs),
     wp_json_get(Q, invalid, 0, Invalid),
     wp_json_get(Q, action, '', ActionOut),
     wp_json_get(Q, removed, 0, Removed),
@@ -127,8 +131,8 @@ bh_main(Args) :-
            )),
     format("filters: kind=~w repo=~w task=~w dry_run=~w pass=~w since=~w until=~w~n",
            [Kind, Repo, Task, Dry, PassFilter, Since, Until]),
-    format("scope: scanned=~w matched=~w filtered_out=~w pass_rate=~w~n",
-           [Scanned, Entries, FilteredOut, PassRate]),
+    format("scope: scanned=~w matched=~w filtered_out=~w runs=~w pass_rate=~w~n",
+           [Scanned, Entries, FilteredOut, Runs, PassRate]),
     format("metrics: calls=~w prompt_tokens=~w completion_tokens=~w model_seconds=~ws total_seconds=~ws~n",
            [Calls, Prompt, Completion, ModelSec, TotalRowSec]),
     format("dry_runs: total=~w passed=~w failed=~w~n",
@@ -188,6 +192,7 @@ bh_parse(Args, Opts) :-
 bh_loop([], O, O).
 bh_loop(['--file', F|As],
         bh_opts(_, Out, L, K, R, T, D, P, S, U, A, EF), O) :- !,
+    bh_named('--file', F),
     bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A, EF), O).
 bh_loop(['--out', D|As],
         bh_opts(F, _, L, K, R, T, D2, P, S, U, A, EF), O) :- !,
@@ -200,19 +205,19 @@ bh_loop(['--limit', N0|As],
     bh_loop(As, bh_opts(F, Out, N, K, R, T, D, P, S, U, A, EF), O).
 bh_loop(['--kind', K0|As],
         bh_opts(F, Out, L, _, R, T, D, P, S, U, A, EF), O) :- !,
-    bh_atom_arg(K0, K),
+    bh_atom_arg(K0, K), bh_named('--kind', K),
     bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A, EF), O).
 bh_loop(['--repo', R0|As],
         bh_opts(F, Out, L, K, _, T, D, P, S, U, A, EF), O) :- !,
-    bh_atom_arg(R0, R),
+    bh_atom_arg(R0, R), bh_named('--repo', R),
     bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A, EF), O).
 bh_loop(['--task', T0|As],
         bh_opts(F, Out, L, K, R, _, D, P, S, U, A, EF), O) :- !,
-    bh_atom_arg(T0, T),
+    bh_atom_arg(T0, T), bh_named('--task', T),
     bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A, EF), O).
 bh_loop(['--task-id', T0|As],
         bh_opts(F, Out, L, K, R, _, D, P, S, U, A, EF), O) :- !,
-    bh_atom_arg(T0, T),
+    bh_atom_arg(T0, T), bh_named('--task-id', T),
     bh_loop(As, bh_opts(F, Out, L, K, R, T, D, P, S, U, A, EF), O).
 bh_loop(['--dry-run'|As],
         bh_opts(F, Out, L, K, R, T, _, P, S, U, A, EF), O) :- !,
@@ -263,6 +268,14 @@ bh_loop(['--export'|As],
 bh_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(bh_usage(Why)).
+
+%% An empty value is a shell variable that is not set. Read as no filter, or
+%% as the default history, it would make a clear remove what nobody named.
+bh_named(Opt, Value) :-
+    (   Value \== '' -> true
+    ;   format(atom(Why), '~w: an empty value', [Opt]),
+        throw(bh_usage(Why))
+    ).
 
 bh_atom_arg(X, A) :-
     ( atom(X) -> A = X

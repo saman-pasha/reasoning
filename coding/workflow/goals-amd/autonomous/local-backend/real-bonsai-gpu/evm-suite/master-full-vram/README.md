@@ -18,10 +18,16 @@ service via `bugyguard_local.sh --effort low --timeout 7200`.
 | E | mvcc_acid | false | 4 | 42161+51939 | 301.3s | model definitions rejected: formula prose (`transaction_id != empty and not a conflict marker`); proof/execution/test false |
 | M | mvcc_acid | false | 1 | 340+48384 | 261.6s | generated 118,463-char class failed `NameError: Transaction is not defined` in `begin()`; also hit reply-length retries at 32000 tokens |
 
+NO FAIR COMPARISON of the arms: this was measured with bank version 1, with two
+different task texts for the arms, and two more tries after the hidden test were
+allowed to arm E alone. Arm M's two programs were wrong by any test (wrong keys, a
+name that is not defined).
+
 No model/timeout failure stopped the run; the full run completed. The
 feasibility bottleneck for Bonsai-9B-low on master tasks is **model code /
 definition quality**, not backend bandwidth or VRAM: M emits code but it is
 incorrect; E's fact-only definitions do not follow Bugyguard's formula
-grammar. Master tasks remain carried by `master-all` class-kernel libraries
-(2/2, 0 model calls). Medium/hard/expert categories remain unrun under this
-profile.
+grammar. Master tasks remain carried by the stored class libraries of the class
+kernel (`master-all`, 2/2, 0 model calls), which are adapted from the bank's
+reference solutions. The other levels were run later under this profile
+(`../ALL_LEVELS.md`).

@@ -72,7 +72,8 @@ class BTree:
 
     def insert(self, key):
         k = _as_i64(key)
-        _lib.bt_insert(self._h, k)
+        if _lib.bt_insert(self._h, k) < 0:
+            raise MemoryError('C BTree has no memory for the key')
 
     def contains(self, key):
         k = _as_i64(key)

@@ -67,6 +67,7 @@
 
 :- use_module(library(process)).
 :- use_module(library(os)).
+:- use_module(library(reasoning/coding/shell)).
 
 oracle_compare(Prelude, Goal, Verdict) :-
     oracle_compare(Prelude, Goal, [], Verdict).
@@ -218,17 +219,21 @@ oracle_command(Kind, Exe, Dir, S, Cmd) :-
 %% library(Path) names the library path the Cocolog under test reads
 %% (COCOLOG_LIBRARY): a repository's build reads its own modules, not
 %% the ones on the path of the process that runs the oracle
+%% The goals are a model's text: neither system has the keys and the tokens
+%% of the process that runs the oracle (codegen_env_prefix/2)
 oracle_command(cocolog, Exe, Dir, S, Options, Cmd) :-
     (   memberchk(library(Lib), Options)
     ->  format(atom(Env), 'env COCOLOG_LIBRARY=''~w'' ', [Lib])
     ;   Env = ''
     ),
-    format(atom(Cmd), 'cd ''~w'' && exec ~wtimeout ~w ''~w'' -s runner.pl 2>/dev/null',
-           [Dir, Env, S, Exe]).
+    codegen_env_prefix('', Unset),
+    format(atom(Cmd), 'cd ''~w'' && exec ~w~wtimeout ~w ''~w'' -s runner.pl 2>/dev/null',
+           [Dir, Unset, Env, S, Exe]).
 oracle_command(swipl, Exe, Dir, S, _, Cmd) :-
+    codegen_env_prefix('', Unset),
     format(atom(Cmd),
-           'cd ''~w'' && exec timeout ~w ''~w'' -f none -q -g main -t halt runner.pl 2>/dev/null',
-           [Dir, S, Exe]).
+           'cd ''~w'' && exec ~wtimeout ~w ''~w'' -f none -q -g main -t halt runner.pl 2>/dev/null',
+           [Dir, Unset, S, Exe]).
 
 oracle_dir(Dir) :-
     os_pid(Pid),

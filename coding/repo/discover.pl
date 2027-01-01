@@ -51,6 +51,7 @@
 %% touched.
 
 :- use_module(library(process)).
+:- use_module(library(reasoning/coding/shell)).
 
 %% ---- the model ----------------------------------------------------------
 
@@ -75,7 +76,13 @@ repo_model(Checkout, Commit) :-
 %% ---- git ------------------------------------------------------------------
 
 repo_git(Checkout, Args, Lines) :-
-    format(atom(Cmd), 'cd ''~w'' && exec git ~w 2>/dev/null', [Checkout, Args]),
+    repo_git_lines(Checkout, Args, Lines0),
+    exclude(==(''), Lines0, Lines).
+
+%% every line, the blank ones too: for a file, whose lines have numbers
+repo_git_lines(Checkout, Args, Lines) :-
+    codegen_shell_quote(Checkout, QCheckout),
+    format(atom(Cmd), 'cd ~w && exec git ~w 2>/dev/null', [QCheckout, Args]),
     proc_run(Cmd, 120000, Out, Exit),
     (   Exit =:= 0
     ->  true
@@ -84,8 +91,7 @@ repo_git(Checkout, Args, Lines) :-
     ;   throw(error(repo_git(Args, Exit), _))
     ),
     atom_codes(A, Out),
-    atomic_list_concat(Lines0, '\n', A),
-    exclude(==(''), Lines0, Lines).
+    atomic_list_concat(Lines, '\n', A).
 
 repo_files(Checkout, Commit, Files) :-
     format(atom(Args), 'ls-tree -r --name-only ~w', [Commit]),
@@ -422,7 +428,7 @@ repo_rules(Checkout, Commit, Rules) :-
     findall(F-Lines,
             ( member(F, Fs),
               format(atom(Args), 'show ~w:~w', [Commit, F]),
-              (   catch(repo_git(Checkout, Args, Lines), _, fail) -> true ; Lines = [] ) ),
+              (   catch(repo_git_lines(Checkout, Args, Lines), _, fail) -> true ; Lines = [] ) ),
             Texts),
     findall(rule(K, obligation(W, What), Ev),
             ( repo_rule(K, W, What, F, Anchor), repo_evidence(Texts, F, Anchor, Ev),

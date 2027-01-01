@@ -12,6 +12,139 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 3.1.0: bugyguard, reviewed and repaired
+
+The owner, 2027-01-01: "Pull repos, rebuild, review changes and bugyguard, fix any bug."
+
+**What came.** 149 commits of 2026-12-27 to 2027-01-01 (after f38f5ecb, to e21af8a2), which did
+not move the version of this library. They add `coding/workflow/`, a coding tool named
+bugyguard, with 14 routes in the coding endpoint, and the records of its measurements
+(`coding/workflow/goals-amd/`). They also change `coding/plan/`, `coding/compiler/`, `live.pl`
+and the endpoint. In this tool the model gives facts, and rules of this library write the
+program in Cocolog, Python and C. The tool runs the program, writes it into a repository, tests
+it, commits it or takes it back, and reviews what it did.
+
+**How it was reviewed.** By language models that the session ran, in three passes. No person has
+looked at it yet, and the weights below are the models' own.
+
+- First pass: the change in 15 parts. One reader for each part had to prove each fault by a run,
+  and could give 18 at most. A second reader tried to refute each of them. All 269 stand: 83
+  serious, 149 middle, 37 minor. The second readers found 83 more, 16 of them serious.
+- Second pass: after the repairs were joined, 13 parts were read again. 277 more faults were
+  found: 50 serious, 129 middle, 98 minor. Nobody tried to refute these. 269 of them are
+  repaired.
+- Third pass: the joined tree in 8 parts, and the statements of its documents tried. Seven of
+  the eight readers gave 167 more: 17 serious, 58 middle, 92 minor. 36 of these had been made by
+  the repairs of the first two passes, and 22 by their joining. All but 3 are repaired, and
+  nobody tried to refute them. The eighth reader (the formulas and the writers) had not ended
+  when this was written; its repairs so far are in.
+
+Some faults were found in two parts, so the number of different faults is smaller. **Each pass
+still found serious faults, so more of them are to be expected.**
+
+**What was wrong.** The serious faults, by kind:
+
+- *Commands of strangers.* With no token set, anyone who reached the endpoint's port could run
+  shell commands through the new routes, and so could any web page in the user's browser. The
+  chat itself was open in the same way: a check block that a client made the model repeat was
+  run, a header of a session went into a shell command, and a system message could name a file
+  whose text then went to the model. Test commands and the programs under test saw the
+  endpoint's tokens and the key of its model. The knowledge loop ran shell commands that stood
+  in the model's reply.
+- *The user's files.* A rollback gave back the files of an earlier run, or files that the run
+  had never written, and so deleted or overwrote work of the user. A dry run began with the
+  deletion of `OUT/work/repo`, also where that was the target. An edit that was saved while the
+  tests ran was lost or was committed. A killed run that was started again lost the text from
+  before. Links inside a repository led writes out of it. A step that the loop had refused was
+  committed, with the user's own open changes in it. One function's block in a file took the
+  place of another's. A change of one line rewrote a file with CRLF line ends, and cut a file
+  at a NUL byte.
+- *Wrong programs that counted as right.* Two ints were one value where they differ by less
+  than a millionth, so a program that is off by one from a million on passed its examples. A
+  fact that contradicts the formula was dropped, or was changed to the formula's wrong value.
+  `%` and `mod` were read as `rem`. `if C, x becomes A, else y becomes B` gave B to x. Python ran
+  the compiled file of the text before, so a repair was judged by the old program. The files were
+  verified before the test command, which could change them. A blank test command was a test that
+  passed. The semantic review gave its highest status to a program that answers 3 to everything,
+  to a run that had failed, and to a test that never calls the program.
+- *Measurements that said too much.* The prompt of arm E held the definitions of some of the
+  benchmark's own tasks. E had repairs with the failing assertion in hand, and M had one try. A
+  repeat was answered from the cache. Every row said that no repair was used. After one failed
+  call, each task of the next five minutes was written down as a wrong program. The reviews
+  called blind named the tool in each prompt.
+
+**What was done.** Each part has its repairs, and for most of them a check that was seen red
+before the repair: in `test/bugyguard/`, eleven programs that are new, and in the older cases.
+Where the joined repairs did not agree, one rule was chosen and written down (CLAUDE.md, the
+section on bugyguard). No recorded result was changed: the documents beside them say now what
+they do not show. No model of the API was called for any of this.
+
+**What a user meets.**
+
+- **The endpoint with no `CODING_ENDPOINT_TOKEN`** refuses the tool's routes. In the chat it
+  asks the model for no claims, runs no check, and reads nothing of `CODING_ENDPOINT_REPO`: no
+  look-ups, no closing check, no review. With a token it does all this as before. A web page may
+  use the routes only where `CODING_ENDPOINT_ALLOW_ORIGIN` names it.
+- **What a client sends reaches the model**: a system prompt in parts, an input item that names
+  no type, and `max_completion_tokens` were lost with no word. A reply with status 200 that holds
+  no message is a 502, and no empty answer.
+- **A specification is read strictly.** A switch is true or false (or on, off, yes, no); `1`,
+  `"True"`, a list for a text or a text for a number is refused by the name of its field, and
+  `null` is a field that is not given. A path in a `.git` directory, and a test or a commit that
+  one task of a bundle names for itself, are refused too. A misspelt field is still passed over
+  (NOTDONE.md).
+- **An apply and a batch of patches** need one check at least, and give the target back when they
+  fail. `timeout_ms` is read. Stored checks need the id of their task.
+- **Files.** A rollback gives back what this run wrote. A text that somebody changed meanwhile is
+  kept beside it. A commit holds the run's texts alone; where a hook puts another text into it,
+  the commit stays and the run does not pass. A run that cannot write its evidence does not pass.
+  An artifact directory that holds somebody else's files is refused, and a run with no directory
+  named gets a new one. What a killed run replaced is kept by whatever begins next in its
+  directory.
+- **The commands that a task names** get no input, and see none of the endpoint's keys and no
+  `CDPATH`. A stored check runs in the directory where it was recorded.
+- **Formulas.** `a mod b` and `a % b` have the sign of b, as in Python; `rem` has the sign of a.
+- **A test is an independent oracle** only where it fails without the run's change. A test that
+  was given and did not run is `skipped`.
+- **Measurements.** A campaign asks the model again for each repeat, writes each row as its task
+  ends, and counts a call with no answer as no answer. `test_repairs` is 0 unless it is asked
+  for. The task bank is version 2, and a result of version 1 cannot be compared with it.
+- **Manifests.** A dry run that an earlier version sealed does not verify any more.
+- **The model's calls.** The reply to a request of 64 KB or more is kept in the reply cache;
+  through 3.0.0 it was paid for again each time. An error that comes with status 200 is a failed
+  call, and is not kept. A model on this machine is asked through no proxy. A `REASON_LIVE_API`
+  that is no known name has no model; before, the key went to another provider.
+- **The three generators** (`coding/c/`, `coding/python/`, `coding/cocolog/`) name the host that
+  gives no answer. The one for Python runs the command of `--tests` in each mode.
+- **Method B.** A new concept may stand inside a form in parentheses, as `is_prime` does in `(the
+  number of v from 2 to n such that is_prime(v)) rem 10`. Before, such an answer was refused. A
+  fact that holds the least or the greatest int ended the run with `int_overflow`; it is read now.
+
+**What the measurements of this tool do not show.** The documents of `goals-amd/` give scores of
+the tool with a model (E) against the model alone (M). They are no fair comparison, for the
+reasons above, and no score has been measured under the new rules. Runs that were named `4 GB`
+took 8.2 to 8.6 GB. The class libraries of the two master tasks are copies, with small edits, of
+the task bank's own reference solutions. Some 80 evidence directories that the documents name are
+not in this repository.
+
+**The times of an agent's tools** (`coding/endpoint/times.pl`). The 149 commits keep the calls in
+hand of each session apart; before, a request of one session dropped those of the others. And the
+time that a result waited, while the endpoint served another request, is no time of its command
+any more.
+
+**Not done**: NOTDONE.md's first item.
+
+**Checked** (2027-01-01), beside Cocolog 5.4.0 with its embedded store, and cicilang 1.6.294.
+The twenty cases, green: `typology` 4,147 checks, `bugyguard` 1,657 in its eleven programs,
+`logic` 1,551, `workflow` 1,399, `coding` 378, `plan` 366, `repo` 336, `derive` 316, `reason`
+294, `answer` 264, `live` 238, `mend` 203, `program` 196, `mine` 124, `expand` 120, `infer` 93,
+`code` 43, `explain` 38, `neural` 28 and `version` 6. The endpoint's own test, 547 checks, that of
+the second benchmark (`coding/bench/v2/test.pl`), 261, and lessons 15 and 16. Skipped by name:
+seven sections of `repo`, which want a 3.82.1 build, the part of `neural` that wants libtorch, and
+one fixture of the endpoint. Not run: the other lessons, this tree beside an older Cocolog or on a
+Mac, and this tool with a real model. No model of the API was called: each answer in these tests
+is a stub.
+
 ## 3.0.0: the tagger is gone
 
 The owner, 2026-12-26: "Remove the tagger". And: "Does typology use the tagger?" It does not:
@@ -712,7 +845,10 @@ clone of the repository, from the facts that `mend.pl` keeps:
 8. the row, the entry, the rules' items and the item of what is left are written
    from what was run. A name that a text gives must be in the code, or there is
    no step;
-9. one commit, of the files that the step wrote and no others.
+9. one commit, of the files that the step wrote and no others. (The checkout
+   takes it by a fast-forward, and with it the files that git ignores, as the
+   builds and the tests of the clone made them; since 3.1.0 one that is newer in
+   the checkout stays.)
 
 **Faults of the loop's own, found by the step's proofs** and mended before
 anything was committed: a clause of the written file did not read (`'\='`), so

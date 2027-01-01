@@ -10,6 +10,7 @@
 # the instructions name and that ends in four minutes, the changed test script whole, and each --gate; no chain of them);
 # one commit. Then the checkout is moved on to that commit, unless --no-commit. Nothing is pushed.
 # Exit: 0 the step is made, 1 it is not, and DIR/step says how far it came, 2 it cannot run.
+unset CDPATH
 R=$(cd "$(dirname "$0")/../../.." && pwd); W=; J=4; C=yes; G=; V=120; HERE=$(pwd)
 while [ $# -gt 0 ]; do case $1 in
   (--work) W=$2; shift 2 ;;

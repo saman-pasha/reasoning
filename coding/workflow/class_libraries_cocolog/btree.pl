@@ -15,6 +15,7 @@
 %%   bt_height(+Id, -Height)
 %%   bt_to_levels(+Id, -Levels)
 %%   bt_validate(+Id, -Bool)
+%%   bt_free(+Id)
 %%
 %% A node is leaf(Keys) or node(Keys, Children).  The empty tree is empty.
 
@@ -34,6 +35,8 @@ bt_new(T, Id) :-
     Id is N + 1,
     assertz(bt_next(Id)),
     assertz(bt_obj(Id, T, empty)).
+
+bt_free(Id) :- retractall(bt_obj(Id, _, _)).
 
 bt_lookup(Id, T, Root) :-
     bt_obj(Id, T, Root).

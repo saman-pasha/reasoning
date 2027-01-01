@@ -147,23 +147,20 @@ reference_operation(stable_sort, Name, _, _, _, _) :-
 reference_observe(stable_sort, Ref, Names) :-
     ss_names(Ref, Names).
 
-%% Independent reference sort: selection sort, not the workflow insertion.
-ss_ref_sort([], _, []).
-ss_ref_sort(List, K, [Best|Sorted]) :-
+%% Independent reference sort: direction and ties said as a number key and the
+%% standard order of the keys, with no call of ss_before/4, by which the
+%% workflow inserts.
+ss_ref_sort(List, K, Sorted) :-
     ss_mode(K, Dir, Tie),
-    ss_pick_best(List, Dir, Tie, Best, Rest),
-    ss_ref_sort(Rest, K, Sorted).
-
-ss_pick_best([X|Xs], Dir, Tie, Best, Rest) :-
-    ss_pick_loop(Xs, X, [], Dir, Tie, Best, Rest).
-
-ss_pick_loop([], Best, AccRev, _, _, Best, Rest) :- !,
-    reverse(AccRev, Rest).
-ss_pick_loop([Y|Ys], Best, Acc, Dir, Tie, Out, Rest) :-
-    (   ss_before(Y, Best, Dir, Tie)
-    ->  ss_pick_loop(Ys, Y, [Best|Acc], Dir, Tie, Out, Rest)
-    ;   ss_pick_loop(Ys, Best, [Y|Acc], Dir, Tie, Out, Rest)
-    ).
+    findall(key(A, B)-It,
+            ( member(It, List),
+              It = it(Seq, _, Score),
+              ( Dir == descending -> A is -Score ; A = Score ),
+              ( Tie == preserve -> B = Seq ; B is -Seq )
+            ),
+            Keyed),
+    msort(Keyed, Ordered),
+    findall(It, member(_-It, Ordered), Sorted).
 
 generate_trace(stable_sort, Seed, Steps, _K, Ops) :-
     set_random(seed(Seed)),

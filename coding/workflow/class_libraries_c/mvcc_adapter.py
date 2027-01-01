@@ -1,10 +1,12 @@
 # mvcc_adapter.py -- ctypes adapter for the C MVCCStore backend.
 # Copied to solution.py by the Cocolog class-backend runner after compiling
 # mvcc.c to libmvcc.so in the same work directory.  All MVCC snapshot,
-# conflict and atomic-commit semantics live in mvcc.c; this file encodes
-# Python keys/values with pickle and marshals the binary snapshot buffer.
+# conflict and atomic-commit semantics live in mvcc.c; this file numbers the
+# Python keys, encodes values with pickle and marshals the binary snapshot
+# buffer.
 
 import ctypes
+import itertools
 import os
 import pickle
 import struct
@@ -57,16 +59,31 @@ def _dec(raw):
     return pickle.loads(raw)
 
 
+def _done(rc):
+    if rc < 0:
+        raise MemoryError('C MVCC transaction has no memory; nothing was changed')
+    return bool(rc)
+
+
 class MVCCStore:
     def __init__(self, initial=None):
+        self._keys = {}
+        self._numbers = itertools.count()
         self._h = _lib.mv_new()
         if not self._h:
             raise MemoryError('C MVCCStore allocation failed')
         if initial:
             for key, value in initial.items():
-                kb = _enc(key)
+                kb = self._key(key)
                 vb = _enc(value)
-                _lib.mv_init_put(self._h, kb, len(kb), vb, len(vb))
+                if not _lib.mv_init_put(self._h, kb, len(kb), vb, len(vb)):
+                    raise MemoryError('C MVCCStore allocation failed')
+
+    # The bytes that stand for a key: a number.  Python's own dict finds it,
+    # so equal keys are one key and different keys are two, whatever their
+    # pickles are (equal tuples can have two pickles, two objects one).
+    def _key(self, key):
+        return self._keys.setdefault(key, b'%d' % next(self._numbers))
 
     def __del__(self):
         h = getattr(self, '_h', None)
@@ -87,7 +104,9 @@ class MVCCStore:
         return _Transaction(self, txh)
 
     def get(self, key, default=None):
-        kb = _enc(key)
+        kb = self._keys.get(key)
+        if kb is None:
+            return default
         out = ctypes.c_void_p()
         n = ctypes.c_size_t(0)
         present = _lib.mv_get(self._h, kb, len(kb), ctypes.byref(out),
@@ -116,13 +135,14 @@ class MVCCStore:
             return v
 
         count = u32()
+        keys = {kb: key for key, kb in self._keys.items()}
         result = {}
         for _ in range(count):
             klen = u32()
             vlen = u32()
             if off + klen + vlen > len(buf):
                 raise RuntimeError('truncated MVCC snapshot entry')
-            key = _dec(buf[off:off + klen])
+            key = keys[buf[off:off + klen]]
             off += klen
             val = _dec(buf[off:off + vlen])
             off += vlen
@@ -147,7 +167,9 @@ class _Transaction:
             self._h = None
 
     def get(self, key, default=None):
-        kb = _enc(key)
+        kb = self._store._keys.get(key)
+        if kb is None:
+            return default
         out = ctypes.c_void_p()
         n = ctypes.c_size_t(0)
         present = _lib.mv_tx_get(self._h, kb, len(kb), ctypes.byref(out),
@@ -157,16 +179,16 @@ class _Transaction:
         return _dec(ctypes.string_at(out.value, n.value))
 
     def put(self, key, value):
-        kb = _enc(key)
+        kb = self._store._key(key)
         vb = _enc(value)
-        _lib.mv_tx_put(self._h, kb, len(kb), vb, len(vb))
+        _done(_lib.mv_tx_put(self._h, kb, len(kb), vb, len(vb)))
 
     def delete(self, key):
-        kb = _enc(key)
-        _lib.mv_tx_delete(self._h, kb, len(kb))
+        kb = self._store._key(key)
+        _done(_lib.mv_tx_delete(self._h, kb, len(kb)))
 
     def commit(self):
-        return bool(_lib.mv_tx_commit(self._h))
+        return _done(_lib.mv_tx_commit(self._h))
 
     def rollback(self):
         _lib.mv_tx_rollback(self._h)

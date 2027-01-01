@@ -14,18 +14,21 @@
 %%   --action ACTION     stats (default), list, clear, replay, export or import
 %%   --stats             same as --action stats
 %%   --list              same as --action list
-%%   --clear             same as --action clear
+%%   --clear             same as --action clear; the store of before is kept in
+%%                       <file>.bak, or the first free <file>.bak.N
 %%   --replay            same as --action replay
 %%   --export            same as --action export
 %%   --import            same as --action import
 %%   --export-file FILE  write matching records to JSONL (export)
 %%   --import-file FILE  merge unique records from JSONL (import)
-%%   --limit N           records shown for list / replayed (200)
+%%   --limit N           records shown for list (200; 2000 at most), or checks
+%%                       replayed (all)
 %%   --timeout-ms N      replay command timeout in ms (120000)
 %%   --out DIR           summary artifact directory
 %%
 %% Exit 0 when the store was read/managed successfully or all replay checks
-%% matched their expected exit codes.
+%% matched their expected exit codes. A replay needs a store that is there,
+%% and does not pass where a line of it is no record (invalid).
 
 :- use_module('coding/workflow/regression.pl').
 :- use_module(library(json)).
@@ -44,9 +47,7 @@ rr_main(Args) :-
     rr_parse(Args, rr_opts(File, Repo, Task, Action, Limit, Timeout, Out0,
                            ExportFile, ImportFile)),
     (   Out0 == ''
-    ->  wp_mkdir_p('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/regressions-~d', [Ti])
+    ->  wp_runs_dir(regressions, Out)
     ;   Out = Out0
     ),
     wp_ensure_dir(Out),
@@ -115,6 +116,7 @@ rr_main(Args) :-
            )),
     forall(member(RR, ReplayRows),
            ( wp_json_get(RR, repo, '', RPRepo),
+             wp_json_get(RR, dir, '', RPDir),
              wp_json_get(RR, task_id, '', RPTask),
              wp_json_get(RR, command, '', RPCmd),
              wp_json_get(RR, expect_exit, 0, RPExpect),
@@ -122,20 +124,21 @@ rr_main(Args) :-
              wp_json_get(RR, pass, @(false), RPPassJ),
              ( RPPassJ == @(true) -> RPPassS = true ; RPPassS = false ),
              wp_json_get(RR, log_tail, '', RPTail),
-             format("replay_row: ~w ~w expect=~w exit=~w pass=~w command=~w tail=~w~n",
-                    [RPRepo, RPTask, RPExpect, RPExit, RPPassS,
+             format("replay_row: ~w ~w expect=~w exit=~w pass=~w dir=~w command=~w tail=~w~n",
+                    [RPRepo, RPTask, RPExpect, RPExit, RPPassS, RPDir,
                      RPCmd, RPTail])
            )),
     forall(member(Rec, Records),
            ( wp_json_get(Rec, repo, '', RR),
+             wp_json_get(Rec, dir, '', RD),
              wp_json_get(Rec, task_id, '', RT),
              wp_json_get(Rec, command, '', RC),
              wp_json_get(Rec, expect_exit, 0, RX),
              wp_json_get(Rec, exit, 0, RE),
              wp_json_get(Rec, revision, '', RRv),
              wp_json_get(Rec, source_run, '', RSu),
-             format("record: ~w ~w expect=~w exit=~w rev=~w source=~w command=~w~n",
-                    [RR, RT, RX, RE, RRv, RSu, RC])
+             format("record: ~w ~w expect=~w exit=~w dir=~w rev=~w source=~w command=~w~n",
+                    [RR, RT, RX, RE, RD, RRv, RSu, RC])
            )),
     format("artifacts: ~w~n", [Out]),
     ( Pass == true -> halt(0) ; halt(1) ).
@@ -145,14 +148,17 @@ rr_bool(@(false), false) :- !.
 rr_bool(X, X).
 
 rr_parse(Args, Opts) :-
-    rr_loop(Args, rr_opts('', '', '', stats, 200, 120000, '', '', ''), Opts).
+    rr_loop(Args, rr_opts('', '', '', stats, none, 120000, '', '', ''), Opts).
 
 rr_loop([], O, O).
 rr_loop(['--file', F|As], rr_opts(_, R, T, A, L, TM, Out, EF, IF), O) :- !,
+    rr_named('--file', F),
     rr_loop(As, rr_opts(F, R, T, A, L, TM, Out, EF, IF), O).
 rr_loop(['--repo', R0|As], rr_opts(F, _, T, A, L, TM, Out, EF, IF), O) :- !,
+    rr_named('--repo', R0),
     rr_loop(As, rr_opts(F, R0, T, A, L, TM, Out, EF, IF), O).
 rr_loop(['--task', T0|As], rr_opts(F, R, _, A, L, TM, Out, EF, IF), O) :- !,
+    rr_named('--task', T0),
     rr_loop(As, rr_opts(F, R, T0, A, L, TM, Out, EF, IF), O).
 rr_loop(['--action', A0|As], rr_opts(F, R, T, _, L, TM, Out, EF, IF), O) :- !,
     ( memberchk(A0, [stats, list, clear, replay, export, import]) -> true
@@ -190,3 +196,11 @@ rr_loop(['--out', D|As], rr_opts(F, R, T, A, L, TM, _, EF, IF), O) :- !,
 rr_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(rr_usage(Why)).
+
+%% An empty value is a shell variable that is not set. Read as no filter, or
+%% as the default store, it would make a clear remove what nobody named.
+rr_named(Opt, Value) :-
+    (   Value \== '' -> true
+    ;   format(atom(Why), '~w: an empty value', [Opt]),
+        throw(rr_usage(Why))
+    ).

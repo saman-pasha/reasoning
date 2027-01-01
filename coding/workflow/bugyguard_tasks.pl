@@ -31,6 +31,10 @@
 %%   --history-file FILE   history JSONL file
 %%   --no-history          disable history
 %%
+%% A member of a task that is null is not given. An option that stands in the
+%% file where it is not read, such as a test command, is a usage error; any
+%% other field beside the tasks is passed over, a name or an out too.
+%%
 %% Exit 0 when every task and the bundle test command pass.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
@@ -43,6 +47,8 @@ main :-
 
 bt_error(bt_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+bt_error(wp_bad_paths(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 bt_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
@@ -52,17 +58,24 @@ bt_main(Args) :-
                             Refresh, TestCmd, TestTimeout, HistFile, CommitMsg,
                             Questions, Probes, Infer, InferSeconds,
                             EdgesCheck, EdgeLimit, RandomCases, RandomSeed)),
-    File \== '',
-    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
-                json_parse(A, Bundle) ), _, fail)
+    ( File \== '' -> true ; throw(bt_usage('no bundle: give --file FILE')) ),
+    (   catch(( read_file_to_codes(File, Codes), wp_text_codes(Codes, Codes),
+                atom_codes(A, Codes), json_parse(A, Bundle) ), _, fail)
     ->  true
     ;   format(atom(Why), 'cannot read bundle JSON ~w', [File]),
         throw(bt_usage(Why))
     ),
+    bt_not_read(Bundle, NotRead),
+    (   NotRead == [] -> true
+    ;   atomic_list_concat(NotRead, ', ', Names),
+        format(atom(Why1), 'the bundle file gives ~w where it is not read: the options of this command say what the tasks share', [Names]),
+        throw(bt_usage(Why1))
+    ),
     (   Out0 == ''
     ->  bt_ensure_dir('coding/workflow/runs'),
         get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/bundle-~d', [Ti])
+        format(atom(Base), 'coding/workflow/runs/bundle-~d', [Ti]),
+        wp_fresh_dir(Base, 0, Out)
     ;   Out = Out0
     ),
     bt_ensure_dir(Out),
@@ -94,9 +107,31 @@ bt_main(Args) :-
     format("tasks: completed=~w requested=~w~n", [Completed, Count]),
     format("quality: pass=~w test=~w rolled_back=~w git_committed=~w~n",
            [PassS, TestS, RolledBackS, GitCommittedS]),
+    wp_json_get(Quality, error, '', Error),
+    (   Error \== '' -> format("reason: ~w~n", [Error])
+    ;   Pass == false, wp_task_why(Quality, [Why2|_]) -> format("reason: ~w~n", [Why2])
+    ;   true
+    ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~npatch: ~w~n",
            [Usage, TotalSec, Out, PatchPath]),
     ( Pass == true -> halt(0) ; halt(1) ).
+
+%% What the file gives and nobody would read: the body of the endpoint's
+%% route has the shared options beside its tasks, and a test that is asked for
+%% there must not be left out without a word.
+bt_not_read(Bundle, Names) :-
+    Shared = [write_dir, rollback_on_failure, cache, refresh_cache, cache_dir,
+              test_cmd, test_timeout, commit_message, history_file],
+    OfTasks = [targets, language, method, repairs, replace, embed, paths,
+               questions, probes, infer, infer_seconds, check_edges,
+               edge_limit, random_cases, random_seed],
+    findall(K, ( Bundle = json(Ps), member(K-V, Ps), V \== @(null),
+                 ( memberchk(K, Shared) -> true ; memberchk(K, OfTasks) ) ), Ks0),
+    findall(K, ( Bundle = json(Ps), memberchk(tasks-Ts, Ps), is_list(Ts),
+                 member(json(TPs), Ts), member(K-V, TPs), V \== @(null),
+                 memberchk(K, Shared) ), Ks1),
+    append(Ks0, Ks1, Ks),
+    sort(Ks, Names).
 
 bt_bool(@(true), true) :- !.
 bt_bool(@(false), false) :- !.
@@ -142,9 +177,12 @@ bt_loop(['--no-infer'|As], bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, CM, CD, 
 bt_loop(['--no-edges'|As], bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, _, EL, RC, RS), O) :- !,
     bt_loop(As, bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, false, EL, RC, RS), O).
 bt_loop(['--targets', L0|As], bt_opts(F, Out, W, _, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, RS), O) :- !,
-    split_string(L0, ",", "", Parts),
-    findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c, cicilang]) ), Ts),
-    Ts \== [],
+    split_string(L0, ",", " ", Parts),
+    findall(A, ( member(S, Parts), atom_string(A, S) ), Ts),
+    (   Ts \== [], forall(member(A, Ts), memberchk(A, [cocolog, python, c, cicilang]))
+    ->  true
+    ;   throw(bt_usage('--targets: a list of cocolog, python, c and cicilang'))
+    ),
     bt_loop(As, bt_opts(F, Out, W, Ts, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, RS), O).
 bt_loop(['--method', M0|As], bt_opts(F, Out, W, T, _, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, RS), O) :- !,
     ( memberchk(M0, [plan, derive]) -> true ; throw(bt_usage('--method: plan or derive')) ),
@@ -174,7 +212,10 @@ bt_loop(['--random-seed', X0|As], bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, C
     ( atom_number(X0, X), integer(X) -> true ; throw(bt_usage('--random-seed: an integer')) ),
     bt_loop(As, bt_opts(F, Out, W, T, M, R, N, Rep, Emb, RB, CM, CD, Ref, TC, TT, H, Msg, Qs, Ps, Inf, IS, EC, EL, RC, X), O).
 bt_loop([X|_], _, _) :-
-    format(atom(Why), 'unknown argument ~w', [X]),
+    (   clause(bt_loop([X|As], _, _), _), nonvar(As)
+    ->  format(atom(Why), '~w needs a value', [X])
+    ;   format(atom(Why), 'unknown argument ~w', [X])
+    ),
     throw(bt_usage(Why)).
 
 bt_ensure_dir(Dir) :-

@@ -9,6 +9,7 @@ set -eu
 DIFF=${1:?difficulty required: easy|medium|hard|expert|master}
 OUT=${2:?output directory required}
 shift 2
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../../../../.." && pwd)
 COCOLOG=${COCOLOG:-/root/work/cocolog/cocolog}

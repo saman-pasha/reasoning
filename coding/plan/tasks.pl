@@ -19,7 +19,7 @@
 %% is no sieve, and a million steps count the primes below some thousands;
 %% asked for every int, the model gave a max of its own once (2000), and
 %% once an example, 10 000, past a million steps.
-%% THE STRING TASKS (since 2.6.0) come last: reverse_string to
+%% THE STRING TASKS (since 2.6.0) come next: reverse_string to
 %% calculate, a calculator of a text such as "12+30", the one the first
 %% demonstration of 2.5.0 could not ask (it had no strings, so its
 %% operator was a number code). caesar's k may be 2^63 - 1, which wraps
@@ -31,6 +31,8 @@
 %% nodes gives it). Their outcomes were worked out by a plain Python
 %% program apart from the IR (its B-Tree the textbook's, with nodes as
 %% objects).
+%% stable_sort, the last, sorts names by their scores and keeps the order of
+%% equal ones.
 %% plan_task_check/3 runs a planned program on a task's cases by the IR's
 %% reference: Wrong is each Args-Said-Got where they differ, a float the
 %% same within a billionth of its size (in a list too), or no_function(F) where the
@@ -214,11 +216,14 @@ plt_same(raised(K), raised(K)).
 plt_same(value(A), value(B)) :-
     plt_same_value(A, B).
 
-%% A float the same within a billionth of its size, in a list too.
+%% A float the same within a billionth of its size (of 0, within a
+%% billionth), in a list too.
 plt_same_value(A, B) :- A == B, !.
 plt_same_value(A, B) :-
     number(A), number(B), !,
-    abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B))).
+    ( float(A) -> true ; float(B) ),                 % two ints are one value or two
+    ( A =:= 0 -> M = 1.0 ; M is max(abs(A), abs(B)) ),
+    catch(abs(A - B) =< 1.0e-9 * M, error(evaluation_error(_), _), fail).
 plt_same_value(A, B) :-
     is_list(A), is_list(B),
     maplist(plt_same_value, A, B).

@@ -15,6 +15,7 @@ main :-
     catch(cli_main(Args0), E, (cli_error(E), halt(1))).
 
 cli_error(cli_usage(Why)) :- !, format(user_error, "usage error: ~w~n", [Why]).
+cli_error(ck_error(Why)) :- !, format(user_error, "error: ~w~n", [Why]).
 cli_error(E) :- format(user_error, "error: ~w~n", [E]).
 
 cli_main(Args) :-

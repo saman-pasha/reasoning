@@ -18,7 +18,7 @@ main :-
 
 rl_cli_main(Args) :-
     rl_cli_parse(Args, rl_cli_opts(File, Out)),
-    File \== '',
+    ( File == '' -> throw('--file SPEC.json is required') ; true ),
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
                 json_parse(A, Spec) ), _, fail)
     ->  true

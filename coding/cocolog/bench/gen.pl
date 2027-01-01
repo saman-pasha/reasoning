@@ -11,7 +11,7 @@
 %%     ERROR Kind
 %%
 %% `high' is one call at high effort with SKILL.md; `checked' is up to
-%% three calls at none, each repair carrying the output mismatch;
+%% three calls at low, each repair carrying the output mismatch;
 %% `no_skill' is the high control with the guide omitted.
 
 :- use_module('coding/cocolog/codegen.pl').

@@ -36,7 +36,10 @@
 
 main :-
     current_prolog_flag(argv, [_|Args0]),
-    catch(run_cli(Args0), E, (cli_error(E), halt(1))).
+    (   catch(run_cli(Args0), E, (cli_error(E), halt(1)))
+    ->  true
+    ;   cli_error('the run gave no report'), halt(1)
+    ).
 
 cli_error(pa_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
@@ -124,12 +127,14 @@ pa_loop(['--knowledge-attempts', A0|As], opts(P, Out, S, PS, ES, R, _), O) :- !,
     ),
     pa_loop(As, opts(P, Out, S, PS, ES, R, A), O).
 pa_loop([X|_], _, _) :-
-    format(atom(Why), 'unknown argument ~w', [X]),
+    format(atom(Why), 'unknown argument, or no value after it: ~w', [X]),
     throw(pa_usage(Why)).
 
+%% fails where a part is no integer: a seed left out is a trace not run
 parse_ints(Atom, Ints) :-
     atomic_list_concat(Parts, ',', Atom),
-    findall(N, ( member(P, Parts), atom_number(P, N), integer(N) ), Ints).
+    findall(N, ( member(P, Parts), atom_number(P, N), integer(N) ), Ints),
+    same_length(Parts, Ints).
 
 problem_key('btree', btree) :- !.
 problem_key('counter', counter) :- !.

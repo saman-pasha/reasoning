@@ -5,13 +5,18 @@
 %%
 %% The cache lives under BUGYGUARD_CACHE_DIR, else XDG_STATE_HOME/bugyguard/cache,
 %% else ~/.local/state/bugyguard/cache. --list is the default; --clear removes
-%% only the cache's .pl entries.
+%% only the cache's .pl entries, and its exit status is 1 where one stays.
 
 :- use_module(library(os)).
 
 main :-
     current_prolog_flag(argv, [_|Args0]),
-    catch(bc_main(Args0), E, (format(user_error, "error: ~w~n", [E]), halt(1))).
+    catch(bc_main(Args0), E, (bc_error(E), halt(1))).
+
+bc_error(bc_usage(Why)) :- !,
+    format(user_error, "usage error: ~w~n", [Why]).
+bc_error(E) :-
+    format(user_error, "error: ~w~n", [E]).
 
 bc_main(Args) :-
     bc_parse(Args, bc_opts(Dir0, Action)),
@@ -27,6 +32,10 @@ bc_parse(Args, Opts) :-
     bc_loop(Args, bc_opts('', list), Opts).
 
 bc_loop([], O, O).
+%% An empty value is the one that the caller did not have: taken for the
+%% default, `--dir "$DIR" --clear' would clear the user's whole cache.
+bc_loop(['--dir', ''|_], _, _) :- !,
+    throw(bc_usage('--dir needs a value')).
 bc_loop(['--dir', D|As], bc_opts(_, A), O) :- !,
     bc_loop(As, bc_opts(D, A), O).
 bc_loop(['--list'|As], bc_opts(D, _), O) :- !,
@@ -35,6 +44,8 @@ bc_loop(['--stats'|As], bc_opts(D, _), O) :- !,
     bc_loop(As, bc_opts(D, stats), O).
 bc_loop(['--clear'|As], bc_opts(D, _), O) :- !,
     bc_loop(As, bc_opts(D, clear), O).
+bc_loop(['--dir'], _, _) :- !,
+    throw(bc_usage('--dir needs a value')).
 bc_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(bc_usage(Why)).
@@ -55,11 +66,20 @@ bc_files(Dir, Files) :-
     ->  directory_files(Dir, All),
         atom_concat(Dir, '/', D1),
         findall(File, ( member(Name, All), Name \== '.', Name \== '..',
-                        sub_atom(Name, _, _, 0, '.pl'),
-                        atom_concat(D1, Name, File) ), Files0),
+                        bc_entry_name(Name),
+                        atom_concat(D1, Name, File), exists_file(File) ), Files0),
         msort(Files0, Files)
     ;   Files = []
     ).
+
+%% An entry's name is its key, a SHA-256 in hex: no other .pl file of the
+%% directory is the cache's.
+bc_entry_name(Name) :-
+    atom_concat(Key, '.pl', Name),
+    atom_length(Key, 64),
+    atom_codes(Key, Cs),
+    forall(member(C, Cs),
+           ( C >= 0'0, C =< 0'9 ; C >= 0'a, C =< 0'f )).
 
 bc_read(File, entry(Method, Task, Kind)) :-
     setup_call_cleanup(open(File, read, S), read_term(S, T, []), close(S)),
@@ -101,4 +121,10 @@ bc_clear(Dir) :-
     bc_files(Dir, Files),
     length(Files, N),
     forall(member(File, Files), catch(delete_file(File), _, true)),
-    format("cache: ~w~ncleared: ~w~n", [Dir, N]).
+    findall(File, ( member(File, Files), exists_file(File) ), Left),
+    length(Left, NLeft), Cleared is N - NLeft,
+    format("cache: ~w~ncleared: ~w~n", [Dir, Cleared]),
+    (   Left == [] -> true
+    ;   format(user_error, "error: ~w could not be removed~n", [NLeft]),
+        halt(1)
+    ).

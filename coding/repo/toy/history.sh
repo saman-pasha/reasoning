@@ -2,6 +2,7 @@
 # coding/repo/toy/history.sh DIR -- the small translator as a repository with three steps behind it, each finished as the last (the
 # test of step.pl and mend_step.pl): a version and a counter that go up, a row, an entry, a rule, what it leaves, its programs and
 # the test script's lines about them
+unset CDPATH
 R=$(cd "$(dirname "$0")" && pwd); D=$1; mkdir -p "$D" && cd "$D" || exit 1
 git init -q . && git config user.name toy && git config user.email toy@example.org
 cp -r "$R/bin" "$R/library" "$R/module" "$R/test" . && printf '*.toy.*\n' > .gitignore
@@ -16,7 +17,7 @@ the suite, `sh test/all.sh`, is the owner's.
 X
 printf 'tool_version(%s).\n' "'1.0.0'" > library/tool.pl
 printf 'store_version(3).   %% 3 (1.0.0): the words are kept with their lines, so what an older store has is no word of it\n' > library/store.pl
-printf '#!/bin/sh\necho GREEN\n' > test/quick.sh; printf '#!/bin/sh\necho RED\nexit 1\n' > test/old.sh
+printf '#!/bin/sh\n[ -z "$TOY_USER" ] || echo later > "$TOY_USER"\necho GREEN\n' > test/quick.sh; printf '#!/bin/sh\necho RED\nexit 1\n' > test/old.sh
 printf '#!/bin/sh\nfor g in 1; do\nsh test/run.sh; sh test/quick.sh; sh test/old.sh\ndone; echo GREEN; touch ran\n' > test/all.sh
 cat > HISTORY.md <<'X'
 # the steps

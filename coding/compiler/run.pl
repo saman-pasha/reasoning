@@ -10,7 +10,8 @@
 %% as a user of the program would. Result is outcomes(Pairs), each
 %% Id-Outcome in the order of Calls, Outcome what the program gave:
 %% value(V), raised(Kind), failed, error(Ball) or missing (no line came for
-%% the call); or failed(Stage, Text) where the program could not be
+%% the call, or the program has no such function of so many arguments); or
+%% failed(Stage, Text) where the program could not be
 %% written or run. Options: keep(Dir), write into Dir and keep it;
 %% timeout(Ms), the run's limit (120 000).
 %%
@@ -46,10 +47,17 @@ program_source(cicilang, Program, Text) :-
 pgr_run(Target, Program, Calls, Options, Result) :-
     program_source(Target, Program, Source),
     (   memberchk(keep(Dir), Options)
-    ->  ( exists_directory(Dir) -> true ; make_directory(Dir) ), Clean = false
-    ;   c_temp_dir(program_run, Dir), Clean = true
-    ),
-    (   memberchk(timeout(Ms), Options) -> true ; Ms = 120000 ),
+    ->  ( exists_directory(Dir) -> true ; make_directory(Dir) ),
+        pgr_run_in(Dir, Target, Program, Source, Calls, Options, Result)
+    ;   c_temp_dir(program_run, Dir),
+        call_cleanup(once(pgr_run_in(Dir, Target, Program, Source, Calls, Options, Result)),
+                     c_clean_dir(Dir))
+    ).
+
+pgr_run_in(Dir, Target, Program, Source, Calls, Options, Result) :-
+    %% two minutes; ten for cicilang, whose compiler takes more than two for
+    %% a driver of some thousand calls (3.1.0)
+    (   memberchk(timeout(Ms), Options) -> true ; Target == cicilang -> Ms = 600000 ; Ms = 120000 ),
     Program = program(Name, _),
     pgr_files(Target, Program, Name, Dir, Source, Calls, Options, Cmd),
     atom_concat(Dir, '/stderr.txt', ErrFile),
@@ -62,8 +70,7 @@ pgr_run(Target, Program, Calls, Options, Result) :-
     (   Exit == 0
     ->  Result = outcomes(Pairs)
     ;   Result = failed(run(Exit), Err)
-    ),
-    (   Clean == true -> c_clean_dir(Dir) ; true ).
+    ).
 
 %% The files of one target, and the command that runs the driver.
 pgr_files(cocolog, Program, Name, Dir, Source, Calls, _, Cmd) :-
@@ -96,6 +103,8 @@ pgr_files(python, Program, Name, Dir, Source, Calls, _, Cmd) :-
 
 %% C: the driver includes the program's file; clang builds the two as
 %% one C17 program, as coding/compile.pl's checks build C, and runs it.
+%% Each operation on doubles rounds by itself, as the IR's does: where a
+%% machine has one, clang makes `x * x - y' a fused operation of its own.
 pgr_files(c, Program, Name, Dir, Source, Calls, _, Cmd) :-
     format(atom(File), '~w.c', [Name]),
     format(atom(Driver), '~w_cases.c', [Name]),
@@ -108,7 +117,7 @@ pgr_files(c, Program, Name, Dir, Source, Calls, _, Cmd) :-
     atom_codes(DriverText, DC),
     c_write_file(DriverPath, DC, program_run/4),
     codegen_shell_quote(Dir, QDir),
-    format(atom(Cmd), 'cd ~w && clang -std=c17 -O2 -Wall -Wextra -o ~w ~w -lm && ./~w',
+    format(atom(Cmd), 'cd ~w && clang -std=c17 -O2 -ffp-contract=off -Wall -Wextra -o ~w ~w -lm && ./~w',
            [QDir, Exe, Driver, Exe]).
 
 %% Cicilang's C mode: the C writer's Cicilang-safe output, built by
@@ -134,7 +143,7 @@ pgr_files(cicilang, Program, Name, Dir, Source, Calls, Options, Cmd) :-
     cicilang_ccllib_flags(Options, CcllibFlags),
     cicilang_cocolog_prefix(CocologPrefix),
     format(atom(Cmd),
-           'cd ~w && ~w~w -std=c17 -O2 -Wall -Wextra ~w-o ~w ~w -lm && ./~w',
+           'cd ~w && ~w~w -std=c17 -O2 -Wall -Wextra ~w-o ~w ~w -lm 1>&2 && ./~w',
            [QDir, CocologPrefix, QBin, CcllibFlags, QExe, QDriver, QExe]).
 
 %% Compatibility: files and command with no options.
@@ -142,14 +151,17 @@ pgr_files(Target, Program, Name, Dir, Source, Calls, Cmd) :-
     pgr_files(Target, Program, Name, Dir, Source, Calls, [], Cmd).
 
 %% Each line case(Id, Outcome), read back as a term, a "..." a string (a
-%% string value, since 2.6.0); a call no line names is missing.
+%% string value, since 2.6.0); a call no line names is missing. What a file
+%% printed as it was loaded, with no newline at its end, stands before the
+%% first one.
 pgr_outcomes(Codes, Calls, Pairs) :-
     pgr_lines(Codes, Lines),
     current_prolog_flag(double_quotes, DQ),
     setup_call_cleanup(
         set_prolog_flag(double_quotes, string),
         findall(Id-O, ( member(L, Lines),
-                        catch(read_term_from_atom(L, case(Id, O), []), _, fail) ),
+                        once(( sub_atom(L, B, _, _, 'case('), sub_atom(L, B, _, 0, L1),
+                               catch(read_term_from_atom(L1, case(Id, O), []), _, fail) )) ),
                 Got),
         set_prolog_flag(double_quotes, DQ)),
     findall(Id-O, ( member(Id-_, Calls), ( memberchk(Id-O0, Got) -> O = O0 ; O = missing ) ), Pairs).

@@ -33,6 +33,7 @@
 %% with no model ready the result is failed(['no model'], []).
 
 :- use_module('coding/plan/sheet.pl').
+:- use_module('coding/plan/derive.pl').     % dv_task_signature/2 (3.1.0: where this file was loaded alone, plan_not_asked/3 asked nothing)
 :- use_module('coding/ir/program.pl').
 :- use_module(library(reasoning/live)).
 
@@ -61,8 +62,7 @@ program_plan_given(Json, Options, Result) :-
     (   Json = json(_)
     ->  json_codes(Json, Codes), atom_codes(Reply, Codes)
     ;   atom(Json) -> Reply = Json
-    ;   string(Json) -> atom_string(Reply, Json)
-    ;   atom_string(Reply, Json)
+    ;   catch(atom_string(Reply, Json), error(_, _), Reply = '') -> true       % a term that is no text has no sheet
     ),
     pla_judge(Reply, Name-E, Outcome),
     (   Outcome = ok(Program, Sheets)
@@ -72,17 +72,12 @@ program_plan_given(Json, Options, Result) :-
     ).
 
 pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
-    (   catch(plan_json_schema_file(File), _, fail)
-    ->  setup_call_cleanup(
-            ( getenv('REASON_LIVE_JSON_SCHEMA', Old) -> Had = yes ; Had = no ),
-            ( setenv('REASON_LIVE_JSON_SCHEMA', File),
-              lv_ask(Round, System, User, Reply)
-            ),
-            ( Had == no -> unsetenv('REASON_LIVE_JSON_SCHEMA') ; setenv('REASON_LIVE_JSON_SCHEMA', Old) ))
-    ;   lv_ask(Round, System, User, Reply)
-    ),
-    (   nonvar(Reply)
-    ->  pla_judge(Reply, Name, Outcome),
+    (   pla_ask(Round, System, User, Reply)
+    ->  pla_judge(Reply, Name, Outcome0),
+        (   Outcome0 = ok(P0, _), plan_not_asked(Task, P0, Fault)
+        ->  Outcome = faults([Fault])
+        ;   Outcome = Outcome0
+        ),
         (   Outcome = ok(Program, Sheets)
         ->  append(Log0, [round(Round, [])], Log),
             Result = planned(Program, Sheets, Log)
@@ -99,6 +94,33 @@ pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
         Result = failed(['the model gave no reply'], Log)
     ).
 
+%% plan_not_asked(+Task, +Program, -Fault): the task names its function,
+%% `name(p: T, ...) -> T', and the program has none of that name and those
+%% types. It fails where the program has it, and for a task that names none.
+%% A type in another language's words (`str', `integer') is not compared.
+plan_not_asked(Task, Program, Fault) :-
+    catch(dv_task_signature(Task, sig(F, Ps, T)), _, fail),
+    findall(PT, member(_-PT, Ps), PTs),
+    \+ ( program_signature(Program, F, Ts, RT),
+         maplist(pla_type_agrees, [T|PTs], [RT|Ts]) ),
+    format(atom(Fault), 'the program has no function ~w(~w) -> ~w, which the task names: the first sheet must have that name and those types', [F, PTs, T]).
+
+pla_type_agrees(Asked, Type) :-
+    (   pls_type_text(Asked, T) -> T == Type ; true ).
+
+%% The model asked, with the answer's JSON Schema where there is one; it
+%% fails where the model gives no reply, as lv_ask/4 does.
+pla_ask(Round, System, User, Reply) :-
+    (   catch(plan_json_schema_file(File), _, fail)
+    ->  setup_call_cleanup(
+            ( getenv('REASON_LIVE_JSON_SCHEMA', Old) -> Had = yes ; Had = no ),
+            ( setenv('REASON_LIVE_JSON_SCHEMA', File),
+              lv_ask(Round, System, User, Reply)
+            ),
+            ( Had == no -> unsetenv('REASON_LIVE_JSON_SCHEMA') ; setenv('REASON_LIVE_JSON_SCHEMA', Old) ))
+    ;   lv_ask(Round, System, User, Reply)
+    ).
+
 %% A model to ask: one that is ready, or one that rests after a failed
 %% call, as the cache answers a request asked before with no call
 %% (library(reasoning/live) refuses any other while it rests).
@@ -106,8 +128,7 @@ pla_model :-
     reason_live_ready, !.
 pla_model :-
     reason_live_resting(_),
-    lv_key(_, _),
-    lv_model(_).
+    lv_configured.
 
 %% The reply judged: ok(Program, Sheets) or faults(Sentences). The edges
 %% are run only once every example agrees: a formula that is wrong gives
@@ -136,18 +157,34 @@ pla_judge(Reply, Name-E, Outcome) :-
             )
         ;   Outcome = faults(['the JSON object must have "functions", a list of one sheet at least'])
         )
+    ;   pla_big_int(Reply, N)
+    ->  format(atom(F), 'the JSON of the reply does not read: the number ~w is past 64 bits. An int outcome past 64 bits is an error: write "raise": "int_overflow" in the place of "value". A float is written with a point or an exponent', [N]),
+        Outcome = faults([F])
     ;   Outcome = faults(['the reply has no JSON object that reads'])
     ).
 
+%% The int past 64 bits that stops the reading of a reply's JSON (a model
+%% writes out the 21! that overflows); library(json) says 40 digits of it.
+pla_big_int(Reply, N) :-
+    sub_atom(Reply, B, _, _, '{'), !, sub_atom(Reply, B, _, 0, T0),
+    atom_codes(T0, Cs0), lv_loose_codes(Cs0, none, Cs), atom_codes(T, Cs),
+    catch(( json_parse(T, _), fail ), error(_, json_at(N0)), true),
+    atom(N0), atom_codes(N0, Ds0),
+    ( Ds0 = [0'-|Ds] -> true ; Ds = Ds0 ),
+    length(Ds, K), K >= 19, forall(member(D, Ds), pls_digit(D)),
+    ( K >= 39 -> atom_concat(N0, '...', N) ; N = N0 ).
+
 %% Each sheet read; its faults said with the function they are about.
 %% A function with fewer than two examples is no function the rules can
-%% check.
+%% check; one with no parameter has one outcome, and one example.
 pla_sheets([], _, [], []).
 pla_sheets([J|Js], I, [S|Ss], Faults) :-
     plan_sheet(J, S, Fs0),
-    S = sheet(F, _, _, _, _, Exs, _),
+    S = sheet(F, Ps, _, _, _, Exs, _),
     length(Exs, NE),
-    (   NE < 2, Fs0 == []
+    (   Ps == [], NE =:= 0, Fs0 == []
+    ->  Fs1 = ['give an example with its outcome']
+    ;   Ps \== [], NE < 2, Fs0 == []
     ->  Fs1 = ['give two examples at least, each with its outcome']
     ;   Fs1 = Fs0
     ),
@@ -179,6 +216,8 @@ ep_like_env(Name, Default, Value) :-
     (   getenv(Name, V), V \== '' -> Value = V ; Value = Default ).
 
 %% The system prompt: what a sheet is, as coding/plan/sheet.pl reads it.
+%% No example here is a task that the tool is measured on, by its name or by
+%% what it computes, as in derive.pl's prompts (3.1.0).
 plan_prompt(System) :-
     atomic_list_concat([
 'You give FACTS about the functions that a task needs. You do not write code: rules write the code from your facts.',
@@ -196,20 +235,20 @@ plan_prompt(System) :-
 ' "examples": [{"args": [...], "value": V} or {"args": [...], "raise": NAME}, ...]}',
 '',
 '"computation" is ALWAYS a JSON object with a "kind" field, never a bare string. Each example\'s "args" is one JSON array with one entry per parameter, in the function\'s order (for two list parameters names and scores, "args" is [names_list, scores_list]). One valid sheet, as an example of the exact JSON shape (not the task):',
-'{"functions":[{"name":"sum_to","params":[{"name":"n","type":"int","min":0}],"result":"int","requires":[],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"0","op":"add","term":"i"},"examples":[{"args":[1],"value":1},{"args":[3],"value":6}]}]}',
+'{"functions":[{"name":"sum_to","params":[{"name":"n","type":"int","min":0,"max":10000}],"result":"int","requires":[],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"0","op":"add","term":"i"},"examples":[{"args":[1],"value":1},{"args":[3],"value":6}]}]}',
 'One valid iterate sheet (not the task):',
-'{"functions":[{"name":"fact_iter","params":[{"name":"n","type":"int","min":0}],"result":"int","requires":[],"computation":{"kind":"iterate","state":[{"name":"k","start":"n"},{"name":"acc","start":"1"}],"while":"k > 1","update":[{"name":"acc","value":"acc * k"},{"name":"k","value":"k - 1"}],"result":"acc"},"examples":[{"args":[0],"value":1},{"args":[4],"value":24}]}]}',
+'{"functions":[{"name":"grow","params":[{"name":"s","type":"int","min":0,"max":1000},{"name":"k","type":"int","min":0,"max":80}],"result":"int","requires":[],"computation":{"kind":"iterate","state":[{"name":"i","start":"0"},{"name":"r","start":"s"}],"while":"i < k","update":[{"name":"r","value":"2 * r + 5"},{"name":"i","value":"i + 1"}],"result":"r"},"examples":[{"args":[0,2],"value":15},{"args":[1,3],"value":43},{"args":[1000,80],"raise":"int_overflow"}]}]}',
 'One valid iterate sheet over a list (not the task):',
-'{"functions":[{"name":"reverse_list","params":[{"name":"xs","type":"list(int)","min":0}],"result":"list(int)","requires":[],"computation":{"kind":"iterate","state":[{"name":"out","start":"[]"},{"name":"i","start":"len(xs) - 1"}],"while":"i >= 0","update":[{"name":"out","value":"append(out, xs[i])"},{"name":"i","value":"i - 1"}],"result":"out"},"examples":[{"args":[[]],"value":[]},{"args":[[1,2,3]],"value":[3,2,1]}]}]}',
+'{"functions":[{"name":"without_zeros","params":[{"name":"xs","type":"list(int)","min":0}],"result":"list(int)","requires":[],"computation":{"kind":"iterate","state":[{"name":"out","start":"[]"},{"name":"i","start":"0"}],"while":"i < len(xs)","update":[{"name":"out","value":"if xs[i] != 0 then append(out, xs[i]) else out"},{"name":"i","value":"i + 1"}],"result":"out"},"examples":[{"args":[[]],"value":[]},{"args":[[0,1,0,2]],"value":[1,2]}]}]}',
 '',
 'A TYPE is "int", "float", "bool", "string", or "list(T)" with T a TYPE (a list of lists is "list(list(int))").',
-'A NAME has lower-case letters, digits and single underscores, with a letter first. Use the names that the task gives. A function must not have the name of a call of the formulas (len, get, set, insert, append, remove, sublist, abs, float, trunc, code, substring, char, str, int).',
+'A NAME has lower-case letters, digits and single underscores, with a letter first. Use the names that the task gives. A function must not have the name of a call of the formulas (len, get, set, insert, append, remove, sublist, abs, float, trunc, code, substring, char, str, int, quot, rem).',
 '"requires" are the inputs that the function refuses, tested in order before the computation, each with the name of its error.',
 'An int has 64 bits: a result past it raises int_overflow. A float is a double. A division by zero raises zero_division; it needs no requires rule.',
 'Do not invent a smaller integer range (such as 32-bit bounds) than the type or the task gives. If the task states bounds for a parameter, put those exact bounds in min and max; if the task allows any int, leave min and max out and include an int_overflow example for each overflow caused at the ends of the full 64-bit signed range (or the named error where the task names it).',
 'A string is a sequence of Unicode characters (code points). An index of a string starts at 0.',
 '"min" and "max" are the least and the greatest value of a number parameter that the task allows, and the least and the greatest length of a string or a list parameter. Leave them out where the task allows any value of the type. A parameter that is one node of a fixed length has that length as its min and its max.',
-'The rules run each function on the edges of these ranges (the ends, and values such as 0, -1, 2^31, 2^53 and 2^63 - 1 inside them; for a string, the empty string, one character, letters past ASCII, the texts of numbers, and your first example\'s string made as long as the min and the max; for a list, the empty list, short lists of such values, and your first example\'s list made as long as the min and the max; for a list of lists, the empty list and your first example\'s list made longer), one parameter at a time, the others as in your first example. Each such input must give its outcome within a million steps (a step is about one operation, or one character that a string operation makes, or one element of a list that a list operation makes). For a range of large numbers, use a computation that halves or divides, not a loop through the range. Each int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number that such an input raises must be in an example, where the task means it.',
+'The rules run each function on the edges of these ranges (the ends, and values such as 0, -1, 2^31, 2^53 and 2^63 - 1 inside them; for a string, the empty string, one character, letters past ASCII, the texts of numbers, and your first example\'s string made as long as the min and the max, 500 characters at most; for a list, the empty list, short lists of such values, and your first example\'s list made as long as the min and the max, 10000 elements at most; for a list of lists, the empty list and your first example\'s list made longer), one parameter at a time, the others as in your first example. Each such input must give its outcome within a million steps (a step is about one operation, or one character that a string operation makes, or one element of a list that a list operation makes). For a range of large numbers, use a computation that halves or divides, not a loop through the range. Each int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number that such an input raises must be in an example, where the task means it. A function that your formulas call must allow every argument that it gets there.',
 '',
 'COMPUTATION is one of these kinds. In a range, "from" and "to" are both included, and the variable counts up by 1.',
 '{"kind": "formula", "value": F}',
@@ -224,10 +263,10 @@ plan_prompt(System) :-
 '{"kind": "any", "var": NAME, "from": F, "to": F, "where": F}',
 '{"kind": "iterate", "state": [{"name": NAME, "start": F}, ...], "while": F, "update": [{"name": NAME, "value": F}, ...], "result": F}',
 '    the states take their starts in order; while "while" is true, all the updates occur at the same time, each from the old values; then the result',
-'A loop variable must not have the name of a parameter. A state can have the name of a parameter: it then starts from the parameter.',
+'A loop variable must not have the name of a parameter. A state can have the name of a parameter: its start can read the parameter, and the starts after it read the state.',
 '',
 'A FORMULA is a JSON string: numbers (a point or an exponent makes a float), true, false, strings in single quotes (\'abc\', with \\\' for a quote and \\\\ for a backslash), lists in square brackets ([1, 2, 3]), the names that are in scope (the parameters; the loop variable; the states), + - * /, quot, rem, == != < <= > >=, and, or, not, parentheses, abs(x), float(x), trunc(x), the string and list calls below, and calls of the other functions that you give.',
-'/ always gives a float. quot is an int division that truncates toward zero. rem is its remainder, with the sign of the left side. trunc makes a float an int, toward zero.',
+'/ always gives a float. quot is an int division that truncates toward zero. rem is its remainder, with the sign of the left side; a mod b is the remainder with the sign of b. trunc makes a float an int, toward zero.',
 'STRINGS: a + b puts string b after string a. == != < <= > >= compare two strings in the order of their code points. len(s) is the number of characters. code(s, i) is the code point of the character at index i (index_error outside 0 to len(s) - 1). substring(s, i, j) is the characters from index i to index j, i included and j not (index_error unless 0 <= i <= j <= len(s)). char(n) is the string of the one character with code point n (invalid_code where n is no code point). str(n) is the decimal text of an int. int(s) is the int of a string that is an optional - and the digits 0 to 9 and nothing more (not_a_number for any other string; int_overflow past 64 bits). A string and a number do not mix: use str(n) or int(s).',
 'LISTS: [a, b, c] is a list, and [] is the empty list. All the elements of a list have one type (an int in a list of floats is made a float). xs[i] (or get(xs, i)) is the element at index i, from 0; there is no negative index. len(xs) is the number of elements. set(xs, i, v) is xs with the element at index i made v. insert(xs, i, v) is xs with v put at index i (0 <= i <= len(xs)). append(xs, v) is xs with v put last. remove(xs, i) is xs without the element at index i. sublist(xs, i, j) is the elements from index i to index j, i included and j not. Each raises index_error for an index outside the list. a + b is list b after list a, two lists of one type. == and != compare two lists element by element; < and > do not compare lists. No call changes a list: each gives a new list, which you give to a state of an iterate, or return.',
 'A TREE or a graph is a list of nodes: each node is a list, and a node refers to another node by its index in the list of nodes (for example [[key, left, right], ...], with -1 for no child; or [[keys], [child indexes]] for a node with many keys). The root is at index 0. Write each step of an algorithm on such a structure as a helper function, and loop with an iterate whose states hold the whole structure and the index of the current node.',

@@ -5,7 +5,9 @@
 %%
 %% Generates and validates the master task contract artifacts (spec, invariants,
 %% transformations, obligations, facts, IR, tests, report) and writes
-%% summary.json. Exit 0 only when every selected contract validates.
+%% summary.json. Exit 0 only when every selected contract validates; the list
+%% action runs no reference (validated=0, reference=not_run) and exits 0 where
+%% a contract matches.
 
 :- use_module('coding/workflow/master_contract.pl').
 :- use_module(library(json)).
@@ -17,6 +19,8 @@ main :-
 
 mast_cli_error(mast_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+mast_cli_error(mc_error(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 mast_cli_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
@@ -41,7 +45,7 @@ mast_cli_main(Args) :-
              wp_json_get(R, obligations, 0, NO),
              wp_json_get(R, facts, 0, NF),
              wp_json_get(R, tests, 0, NTest),
-             wp_json_get(R, reference_validate, @(false), ValJ),
+             wp_json_get(R, reference_validate, not_run, ValJ),
              mast_bool(ValJ, VS),
              format("task: ~w entry=~w invariants=~w transformations=~w obligations=~w facts=~w tests=~w reference=~w~n",
                     [TaskId, Entry, NI, NT, NO, NF, NTest, VS])

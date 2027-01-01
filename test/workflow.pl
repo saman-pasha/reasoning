@@ -42,21 +42,37 @@
 :- use_module(library(reasoning/live)).
 :- use_module(library(json)).
 
+%% The commands loaded above have a main/0 each, and all files share one namespace:
+%% only this file's runs, whatever theirs do with no argument.
+:- abolish(main/0).
+
 main :-
     forall(member(S, [btree_workflow, btree_obligations, counter_workflow,
                       faulty_repair, knowledge_validation, knowledge_stub,
                       workflow_tasks, prompt_workflow, prompt_charter,
                       prompt_apply, prompt_cache, prompt_tests,
-                      prompt_sheets, cicilang_target, prompt_embed, prompt_rollback,
+                      prompt_sheets, cicilang_target, cicilang_stand_in, prompt_embed, prompt_rollback,
                       prompt_bundle, prompt_paths, prompt_git,
-                      prompt_limits, prompt_repair, repo_task, review, patch, repo_dry_run, patch_apply, apply_dry_run, patch_batch, notdone_board, artifact_manifest, apply_regression, apply_review_gate, repo_repair, repo_review_gate, regression_corpus, regression_manage, campaign, campaign_m, history, hardening, bench_suite, derive_reliability, repo_safety_intel, repo_transform_tests,
+                      prompt_limits, prompt_repair, repo_task, review, patch, repo_dry_run, patch_apply, apply_dry_run, patch_batch, notdone_board, artifact_manifest, apply_regression, apply_review_gate, apply_defaults, repo_repair, repo_review_gate, regression_corpus, regression_manage, campaign, campaign_m, history, hardening, bench_suite, derive_reliability, repo_safety_intel, repo_transform_tests,
                       parallel_acceptance_tests, knowledge_loop_tests, counterexample_tests,
                       semantic_review_tests, repo_loop_wrapper_tests,
                       repo_context_checks_tests, local_backend_tests,
                       master_contract, cli]),
-           once(S)),
+           wf_t_section(S)),
     retractall(reason_live_stub(_, _, _)),
     checks_done.
+
+%% A section that stops before its end is a red check with its name, and the
+%% sections after it still run.
+wf_t_section(S) :-
+    (   catch(S, E, true)
+    ->  (   var(E)
+        ->  true
+        ;   print_message(error, E),
+            check(S, 'raised an error before its end', 'ran to its end')
+        )
+    ;   check(S, 'failed before its end', 'ran to its end')
+    ).
 
 no_model :-
     forall(member(V, ['REASON_LIVE_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY']),
@@ -596,7 +612,7 @@ prompt_apply :-
     check('history entry identifies bugyguard and pass',
           Tool1-PassH1, bugyguard-(@(true))),
     check('history entry version and apply counts',
-          VerH1-ApH1-CoH1, '0.62.0'-3-0),
+          VerH1-ApH1-CoH1, '0.63.0'-3-0),
     workflow_prompt_run('double(n: int) -> int: twice n.',
                         [out(Out2), write_dir(Ws), method(plan),
                          name(double), repairs(0), history_file(Hist),
@@ -831,7 +847,7 @@ wf_task_case(T) :-
 
 wf_expected_cases(stable_sort, 7).
 wf_expected_cases(running_max, 4).
-wf_expected_cases(word_count, 5).
+wf_expected_cases(word_count, 6).
 wf_expected_cases(mvccs, 11).
 
 %% ---- verified knowledge cache ------------------------------------------
@@ -1037,6 +1053,125 @@ cicilang_target :-
     ;   format("  SKIP: no cicilang built (CICILANG_HOME)~n", [])
     ).
 
+%% ---- the same target with clang in its compiler's place ----------------
+%%
+%% cicilang takes clang's arguments and the text written for it is C17, so
+%% a script that hands them to clang stands in its place: the target's
+%% files, its block in a file and the run of what was written are proved on
+%% a machine with no cicilang too.
+
+cicilang_stand_in :-
+    section('bugyguard Cicilang C target, clang in its compiler''s place'),
+    shell('command -v clang', _, ClangExit),
+    (   ClangExit =\= 0
+    ->  format("  (skipped: no clang on the path)~n", [])
+    ;   no_model,
+        scratch(Root),
+        atom_concat(Root, '/cicilang', Bin),
+        fixture(Bin, ['#!/bin/sh', 'exec clang "$@"']),
+        format(atom(Chmod), 'chmod 755 ''~w''', [Bin]), shell(Chmod, _, _),
+        ( getenv('CICILANG_BIN', Old) -> true ; Old = '' ),
+        setup_call_cleanup(setenv('CICILANG_BIN', Bin),
+                           ( wf_ci_alone(Root), wf_ci_both(Root), wf_ci_embed(Root) ),
+                           ( Old == '' -> unsetenv('CICILANG_BIN') ; setenv('CICILANG_BIN', Old) ))
+    ).
+
+%% A run for double(n) from supplied facts: its workspace, its artifacts,
+%% and pass(P), failed (the run ended with no report) or raised(Ball).
+wf_ci_run(Root, Tag, Targets, Extra, Ws, Out, Got) :-
+    atomic_list_concat([Root, '/ws-', Tag], Ws),
+    atomic_list_concat([Root, '/out-', Tag], Out),
+    Sheet = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+    append(Extra, [out(Out), write_dir(Ws), method(plan), name(double), repairs(0), sheets(Sheet),
+                   targets(Targets), history_file(off), cache(off)], Options),
+    (   catch(workflow_prompt_run('double(n: int) -> int: twice n.', Options, R), E, R = raised(E))
+    ->  ( R = wp_report(Pass, _, _, _, _, _) -> Got = pass(Pass) ; Got = R )
+    ;   Got = failed
+    ).
+
+%% What the run of the workspace files says, a row each: Target-Pass, and
+%% `all' where every case is right.
+wf_ci_rows(Out, Rows) :-
+    wf_t_file(Out, 'workspace_verification.json', File),
+    (   exists_file(File)
+    ->  wf_t_json(File, J), wf_json_get(J, targets, [], Ts),
+        findall(T-P-K, ( member(X, Ts), wf_json_get(X, target, none, T), wf_json_get(X, pass, none, P),
+                         wf_json_get(X, cases_right, -1, N), wf_json_get(X, cases_total, 0, M),
+                         ( N =:= M, M > 0 -> K = all ; K = N/M ) ), Rows)
+    ;   Rows = no_file
+    ).
+
+%% The file written is built and run: a row for the target, and false for a
+%% file that is no C (3.1.0: no row, which counted as a pass).
+wf_ci_alone(Root) :-
+    atom_concat(Root, '/tmp', Tmp), make_directory(Tmp),
+    ( getenv('TMPDIR', OldTmp) -> true ; OldTmp = '' ),
+    setenv('TMPDIR', Tmp),
+    wf_ci_run(Root, alone, [cicilang], [], Ws, Out, Got),
+    ( OldTmp == '' -> unsetenv('TMPDIR') ; setenv('TMPDIR', OldTmp) ),
+    wf_ci_rows(Out, Rows),
+    check('Cicilang target: the workspace file is built and run', Got-Rows,
+          pass(true)-[cicilang-(@(true))-all]),
+    directory_files(Tmp, Left0),
+    findall(F, ( member(F, Left0), F \== '.', F \== '..' ), Left),
+    check('Cicilang target: the run leaves nothing in the temporary directory', Left, []),
+    P = program(double, [function(double, [param(n, int)], int, [return(binary(mul, var(n), int(2)))])]),
+    findall(T-PassT-N, ( member(T, [c, cicilang]),
+                         once(program_source(T, P, Src)),
+                         atomic_list_concat([Ws, '/broken-', T, '.c'], NoC),
+                         fixture(NoC, [Src, 'this is no C at all']),
+                         wp_verify_workspace(Ws, [T], P, [1-call(double, [2])], [1-value(4)],
+                                             [json([target-T, written-NoC, status-written, ok- @(true)])], '', RowsT, PassT, _),
+                         length(RowsT, N) ), NoCs),
+    check('a workspace file that is no C passes for neither target', NoCs, [c-false-1, cicilang-false-1]).
+
+%% The two targets are C both, and each has a file of its own (3.1.0: one
+%% file, the second text over the first).
+wf_ci_both(Root) :-
+    wf_ci_run(Root, both, [c, cicilang], [], Ws, Out, Got),
+    wf_ci_rows(Out, Rows),
+    check('targets c and cicilang together pass', Got-Rows,
+          pass(true)-[c-(@(true))-all, cicilang-(@(true))-all]),
+    wf_t_file(Out, 'transformations.json', Tr),
+    ( exists_file(Tr) -> wf_t_json(Tr, TrJ), wf_json_get(TrJ, targets, [], TrRows) ; TrRows = [] ),
+    findall(T-Own, ( member(X, TrRows), wf_json_get(X, target, none, T),
+                     findall(D, ( member(K, [path, written]), wf_json_get(X, K, '', F), exists_file(F), wf_ci_dialect(F, D) ), Own) ), Owns),
+    check('each artifact and each workspace file holds its own target''s text', Owns, [c-[c, c], cicilang-[cicilang, cicilang]]),
+    wf_ci_run(Root, one_path, [c, cicilang], [paths(json([c-'a.c', cicilang-'a.c']))], Ws2, _, Got2),
+    ( Got2 = raised(wp_bad_paths(M)), sub_atom(M, _, _, _, 'c and cicilang would both be written to a.c') -> Said = said ; Said = Got2 ),
+    wf_t_file(Ws2, 'a.c', A2), wf_t_exists_file(A2, AYes),
+    check('one path for the two is refused before a file is written', Said-AYes, said-no),
+    wf_t_file(Ws, 'double.c', CFile), wf_t_exists_file(CFile, CYes),
+    check('the C target keeps its file name', CYes, yes).
+
+%% The dialect of a written C file, by how it declares PG_handler.
+wf_ci_dialect(File, D) :-
+    (   wf_t_has_text(File, 'jmp_buf *PG_handler;') -> D = c
+    ;   wf_t_has_text(File, 'jmp_buf PG_handler;') -> D = cicilang
+    ;   D = none
+    ).
+
+%% --embed writes the block between the C markers, beside the user's own
+%% code, and writes it again in its place (3.1.0: no report, no word).
+wf_ci_embed(Root) :-
+    atom_concat(Root, '/ws-embed', Ws), make_directory(Ws),
+    wf_t_file(Ws, 'mine.c', Mine),
+    fixture(Mine, ['int mine(void) { return 7; }']),
+    Paths = paths(json([cicilang-'mine.c'])),
+    wf_ci_run(Root, embed, [cicilang], [embed(true), Paths], _, Out, Got1),
+    wf_ci_rows(Out, Rows1),
+    wf_ci_run(Root, embed, [cicilang], [embed(true), Paths], _, _, Got2),
+    wf_t_file_atom(Mine, Text),
+    findall(N, ( member(Part, ['int mine(void) { return 7; }', '/* bugyguard:begin double */', '/* bugyguard:end double */']),
+                 wf_t_count_sub(Text, Part, N) ), Ns),
+    check('Cicilang target: a block in a user''s file, and the file runs', Got1-Rows1, pass(true)-[cicilang-(@(true))-all]),
+    check('a second run keeps the one block, and the user''s code', Got2-Ns, pass(true)-[1, 1, 1]),
+    fixture(Mine, ['this is no C at all']),
+    wf_ci_run(Root, embed, [cicilang], [embed(true), Paths], _, Out3, Got3),
+    wf_ci_rows(Out3, Rows3),
+    ( Rows3 = [cicilang-(@(false))-_] -> Row3 = false ; Row3 = Rows3 ),
+    check('a block in a file that is no C does not pass', Got3-Row3, pass(false)-false).
+
 %% ---- caller-supplied plan sheets (offline) -----------------------------
 
 prompt_sheets :-
@@ -1121,6 +1256,10 @@ prompt_embed :-
     check('embed preserved existing user code', Helper1, yes),
     wf_json_get(Q1, workspace_pass, no, WsPass1),
     check('embed workspace verification passes', WsPass1, @(true)),
+    %% an update of the block: the same function within other bounds
+    retractall(reason_live_stub(_, _, _)),
+    atomic_list_concat(SheetParts, '1000000000', Sheet), atomic_list_concat(SheetParts, '1000', Sheet2),
+    assertz(reason_live_stub('double(n: int)', plan, Sheet2)),
     workflow_prompt_run('double(n: int) -> int: twice n.',
         [out(Out2), write_dir(Ws), method(plan), name(double), repairs(0),
          targets([python]), embed(true), test_cmd(GoodTest),
@@ -1578,8 +1717,8 @@ prompt_limits :-
     workflow:wp_budget([questions(3), probes(1), infer(false),
                         infer_seconds(5), check_edges(false),
                         edge_limit(7)], BudgetParsed),
-    BudgetParsed = budget(3, 1, false, 5, false, 7),
-    check('budget options parsed for derive and edges', yes, yes),
+    check('budget options parsed for derive and edges', BudgetParsed,
+          budget(3, 1, false, 5, false, 7)),
     scratch(Root),
     atom_concat(Root, '/out1', Out1),
     workflow_prompt_run('double(n: int) -> int: twice n.',
@@ -1842,8 +1981,11 @@ repo_task :-
     ( memberchk('test_double.py', Related1) -> RelOk = yes ; RelOk = no ),
     check('discovery finds symbol reference file', RelOk, yes),
     wf_json_get(DiscoJ1, target_files, [], TargetRows1),
-    TargetRows1 = [json([path-'src/double.py'|_])|_],
-    check('discovery records target file', yes, yes),
+    (   TargetRows1 = [TargetRow1|_]
+    ->  wf_json_get(TargetRow1, path, '', TargetPath1)
+    ;   TargetPath1 = none
+    ),
+    check('discovery records target file', TargetPath1, 'src/double.py'),
     wf_t_file(Repo, 'src/double.py', RepoPy1),
     wf_t_exists_file(RepoPy1, RepoPy1Yes),
     check('repo task wrote workspace file', RepoPy1Yes, yes),
@@ -3161,11 +3303,10 @@ artifact_manifest :-
     wf_json_get(ListRowB, path, '', LBPath),
     wf_json_get(ListRowB, bytes, -1, LBBytes),
     wf_json_get(ListRowB, sha256, '', LBHash),
-    wf_t_yesno(atom(LASha) /\ LASha \== '', LAShaYes),
-    wf_t_yesno(atom(LBHash) /\ LBHash \== '', LBHashYes),
+    % the two sums are `sha256sum's own
     check('manifest list rows sorted with hashes',
-          LAPath-LABytes-LAShaYes-LBPath-LBBytes-LBHashYes,
-          'a.txt'-6-yes-'sub/b.json'-8-yes),
+          LAPath-LABytes-LASha-LBPath-LBBytes-LBHash,
+          'a.txt'-6-'5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03'-'sub/b.json'-8-'bb157861a164e35cdde9d726b0af9ce2765a8f530c35d9e45732b94ee65e9557'),
     %% create manifest and inspect its JSON
     atom_concat(Root, '/out-create', OutCreate),
     workflow_manifest_run([dir(RunDir), manifest(ManFile), action(create),
@@ -3233,6 +3374,14 @@ artifact_manifest :-
     check('manifest detects changed file',
           PassChanged-ChVerified-ChChanged-ChChangedFiles-ChMissing-ChExtra-ChErrYes,
           false-1-1-['a.txt']-0-0-yes),
+    atom_codes('hellO\n', SameSizeCodes),
+    write_file_from_codes(RunA, SameSizeCodes),
+    workflow_manifest_run([dir(RunDir), manifest(ManFile), action(verify)],
+                          RSameSize),
+    RSameSize = wp_report(PassSameSize, QSameSize, _, manifest, _, _),
+    wf_json_get(QSameSize, changed_files, [], SameSizeFiles),
+    check('manifest detects a change that keeps the size',
+          PassSameSize-SameSizeFiles, false-['a.txt']),
     write_file_from_codes(RunA, ACodes),
     workflow_manifest_run([dir(RunDir), manifest(ManFile), action(verify)],
                           RRestored),
@@ -4539,16 +4688,14 @@ patch_batch :-
     %% tampered acceptance makes initial review reject and roll back
     atom_concat(Root, '/repo-gate-rej', RepoGateRej),
     init_batch_repo(RepoGateRej, HeadGateRej0),
-    atom_codes('python3 -B -c "from pathlib import Path; Path(\'src/double.py\').write_text(\'# tampered\\n\')"',
-               BatchTamperCodes),
-    atom_codes(BatchTamperCmd, BatchTamperCodes),
+    atom_concat(Root, '/out-batch-gate-rej', OutBatchGateRej),
+    format(atom(BatchTamperCmd), 'echo "{}" > ''~w/source-review.json''', [OutBatchGateRej]),
     GateRejSpec = json([runs-[OutSrcD, OutSrcT], repo-RepoGateRej,
                         test_cmd-BatchTest,
                         acceptance-[BatchTamperCmd],
                         rollback_on_failure- @(true),
                         commit_message-'must not commit gate reject',
                         review_gate- @(true)]),
-    atom_concat(Root, '/out-batch-gate-rej', OutBatchGateRej),
     workflow_patch_batch_run(GateRejSpec,
         [out(OutBatchGateRej), history_file(off)], RBatchGateRej),
     RBatchGateRej = wp_report(PassBatchGateRej, QBatchGateRej, _, patch_batch, _, _),
@@ -4924,7 +5071,8 @@ apply_review_gate :-
     check('apply review checks review gate artifact', GateReviewCheck, passed),
     wf_t_review_check(QRVGate, 'files_artifact', GateFilesCheck),
     check('apply review checks files artifact', GateFilesCheck, passed),
-    %% tampered target makes initial closure review reject the gate
+    %% tampered evidence makes initial closure review reject the gate
+    %% (an applied file that is changed is left: test/bugyguard/patch.pl)
     atom_concat(Root, '/repo2', Repo2),
     catch(make_directory(Repo2), _, true),
     wf_git(Repo2, 'init -q'),
@@ -4935,15 +5083,13 @@ apply_review_gate :-
     wf_git(Repo2, 'add README.md'),
     wf_git(Repo2, 'commit -q -m initial'),
     wf_git_out(Repo2, 'rev-parse HEAD', Head2),
-    atom_codes('python3 -B -c "from pathlib import Path; Path(\'src/double.py\').write_text(\'# tampered\\n\')"',
-               TamperCodes),
-    atom_codes(TamperCmd, TamperCodes),
+    atom_concat(Root, '/out-gate-rej', OutGateRej),
+    format(atom(TamperCmd), 'echo "{}" > ''~w/source-review.json''', [OutGateRej]),
     GateRejSpec = json([run-OutSrc, repo-Repo2, test_cmd-TestCmd,
                         acceptance-[TamperCmd],
                         rollback_on_failure- @(true),
                         commit_message-'must not commit gate reject',
                         review_gate- @(true)]),
-    atom_concat(Root, '/out-gate-rej', OutGateRej),
     wf_patch_apply(GateRejSpec,
         [out(OutGateRej), history_file(off)], RGateRej),
     RGateRej = wp_report(PassGateRej, QGateRej, _, patch_apply, _, _),
@@ -4989,6 +5135,60 @@ apply_review_gate :-
     wf_t_review_check(QRVGateRej, 'files_artifact', GateRejFiles),
     check('rolled-back rejected apply files artifact structural check passes',
           GateRejFiles, passed).
+
+%% ---- the guards of a direct delivery, by default ------------------------
+
+%% The other sections that write into a repository go through
+%% wf_legacy_spec/2, which switches the guards off. Here the two entry points
+%% get a specification that names none of them, only `dry_run' false.
+apply_defaults :-
+    section('the guards of a direct delivery, by default'),
+    no_model,
+    scratch(Root),
+    atom_concat(Root, '/repo', Repo),
+    make_directory(Repo),
+    atom_concat(Repo, '/README.md', Readme),
+    wf_t_write_text(Readme, 'initial\n'),
+    wf_git(Repo, 'init -q'),
+    wf_git(Repo, 'config user.email "bugyguard@test.local"'),
+    wf_git(Repo, 'config user.name "bugyguard test"'),
+    wf_git(Repo, 'add README.md'),
+    wf_git(Repo, 'commit -q -m initial'),
+    json_parse('{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
+               Sheet),
+    Spec = [id-'B-GUARDS', objective-'Add double', repo-Repo,
+            prompt-'double(n: int) -> int: twice n.', name-double,
+            method-plan, repairs-0, targets-[python], sheets-Sheet,
+            paths-json([python-'src/double.py'])],
+    atom_concat(Root, '/src', OutSrc),
+    workflow_repo_task_run(json([test_cmd-'true'|Spec]),
+        [out(OutSrc), history_file(off), cache(off)], RSrc),
+    RSrc = wp_report(PassSrc, _, _, repo_task, _, _),
+    atom_concat(Root, '/out-apply', OutApply),
+    workflow_patch_apply(json([run-OutSrc, repo-Repo, test_cmd-'false',
+                               dry_run- @(false)]),
+        [out(OutApply), history_file(off)], RApply),
+    RApply = wp_report(PassApply, QApply, _, patch_apply, _, _),
+    wf_json_get(QApply, applied, missing, Applied),
+    wf_json_get(QApply, review, json([]), ApplyReview),
+    wf_json_get(ApplyReview, gate, missing, ApplyGate),
+    wf_json_get(QApply, rolled_back, missing, ApplyRolled),
+    wf_git_out(Repo, 'status --porcelain', ApplyStatus),
+    check('patch apply by default: the review gate is on, and a change whose test fails is taken back',
+          PassSrc-PassApply-Applied-ApplyGate-ApplyRolled-ApplyStatus,
+          true-false-(@(true))-(@(true))-(@(true))-''),
+    atom_concat(Root, '/out-task', OutTask),
+    workflow_repo_task_run(json([test_cmd-'false', dry_run- @(false)|Spec]),
+        [out(OutTask), history_file(off), cache(off)], RTask),
+    RTask = wp_report(PassTask, QTask, _, repo_task, _, _),
+    wf_json_get(QTask, dry_run, missing, TaskDry),
+    wf_json_get(QTask, review, json([]), TaskReview),
+    wf_json_get(TaskReview, gate, missing, TaskGate),
+    wf_json_get(QTask, rolled_back, missing, TaskRolled),
+    wf_git_out(Repo, 'status --porcelain', TaskStatus),
+    check('repository task by default: the review gate is on, and a change whose test fails is taken back',
+          PassTask-TaskDry-TaskGate-TaskRolled-TaskStatus,
+          false-(@(false))-(@(true))-(@(true))-'').
 
 %% ---- repository task acceptance repair ---------------------------------
 
@@ -5109,7 +5309,10 @@ repo_repair :-
     check('rejected repo repair recorded and counted',
           RepUsedBad-RepAccB-RepCallsBad,
           1-(@(false))-1),
-    wf_t_yesno(RepFaultsB \== [x], RepFaultsNonempty),
+    (   RepFaultsB = [RepFaultB|_], RepFaultB \== x, RepFaultB \== ''
+    ->  RepFaultsNonempty = yes
+    ;   RepFaultsNonempty = RepFaultsB
+    ),
     check('rejected repo repair reports faults', RepFaultsNonempty, yes),
     wf_git_out(Repo, 'rev-parse HEAD', HeadAfterBad),
     check('rejected dry-run repair left target HEAD unchanged',
@@ -5616,7 +5819,7 @@ regression_manage :-
     check('regression backup file written', BackupYes, yes),
     wf_t_lines(Store, StoreLinesAfter),
     length(StoreLinesAfter, NStoreAfter),
-    check('regression clear leaves remaining records', NStoreAfter, 2),
+    check('regression clear leaves the other records and the line that is none', NStoreAfter, 3),
     atom_concat(Root, '/out-after-clear', OutAfter),
     workflow_regressions_run([regression_file(Store), out(OutAfter),
                               action(stats)], RAfter),
@@ -5625,7 +5828,7 @@ regression_manage :-
     wf_json_get(QAfter, invalid, -1, AfterInvalid),
     wf_json_get(QAfter, matched, -1, AfterMatched),
     check('regression store after clear has two valid records',
-          AfterEntries-AfterInvalid-AfterMatched, 2-0-2),
+          AfterEntries-AfterInvalid-AfterMatched, 2-1-2),
     %% clear all remaining records
     atom_concat(Root, '/out-clear-all', OutClearAll),
     workflow_regressions_run([regression_file(Store), out(OutClearAll),
@@ -7758,10 +7961,10 @@ history :-
     check('history CLI clear wrote history.json',
           HistClearCliArtYes, yes).
 
-%% ---- real-project hardening --------------------------------------------
+%% ---- hardening over a package that this test makes ---------------------
 
 hardening :-
-    section('bugyguard real multi-file repository hardening'),
+    section('bugyguard hardening: a synthetic multi-file Python package'),
     no_model,
     scratch(Root),
     atom_concat(Root, '/repo', Repo),
@@ -7831,12 +8034,12 @@ hardening :-
     wf_repo_task_run(HardSpec,
         [out(OutHard), history_file(off), cache(off)], RHard),
     RHard = wp_report(PassHard, QHard, _, repo_task, _, _),
-    check('hardening real repository task passes', PassHard, true),
+    check('hardening repository task passes', PassHard, true),
     wf_json_get(QHard, test_pass, no, HardTestPass),
     wf_json_get(QHard, acceptance_pass, no, HardAccPass),
     wf_json_get(QHard, git_committed, no, HardGitCommitted),
     wf_json_get(QHard, tasks_completed, -1, HardCompleted),
-    check('hardening task real suite, acceptance and commit',
+    check('hardening task test suite, acceptance and commit',
           HardTestPass-HardAccPass-HardGitCommitted-HardCompleted,
           (@(true))-(@(true))-(@(true))-2),
     wf_json_get(QHard, review, json([]), HardRev),
@@ -7906,7 +8109,7 @@ hardening :-
     ->  HardAccOk = yes
     ;   HardAccOk = no
     ),
-    check('hardening acceptance includes base real suite and regression check',
+    check('hardening acceptance includes the test suite and the regression check',
           HardAccOk, yes),
     wf_t_file(OutHard, 'task.json', HardTaskF),
     wf_t_exists_file(HardTaskF, HardTaskFYes),
@@ -7938,13 +8141,13 @@ hardening :-
     wf_json_get(QHardReplay, replay_passed, -1, HardReplayPass),
     check('hardening recorded regression replays cleanly',
           PassHardReplay-HardReplayN-HardReplayPass, true-1-1),
-    %% failing real change rolls back cleanly and leaves HEAD unchanged
+    %% a failing change rolls back cleanly and leaves HEAD unchanged
     HardFailTask = json([prompt-'triple(n: int) -> int: thrice n.',
                          name-triple, method-plan, repairs-0,
                          targets-[python], sheets-HardTripleSheet,
                          paths-json([python-'src/calc/triple.py'])]),
     HardFailSpec = json([id-'B-HARDEN-FAIL',
-                         objective-'Failing real change rolls back',
+                         objective-'Failing change rolls back',
                          repo-Repo, test_cmd-RealTestCmd,
                          rollback_on_failure- @(true),
                          acceptance-['python3 -B -c "import sys; sys.exit(7)"'],
@@ -7955,7 +8158,7 @@ hardening :-
     RHardFail = wp_report(PassHardFail, QHardFail, _, repo_task, _, _),
     wf_json_get(QHardFail, rolled_back, no, HardRolledBack),
     wf_json_get(QHardFail, git_committed, no, HardFailCommitted),
-    check('hardening failing real change fails and rolls back',
+    check('hardening failing change fails and rolls back',
           PassHardFail-HardRolledBack-HardFailCommitted,
           false-(@(true))-(@(false))),
     atom_concat(Repo, '/src/calc/triple.py', HardTriple),
@@ -8009,22 +8212,16 @@ bench_suite :-
             ),
             MasterTestCounts),
     check('master tasks carry strengthened invariant test suites',
-          MasterTestCounts, [btree_master-30, mvcc_acid-45]),
-    forall(member(T, ListTasks),
-           ( wf_json_get(T, test_count, 0, TC),
-             wf_json_get(T, prompt, '', TP),
-             wf_json_get(T, m_prompt, '', TMP),
-             wf_json_get(T, has_reference, no, THasRef),
-             wf_t_yesno(TC >= 4, TCOk),
-             wf_t_yesno(TP \== '', TPOk),
-             wf_t_yesno(TMP \== '', TMPOk),
-             (   TCOk == yes, TPOk == yes, TMPOk == yes,
-                 THasRef == @(true)
-             ->  true
-             ;   format(user_msg, 'suite task bad: ~w~n', [T]), fail
-             )
-           )),
-    check('benchmark suite tasks have tests, prompts and references', yes, yes),
+          MasterTestCounts, [btree_master-30, mvcc_acid-48]),
+    findall(ThinId,
+            ( member(Thin, ListTasks), wf_json_get(Thin, id, '', ThinId),
+              \+ ( wf_json_get(Thin, test_count, 0, ThinN), ThinN >= 4,
+                   wf_json_get(Thin, prompt, '', ThinP), ThinP \== '',
+                   wf_json_get(Thin, m_prompt, '', ThinM), ThinM \== '',
+                   wf_json_get(Thin, has_reference, no, @(true)) )
+            ), ThinIds),
+    check('benchmark suite tasks have tests, prompts and references',
+          ThinIds, []),
     wf_t_file(OutList, 'summary.json', ListSummaryF),
     wf_t_exists_file(ListSummaryF, ListSummaryYes),
     check('benchmark suite list writes summary.json', ListSummaryYes, yes),
@@ -8347,14 +8544,14 @@ bench_suite :-
     json_parse(RunSheetAtom, RunSheetJson),
     RunTask = json([id-double, difficulty-easy, category-arithmetic,
                     prompt-'double(n: int) -> int: twice n.',
-                    m_prompt-'Write a Python function named double that takes an integer n and returns n * 2. Reply with only the Python code.',
                     entry-double, method-plan, sheets-RunSheetJson,
                     tests-['assert double(2) == 4', 'assert double(-3) == -6'],
                     reference-'def double(n):\n    return n * 2\n']),
     RunBank = json([name-'run-bank', tasks-[RunTask]]),
     atom_concat(Root, '/run-bank.json', RunBankF),
     wf_t_write_json(RunBankF, RunBank),
-    assertz(reason_live_stub('Write a Python function named double', m_codegen,
+    %% M's question is E's task text
+    assertz(reason_live_stub('double(n: int) -> int: twice n.', m_codegen,
         '```python\ndef double(n):\n    return n * 2\n```')),
     atom_concat(Root, '/out-run', OutRun),
     workflow_bench_suite_run([action(run), suite_file(RunBankF),
@@ -8454,11 +8651,13 @@ derive_reliability :-
     dv_filter_range_facts(
         [fact(double, [0], value(0)),
          fact(double, [900], value(1800)),
+         fact(double, [5000000000000000000], raised(int_overflow)),
          fact(double, [-50], value(-100)),
          fact(double, [5], value(10))],
         [n-int], [range(n, -100, 100)], KeptFacts),
-    check('derive drops out-of-range model facts', KeptFacts,
+    check('derive drops an invented overflow outside the RANGE, and no other fact', KeptFacts,
           [fact(double, [0], value(0)),
+           fact(double, [900], value(1800)),
            fact(double, [-50], value(-100)),
            fact(double, [5], value(10))]),
     dv_range_segments('a is from -1000000000 to 1000000000. b is from -1000000000 to 1000000000', Segs),
@@ -8488,17 +8687,17 @@ derive_reliability :-
     check('derive prompt says never write H', DPH, yes),
     ( sub_atom(DPrompt, _, _, _, 'or `H is A') -> DPHint = yes ; DPHint = no ),
     check('derive prompt gives no H syntax example', DPHint, no),
-    ( sub_atom(DPrompt, _, _, _, 'max_of_two(a, b) is a when a >= b, and b otherwise') -> DPCond = yes ; DPCond = no ),
+    ( sub_atom(DPrompt, _, _, _, 'parcel_fee(w) is 4 when w <= 10, 9 when w <= 50, and 20 otherwise') -> DPCond = yes ; DPCond = no ),
     check('derive prompt shows a conditional example', DPCond, yes),
     ( sub_atom(DPrompt, _, _, _, 'never an arithmetic expression') -> DPFacts = yes ; DPFacts = no ),
     check('derive prompt forbids arithmetic expressions in facts', DPFacts, yes),
     pls_normalize_formula('n % 2 == 0', PctNorm),
     plan_formula(PctNorm, PctAst),
-    check('adapter reads percentage as rem', PctAst,
+    check('adapter reads percentage, compared with 0, as rem', PctAst,
           ok(bin(eq, bin(rem, name(n), num(int, 2)), num(int, 0)))),
     pls_normalize_formula('n mod 2 == 0', ModNorm),
     plan_formula(ModNorm, ModAst),
-    check('adapter reads mod as rem', ModAst,
+    check('adapter reads mod, compared with 0, as rem', ModAst,
           ok(bin(eq, bin(rem, name(n), num(int, 2)), num(int, 0)))),
     dv_form('true when rem(n, 2) == 0', BoolWhenForm, _),
     BoolWhenForm = json([kind-formula, value-BoolWhen]),
@@ -8754,10 +8953,13 @@ knowledge_loop_tests :-
     wf_t_file(Out, 'knowledge.jsonl', Ledger),
     wf_t_lines(Ledger, LedgerLines),
     length(LedgerLines, NLL),
-    ( member(L, LedgerLines), wf_t_contains(L, '"status":"verified"', _) -> LVer = yes ; LVer = no ),
-    ( member(L, LedgerLines), wf_t_contains(L, '"status":"rejected"', _) -> LRej = yes ; LRej = no ),
+    findall(LId-LStatus,
+            ( member(L, LedgerLines), json_parse(L, LRow),
+              wf_json_get(LRow, candidate_id, '', LId),
+              wf_json_get(LRow, status, '', LStatus)
+            ), LedgerRows),
     check('knowledge ledger persists verified and rejected rows',
-          NLL-LVer-LRej, 2-yes-yes),
+          NLL-LedgerRows, 2-['H1'-verified, 'H2'-rejected]),
     workflow_knowledge_run(Spec, [out(Out)], R1),
     R1 = wp_report(P1, Q1, _, knowledge_loop, _, _),
     wf_json_get(Q1, ledger_appended, -1, App),
@@ -8843,7 +9045,7 @@ counterexample_tests :-
     wf_json_get(Q, mapped_invariants, -1, Mapped),
     wf_json_get(Q, repairs_passed, -1, RepairsPass),
     check('counterexample reduced to minimal mapped repaired input',
-          MinLen-Trials-MinJ-Mapped-RepairsPass, 1-10-(@(true))-1-1),
+          MinLen-Trials-MinJ-Mapped-RepairsPass, 1-5-(@(true))-1-1),
     wf_t_file(Out, 'counterexample.json', CeF), wf_t_json(CeF, CeJ),
     wf_json_get(CeJ, minimal_input, [], MinIn),
     check('minimal counterexample input is the single bad token', MinIn, [bad]),
@@ -9157,7 +9359,9 @@ repo_context_checks_tests :-
     wf_git(Repo, 'commit -q -m initial'),
     SheetText = '{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000000,"max":1000000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}',
     atom_concat(Root, '/spec-ctx.json', SpecF),
-    format(atom(SpecText), '{"id":"B-CTX1","objective":"Add double with context checks","repo":"~w","prompt":"double(n: int) -> int: twice n.","name":"double","method":"plan","repairs":0,"targets":["python"],"sheets":~w,"paths":{"python":"src/double.py"},"test_cmd":"true","dry_run":true,"review_gate":false,"context_checks":[{"name":"changed_data","cmd":"true"},{"name":"captured_output","cmd":"true"}]}', [Repo, SheetText]),
+    % the test calls double: a command that also passes without the change
+    % would leave the semantic review below at not_verified
+    format(atom(SpecText), '{"id":"B-CTX1","objective":"Add double with context checks","repo":"~w","prompt":"double(n: int) -> int: twice n.","name":"double","method":"plan","repairs":0,"targets":["python"],"sheets":~w,"paths":{"python":"src/double.py"},"test_cmd":"PYTHONPATH=src python3 -B -c \\"import double; assert double.double(4) == 8\\"","dry_run":true,"review_gate":false,"context_checks":[{"name":"changed_data","cmd":"true"},{"name":"captured_output","cmd":"true"}]}', [Repo, SheetText]),
     atom_codes(SpecText, SpecCodes), write_file_from_codes(SpecF, SpecCodes),
     wf_t_json(SpecF, SpecJ),
     atom_concat(Root, '/out-ctx', Out),
@@ -9246,6 +9450,26 @@ local_backend_tests :-
     ;   EffortOk = no
     ),
     check('local backend sends reasoning_effort when effort is low', EffortOk, yes),
+    %% in a URL with a user part the host is what follows the @, and the
+    %% wrapper takes this machine alone (3.1.0: it took that one)
+    findall(Url-WExit, ( member(Url, ['http://127.0.0.1:80@example.invalid:8081', 'http://localhost@example.invalid:8081/v1/chat/completions',
+                                      'http://127.0.0.1.example.invalid:8081', 'http://127.0.0.1:8081', 'http://localhost:8081/v1/chat/completions', 'http://[::1]:8081']),
+                         format(atom(WCmd), 'sh coding/workflow/bugyguard_local.sh --server ''~w'' --print-env >/dev/null 2>&1', [Url]),
+                         shell(WCmd, _, WExit0), ( WExit0 =:= 0 -> WExit = taken ; WExit = refused ) ), WExits),
+    check('the local wrapper takes a URL of this machine alone', WExits,
+          ['http://127.0.0.1:80@example.invalid:8081'-refused, 'http://localhost@example.invalid:8081/v1/chat/completions'-refused,
+           'http://127.0.0.1.example.invalid:8081'-refused, 'http://127.0.0.1:8081'-taken, 'http://localhost:8081/v1/chat/completions'-taken, 'http://[::1]:8081'-taken]),
+    %% so does the canary, whatever key is set: it asks nothing of another
+    %% host. Nobody listens on port 9, so a question is a failed call.
+    scratch(CanaryDir),
+    forall(member(V-X, ['REASON_LIVE_API'-openai, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_KEY'-k, 'REASON_LIVE_RETRIES'-0, 'REASON_LIVE_TIMEOUT'-5, 'REASON_API_CACHE'-off]), setenv(V, X)),
+    findall(CAsked, ( member(CUrl, ['http://localhost:80@127.0.0.1:9/v1/chat/completions', 'http://127.0.0.1:9/v1/chat/completions']),
+                      setenv('REASON_LIVE_URL', CUrl),
+                      format(atom(CArgs), '-s coding/workflow/local_backend_canary.pl -- --out ~w 2>&1', [CanaryDir]),
+                      cocolog_run(CArgs, CText, _),
+                      ( sub_atom(CText, _, _, _, 'the model call failed') -> CAsked = asked ; CAsked = not_asked ) ), CAskeds),
+    check('the local canary asks nothing of a URL whose host stands after an @', CAskeds, [not_asked, asked]),
+    forall(member(V, ['REASON_LIVE_RETRIES', 'REASON_LIVE_TIMEOUT', 'REASON_API_CACHE']), unsetenv(V)),
     forall(member(V, ['REASON_LIVE_API', 'REASON_LIVE_URL',
                       'REASON_LIVE_MODEL', 'REASON_LIVE_EFFORT',
                       'REASON_LIVE_KEY']), unsetenv(V)).
@@ -9444,13 +9668,13 @@ master_contract :-
     wf_t_json(BFactsF, BFactsJ),
     wf_json_get(BFactsJ, independent, no, BFactsIndep),
     wf_json_get(BFactsJ, status, '', BFactsStatus),
-    wf_t_file(Root, 'btree_master_facts.json', BFactsF2),
-    wf_t_json(BFactsF2, BFactsJ2),
-    wf_json_get(BFactsJ2, facts, [], BFactsRows),
-    findall(FS, ( member(F, BFactsRows), wf_json_get(F, status, '', FS) ), BFStatuses),
-    ( BFactsIndep == @(false), BFactsStatus == consistent,
-      forall(member(S0, BFStatuses), S0 == consistent) -> BFactsOk = yes ; BFactsOk = no ),
-    check('btree facts artifact honest consistent status', BFactsOk, yes),
+    wf_json_get(BFactsJ, facts, [], BFactsRows),
+    findall(FId, ( member(F, BFactsRows), wf_json_get(F, id, '', FId),
+                   \+ wf_json_get(F, status, '', consistent) ), BFactsOther),
+    wf_json_get(BFactsJ, untested, -1, BFactsUntested),
+    check('btree facts: consistent, but for the one that no test checks',
+          BFactsIndep-BFactsStatus-BFactsOther-BFactsUntested,
+          (@(false))-consistent-['BF-4']-1),
     wf_t_file(Root, 'btree_master_ir.json', BIrF),
     wf_t_json(BIrF, BIrJ),
     wf_json_get(BIrJ, representation, '', BRepr),
@@ -9475,7 +9699,7 @@ master_contract :-
     wf_t_file(Root, 'mvcc_acid_tests.json', MTestsF),
     wf_t_json(MTestsF, MTestsJ),
     wf_json_get(MTestsJ, test_count, 0, MTestsN),
-    check('mvcc tests artifact has 45 tests', MTestsN, 45),
+    check('mvcc tests artifact has 48 tests', MTestsN, 48),
     wf_t_file(Root, 'mvcc_acid_report.json', MRepF),
     wf_t_json(MRepF, MRepJ),
     wf_json_get(MRepJ, reference_validate, no, MRefVal),
@@ -9542,7 +9766,7 @@ cli :-
     format(atom(A4), '-s coding/workflow/bench.pl -- --out ~w --tasks stable_sort,running_max,word_count --steps 8 --proof-seeds 1 --exec-seeds 2', [OutB]),
     cocolog_run(A4, T4, E4),
     check('CLI bench exit status', E4, 0),
-    wf_t_contains(T4, 'totals: tasks 3/3 cases 16/16', B4),
+    wf_t_contains(T4, 'totals: tasks 3/3 cases 17/17', B4),
     check('CLI bench totals all pass', B4, yes),
     wf_t_file(OutB, 'summary.json', SumF),
     wf_t_exists_file(SumF, SumYes),
@@ -9550,24 +9774,24 @@ cli :-
     bugyguard:wpr_parse(['--prompt', 'p', '--write-dir', 'ws',
                          '--replace', '--charter-file', 'c.json',
                          '--history-file', 'h.jsonl'], PO1),
-    PO1 = wpr_opts(p, '', '', derive, 2, [cocolog, python, c], task,
+    check('CLI parses apply, charter and history options', PO1,
+          wpr_opts(p, '', '', derive, 2, [cocolog, python, c], task,
                    ws, 'c.json', true, 'h.jsonl', auto, '', false, '', 120000,
                    '', false, false, '', '', '', '',
-                   40, 4, true, 10, true, 256, 0, 0, 20261228),
-    check('CLI parses apply, charter and history options', yes, yes),
+                   40, 4, true, 10, true, 256, 0, 0, 20261228)),
     bugyguard:wpr_parse(['--no-history'], PO2),
-    PO2 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
+    check('CLI parses --no-history', PO2,
+          wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
                    '', '', false, off, auto, '', false, '', 120000, '', false,
                    false, '', '', '', '',
-                   40, 4, true, 10, true, 256, 0, 0, 20261228),
-    check('CLI parses --no-history', yes, yes),
+                   40, 4, true, 10, true, 256, 0, 0, 20261228)),
     bugyguard:wpr_parse(['--no-cache', '--refresh-cache', '--cache-dir', '/tmp/c',
                          '--test-cmd', 'make test', '--test-timeout', '5000'], PO3),
-    PO3 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
+    check('CLI parses cache and test options', PO3,
+          wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
                    '', '', false, '', off, '/tmp/c', true,
                    'make test', 5000, '', false, false, '', '', '', '',
-                   40, 4, true, 10, true, 256, 0, 0, 20261228),
-    check('CLI parses cache and test options', yes, yes),
+                   40, 4, true, 10, true, 256, 0, 0, 20261228)),
     bugyguard:wpr_parse(['--sheet-file', 's.json', '--embed',
                          '--rollback-on-fail',
                          '--python-path', 'src/x.py',
@@ -9579,10 +9803,10 @@ cli :-
                          '--edge-limit', '7',
                          '--test-repairs', '2',
                          '--random-cases', '4', '--random-seed', '99'], PO4),
-    PO4 = wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
+    check('CLI parses sheet, apply, path, commit, budget, repair and random options',
+          PO4,
+          wpr_opts('', '', '', derive, 2, [cocolog, python, c], task,
                    '', '', false, '', auto, '', false, '', 120000,
                    's.json', true, true, 'src/x.py', 'native/x.c',
                    'pl/x.pl', 'commit msg', 3, 1, false, 5, false, 7, 2,
-                   4, 99),
-    check('CLI parses sheet, apply, path, commit, budget, repair and random options',
-          yes, yes).
+                   4, 99)).

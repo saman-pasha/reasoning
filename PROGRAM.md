@@ -128,10 +128,14 @@ explicit provenance levels:
 * `target_equivalent`: compiled target agrees with the IR/reference outcomes.
 
 * `externally_verified`: a configured external test suite passed (missing
-  tests are `not_configured`, never treated as passing).
+  tests are `not_configured`, tests that were given and did not run are
+  `skipped`, and neither is treated as passing). It says that the command
+  passed. The semantic reviewer asks whether the command also passes without the
+  change, and only a command that does not is an independent oracle.
 
 * `adversarially_reviewed`: the separate semantic reviewer ran new probes and
-  external tests passed, finding no unresolved defect.
+  external tests passed that fail without the change, finding no unresolved
+  defect.
 
 * `rejected`: contradicted by a check or test.
 
@@ -685,6 +689,13 @@ The next concrete artifact should be a `PROGRAM.md` containing the charter, WBS,
 
 ## Program status snapshot — 2026-12-28
 
+Results marked with `~/cocolog-bench/` are the author's record; their files are
+not in this repository.
+
+Each entry tells the tool of its own version and date, and its numbers are of
+that day. Where 3.1.0 changed what an entry says, the entry names the change.
+`coding/workflow/README.md` tells what the tool does now.
+
 Baseline actions completed in the reasoning repository (`coding-tasks`):
 
 - **Management baseline saved**: this `PROGRAM.md` is the program plan;
@@ -712,7 +723,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Model definitions/facts checked against supplied examples are `consistent`
   (`independent: false`); compiled target checks are `target_equivalent`;
   external test suites are `externally_verified` only when configured and
-  passing (`not_configured` otherwise); semantic review is a separate artifact.
+  passing (`rejected` where they fail, `skipped` where the run fails before them,
+  `not_configured` where none is given); semantic review is a separate artifact.
 - **Bugyguard free-form prompt charter (VP-2, 2026-12-28)**:
   `prompt_workflow.pl` now extracts a structured task charter (`charter.json`,
   function name/params/result/description, status proposed) for prompts
@@ -735,9 +747,12 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `[-2,0,3] -> [false,false,true]`; artifacts in
   `~/cocolog-bench/bugyguard-write-20261228-003804/`.
 - **Bugyguard independent workspace verification (VP-4, 2026-12-28)**:
-  when `write_dir` is set, the actual written workspace files are copied to a
-  isolated verification directory, compiled/run with the language drivers on
-  the example calls, and compared with the IR reference outcomes;
+  when `write_dir` is set, the actual written workspace files are copied to an
+  isolated verification directory (since 3.1.0 a file is run where it stands,
+  after the test command and on every example, edge and random case, and only the
+  driver has a directory of its own), compiled/run with the
+  language drivers on the example calls, and compared with the IR reference
+  outcomes;
   `quality.workspace_pass` and `quality.workspace_verification` report each
   target, and `workspace_verification.json` is an artifact. Live check:
   `is_positive` endpoint write_dir produced `workspace_pass: true`, 7/7
@@ -768,6 +783,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `cache_dir(Dir)` / `--cache-dir`; disable with `cache(off)` /
   `--no-cache`; force a new model run with `refresh_cache(true)` /
   `--refresh-cache`; endpoint `"cache": false` and `"refresh_cache": true`).
+  Since 3.1.0 an entry goes where the external test ran and failed and every
+  other check passed.
   A cache hit rebuilds and rechecks the program with zero model calls,
   reports `knowledge_source: cache`, `cache.status: hit`, writes `cache.json`,
   and records `cache_status` in history; stale/corrupt entries fall back to
@@ -803,7 +820,9 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `bugyguard:end NAME`, comment syntax per target) preserving surrounding
   user code. A new block reports `embedded`, an update reports
   `embedded_updated` with a unified diff under `patches/`, and a malformed or
-  unterminated block is a conflict that leaves the file untouched. Live
+  unterminated block is a conflict that leaves the file untouched (since 3.1.0 a
+  block with the same text is `same`, and a name that the file defines too, or a
+  Python file that Python does not read, is a conflict as well). Live
   endpoint check: existing `double.py` with helper code embedded `double`
   (`ok: true`, test passed, workspace verification passed), second run updated
   the block (`embedded_updated`, one marker, helper preserved); CLI with
@@ -825,7 +844,9 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `rollback_on_failure(true)` / endpoint `"rollback_on_failure": true` /
   `--rollback-on-fail`, a failed run restores existing files, removes files
   it created, reports `quality.rolled_back` / `quality.rollback`, writes
-  `rollback.json`, and records `rolled_back` in history. Live endpoint check:
+  `rollback.json`, and records `rolled_back` in history. Since 3.1.0 a file that
+  the test command or a person changed after the run wrote it is given back too,
+  and its changed text is kept as `backup/FILE.changed-N`. Live endpoint check:
   failing test command after replacing `is_positive.py` returned `ok: false`,
   `rolled_back: true`, restored the original user file with helper, and wrote
   `backup/is_positive.py` + `rollback.json`; a passing three-target run left
@@ -1077,9 +1098,10 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `apply_dir` from the source repo-task closure (or accepts an override),
   snapshots touched files under `backup/`, runs `git apply --check` then
   `git apply`, verifies applied files against source workspace files when
-  available, runs optional `test_cmd` and acceptance checks through the
-  acceptance wrapper, optionally commits, rolls back applied files on
-  failure when requested, and writes `apply.json`/`report.json`,
+  available, runs `test_cmd` and acceptance checks through the acceptance
+  wrapper (since 3.1.0 at least one check is required), optionally commits,
+  rolls back applied files on failure (since 3.1.0 unless
+  `rollback_on_failure` is false), and writes `apply.json`/`report.json`,
   `tests.json`, `acceptance.json`, `git.json`, `rollback.json`,
   `backup.json`, `patch.json` and `changes.patch` plus apply history.
   Exposed as CLI `bugyguard_apply.pl -- --file SPEC.json [--out DIR]` and
@@ -1241,6 +1263,9 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `checks` outcomes, `recorded`, `recorded_commands`; closure, charter,
   quality, endpoint reply and CLI expose it, artifacts include it, and repo
   review checks `regressions_artifact` against closure and acceptance pass.
+  The default store works since 3.1.0; before it, a task that named no store
+  ended without a result. Also since 3.1.0, the task needs an `id` of its own,
+  and a check that did not run is not stored.
   Tool version `0.27.0`. Live endpoint check
   (`~/cocolog-bench/bugyguard-regression-20261228-025448/`): run 1 with wrong
   `positive_even` sheet and failing extra acceptance check returned `ok:
@@ -1259,7 +1284,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
 - **Bugyguard regression-aware patch application (VP-34, 2026-12-28)**:
   `workflow_patch_apply/3` supports `regressions: true` (alias
   `regression`) and `regression_file`: it derives `task_id` from the spec or
-  the source repo-task `task.json` (else `apply`), loads matching stored
+  the source repo-task `task.json` (with neither, regressions are refused;
+  before 3.1.0 all such patches shared the id `apply`), loads matching stored
   failing checks for the target repository/task id, appends them to the
   acceptance matrix as `regression-N`, and records failing non-base checks
   (deduped) back into the persistent JSONL store. `regressions.json` summary
@@ -1289,7 +1315,10 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   kind: valid/invalid lines, pass/fail, calls/prompt/completion tokens, model
   and total seconds, cache-status and source counts, per-kind aggregates with
   averages and cache hits, review requested/accepted/rejected, repairs used,
-  regression loaded/added/recorded totals, and recent rows (limit). Writes
+  regression loaded/added/recorded totals, and recent rows (limit). Since
+  3.1.0 `runs`, pass/fail, the pass rate and the metrics count a run once: a
+  bundle and its prompts name their outer run in `parent`; before it, a
+  repository task with one prompt was counted three times. Writes
   `history.json`; CLI `bugyguard_history.pl -- [--file FILE] [--out DIR]
   [--limit N]`; endpoint `POST /v1/bugyguard/history` (body optional `file`,
   `limit`). Repository task runs append their own `kind: repo-task` history
@@ -1339,8 +1368,10 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   manages the persistent regression JSONL store with actions `stats`
   (entries/invalid/matched, repo and task groups), `list` (filtered records
   with command/expect/exit/revision/source_run/log tail, limit) and `clear`
-  (remove matching repo/task records, write `<file>.bak` backup, preserve
-  remaining records), filtering by `repo` and `task_id`; writes
+  (remove matching repo/task records, keep the store of before in `<file>.bak`,
+  since 3.1.0 or in the first free `<file>.bak.N`, and preserve the remaining
+  records and, with a filter, the lines that are no record), filtering by
+  `repo` and `task_id`; writes
   `summary.json`. Exposed as CLI `bugyguard_regressions.pl -- [--file FILE]
   [--repo PATH] [--task ID] [--list|--stats|--clear] [--limit N]
   [--out DIR]` and endpoint `POST /v1/bugyguard/regressions`; tool version
@@ -1388,9 +1419,11 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   applied sequentially in a staging clone under `<out>/work/repo` to prove
   composition, combined into one `changes.patch`/`patch.json` from
   base-to-final clone state, then applied once to the clean target with full
-  snapshot/backup, source verification against staging files, tests,
-  acceptance, regressions, one optional commit, and all-file rollback on
-  failure. Per-run `apply_dir` overrides or inherited source closure
+  snapshot/backup, source verification against staging files (since 3.1.0
+  against copies of them under `staged/`; before it, a preview compared each
+  file with itself), tests, acceptance, regressions, one optional commit, and
+  all-file rollback on failure (the default since 3.1.0; before it, only when
+  asked for). Per-run `apply_dir` overrides or inherited source closure
   `patch_apply_dir` are supported, along with `dry_run`/`preview` clone-only
   delivery and mixed `test_dir`/single-apply-dir test execution. Closure,
   endpoint `POST /v1/bugyguard/batch`, and CLI `bugyguard_batch.pl -- --file
@@ -1456,7 +1489,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `since(Ts)` and `until(Ts)`; filtering runs over valid history entries
   before aggregation. Summary now reports `scanned`, matching `entries`,
   `filtered_out`, `pass_rate`, active `filters` (`kind`, `repo`, `task_id`,
-  `dry_run`, `pass`, `since`, `until`; null unset booleans/ranges), and
+  `dry_run`, `pass`, `since`, `until`; null unset booleans/ranges; since 3.1.0
+  a filter value that cannot be read is an error, never no filter), and
   `dry_runs` totals (`total`/`passed`/`failed`) alongside existing counts,
   metrics, kinds, review/repair/regression totals and recent rows (recent
   reflects filtered entries). CLI `bugyguard_history.pl` adds `--kind`,
@@ -1509,10 +1543,13 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   top-level metrics, baseline delta, markdown findings and CLI output.
 - **Bugyguard campaign resume and retry (VP-43, 2026-12-28)**: campaigns
   accept `resume` (spec field or `resume(File)` option / CLI `--resume FILE`)
-  pointing to a previous `campaign.json`. Every row now records a SHA-256
+  pointing to a previous `campaign.json` (since 3.1.0 also to the `rows.jsonl`
+  of a campaign that ended before its last task). Every row now records a SHA-256
   `task_hash` of its task spec; rows from the previous campaign are reused
-  only when `(index, repeat, arm, kind, name, task_hash)` match, the previous
-  row was `accepted` and `pass`, and its artifact directory still exists.
+  only when `(index, repeat, arm, kind, name, task_hash)` match (since 3.1.0
+  the model and its settings too, so no row of an older campaign is reused), the
+  previous row was `accepted` and `pass`, and its artifact directory still
+  exists (since 3.1.0 with the row's own artifacts in it).
   Reused rows get `resumed_from` and keep their previous artifact paths
   without creating new run artifacts; missing, failed or changed tasks rerun.
   Campaign JSON and endpoint reply add a `resume` summary (`file`,
@@ -1600,7 +1637,12 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
 - **Bugyguard artifact manifest create/list/verify (VP-46, 2026-12-28)**:
   new `workflow_manifest_run/2` (`coding/workflow/manifest.pl`) inspects an
   artifact directory (`dir`/`run`), computes recursive sorted SHA-256/size
-  rows (excluding the manifest file itself) and supports `action(list)`
+  rows (excluding the manifest file itself and, since 3.1.0, git's index
+  `.git/index`; also since 3.1.0 of every byte of a file, with links and pipes
+  as rows of their own, so a manifest of an earlier version over binary files,
+  non-ASCII files or links, or of a dry run, has to be made again; a `create`
+  does not write over the `manifest.json` of another program) and supports
+  `action(list)`
   (current files without writing a manifest), `action(create)` (writes
   `manifest.json` at `<dir>/manifest.json` or custom `manifest(File)` with
   tool/kind/version/root/created/algorithm/file_count/total_bytes/files),
@@ -1679,12 +1721,15 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `workflow_regressions_run/2` adds `action(replay)` with `repo(Path)` target
   (required existing directory), optional `task_id`, `limit`, and
   `timeout_ms` (default 120000). Matching stored commands are executed from
-  the repository directory via `(cd Repo && Cmd) 2>&1`; each replay row
+  the repository directory via `(cd Repo && Cmd) 2>&1` (since 3.1.0 from the
+  directory below it where the check ran, `dir` of the record, and all of them
+  unless a limit is given); each replay row
   records repo/task/command/expect_exit/exit/pass/log_tail/ts/revision/
   source_run, and summary/report expose `timeout_ms`, `replayed`,
   `replay_passed`, `replay_failed`, `replay` rows; overall pass requires all
-  replayed commands to match expected exit (no matches passes with zero
-  rows). Missing repo/path produce explicit errors. CLI
+  replayed commands to match expected exit (no match in a store that exists
+  passes with zero rows; since 3.1.0 a store that does not exist is an error).
+  Missing repo/path produce explicit errors. CLI
   `bugyguard_regressions.pl` adds `--replay` and `--timeout-ms N`, prints
   replay counts/rows and exits 1 on unmatched replays; endpoint
   `POST /v1/bugyguard/regressions` accepts action `replay` plus `repo`,
@@ -1707,7 +1752,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `workflow_review_run/3` accepts `manifest(true)` (CLI `--manifest`,
   endpoint `manifest: true`). After writing `review.json` (or custom
   `out_file`), it creates/refreshes `<run>/manifest.json` over the run
-  directory so the manifest seals the review output; the review quality
+  directory so the manifest seals the review output (since 3.1.0 only for a run
+  that the review accepts); the review quality
   and endpoint reply expose `manifest_created`, `manifest_file` and
   `manifest_file_count`, and CLI prints `manifest: ... files=N`. Existing
   runs without `manifest(true)` do not create a manifest and keep their
@@ -1780,7 +1826,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   2026-12-28)**: `workflow_history_run/2` accepts `action(stats)` (default)
   and `action(clear)`: clear applies the existing kind/repo/task/dry_run/
   pass/since/until filters to valid JSONL entries, removes matching entries,
-  writes `<file>.bak` with the original bytes, preserves non-matching valid
+  keeps the original file as `<file>.bak` (since 3.1.0, or the first free one
+  of `<file>.bak.1`, `<file>.bak.2` and so on), preserves non-matching valid
   entries and invalid lines, and reports `action`, `removed`, `remaining`
   (valid entries left), `remaining_lines`, and `backup_path`; no matches is
   a no-op with empty backup, and missing files clear as empty. Summary
@@ -1885,8 +1932,9 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `export_exists`, `exported` (explicit error without/if write fails).
   Import reads `import_file` JSONL, validates non-empty string repo/task_id/
   command and optional integer expect_exit atomically, dedupes by
-  `(repo, task_id, command, expect_exit)` against existing rows and within
-  the file, appends new records preserving existing bytes, saves `<file>.bak`
+  `(repo, task_id, command, expect_exit)` (since 3.1.0 by `dir` too) against
+  existing rows and within the file, appends new records preserving existing
+  bytes, saves `<file>.bak` (since 3.1.0, or the first free `<file>.bak.N`)
   before changing an existing store, and reports `import_file`,
   `import_exists`, `import_scanned`, `imported`, `import_duplicates`,
   `remaining`; repeating the same import is a no-op with empty backup.
@@ -1963,7 +2011,7 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   Unit tests cover filtered raw listing/limit, filtered/all/one-kind export,
   failed-entry export JSONL, missing store empty export, missing export_file
   error, and CLI list/export output and summary files.
-- **Bugyguard hardening: real multi-file repo E2E and endpoint predicate
+- **Bugyguard hardening: synthetic multi-file repo E2E and endpoint predicate
   collision fix (VP-60, 2026-12-28)**: fixed the full endpoint test suite and
   portable tool lookup (`coding/endpoint/tools/checks.sh`, `look.sh`,
   `run-httpd.sh`, `run-tests.sh` find cocolog from explicit env, sibling
@@ -1972,10 +2020,12 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   private `rv_*` helpers shadowed `reason.pl`'s `rv_trim/2`, breaking live
   restatement whenever the endpoint loaded workflow review; all review
   helpers now use `wrv_*`. Added `test/workflow.pl` `hardening` section with
-  a real Python `calc` package (src/calc, multi-module unittest suite):
-  two generated modules, review-gated commit, seeded regression corpus
-  load/replay, auto manifest, closure/review validation, and a failing real
-  change that rolls back leaving HEAD/tree untouched. Tool version `0.54.0`.
+  a Python `calc` package that the test itself makes (src/calc, one module with a
+  two-line function, and a unittest suite):
+  two generated modules from supplied sheets, review-gated commit, seeded
+  regression corpus load/replay, auto manifest, closure/review validation, and a
+  failing change that rolls back leaving HEAD/tree untouched. Tool version
+  `0.54.0`.
   Verification: `test/workflow.pl` GREEN; full `coding/endpoint/test.pl` GREEN
   (0 failures, 2 environment SKIPs); live endpoint check
   (`~/cocolog-bench/bugyguard-hardening-20261228-050650/`): task returned
@@ -2013,7 +2063,12 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   the endpoint reply cache for model outputs and reported 0 tokens on those
   rows). Honest result: on these tiny tasks E costs more model work than M
   but supplies compiler-generated code, proof/execution/edge evidence and
-  review artifacts. Evidence:
+  review artifacts. NO FAIR COMPARISON, AND NO REPEAT: the second repeat was the
+  first one's replies again, from the reply cache, so there are 3 samples for
+  each arm (E 3/3, M 3/3) and not 6. The definition of `double` stood in arm
+  E's prompt as an example, and arm E's model seconds were the time of its whole
+  first stage, its own search included. Since 3.1.0 a campaign runs with the
+  reply cache off. Evidence:
   `~/cocolog-bench/bugyguard-evm-repeated-20261228-051352/`. Also ran
   failure/interruption/resume and tamper-recovery live evidence
   (`~/cocolog-bench/bugyguard-recovery-20261228-052207/`): initial sealed
@@ -2031,7 +2086,10 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   tasks** graded **6 easy, 8 medium, 8 hard, 6 expert** (categories
   arithmetic, boolean, comparison, number_theory, bitwise, geometry, logic,
   strings, lists), each with an E prompt, explicit M prompt, 4–8 executable
-  Python assertions, and a reference implementation. Added
+  Python assertions, and a reference implementation. (This is version 1 of the
+  bank. Since 3.1.0 it is version 2: one task text for both arms, 4 to 12 test
+  entries for a function, 30 and 48 for the two master classes of VP-64. Results
+  of version 1 cannot be compared with results of version 2.) Added
   `coding/workflow/bench_suite.pl` (`workflow_bench_suite_run/2`): `list`
   filters by difficulty/category/id/limit and reports total/matched/selected;
   `export` writes `<out>/suite.json` (pair tasks with `method: derive`,
@@ -2100,6 +2158,9 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   VP-62 sealed campaign (`evm-repeated-vp62`) returned `ok: true`, version
   `0.57.0`, rows 12, E 6/6 pass rate 1, M 6/6 pass rate 1, failures 0,
   difficulty easy E 6/6/M 6/6 with delta 0, report.json/report.md generated.
+  (These are the rows of VP-62: 3 samples an arm, each counted twice, and no
+  fair comparison. Since 3.1.0 a rate of the report is the accepted rows over
+  the rows in which the model answered.)
   Reporting the VP-63 sample campaign (`suite-live-sample`) returned `ok:
   true`, rows 4, E 1/2 pass rate 0.5, M 2/2 pass rate 1, failures 1 (E
   `double` rejected with 11 review findings), difficulty easy E 1/2/M 2/2
@@ -2203,7 +2264,11 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   easy batch (`~/cocolog-bench/bugyguard-suite-easy-batch-20261228-070707/`):
   12/12 rows passed, E 6/6 (pass rate 1.0), M 6/6 (pass rate 1.0), every E
   task solved in 1 call with proof+execution pass, review accepted 10/10,
-  report rows 12 with zero failures (210.90 s campaign).
+  report rows 12 with zero failures (210.90 s campaign). NO FAIR COMPARISON: the
+  prompt of arm E held the definitions of two of these six tasks, `double` and
+  `max_of_two` (`git show 6fdd57d3:coding/plan/derive.pl`), the second added after
+  that task had failed, and each batch before this one was followed by a change
+  made for its answers. So the 6/6 of arm E is no independent sample.
 - **Bugyguard review-fix hardening (VP-68, 2026-12-28)**: addressed the
   independent review findings. Evidence provenance now distinguishes
   `proposed`, `consistent`, `target_equivalent`, `externally_verified`,
@@ -2215,8 +2280,11 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   `verification` object; closure review checks these claims and rejects false
   independence. Repository tasks and patch apply now default to isolated
   `dry_run: true`, `review_gate: true` and `rollback_on_failure: true`
-  (explicit `dry_run: false` opts into direct target delivery); paths are
-  canonicalized with `realpath -m` and must remain under the repository (parent
+  (explicit `dry_run: false` opts into direct target delivery; the patch batch
+  is different: `dry_run` and `review_gate` are false by default there, and
+  `rollback_on_failure` is true since 3.1.0); paths are resolved with every
+  symbolic link followed (with `realpath -m`; since 3.1.0 by the shell, because
+  `realpath -m` is GNU's alone) and must remain under the repository (parent
   traversal, outside absolute paths and symlink escapes are rejected);
   discovery adds a bounded lexical symbol/import/impact graph
   (`languages`, `symbol_definitions`, `references`, `imports`,
@@ -2227,7 +2295,8 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   endpoint `POST /v1/bugyguard/semantic`: it generates new deterministic
   inputs, runs generated targets against the IR, checks external tests and
   reports `adversarially_reviewed`/`externally_verified`/`consistent_only`/
-  `rejected`/`not_verified` with risks. Failing prompt calls/tests also write
+  `rejected`/`not_verified` with risks (since 3.1.0 the first two need external
+  tests that fail without the run's change). Failing prompt calls/tests also write
   executable counterexample reproductions (`counterexamples/regressions.json`
   + `python-regressions.py`, `counterexamples/reproduce-test.sh`). Endpoint
   artifact directories are unique per request (same-millisecond collision
@@ -2264,8 +2333,11 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   independent level/node/bounds/occupancy checker applied after every insert
   and delete across t=2,3,4 (30 test entries); `mvcc_acid` adds a randomized
   80-round two-transaction snapshot-isolation/conflict/reference-model loop
-  (45 entries). Reference validation passes 2/2 master tasks; all 30 bank
-  references validate. Tool version `0.61.0`.
+  (45 entries). (Bank version 1, whose B-tree test demanded one shape that the
+  task's text did not name. Version 2, of 3.1.0, has 48 entries for `mvcc_acid`:
+  it refuses a commit after a rollback and a conflict decided by equal values,
+  and it takes every valid B-tree.) Reference validation passes 2/2 master
+  tasks; all 30 bank references validate. Tool version `0.61.0`.
 - **Bugyguard master contract artifacts (VP-70, 2026-12-28)**:
   `coding/workflow/master_contract.pl` (`workflow_master_run/2`), contract bank
   `coding/workflow/suites/master_contracts.json`, CLI
@@ -2278,11 +2350,15 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   tests run in a temporary work dir and references are removed afterwards.
   Contract validation enforces non-empty spec/invariants/transformations/
   obligations/facts and every transformation/obligation invariant reference.
-  Facts are `consistent` with `independent: false`; IR records the
+  Facts are `consistent` with `independent: false` where the reference passed
+  its tests and `proposed` where it did not. Since 3.1.0 a fact that no test
+  checks is `untested` (one: BF-4). Before it, three facts were called
+  `consistent` with no test of them: BF-4, BF-7, and in MF-6 that a rollback
+  closes the transaction. IR records the
   `python_class_contract` representation and the current derive IR gap.
   Tool version `0.62.0`. Unit tests cover run/export/list/id filter, CLI,
-  artifact contents, honest facts, IR gap, 30/45 master test counts and invalid
-  contract rejection. Live endpoint evidence
+  artifact contents, honest facts, IR gap, 30/45 master test counts (30/48 since
+  3.1.0) and invalid contract rejection. Live endpoint evidence
   (`~/cocolog-bench/bugyguard-master-contract-20261228-210826/`): action run
   ok true version 0.62.0 selected/exported/validated 2 failed 0; btree_master
   9 invariants / 6 transformations / 8 obligations / 7 facts / 30 tests /
@@ -2290,6 +2366,15 @@ Baseline actions completed in the reasoning repository (`coding-tasks`):
   transformations / 9 obligations / 8 facts / 45 tests / reference true /
   facts consistent; list id filter returned btree_master 30 tests; 16
   artifacts plus summary.json/tests copied.
+- **Review and repair of the whole tool (reasoning 3.1.0, 2027-01-01)**: tool
+  version `0.63.0`. Each way in which a run can end (an artifact that cannot be
+  written, a commit hook that changes files or ends git, an edit while the tests
+  run, a killed run) leaves files, git's index and report that agree. A test
+  command that was given and not run is `skipped`, and a blank one is none. The
+  specs, the tasks of a bundle and the command lines refuse by its name what
+  they do not read. An apply and a batch need one check at least and roll back
+  on failure by default. What was found, what was repaired and what stays open:
+  `STATUS.md`, 3.1.0; the checks: `test/bugyguard/`.
 - **Backend verification**: default `bonsai-9b-q2` remains the verified
   endpoint backend; `qwen3.5-4b-Q4_K_M --reasoning-budget 0` was verified as
   a slower alternative on bounded arithmetic; other `~/models` candidates
@@ -2339,14 +2424,19 @@ pass.
 
 Hardening progress (VP-60, 2026-12-28): the full endpoint test suite is green
 (including the previously broken `checks.sh` environment lookup), the live
-restatement name-collision bug is fixed, and a real multi-file Python package
-task passed unittest discovery, review-gated commit, regression load/replay,
-manifest sealing/verification, independent review and failed-change rollback
+restatement name-collision bug is fixed, and a task on a synthetic multi-file
+Python package passed unittest discovery, review-gated commit, regression
+load/replay, manifest sealing/verification, independent review and failed-change rollback
 with live endpoint evidence. Default-model free-form was revalidated on
-`is_even` (VP-61) and earlier `is_positive`. Repeated E-vs-M campaign
-evidence (three prompts, repeat 2, 12/12 pass, review accepted 10/10) and
-failure/interruption/resume plus tamper-recovery proof are recorded in VP-62.
-All items from this assessment are therefore addressed; see the scope and
+`is_even` (VP-61) and earlier `is_positive`. E-vs-M campaign evidence (three
+prompts, one sample an arm: the second repeat was a replay from the reply cache;
+review accepted 10/10) and failure/interruption/resume plus tamper-recovery
+proof are recorded in VP-62.
+One item of this assessment is **still open: a real repository task.** The Python
+package of VP-60 is made by the test itself, and its two tasks come with supplied
+sheets, which is the synthetic fixture that the item excludes. It is closed by a
+task in a repository that exists outside this one, with facts from a model and
+that repository's own tests. The other items are addressed; see the scope and
 limits decision below.
 
 ### Bugyguard limits and scope decision (2026-12-28)
@@ -2362,18 +2452,21 @@ limits decision below.
 - **Evidence scope**: VP-62 used small bounded prompts; E spent more model
   tokens/time than M there, so it does not prove Goal A cost efficiency on
   nontrivial tasks. It shows reasoning-owned implementation, proof/execution/
-  edge-case coverage and independent review artifacts. Repeats can reuse the
-  endpoint reply cache, so raw token comparisons must count fresh vs cached
-  rows.
-- **Repository scope**: the real-repository hardening proof is a small
-  multi-file Python package with a real `unittest` suite; large multi-language
-  repositories and Cicilang changes are not yet proven.
+  edge-case coverage and independent review artifacts. Since 3.1.0 each repeat
+  asks the model again: the reply cache is off while a campaign runs, unless its
+  spec says `"cache": true`. Repeats of campaigns made before that are replays
+  and no samples.
+- **Repository scope**: the hardening section works on a small synthetic Python
+  package with a `unittest` suite, made by the test; a real repository, large
+  multi-language repositories and Cicilang changes are not yet proven.
 - **Verification scope**: independent review verifies artifact/closure
   consistency, real git/test/acceptance evidence, regressions and manifests;
   it is not a substitute for human semantic review of requirements.
 - **Concurrency/execution**: the endpoint runs one request at a time and
   campaigns run tasks sequentially; interruption recovery is resume-based,
-  not mid-request restart.
+  not mid-request restart: each row is written to `rows.jsonl` as its task ends,
+  and `--resume` takes that file (since 3.1.0; before it, a campaign that ended
+  before its last task left nothing to resume).
 - **Decision**: keep the bounded scope for this release; do not expand to
   Cicilang or open-ended large features until repeated nontrivial E-vs-M
   benchmarks show a repeatable quality/cost advantage over M.

@@ -1,8 +1,9 @@
 %% coding/workflow/domains/task_word_count.pl -- word_count task domain
 %% (task from coding/plan/tasks.pl): how many words a string has, a word
 %% being a run of characters none of which is a space (the character ' ').
-%% Workflow state counts words incrementally; the reference counts the
-%% stored character codes independently.
+%% Workflow state counts words incrementally, with the separator of the
+%% acquired facts; the reference counts the stored character codes
+%% independently, with the task's separator.
 
 :- use_module(library(random)).
 
@@ -27,7 +28,7 @@ question(word_count, 'Count how many words a string has, a word being a run of c
 knowledge_schema(word_count, json([
     type-object,
     properties-json([
-        separator-json([type-string, enum-[space, whitespace]]),
+        separator-json([type-string, enum-[space]]),
         definition-json([type-string]),
         invariants-json([type-array, items-json([type-string])]),
         rules-json([type-object])
@@ -35,7 +36,7 @@ knowledge_schema(word_count, json([
     required-[separator, definition, invariants, rules]
 ])).
 
-knowledge_prompt(word_count, 'Give the word_count task facts as JSON: separator (exactly "space" or "whitespace"), a one-sentence definition, invariants as a list of sentences, and update rules as an object of sentences. Facts only, no code.').
+knowledge_prompt(word_count, 'Give the word_count task facts as JSON: separator, which must be "space" for this task (only the character space ends a word), a one-sentence definition, invariants as a list of sentences, and update rules as an object of sentences. Facts only, no code.').
 
 seed_knowledge(word_count, json([
     separator-space,
@@ -56,9 +57,9 @@ validate_knowledge(word_count, K, Faults) :-
 wc_fault(K, 'knowledge must be a JSON object') :-
     \+ K = json(_).
 
-wc_fault(K, 'separator must be "space" or "whitespace"') :-
+wc_fault(K, 'separator must be "space" for this task (only the character space ends a word)') :-
     K = json(Pairs),
-    \+ ( memberchk(separator-S, Pairs), memberchk(S, [space, whitespace]) ).
+    \+ ( memberchk(separator-S, Pairs), S == space ).
 
 wc_fault(K, 'definition must be a non-empty string') :-
     K = json(Pairs),
@@ -85,8 +86,9 @@ operation_names(word_count, _K, [push]).
 
 initial_state(word_count, _K, wc([], 0, 0)).
 
-reference_initial(word_count, K, wref(Sep, [])) :-
-    wc_sep_codes(K, Sep).
+%% the space alone, as the task says it: not the acquired fact, which a wrong
+%% answer of the model would put into both sides
+reference_initial(word_count, _K, wref([32], [])).
 
 serialize_state(word_count, wc(Chars, Count, InWord),
                 json([chars-Chars, count-Count, in_word-InWord])).
@@ -142,8 +144,8 @@ generate_trace(word_count, Seed, Steps, _K, Ops) :-
     set_random(seed(Seed)),
     findall(op(push, json([char-C])),
             ( between(1, Steps, _),
-              R is random(27),
-              ( R =:= 0 -> C = 32 ; C is 96 + R )
+              R is random(32),
+              ( R < 4 -> C = 32 ; R =:= 4 -> C = 9 ; R =:= 5 -> C = 10 ; C is 91 + R )
             ),
             Ops).
 
@@ -194,7 +196,13 @@ bench_cases(word_count, [
     case('word-count-case-4', [op(push, json([char-111])),
                                op(push, json([char-110])),
                                op(push, json([char-101]))], 1),
-    case('word-count-case-5', [op(push, json([char-32]))], 0)
+    case('word-count-case-5', [op(push, json([char-32]))], 0),
+    %% a tab and a newline are characters of a word
+    case('word-count-case-6', [op(push, json([char-97])),
+                               op(push, json([char-9])),
+                               op(push, json([char-98])),
+                               op(push, json([char-10])),
+                               op(push, json([char-99]))], 1)
 ]).
 
 repair(word_count, _, _, _) :- fail.

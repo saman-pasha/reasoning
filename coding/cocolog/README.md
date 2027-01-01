@@ -54,10 +54,11 @@ cocolog run FILE.pl [Goal]
 ```
 
 under the timeout. A load warning or error on stderr, a failed goal, a
-timeout, or a nonzero exit is a failure. With `--expect FILE`, the program's
-standard output must match FILE exactly as well. The report and the previous
-program go back to the model for another attempt. The prompt tells the model
-to output only source; a Markdown fence is stripped.
+timeout, more than 4 MB on stdout or on stderr, or a nonzero exit is a
+failure. With `--expect FILE`, the program's standard output must match FILE
+exactly as well. The report and the previous program go back to the model for
+another attempt. The prompt tells the model to output only source; a Markdown
+fence is stripped.
 
 ### The HTML template loader
 

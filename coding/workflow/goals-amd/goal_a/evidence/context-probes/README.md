@@ -11,5 +11,5 @@ failures**. Each row's `context_results` records per-probe exit status and log.
 The existing `full3x2` rows were produced before this gate existed and do not
 contain the new `context_pass` field; the summary is a post-hoc check of their
 final repositories. New Goal A runs include `context_pass`, `context_exit`,
-`context_log`, and `context_results` in every row and require the context gate
-inside both E acceptance and final M/E pass.
+`context_log`, and `context_results` in every row, and a row passes only with
+the context gate. The gate runs after the arm, for E and M alike.

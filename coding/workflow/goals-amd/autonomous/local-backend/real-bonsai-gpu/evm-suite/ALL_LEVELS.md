@@ -2,7 +2,8 @@
 
 Service: bugyguard-bonsai on 127.0.0.1:8081, Bonsai Q2_0 (2.56GB),
 context 262144, effort low, budget 1024, q4_0 KV, `-ngl 999` full GPU,
-temp 0. ROCm VRAM ~8.22GB idle / ~8.6GB active. `run_evm_level.sh` exports
+temp 0. ROCm VRAM ~8.22GB idle / ~8.6GB active, on a server card (AMD MI300X);
+a 4 GB card does not hold this profile. `run_evm_level.sh` exports
 each difficulty and runs `bugyguard_bench --no-review --no-history` with
 `test_repairs: 2` for E; master uses raised timeouts (16384 max tokens,
 7200s/call, 10800s wall). Cost 0 throughout (loopback, no provider).
@@ -18,20 +19,49 @@ each difficulty and runs `bugyguard_bench --no-review --no-history` with
 | master | 4 | 0 | 0/2 | 0/2 | 655.3 | 11 | 51978 | 112676 |
 | **all** | **60** | **46** | **18/30** | **28/30** | **3441.3** | **109** | **657038** | **593306** |
 
+NO FAIR COMPARISON of the arms. Arm E was allowed two more tries after it had seen
+the output of its failed hidden test, and its prompt held the definitions of six
+tasks of the bank; arm M had one call. The bank was version 1, which took wrong
+programs and refused a valid B-tree. These numbers cannot be compared with runs of
+3.1.0 or later (`coding/workflow/README.md`).
+
+What the records say of these numbers:
+
+- The table is the sum of the recorded rows (`easy-full-vram`,
+  `medium-fixed-full-vram`, `hard-full-vram`, `expert-full-vram` and
+  `master-full-vram`, each `campaign/campaign.json`).
+- The prompt of arm E held the definitions of 6 of the 28 function tasks in the
+  runs easy to expert: `double`, `max_of_two`, `fibonacci`, `is_prime`, `power`
+  and, as `count_ones`, `count_bits` (`git show 2ad368fb:coding/plan/derive.pl`).
+  Five of E's 18 passes are tasks of these six (`is_prime` fails). The master level
+  ran before the last four came into the prompt.
+- Two fields of the rows are constants of the tool of that day and say nothing:
+  `acceptance_pass` is true in all 60 rows, also in the 14 whose test failed, and
+  `repairs_used` is 0 in all of them.
+- The generated programs and the test logs of the runs are not in this
+  repository. `manifest.json` lists 153 files for easy, 178 for hard and 133 for
+  expert, and three of each are here; medium and master have no manifest. So the
+  manifest check of these directories fails, and no pass can be checked again.
+
 ## Why Bonsai fails and what was fixed
 
 `coding/plan/derive.pl`'s derive prompt gained concrete loop/case examples
 (iteration recurrence, rolling remainder/quot for bits, boolean loop state,
 multiplication loop and 64-bit int_overflow fact wording) and explicit bans on
 bitwise operators and Python conditional expressions. This raised medium E from
-3/8 to 7/8:
+3/8 to 7/8. Three of the four fixed tasks are themselves the examples
+(`fibonacci`, `power`, and `count_bits` as `count_ones`), so the rise does not
+measure the model, and the 3/8 run has no record in this repository. `is_prime`,
+which still fails, was an example too. The examples were taken out in 3.1.0:
 - fixed E failures: fibonacci (recursive prose), leap_year (malformed facts),
   count_bits (bitwise & not in formula grammar), power (python if update +
   huge integer fact instead of int_overflow).
 - remaining medium E failure: is_prime (Bonsai keeps writing Python ternary
   and contradictory loop/formula facts; M passes).
 - earlier fix: exported suite tasks propagate `test_repairs: 2`; easy
-  max_of_two E passed after one test-repair call (all easy 12/12).
+  max_of_two E passed after one test-repair call, which shows the output of the
+  failed hidden test (all easy 12/12; that run is
+  only in this repository's history, `easy-repaired/` before 2ad368fb).
 
 Failure causes across the full run:
 1. **Model formula-syntax/instruction failures (E):** Bonsai often ignores the
@@ -50,8 +80,10 @@ Failure causes across the full run:
    category; master ran to completion under raised timeouts with 0/4 pass.
    The bottleneck is model reasoning/code quality, not the local service.
 
-Master class-API tasks remain passed by the carried class-kernel libraries
-(`master-all`, 2/2, model calls 0). Medium/hard/expert failures are dominated
+Master class-API tasks remain passed by the stored class libraries of the class
+kernel (`master-all`, 2/2, model calls 0). These files are adapted from the
+bank's reference solutions, so this is no result of arm E or of the reasoning.
+Medium/hard/expert failures are dominated
 by model formula grammar; further gains need parser normalization or stronger
 model/repair guidance rather than backend changes.
 
@@ -69,8 +101,11 @@ Failed tasks were rerun with `run_evm_level.sh` (evidence in `formula-fix/`,
 details in `formula-fix/SUMMARY.md`):
 
 - **Fixed E:** `count_vowels` (hard), `is_palindrome` (hard), `collatz_steps`
-  (hard). Hard E rises 3/8 -> 6/8, hard 11/16 -> 14/16, **overall 46/60 ->
-  49/60 (E 21/30, M 28/30)**.
+  (hard). Hard E rises 3/8 -> 6/8, hard 11/16 -> 14/16, overall 46/60 ->
+  49/60 (E 21/30, M 28/30). **49/60 is a merge, not the score of a run:** it is
+  the 46/60 run with three failed tasks counted from later runs of changed code.
+  The tasks that had passed were not run again, and there is no run of all tasks
+  with the later code.
 - Still failing E: medium `is_prime` (definitions parse; formula says true for
   0/1/823), hard `triangle_kind` (valid triangles get 0), hard `word_count`
   (iteration/fact), expert `caesar` (prose shift/keep updates), expert

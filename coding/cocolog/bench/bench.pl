@@ -2,10 +2,10 @@
 %%
 %%     CODING_ENDPOINT_KEY_ENV=... coding/cocolog/bench/run.sh [-- task ...]
 %%
-%% Two modes per task:
+%% Three modes per task:
 %%
 %%     high      one call at reasoning_effort(high), with SKILL.md
-%%     checked   up to three calls at none; each repair carries the output
+%%     checked   up to three calls at low; each repair carries the output
 %%               mismatch from the expected file
 %%     no_skill  the high control with the guide omitted
 %%

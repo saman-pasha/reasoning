@@ -21,7 +21,8 @@ main :-
            catch(unsetenv(V), _, true)),
     modes, splitting, static_asks_nothing, no_model, rewrite, words, take_back,
     second_round, context, bad_reply, kinds, explanation, grammar_alone, restate,
-    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, retry_limit, tools_cache, forget, kept_words,
+    typology_live, typology_refused, typology_other, rows_kept, typology_tools, api_cache, api_host, local_backend, json_schema, schema_refused, host_answers,
+    retry_limit, effort_refused, tools_cache, forget, kept_words,
     checks_done.
 
 %% ---- the words an answer keeps (since 1.206.0) --------------------------------
@@ -204,7 +205,45 @@ bad_reply :-
     yes_no(reason_text('Alice and Bob own a car.', _), R1),
     check('the static result stands', R1, no),
     findall(x, reason_live_verdict(_, _, _, _), V1),
-    check('and nothing is saved', V1, []).
+    check('and nothing is saved', V1, []),
+    %% Python's literals in a reply (3.1.0: `true', `null' and the e of 1e5
+    %% were put in as a list, and the reader's error ended the request)
+    forall(loose(T, Want),
+           ( catch(( live:lv_json(T, J) -> true ; J = failed ), E, J = raised(E)),
+             format(atom(L), 'reads ~w', [T]), check(L, J, Want) )),
+    findall(a, between(1, 24, _), Ws2), atomic_list_concat(Ws2, ' ', Words2), atomic_list_concat(['{', Words2, '}'], Prose2),
+    call_with_inference_limit(catch(( live:lv_json(Prose2, _) -> G2 = read ; G2 = failed ), E2, G2 = raised(E2)), 200000, Lim2),
+    ( Lim2 == inference_limit_exceeded -> K2 = too_long ; K2 = G2 ),
+    check('twenty-four words in braces are no JSON, which takes no search', K2, failed),
+    forall(host(U, Want),
+           ( setenv('REASON_LIVE_URL', U),
+             ( live:lv_local_url -> H = local ; H = other ),
+             format(atom(L), 'the host of ~w', [U]), check(L, H, Want) )),
+    unsetenv('REASON_LIVE_URL').
+
+loose('{\'a\': True, \'b\': None}', json([a- @(true), b- @(null)])).
+loose('{\'a\': true, \'b\': null}', json([a- @(true), b- @(null)])).
+loose('{\'a\': 1e5}', json([a-100000.0])).
+loose('{"a": "x, ]", "b": [1,],}', json([a-'x, ]', b-[1]])).
+loose('Sure: {"a": "None of them, True", \'b\': False}', json([a-'None of them, True', b- @(false)])).
+loose('{"ok": true, "x": null,}', json([ok- @(true), x- @(null)])).
+%% a word in braces that is no JSON: no object, and no ball (3.1.0: a type error)
+loose('I cannot do {this}.', failed).
+loose('{a: 1}', failed).
+loose('int main(void) { return 0; }', failed).
+
+%% a local backend needs no key: the whole host is asked (3.1.0: a prefix was)
+host('http://127.0.0.1:8081/v1/chat/completions', local).
+host('http://localhost/v1', local).
+host('http://[::1]:80/x', local).
+host('http://127.0.0.1', local).
+host('HTTP://LocalHost:8080/v1', local).
+host('http://127.0.0.1.example.com/v1', other).
+host('http://127.0.0.100:8080/v1', other).
+host('http://localhost@example.com/v1', other).
+host('http://localhost:80@example.com/v1', other).
+host('http://[::1]@example.com/v1', other).
+host('https://example.com/v1', other).
 
 %% ---- concepts and topics ------------------------------------------------------------
 
@@ -335,6 +374,22 @@ restate :-
         '{"sentences": ["Dan and Carol own a car."]}')),
     reason_restate('Carol and Dan own a car.', S8b),
     check('a later round that reads none keeps the best earlier round', S8b, ['Carol owns a car.']),
+    Three = '{"sentences": ["Carol owns a car.", "Dan owns a car.", "Dan and Carol own a car."]}',
+    Two = ['Carol owns a car.', 'Dan owns a car.'],
+    forall(member(What8-Reply8, ['a later round whose one sentence reads keeps the two of the best round (3.1.0: the one)'-'{"sentences": ["Alice sleeps."]}',
+                                 'a later reply with a word in braces keeps them too (3.1.0: the reader\'s error)'-'I cannot say {this} in other words.']),
+           ( fresh, reason_set_mode(live),
+             assertz(reason_live_stub('Carol and Dan', 1, Three)),
+             assertz(reason_live_stub('Carol and Dan', 2, Reply8)),
+             answer(reason_restate('Carol and Dan own a car. Alice sleeps.', S8c), S8c, G8c),
+             findall(S, reason_live_restatement(_, S), Saved8),
+             check(What8, G8c-Saved8, Two-[Two]) )),
+    fresh,
+    reason_set_mode(live),
+    assertz(reason_live_stub('Carol and Dan', 1, '{"sentences": ["Carol owns a car.", "Dan and Carol own a car."]}')),
+    assertz(reason_live_stub('Carol and Dan', 2, '{"sentences": ["Carol owns a bike."]}')),
+    answer(reason_restate('Carol and Dan own a car.', S8d), S8d, G8d),
+    check('of two rounds that read as many the later one is kept', G8d, ['Carol owns a bike.']),
     fresh,
     reason_set_mode(live),
     assertz(reason_live_stub('Carol and Dan', 1,
@@ -498,7 +553,20 @@ typology_refused :-
     findall(R4, reason_live_refused(english, S, R4, _), Rs4),
     check('forgetting takes the refusal back', Rs4, []),
     yes_no(typology_read(english, S, _), R5),
-    check('and the grammar reads the line again', R5, yes).
+    check('and the grammar reads the line again', R5, yes),
+    %% a second round that answers in prose with a word in braces: the line
+    %% stays noted as asked
+    fresh,
+    S6 = 'Zorblat quaffles the frimbulous wug.',
+    assertz(reason_live_stub('asked again', typology, 'I cannot give {that} sentence an IR.')),
+    assertz(reason_live_stub('The sentences', typology, '{"sentences": [{"n": 1, "rows": [], "ir": "", "cocolog": "", "rewrite": ""}]}')),
+    calls(C6),
+    ( catch(reason_live_typology(english, [S6]), E6, true) -> true ; true ),
+    ( var(E6) -> K6 = none ; K6 = E6 ),
+    calls(C7), DC7 is C7 - C6,
+    findall(X6, reason_live_asked(english, X6, _), Xs6),
+    check('a second round in prose ends nothing, and the line is not asked a third time', K6-DC7-Xs6, none-2-[S6]),
+    fresh.
 
 %% the other templates: a noun's gender, a verb's forms a row each, the
 %% capital of a German noun, a meaning of a closed class refused
@@ -658,6 +726,19 @@ api_cache :-
     ( reason_api_cache_file('http://127.0.0.1:9/v2/messages', Codes, File6) -> true ; File6 = none ),
     yes_no(( atom(File6), File6 \== File ), R6),
     check('another URL, another file', R6, yes),
+    %% a request of 64 KB or more; the file is its text's SHA-256, whichever
+    %% road made it
+    numlist(1, 70000, Ns9), findall(0'a, member(_, Ns9), Codes9),
+    ( reason_api_cache_file(Url, Codes9, File9) -> true ; File9 = none ),
+    atom_codes(Url, UCs9), append(UCs9, [10|Codes9], Text9),
+    atom_concat(Dir, '/text', TFile9), write_file_from_codes(TFile9, Text9),
+    sha_file(sha256, TFile9, Hex9), sub_atom(Hex9, 0, 2, _, XX9),
+    atomic_list_concat([Dir, '/', XX9, '/', Hex9, '.json'], Want9),
+    yes_no(File9 == Want9, R9),
+    check('a request of 70,000 characters has its file too', R9, yes),
+    reason_api_cache_put(File9, Resp),
+    ( reason_api_cache_file(Url, Codes9, File9b), reason_api_cache_get(File9b, Got9), Got9 == Resp -> R9b = kept ; R9b = none ),
+    check('and its reply is kept', R9b, kept),
     setenv('REASON_API_CACHE', off),
     yes_no(\+ reason_api_cache_file(Url, Codes, _), R7),
     check('REASON_API_CACHE=off keeps none', R7, yes),
@@ -738,7 +819,22 @@ api_host :-
     ( memberchk(reasoning_effort-E9, P9) -> true ; E9 = none ),
     ( memberchk(stream-_, P9) -> S9 = yes ; S9 = no ),
     check('with neither set, reasoning_effort is low and no stream is asked for', E9-S9, low-no),
+    sent_efforts(Es9),
+    check('the effort is low at the other API too, and in a conversation with tools', Es9, [low, low]),
+    setenv('REASON_LIVE_EFFORT', none), sent_efforts(Ns9), unsetenv('REASON_LIVE_EFFORT'),
+    check('none sends no field', Ns9, [unsent, unsent]),
+    %% a server on this machine that wants a key gets the one that is set
+    setenv('REASON_LIVE_URL', 'http://127.0.0.1:4000/v1/chat/completions'),
+    findall(K, ( member(Api-Var, [openai-'a-key-of-the-user', openai-'', local-'a-key-of-the-user']),
+                 setenv('REASON_LIVE_API', Api), setenv('OPENAI_API_KEY', Var),
+                 ( lv_key(K) -> true ; K = none ) ), Keys),
+    forall(member(V, ['REASON_LIVE_URL', 'REASON_LIVE_API', 'OPENAI_API_KEY']), unsetenv(V)),
+    check('a loopback host gets the key that is set, and the local profile none', Keys, ['a-key-of-the-user', local, local]),
     lv_json('Here: {\'a\': [1, 2,], \'b\': True, \'c\': None} done', J10),
+    findall(J11, ( member(T11, ['```json\n{"a": "x}", "b": {"c": 1}}\n```\nDone {x}.', 'Of {x}: {"a": 2}', '{"a": 1} or {"a": 2}', 'no {x} and no {y}']),
+                   ( lv_json(T11, J11) -> true ; J11 = none ) ), Js11),
+    check('3.1.0: the one object of a text with other braces is read, and of two none', Js11,
+          [json([a-'x}', b-json([c-1])]), json([a-2]), none, none]),
     check('a model''s Python-like JSON is read', J10,
           json([a-[1,2], b- @(true), c- @(null)])),
     fresh.
@@ -750,6 +846,242 @@ host_sse([': ping', '',
           'data: {"choices":[{"index":0,"delta":{"content":"[]}"},"finish_reason":"stop"}]}', '',
           'data: {"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"cost":0.000002}}', '',
           'data: [DONE]', '']).
+
+%% the effort of an anthropic request, and of a turn with tools
+sent_efforts([E1, E2]) :-
+    Url = 'https://example.invalid/v1/messages',
+    lv_body(anthropic, Url, m, 10, sys, user, json(P1)),
+    lv_tools_body(Url, m, 10, sys, [], [], json(P2)),
+    maplist([P, E]>>( memberchk(output_config-json([effort-E0]), P) -> E = E0 ; E = unsent ), [P1, P2], [E1, E2]).
+
+%% ---- a model on this machine -----------------------------------------------------
+
+%% Each variable of the model unset, and then the ones given set.
+live_env(Pairs) :-
+    forall(member(V, ['REASON_LIVE_API', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL', 'REASON_LIVE_KEY', 'OPENAI_API_KEY',
+                      'REASON_LIVE_MAX_TOKENS', 'REASON_LIVE_RETRIES', 'REASON_LIVE_JSON_SCHEMA', 'REASON_API_CACHE']),
+           catch(unsetenv(V), _, true)),
+    forall(member(V-X, Pairs), setenv(V, X)),
+    nb_setval('$reason_live_rest', 0),
+    nb_setval('$reason_live_failure', none).
+
+%% A server on this machine needs no key, and no other host does without one.
+%% A model wants a URL: with none nothing is ready, and nothing is asked.
+%% Nobody listens on port 9, so a request that goes out is a failed call.
+local_backend :-
+    section('a model on this machine: its key, its URL, its rest'),
+    fresh,
+    forall(ready(What, Env, Want),
+           ( live_env(Env), yes_no(reason_live_ready, R), check(What, R, Want) )),
+    forall(member(What2-Url2, ['a URL whose host stands after an @ is sent nothing'-'http://localhost:80@127.0.0.1:9/v1',
+                               'nor is anything with no URL'-none]),
+           ( ( Url2 == none -> Env2 = ['REASON_LIVE_API'-local] ; Env2 = ['REASON_LIVE_API'-openai, 'REASON_LIVE_URL'-Url2] ),
+             live_env(['REASON_LIVE_MODEL'-m, 'REASON_LIVE_RETRIES'-0, 'REASON_API_CACHE'-off|Env2]),
+             backend(sys, 'a question', A2),
+             ( reason_live_failure(_, _) -> C2 = a_call ; C2 = no_call ),
+             check(What2, A2-C2, none-no_call) )),
+    scratch(Dir),
+    Url = 'http://127.0.0.1:9/v1/chat/completions',
+    live_env(['REASON_LIVE_API'-local, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-Url, 'REASON_LIVE_RETRIES'-0, 'REASON_API_CACHE'-Dir]),
+    lv_body(openai, Url, m, 8000, sys, 'asked before', Body),
+    kept_reply(Url, Body, '{"choices":[{"index":0,"message":{"role":"assistant","content":"kept"},"finish_reason":"stop"}]}'),
+    get_time(Now), nb_setval('$reason_live_rest', Now),
+    backend(sys, 'asked before', A3), backend(sys, 'not asked before', A4),
+    ( reason_live_failure(_, _) -> C4 = a_call ; C4 = no_call ),
+    check('while it rests a request asked before is answered from the cache, and no other is asked', A3-A4-C4, kept-none-no_call),
+    live_env([]),
+    fresh.
+
+ready('a URL of this machine needs no key', ['REASON_LIVE_API'-openai, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-'http://127.0.0.1:9/v1'], yes).
+ready('one whose host stands after an @ needs one (3.1.0: it was ready)', ['REASON_LIVE_API'-openai, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-'http://127.0.0.1:80@example.invalid/v1'], no).
+ready('so does a name that begins as this machine\'s', ['REASON_LIVE_API'-openai, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-'http://localhost.example.invalid/v1'], no).
+ready('with a key each is ready', ['REASON_LIVE_API'-openai, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_KEY'-k, 'REASON_LIVE_URL'-'https://example.invalid/v1'], yes).
+ready('the local profile with no URL has no model (3.1.0: it was ready)', ['REASON_LIVE_API'-local, 'REASON_LIVE_MODEL'-m], no).
+ready('with its URL it has one', ['REASON_LIVE_API'-local, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-'http://127.0.0.1:9/v1'], yes).
+ready('a misspelt API has no model, and no provider gets its key', ['REASON_LIVE_API'-openia, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_KEY'-k, 'REASON_LIVE_URL'-'https://example.invalid/v1'], no).
+ready('an API with its own key needs no URL', ['REASON_LIVE_API'-openai, 'REASON_LIVE_MODEL'-m, 'OPENAI_API_KEY'-k], yes).
+
+backend(System, User, Reply) :-
+    ( lv_backend(System, User, Reply0) -> Reply = Reply0 ; Reply = none ).
+
+%% The reply of a request, in the cache as a run before would have left it.
+kept_reply(Url, Body, Reply) :-
+    json_codes(Body, Codes), reason_api_cache_file(Url, Codes, File),
+    atom_codes(Reply, RCodes), reason_api_cache_put(File, RCodes).
+
+%% ---- the schema of a reply ---------------------------------------------------------
+
+%% REASON_LIVE_JSON_SCHEMA is a file, or the schema's JSON text, longer than a
+%% path may be (3.1.0: the call ended in an error). A name that gives no
+%% schema is said on stderr, and the request goes without one.
+json_schema :-
+    section('the schema of a reply: its text, its file, a name that is none'),
+    fresh,
+    findall(X, ( between(1, 300, I), format(atom(X), '"k~d":{"type":"string"}', [I]) ), Xs),
+    atomic_list_concat(Xs, ',', Ps),
+    atomic_list_concat(['{"type":"object","properties":{', Ps, '}}'], Long),
+    atom_length(Long, NL), yes_no(NL > 5000, Is1),
+    schema_sent(Long, S1),
+    ( S1 = json([type-object, properties-json(Sent)]) -> length(Sent, N1) ; N1 = S1 ),
+    check('a text of more than 5000 characters is sent whole', Is1-N1, yes-300),
+    schema_sent('{"type":"object"}', S2),
+    check('a short one too', S2, json([type-object])),
+    schema_sent('coding/plan/schema.json', S3),
+    ( S3 = json(Ps3), memberchk(type-T3, Ps3) -> true ; T3 = S3 ),
+    check('and the one a file holds', T3, object),
+    scratch(Dir), atom_concat(Dir, '/a{1}.json', Odd), fixture(Odd, ['{"type":"object"}']),
+    schema_sent(Odd, S5),
+    check('one with a { in its name too (3.1.0: no schema was sent)', S5, json([type-object])),
+    setenv('REASON_LIVE_JSON_SCHEMA', 'coding/plan/shcema.json'),
+    cocolog_run('query "use_module(library(reasoning/live)), lv_body(openai, u, m, 10, s, t, json(P)), ( memberchk(response_format-_, P) -> write(one_is_sent) ; write(none_is_sent) ), nl" 2>&1', Said4, _),
+    has('with a name that is not there no schema is sent', none_is_sent, Said4),
+    has('and the name is said', 'REASON_LIVE_JSON_SCHEMA names no file', Said4),
+    live_env([]).
+
+schema_sent(Value, Schema) :-
+    setenv('REASON_LIVE_JSON_SCHEMA', Value),
+    answer(( lv_body(openai, u, m, 10, sys, user, json(Ps)),
+             memberchk(response_format-json([type-json_schema, json_schema-json(Fs)]), Ps),
+             memberchk(schema-S, Fs) ), S, Schema),
+    unsetenv('REASON_LIVE_JSON_SCHEMA').
+
+%% A host of the OpenAI API's form that serves no json_schema answers 400,
+%% and the request is sent again without it. The reply is the first request's
+%% too, so the run asked again finds it with the host gone (3.1.0: it was
+%% kept under the second request alone): a reply, one the limit cut with no
+%% text, whose second try is kept as well, and one that was asked without the
+%% schema before. The host answers seven requests and ends.
+schema_refused :-
+    section('a host that refuses the schema: the run asked again'),
+    fresh,
+    scratch(Dir),
+    atomic_list_concat([Dir, '/host.pl'], Srv),
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(Code, [], R)) :-
+                                  ( is_list(B) -> atom_codes(A, B) ; A = B ),
+                                  (   sub_atom(A, _, _, _, json_schema) -> Code = 400, R = '{"error":{"message":"no such response_format"}}'
+                                  ;   sub_atom(A, _, _, _, 'cut it'), sub_atom(A, _, _, _, '"max_tokens":100,')
+                                  ->  Code = 200, R = '{"choices":[{"index":0,"message":{"role":"assistant","content":""},"finish_reason":"length"}]}'
+                                  ;   Code = 200, R = '{"choices":[{"index":0,"message":{"role":"assistant","content":"the answer"},"finish_reason":"stop"}]}'
+                                  ))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 7).']) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    cocolog(C),
+    sh_join(['timeout 60 ', C, ' -s ', Srv, ' -- ', Port, ' >/dev/null 2>&1'], Cmd),
+    spawn(Cmd, Pid),
+    sh_join(['lsof -iTCP:', Port, ' -sTCP:LISTEN >/dev/null 2>&1'], Listening),
+    ( proc_until(sh_exit(Listening, 0), 8000, 100) -> true ; true ),
+    format(atom(Url), 'http://127.0.0.1:~d/v1/chat/completions', [Port]),
+    atomic_list_concat([Dir, '/kept'], CDir),
+    live_env(['REASON_LIVE_API'-local, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-Url, 'REASON_LIVE_RETRIES'-0, 'REASON_LIVE_MAX_TOKENS'-100, 'REASON_API_CACHE'-CDir]),
+    lv_body(openai, Url, m, 100, sys, 'asked before', Body),
+    kept_reply(Url, Body, '{"choices":[{"index":0,"message":{"role":"assistant","content":"the answer"},"finish_reason":"stop"}]}'),
+    setenv('REASON_LIVE_JSON_SCHEMA', '{"type":"object"}'),
+    Qs = [a_question, 'cut it', 'asked before'],
+    findall(A1, ( member(Q, Qs), backend(sys, Q, A1) ), As1),
+    check('each request refused is answered without the schema', As1, ['the answer', 'the answer', 'the answer']),
+    ( proc_wait(Pid, 10000, _) -> true ; proc_stop(Pid) ),
+    findall(A2-H2, ( member(Q, Qs), reason_live_stats_reset, nb_setval('$reason_live_rest', 0),
+                     backend(sys, Q, A2), reason_live_stats(St), memberchk(cache_hits-H2, St) ), As2),
+    check('the host gone, each is answered from the cache, the one the limit cut by its two tries', As2,
+          ['the answer'-1, 'the answer'-2, 'the answer'-1]),
+    live_env([]),
+    fresh.
+
+%% What a host can say with status 200: the API's reply; an error, as a
+%% gateway does whose own host is down; the reply as one JSON object where a
+%% stream was asked for. One host answers each question by its words, and is
+%% down while the file `down' is there.
+host_answers :-
+    section('a host that answers 200 with an error, or with a reply of another form'),
+    fresh,
+    scratch(Dir),
+    atom_concat(Dir, '/host.pl', Srv), atom_concat(Dir, '/down', Down), atom_concat(Dir, '/kept', CDir),
+    Ok = '{"choices":[{"index":0,"message":{"role":"assistant","content":"the answer"},"finish_reason":"stop"}]}',
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(said(A, R) :-
+                                  (   exists_file(Down) -> R = '{"error":{"message":"my own host is down","code":502}}'
+                                  ;   sub_atom(A, _, _, _, '"tools":') -> R = '{"content":[],"stop_reason":"refusal"}'
+                                  ;   sub_atom(A, _, _, _, 'cut it'), sub_atom(A, _, _, _, '"max_tokens":100,') -> R = '{"choices":[{"index":0,"message":{"role":"assistant","content":"the ans"},"finish_reason":"length"}]}'
+                                  ;   sub_atom(A, _, _, _, 'no count') -> R = '{"choices":[{"index":0,"message":{"role":"assistant","content":"the answer"},"finish_reason":"stop"}],"error":null,"usage":{"prompt_tokens":null,"completion_tokens":"7"}}'
+                                  ;   sub_atom(A, _, _, _, 'no code') -> R = '{"error":{"message":"my own host is down"}}'
+                                  ;   sub_atom(A, _, _, _, 'no text') -> R = '{"choices":[{"index":0,"message":{"role":"assistant","content":""},"finish_reason":"stop"}]}'
+                                  ;   sub_atom(A, _, _, _, 'in blocks') -> R = '{"choices":[{"index":0,"message":{"role":"assistant","content":[{"type":"text","text":"the "},{"type":"text","text":"answer"}]},"finish_reason":"stop"}]}'
+                                  ;   sub_atom(A, _, _, _, 'broken stream') -> R = 'data: {"choices":[{"index":0,"delta":{"content":"the "}}]}\n\ndata: {"error":{"message":"my own host is down","code":502}}\n\ndata: [DONE]\n\n'
+                                  ;   sub_atom(A, _, _, _, 'a stream') -> R = 'data:{"choices":[{"index":0,"delta":{"content":"the "}}]}\n\ndata:{"choices":[{"index":0,"delta":{"content":"answer"},"finish_reason":"stop"}]}\n\ndata:[DONE]\n\n'
+                                  ;   atom_codes(A, Cs), member(X, Cs), X >= 0xDC80, X =< 0xDCFF -> R = '{"choices":[{"index":0,"message":{"role":"assistant","content":"that is no UTF-8"},"finish_reason":"stop"}]}'
+                                  ;   R = Ok
+                                  ))]),
+          format(S, "~q.~n", [(httpd_page(_, request(_, _, _, _, _, B), reply(St, [], R)) :-
+                                  ( is_list(B) -> atom_codes(A, B) ; A = B ),
+                                  ( sub_atom(A, _, _, _, 'cut it'), sub_atom(A, _, _, _, '"max_tokens":200,') -> St = 400, R = '{"error":{"message":"too much"}}' ; St = 200, said(A, R) ))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 40).']) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    cocolog(C),
+    sh_join(['timeout 60 ', C, ' -s ', Srv, ' -- ', Port, ' >/dev/null 2>&1'], Cmd),
+    spawn(Cmd, Pid),
+    sh_join(['lsof -iTCP:', Port, ' -sTCP:LISTEN >/dev/null 2>&1'], Listening),
+    ( proc_until(sh_exit(Listening, 0), 8000, 100) -> true ; true ),
+    format(atom(Url), 'http://127.0.0.1:~d/v1/chat/completions', [Port]),
+    live_env(['REASON_LIVE_API'-local, 'REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-Url, 'REASON_LIVE_RETRIES'-0, 'REASON_API_CACHE'-CDir]),
+    fixture(Down, ['']),
+    host_asked('well again', A1),
+    ( reason_live_failure(F1, _) -> true ; F1 = none ),
+    check('an error is a call that failed, with the status it names (3.1.0: a reply with no text)', A1-F1, none-502),
+    delete_file(Down),
+    host_asked('well again', A2),
+    check('and it is not kept: the host is well, and the same question is answered', A2, 'the answer'),
+    host_asked('no count', A3),
+    check('a count of tokens that is none costs no answer (3.1.0: a type error)', A3, 'the answer'),
+    findall(N-T, ( member(Q, ['no code', 'no text']), reason_live_stats_reset, nb_setval('$reason_live_rest', 0),
+                   ( lv_ask(test, sys, Q, _) -> T = text ; T = none ),
+                   reason_live_stats(St3), memberchk(unanswered-N, St3) ), Ns3),
+    check('an error that names no status is no answer, a reply with no text is one (3.1.0: both were)', Ns3, [1-none, 0-none]),
+    host_asked('in blocks', A4),
+    check('a text in blocks is a text', A4, 'the answer'),
+    atom_codes(Latin, [0'c, 0'a, 0'f, 0xDCE9]),
+    host_asked(Latin, A5),
+    check('a byte of a file that is no UTF-8 is sent as a character (3.1.0: as the byte)', A5, 'the answer'),
+    setenv('REASON_LIVE_STREAM', yes),
+    host_asked('a stream', A6),
+    check('a stream, with no blank after its data:', A6, 'the answer'),
+    host_asked('an object', A7),
+    check('a host that does not stream is heard too (3.1.0: no reply)', A7, 'the answer'),
+    host_asked('a broken stream', A8),
+    check('a stream that breaks with an error is no reply (3.1.0: its first words were)', A8, none),
+    unsetenv('REASON_LIVE_STREAM'),
+    setenv('REASON_LIVE_MAX_TOKENS', 100),
+    host_asked('cut it', A11),
+    unsetenv('REASON_LIVE_MAX_TOKENS'),
+    check('a reply the limit cut stands where the second try\'s call fails (3.1.0: it was lost)', A11, 'the ans'),
+    %% libcurl would give the request to the proxy, where nobody listens
+    findall(V-X, ( member(V, [http_proxy, no_proxy, 'NO_PROXY']), ( getenv(V, X) -> true ; X = none ) ), Olds),
+    setenv(http_proxy, 'http://127.0.0.1:9'), unsetenv(no_proxy), unsetenv('NO_PROXY'),
+    host_asked('with a proxy', A9),
+    forall(member(V-X, Olds), ( X == none -> unsetenv(V) ; setenv(V, X) )),
+    check('a request to this machine goes to no proxy', A9, 'the answer'),
+    %% a turn of a conversation with tools holds the run's budget too
+    setenv('REASON_LIVE_API', anthropic), setenv('REASON_LIVE_KEY', k),
+    findall(N10, ( member(B10, [500, 100000]), reason_live_budget(B10), reason_live_stats_reset, nb_setval('$reason_live_rest', 0),
+                   ( lv_tools_call(s, 1, sys, [], [json([role-user, content-q])], _) -> true ; true ),
+                   reason_live_stats(St10), memberchk(requests-N10, St10) ), Ns10),
+    reason_live_budget(none),
+    check('a tool\'s turn that the budget has no room for is not asked', Ns10, [0, 1]),
+    typology_load(english), reason_live_stats_reset, nb_setval('$reason_live_rest', 0),
+    reason_live_typology_tools(english, 'The judges all wigged and robed.', _),
+    reason_live_stats(St12), memberchk(requests-N12, St12),
+    check('a turn with no content ends the conversation: no turn can follow it', N12, 1),
+    proc_stop(Pid),
+    live_env([]),
+    fresh.
+
+host_asked(User, Answer) :-
+    nb_setval('$reason_live_rest', 0),
+    catch(backend(sys, User, Answer), E, Answer = raised(E)).
 
 %% 2.20.1: a reply the limit cut with no text is asked once more with
 %% twice the limit, REASON_LIVE_RETRY_MAX_TOKENS at most; any other reply
@@ -891,6 +1223,96 @@ retry_kept(Cut, Ended, Text, CutText) :-
           R7-H7-F7, none-2-200),
     catch(unsetenv('REASON_LIVE_RETRIES'), _, true),
     nb_setval('$reason_live_rest', 0).
+
+%% 3.1.0: `low' is the effort that is sent where nobody names one, and a
+%% model that takes no effort refused every request (400). The host here
+%% refuses a request that has an effort and a model whose name begins with
+%% `plain', in the words of the two APIs, and answers any other. It writes
+%% what it was asked, one letter a request: e for one with an effort, n
+%% for one without.
+effort_refused :-
+    section('a model that takes no effort is asked without it'),
+    fresh,
+    scratch(Dir),
+    atomic_list_concat([Dir, '/host.pl'], Srv),
+    atomic_list_concat([Dir, '/seen'], Seen),
+    atomic_list_concat([Dir, '/kept'], CDir),
+    write_file_from_codes(Seen, []),
+    Ok = '{"content":[{"type":"text","text":"answered"}],"stop_reason":"end_turn","usage":{"input_tokens":2,"output_tokens":5}}',
+    OkO = '{"choices":[{"index":0,"message":{"role":"assistant","content":"answered"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":5}}',
+    NoA = '{"type":"error","error":{"type":"invalid_request_error","message":"This model does not support the effort parameter."}}',
+    NoO = '{"error":{"message":"Unsupported parameter: \'reasoning_effort\' is not supported with this model.","type":"invalid_request_error"}}',
+    NoT = '{"type":"error","error":{"type":"invalid_request_error","message":"messages: at least one message is required"}}',
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page(Path, request(_, _, _, _, _, B), reply(St, [], R)) :-
+                                  ( is_list(B) -> atom_codes(A, B) ; A = B ),
+                                  ( sub_atom(A, _, _, _, effort) -> E = yes ; E = no ),
+                                  ( E == yes -> L = 0'e ; L = 0'n ),
+                                  append_file_from_codes(Seen, [L]),
+                                  (   sub_atom(A, _, _, _, 'refuse me') -> St = 400, R = NoT
+                                  ;   E == yes, sub_atom(A, _, _, _, '"model":"plain')
+                                  ->  ( Path == '/v1/messages' -> St = 400, R = NoA ; St = 422, R = NoO )
+                                  ;   St = 200, ( Path == '/v1/messages' -> R = Ok ; R = OkO )
+                                  ))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 40).']) ),
+        close(S)),
+    Port is 30000 + random(30000),
+    cocolog(C),
+    sh_join(['timeout 40 ', C, ' -s ', Srv, ' -- ', Port, ' >/dev/null 2>&1'], Cmd),
+    spawn(Cmd, Pid),
+    sh_join(['lsof -iTCP:', Port, ' -sTCP:LISTEN >/dev/null 2>&1'], Listening),
+    ( proc_until(sh_exit(Listening, 0), 8000, 100) -> true ; true ),
+    format(atom(Url), 'http://127.0.0.1:~d/v1/messages', [Port]),
+    format(atom(UrlO), 'http://127.0.0.1:~d/v1/chat/completions', [Port]),
+    forall(member(V-X, ['REASON_API_CACHE'-CDir, 'REASON_LIVE_URL'-Url, 'REASON_LIVE_MODEL'-plain,
+                        'REASON_LIVE_KEY'-k, 'REASON_LIVE_API'-anthropic, 'REASON_LIVE_RETRIES'-0]),
+           setenv(V, X)),
+    catch(unsetenv('REASON_LIVE_EFFORT'), _, true),
+    nb_setval('$reason_live_no_effort', []),
+    nb_setval('$reason_live_rest', 0),
+    effort_asked(Seen, one, A1, S1),
+    check('the request is refused for its effort, and asked again without it', A1-S1, answered-en),
+    effort_asked(Seen, two, A2, S2),
+    check('the next request to that model has none from the start', A2-S2, answered-n),
+    nb_setval('$reason_live_no_effort', []),
+    effort_asked(Seen, two, A3, S3),
+    check('a later process asks the same request and is answered from the files', A3-S3, answered-''),
+    setenv('REASON_LIVE_MODEL', thinker),
+    nb_setval('$reason_live_no_effort', [Url-plain]),
+    effort_asked(Seen, one, A4, S4),
+    check('another model of the same host still has its effort', A4-S4, answered-e),
+    setenv('REASON_LIVE_MODEL', plain),
+    nb_setval('$reason_live_no_effort', []),
+    setenv('REASON_LIVE_EFFORT', high),
+    effort_asked(Seen, three, A5, S5),
+    check('an effort that the caller names is not taken out: the call is refused', A5-S5, none-e),
+    catch(unsetenv('REASON_LIVE_EFFORT'), _, true),
+    nb_setval('$reason_live_rest', 0),
+    effort_asked(Seen, 'refuse me', A6, S6),
+    check('nor is it taken out for a refusal that does not name it', A6-S6, none-e),
+    nb_setval('$reason_live_rest', 0),
+    setenv('REASON_LIVE_API', openai), setenv('REASON_LIVE_URL', UrlO),
+    effort_asked(Seen, one, A7, S7),
+    check('the same with the OpenAI API''s field and words', A7-S7, answered-en),
+    setenv('REASON_LIVE_JSON_SCHEMA', '{"type":"object"}'),
+    nb_setval('$reason_live_no_effort', []),
+    effort_asked(Seen, schema, A8, S8),
+    check('a refusal that names the effort takes the effort, not the schema', A8-S8, answered-en),
+    proc_stop(Pid),
+    forall(member(V, ['REASON_API_CACHE', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL', 'REASON_LIVE_KEY',
+                      'REASON_LIVE_API', 'REASON_LIVE_RETRIES', 'REASON_LIVE_JSON_SCHEMA']),
+           catch(unsetenv(V), _, true)),
+    nb_setval('$reason_live_no_effort', []),
+    nb_setval('$reason_live_rest', 0),
+    fresh.
+
+%% the answer to User, and the letters that the host wrote meanwhile
+effort_asked(Seen, User, Answer, Letters) :-
+    write_file_from_codes(Seen, []),
+    ( lv_backend(sys, User, Answer0) -> Answer = Answer0 ; Answer = none ),
+    read_file_to_codes(Seen, Cs),
+    atom_codes(Letters, Cs).
 
 %% The cache file of the request lv_backend/3 sends with Max tokens holds
 %% Reply.

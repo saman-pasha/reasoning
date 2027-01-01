@@ -294,7 +294,28 @@ test_verifier :-
     ->  Got3 = compile_failed
     ;   Got3 = CompileVerdict
     ),
-    check('a compile failure is its own verdict', Got3, compile_failed).
+    check('a compile failure is its own verdict', Got3, compile_failed),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-key'),
+    c_compile('#include <stdio.h>\n#include <stdlib.h>\nint main(void) { puts(getenv("CODING_ENDPOINT_KEY_ENV") ? "seen" : "hidden"); if (getchar() == \'l\') for (int i = 0; i < 6000000; i++) putchar(\' \'); return 0; }\n',
+              plain, '', c17, KeyExe, _),
+    v2_run_cases([case('', hidden)], KeyExe, edge_trim, 5000, KeyC),
+    (   catch(once(v2_lang_verify(cocolog, 'main :- ( getenv(\'CODING_ENDPOINT_KEY_ENV\', _) -> writeln(seen) ; writeln(hidden) ).',
+                                  [case('', hidden)], [], edge_trim, 10000, KeyV)), _, fail)
+    ->  true
+    ;   KeyV = error
+    ),
+    unsetenv('CODING_ENDPOINT_KEY_ENV'),
+    check('a program that is judged sees no key (3.1.0: it did)', [KeyC, KeyV], [ok, verdict(ok, ok)]),
+    v2_run_cases([case(long, hidden)], KeyExe, edge_trim, 5000, LongC0),
+    v2_clean_exe(KeyExe),
+    (   catch(once(v2_lang_verify(cocolog, 'main :- format("hidden~t~6000000|").',
+                                  [case('', hidden)], [], edge_trim, 10000, LongV0)), _, fail)
+    ->  true
+    ;   LongV0 = error
+    ),
+    ( LongC0 = fail(cases([_])) -> LongC = stopped ; LongC = LongC0 ),
+    ( LongV0 = verdict(fail(cases([_])), not_run) -> LongV = stopped ; LongV = LongV0 ),
+    check('and is stopped where it writes more than 4 MB (3.1.0: it was not)', [LongC, LongV], [stopped, stopped]).
 
 %% A correct LCS: the DP table, with an empty second line read as empty.
 lcs_correct(Code) :-
@@ -431,7 +452,7 @@ test_runner :-
     v2_mode_effort(derive, DeriveEffort),
     check('derive uses low reasoning effort', DeriveEffort, low),
     v2_mode_effort(high, HighEffort),
-    check('high uses low effort', HighEffort, low),
+    check('high is high', HighEffort, high),
     v2_permute([1, 2, 3, 4, 5], 7, Order1, _),
     v2_permute([1, 2, 3, 4, 5], 7, Order2, _),
     (   Order1 == Order2
@@ -920,7 +941,16 @@ test_lang_context :-
     ;   format("silent verdict: ~w~n", [SilentVerdict]),
         Traced = no
     ),
-    check('a silent goal failure shows the tracer failures', Traced, yes).
+    check('a silent goal failure shows the tracer failures', Traced, yes),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-key'),
+    (   catch(once(v2_lang_verify(cocolog, 'main :- ( getenv(\'CODING_ENDPOINT_KEY_ENV\', _) -> seen ; hidden ).\nseen :- fail.\nhidden :- fail.',
+                                  [case('', x)], [], edge_trim, 10000, verdict(fail(cases([KeyFailure])), _))), _, fail)
+    ->  true
+    ;   KeyFailure = none
+    ),
+    unsetenv('CODING_ENDPOINT_KEY_ENV'),
+    findall(W, ( member(W, [seen, hidden]), once(sub_atom(KeyFailure, _, _, _, W)) ), KeyGoals),
+    check('and the program that is traced sees no key (3.1.0: it did)', KeyGoals, [hidden]).
 
 test_cocolog_skill :-
     section('cocolog skill'),

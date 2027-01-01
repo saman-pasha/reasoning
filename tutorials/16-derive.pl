@@ -242,10 +242,15 @@ a_repair :-
     program_derive(Task, [name(lesson), probes(0), infer(false)], Result),
     (   Result = planned(P, _, Log)
     ->  findall(R, member(round(R, _), Log), Rs),
-        must('the rounds', Rs, [derive(digit_sum), check, derive_repair(digit_sum)]),
+        %% the fact alone is asked for again first (since 3.1.0), and no
+        %% second answer comes here: then the whole concept is asked for
+        must('the rounds', Rs, [derive(digit_sum), check, derive_fact_fix(digit_sum), derive_repair(digit_sum)]),
         memberchk(round(check, [Fault]), Log),
-        must('the fault, said', Fault,
-             'example digit_sum(12345): the example says the value 14, and the sheet\'s formulas give the value 15'),
+        (   sub_atom(Fault, 0, _, _, 'example digit_sum(12345): the example says the value 14, and the sheet\'s formulas give the value 15 [candidate formula nodes in this computation: iterate state 1 (start) `abs(n)`')
+        ->  Said = said
+        ;   Said = Fault
+        ),
+        must('the fault, said, with the formulas it can come from', Said, said),
         program_call(P, digit_sum, [-909], O),
         must('digit_sum(-909)', O, value(18))
     ;   must('the program is made', Result, planned)

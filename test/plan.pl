@@ -31,7 +31,9 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [formulas, sheet_faults, templates, cases, edges, lists,
+    forall(member(S, [formulas, sheet_faults, templates, cases, edges, ints, mod_names, least_int, no_reply, loose_reply, resting, blame, loops,
+                      edges_range, random_inputs, deep, near, spans, prompt_sheets, big_floats, said_again,
+                      rc_small_floats, rc_no_refusal, rc_own_text, rc_or_loop, rc_endless, rc_edge_lengths, rc_given_twice, rc_state_of_param, rc_json_forms, rc_long_outcome, lists,
                       written(cocolog), written(python), written(c),
                       rounds, tasks, tool]),
            once(S)),
@@ -65,7 +67,27 @@ formulas :-
     pls_normalize_formula('a && !b', N1),
     plan_formula(N1, R1),
     check('a model''s && and ! are read in a slot, while plan_formula itself refuses them',
-          R1, ok(bin(and,name(a),un(not,name(b))))).
+          R1, ok(bin(and,name(a),un(not,name(b))))),
+    forall(tq_slot(T, Want),
+           ( pls_normalize_formula(T, N), plan_formula(N, R),
+             format(atom(L), 'in a slot, reads ~w', [T]),
+             check(L, R, ok(Want)) )).
+
+%% the words of other languages in a slot. `%' is `mod', whose remainder has
+%% the sign of the right side as in Python and in mathematics, and not rem;
+%% compared with 0 the two are one. `mod' is the operator after an operand, a
+%% parameter's name anywhere else (3.1.0).
+tq_slot('n % 2 == 1', bin(eq, bin(mod, name(n), num(int, 2)), num(int, 1))).
+tq_slot('n % 2 != 0', bin(ne, bin(rem, name(n), num(int, 2)), num(int, 0))).
+tq_slot('(a * b) mod mod', bin(mod, bin(mul, name(a), name(b)), name(mod))).
+tq_slot('b * b rem mod', bin(rem, bin(mul, name(b), name(b)), name(mod))).
+tq_slot('a % mod', bin(mod, name(a), name(mod))).
+tq_slot('mod(a + b, 7)', call(mod, [bin(add, name(a), name(b)), num(int, 7)])).
+tq_slot('if mod > 0 then mod else 1', cond(bin(gt, name(mod), num(int, 0)), name(mod), num(int, 1))).
+tq_slot('mod == 0 and not p', bin(and, bin(eq, name(mod), num(int, 0)), un(not, name(p)))).
+tq_slot('xs[0] mod m', bin(mod, call(get, [name(xs), num(int, 0)]), name(m))).
+tq_slot('s.length() > 0 && !done', bin(and, bin(gt, call(len, [name(s)]), num(int, 0)), un(not, name(done)))).
+tq_slot('\'a && b % c\' + str(mod)', bin(add, str("a && b % c"), call(str, [name(mod)]))).
 
 tq_reads('n quot 2 rem 3', bin(rem, bin(quot, name(n), num(int, 2)), num(int, 3))).
 tq_reads('not a and b or c', bin(or, bin(and, un(not, name(a)), name(b)), name(c))).
@@ -363,7 +385,8 @@ templates :-
     check('a range is kept: an argument past its max is refused', O1, raised(out_of_range)),
     program_call(P, divisors, [0], O2),
     check('the sheet\'s own refusal comes before the range\'s', O2, raised(not_positive)),
-    plan_examples(P, [sheet(halves_over_two, [], int, [], none, [example([2000], value(1))], [])], Ms2),
+    memberchk(sheet(halves_over_two, HPs, HR, HRq, HC, _, HRs), Sheets),
+    plan_examples(P, [sheet(halves_over_two, HPs, HR, HRq, HC, [example([2000], value(1))], HRs)], Ms2),
     findall(T, ( member(M, Ms2), plan_mismatch_said(M, T) ), Ts2),
     ( Ts2 = [T2|_], sub_atom(T2, _, _, _, 'example halves_over_two(2000): the example says the value 1, and the sheet\'s formulas give the error out_of_range (an argument is outside its parameter\'s min and max)'), sub_atom(T2, _, _, _, 'range mismatch') -> GotTs2 = said ; GotTs2 = Ts2 ),
     check('an example outside the range, said', GotTs2, said),
@@ -443,8 +466,11 @@ edges :-
     findall(T, ( member(X3, FC2), sub_atom(X3, 0, 27, _, T) ), TC2),
     check('the same to 100000: the range\'s own end is an edge', TC2, ['edge count_divisors(100000)']),
     tq_edges('{"name":"count_a","params":[{"name":"s","type":"string","max":100000}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"len(s) - 1","where":"code(s, i) == 97"},"examples":[{"args":["banana"],"value":3},{"args":[""],"value":0}]}', FS),
-    check('a string\'s max length is an edge, the first example\'s string repeated', FS,
-          ['edge count_a("bananabananabananaba" (a string of 100000 code points, its first 20 these)): no outcome within 20000 steps; every input in the ranges of the parameters must give its outcome within 20000 steps: choose a computation of fewer steps, or give the range the task allows (min, max)']),
+    check('a count over the characters of a string: a step a character, no fault', FS, []),
+    %% a fifth of the pairs of characters: 18 000 steps for 300 characters, 50 000 for 500
+    tq_edges('{"name":"some_pairs","params":[{"name":"s","type":"string","max":100000}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"len(s) * len(s) quot 5 - 1","where":"code(s, i quot len(s)) == code(s, i rem len(s))"},"examples":[{"args":["banana"],"value":1},{"args":[""],"value":0}]}', FS2),
+    check('a string\'s max length is an edge, the first example\'s string repeated, 500 code points at most', FS2,
+          ['edge some_pairs("bananabananabananaba" (a string of 500 code points, its first 20 these)): no outcome within 20000 steps; every input in the ranges of the parameters must give its outcome within 20000 steps: choose a computation of fewer steps, or give the range the task allows (min, max)']),
     tq_edges('{"name":"first_code","params":[{"name":"s","type":"string"}],"result":"int","computation":{"kind":"formula","value":"code(s, 0)"},"examples":[{"args":["a"],"value":97},{"args":["é"],"value":233}]}', FI),
     check('an index_error no example names, said', FI,
           ['edge first_code(""): raises index_error, and no example of first_code raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']).
@@ -756,9 +782,405 @@ rounds :-
     program_plan('the isqrt', [edges(false), repairs(0)], R7),
     (   R7 = planned(_, _, Log7) -> true ; Log7 = R7 ),
     check('with no edge check, the search up through 0 to n is made', Log7, [round(plan, [])]),
+    %% asked of ask.pl alone, as this file loads it
+    rc_double_sheet(Sheet8),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('the double of n', plan, Sheet8)),
+    program_plan('twice(n: int) -> int: the double of n.', [repairs(0)], R8),
+    ( R8 = failed([F8], _) -> rc_has(F8, 'the program has no function twice([int]) -> int, which the task names', G8) ; G8 = R8 ),
+    check('a program without the function that the task names is refused (3.1.0: planned)', G8, yes),
     retractall(reason_live_stub(_, _, _)).
 
 tq_wrong_factorial('{"functions":[{"name":"factorial","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"n < 0","raise":"negative_input"}],"computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"1","op":"mul","term":"i"},"examples":[{"args":[5],"value":100},{"args":[0],"value":1}]}]}').
+
+%% ---- what the review of 2027-01-01 found in the sheets (3.1.0) ----------------------
+
+%% One function f of the int n (and the string s, the bool p) planned from supplied facts.
+rc_given(Fields, Opts, R) :-
+    atomic_list_concat(['{"functions":[{"name":"f","params":[{"name":"n","type":"int"},{"name":"s","type":"string"},{"name":"p","type":"bool"}],', Fields, '}]}'], J),
+    ( catch(program_plan_given(J, Opts, R0), E, R0 = threw(E)) -> R = R0 ; R = no_result ).
+
+rc_fault(Fields, F) :-
+    rc_given(Fields, [edges(false)], R),
+    ( R = failed([F|_], _) -> true ; F = R ).
+
+rc_formula_fault(V, F) :-
+    atomic_list_concat(['"result":"int","computation":{"kind":"formula","value":"', V, '"},"examples":[{"args":[1,"a",true],"value":1},{"args":[2,"b",true],"value":2}]'], J),
+    rc_fault(J, F).
+
+rc_has(F, Part, Got) :- ( atom(F), sub_atom(F, _, _, _, Part) -> Got = yes ; Got = no(F) ).
+rc_hasnt(F, Part, Got) :- ( atom(F), \+ sub_atom(F, _, _, _, Part) -> Got = yes ; Got = no(F) ).
+
+ints :-
+    section('two ints are one value or two'),
+    rc_given('"result":"int","computation":{"kind":"formula","value":"86400 * n + 1"},"examples":[{"args":[100,"a",true],"value":8640000},{"args":[365,"a",true],"value":31536000}]', [edges(false)], R),
+    ( R = failed([_, _], _) -> G = two_faults ; G = R ),
+    check('a formula one too much past a million is a fault of both examples', G, two_faults),
+    ( pls_same(value([1000000]), value([1000001])) -> G2 = same ; G2 = different ),
+    check('in a list too', G2, different),
+    ( pls_same(value(33.333333), value(33.333333333)) -> G3 = same ; G3 = different ),
+    check('a float keeps its tolerance', G3, same),
+    ( catch(pls_same(value(9223372036854775807), value(-1)), E, G4 = threw(E)) -> ( var(G4) -> G4 = same ; true ) ; G4 = different ),
+    check('two ints whose difference is past 64 bits', G4, different),
+    ( plt_same(value(12586269025), value(12586269024)) -> G5 = same ; G5 = different ),
+    check('the tasks\' check the same', G5, different).
+
+mod_names :-
+    section('mod: the remainder with the sign of the right side, or a function of that name'),
+    rc_given('"result":"int","computation":{"kind":"formula","value":"(n % 7) * 100 + n mod -7"},"examples":[{"args":[10,"a",true],"value":296},{"args":[-1,"a",true],"value":599}]', [], R1),
+    ( R1 = planned(P1, _, _) -> findall(O, ( member(N, [-10, -7, 0, 9223372036854775807]), program_call(P1, f, [N, "", true], O) ), G1) ; G1 = R1 ),
+    check('as Python\'s % gives it, each sign, the greatest int too', G1, [value(397), value(0), value(0), value(0)]),
+    J = '{"functions":[{"name":"weekday_after","params":[{"name":"day","type":"int","min":0,"max":6},{"name":"shift","type":"int","min":-1000,"max":1000}],"result":"int","computation":{"kind":"formula","value":"mod(day + shift, 7)"},"examples":[{"args":[1,3],"value":4},{"args":[6,2],"value":1}]}',
+    H = ',{"name":"mod","params":[{"name":"a","type":"int"},{"name":"m","type":"int","min":1}],"result":"int","computation":{"kind":"formula","value":"(a rem m + m) rem m + 100 * (a quot 1000)"},"examples":[{"args":[-1,7],"value":6},{"args":[9,7],"value":2}]}',
+    atomic_list_concat([J, ']}'], J1), atomic_list_concat([J, H, ']}'], J2),
+    program_plan_given(J1, [], R2), ( R2 = planned(P2, _, _) -> program_call(P2, weekday_after, [0, -1], O2) ; O2 = R2 ),
+    check('mod(a, b) with no function of that name', O2, value(6)),
+    program_plan_given(J2, [edges(false)], R3),
+    ( R3 = planned(P3, _, _) -> program_call(P3, weekday_after, [0, -1], O3), program_call(P3, mod, [1001, 7], O4) ; O3 = R3, O4 = none ),
+    check('and with one: the sheets\' own function runs', O3-O4, value(6)-value(100)),
+    rc_formula_fault('s mod 2', F5), rc_has(F5, 'quot and rem take two ints', G5), check('of a string it is a fault', G5, yes),
+    rc_given('"result":"int","computation":{"kind":"formula","value":"if n > 5 then [][0] quot 2 else n mod 5"},"examples":[{"args":[1,"a",true],"value":1},{"args":[2,"b",true],"value":2}]', [edges(false)], R6),
+    ( R6 = planned(_, _, _) -> G6 = planned ; G6 = R6 ),
+    check('an element of the empty list is an int where one is wanted', G6, planned).
+
+least_int :-
+    section('the least int\'s literal in a formula at fault'),
+    rc_fault('"result":"int","computation":{"kind":"fold","var":"i","from":"0","to":"n","start":"-9223372036854775808","op":"max","term":"i * i rem 7"},"examples":[{"args":[5,"a",true],"value":5},{"args":[1,"a",true],"value":1}]', F1),
+    rc_has(F1, 'fold (start) `-9223372036854775808` at characters 1-20', G1),
+    check('a wrong example is said, the literal with its place', G1, yes),
+    rc_formula_fault('len(-9223372036854775808 + n)', F2),
+    rc_has(F2, 'at characters 1-29', G2),
+    check('a type fault is said', G2, yes),
+    %% its negative is no int: the formula reads, and raises when it runs
+    plan_formula('-(-9223372036854775808)', R3),
+    check('a minus before the least int reads', R3, ok(un(neg, num(int, -9223372036854775808)))),
+    %% an element of [] has no type of its own
+    rc_formula_fault('len(sublist([1], [][1], 2))', F4),
+    rc_has(F4, 'give the error index_error', G4),
+    check('an element of [] is taken where a call wants an int, and asked for when it runs', G4, yes),
+    rc_formula_fault('if [][0] then 1 else 2', F5),
+    rc_has(F5, '`[][0]\' is a ?, and a condition must be a bool', G5),
+    check('and a fault about one names no variable of the reader', G5, yes).
+
+no_reply :-
+    section('a model that gives no reply'),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('another task', plan, x)),
+    ( program_plan('the double of n', [], R1) -> true ; R1 = no_result ),
+    check('the first question', R1, failed(['the model gave no reply'], [round(plan, ['the model gave no reply'])])),
+    assertz(reason_live_stub('the half of n', plan, 'I cannot.')),
+    ( program_plan('the half of n', [], R2) -> true ; R2 = no_result ),
+    check('the repair question: the first round stays in the log', R2,
+          failed(['the model gave no reply'], [round(plan, ['the reply has no JSON object that reads']), round(plan_repair, ['the model gave no reply'])])),
+    retractall(reason_live_stub(_, _, _)).
+
+loose_reply :-
+    section('a reply that is no JSON'),
+    forall(member(T, ['{functions: [{name: "f"}]}', 'I think { this } is hard', '{"functions": [{"name": "f", "x": nul}]}', '{"functions": 1e400}']),
+           ( ( catch(program_plan_given(T, [], R0), E, R0 = threw(E)) -> true ; R0 = no_result ),
+             check(T, R0, failed(['the reply has no JSON object that reads'], [round(given, ['the reply has no JSON object that reads'])])) )),
+    rc_double_sheet(Sheet),
+    retractall(reason_live_stub(_, _, _)),
+    assertz(reason_live_stub('the double of n', plan, 'I cannot do {this}.')),
+    assertz(reason_live_stub('the double of n', plan_repair, Sheet)),
+    answer(program_plan('the double of n', [], R1), R1, G1),
+    ( G1 = planned(_, _, Log1) -> findall(N1, ( member(round(_, F1), Log1), length(F1, N1) ), Ns1) ; Ns1 = G1 ),
+    check('a word in braces and then a sheet: the repair round is asked, and the program made', Ns1, [1, 0]),
+    retractall(reason_live_stub(_, _, _)),
+    atom_concat(Head, '}', Sheet), atom_concat(Head, ',"ok":true,}', Loose), !,
+    answer(program_plan_given(Loose, [], R2), R2, G2), ( G2 = planned(_, _, _) -> P2 = planned ; P2 = G2 ),
+    check('a sheet with a true and a comma too many reads (3.1.0: a type error)', P2, planned).
+
+%% A fact sheet that is right at the first reading: double(n) is n * 2.
+rc_double_sheet('{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":0,"max":1000}],"result":"int","requires":[],"computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[1],"value":2},{"args":[3],"value":6}]}]}').
+
+%% A MODEL THAT RESTS AFTER A FAILED CALL IS NOT ASKED, AND A PLAN ASKED
+%% BEFORE IS STILL MADE, from the cache, whatever form the API has (3.1.0: for
+%% the local profile and for openai with its own key the answer was `no
+%% model'). The URL answers nothing, so a question the cache does not hold
+%% gets no reply.
+resting :-
+    section('a plan from the cache, while the model rests'),
+    scratch(Dir),
+    forall(member(What-Env, ['the local profile'-['REASON_LIVE_API'-local], 'openai with its own key'-['REASON_LIVE_API'-openai, 'OPENAI_API_KEY'-k],
+                             'a key of this library'-['REASON_LIVE_API'-openai, 'REASON_LIVE_KEY'-k]]),
+           ( rc_env(['REASON_LIVE_MODEL'-m, 'REASON_LIVE_URL'-'http://127.0.0.1:9/v1/chat/completions', 'REASON_LIVE_RETRIES'-0, 'REASON_API_CACHE'-Dir|Env]),
+             rc_kept_plan('the double of n'),
+             get_time(Now), nb_setval('$reason_live_rest', Now),
+             findall(G, ( member(Task, ['the double of n', 'the half of n']), answer(program_plan(Task, [repairs(0)], R), R, G0),
+                          ( G0 = planned(_, _, _) -> G = planned ; G0 = failed(Fs, _) -> G = Fs ; G = G0 ) ), Gs),
+             check(What, Gs, [planned, ['the model gave no reply']]) )),
+    rc_env(['REASON_LIVE_MODEL'-m, 'REASON_LIVE_API'-local, 'REASON_API_CACHE'-Dir]),
+    answer(program_plan('the double of n', R4), R4, G4),
+    check('with no URL there is no model, at rest or not', G4, failed(['no model'], [])),
+    rc_env([]).
+
+%% The variables of the model unset, then the ones given set.
+rc_env(Pairs) :-
+    forall(member(V, ['REASON_LIVE_API', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL', 'REASON_LIVE_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY',
+                      'REASON_LIVE_EFFORT', 'REASON_LIVE_MAX_TOKENS', 'REASON_LIVE_RETRIES', 'REASON_LIVE_JSON_SCHEMA', 'REASON_API_CACHE']),
+           catch(unsetenv(V), _, true)),
+    forall(member(V-X, Pairs), setenv(V, X)),
+    nb_setval('$reason_live_rest', 0).
+
+%% The reply to the plan's first question, in the cache as a run before
+%% would have left it.
+rc_kept_plan(Task) :-
+    plan_prompt(System), format(atom(User), 'TASK:~n~w~n~nGive the sheets.', [Task]),
+    plan_json_schema_file(File), setenv('REASON_LIVE_JSON_SCHEMA', File),
+    lv_url(openai, Url), lv_body(openai, Url, m, 8000, System, User, Body),
+    unsetenv('REASON_LIVE_JSON_SCHEMA'),
+    json_codes(Body, Cs), reason_api_cache_file(Url, Cs, Kept),
+    rc_double_sheet(Sheet),
+    json_codes(json([choices-[json([index-0, message-json([role-assistant, content-Sheet]), finish_reason-stop])]]), Reply),
+    reason_api_cache_put(Kept, Reply).
+
+blame :-
+    section('a mismatch names the part that gave the outcome'),
+    rc_fault('"result":"int","requires":[{"when":"n <= 0","raise":"negative_input"}],"computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[0,"a",true],"value":0},{"args":[3,"a",true],"value":6}]', F1),
+    rc_has(F1, 'requires 1 (when) `n <= 0`', G1), check('a refusal that raised: its condition is named', G1, yes),
+    rc_hasnt(F1, 'failing formula node', G2), check('and the value\'s formula, which was not reached, is not', G2, yes),
+    J = '{"functions":[{"name":"g","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"half(n - 1) + 1"},"examples":[{"args":[5],"value":3},{"args":[0],"value":1}]},{"name":"half","params":[{"name":"k","type":"int","min":0}],"result":"int","computation":{"kind":"formula","value":"k quot 2"},"examples":[{"args":[4],"value":2},{"args":[5],"value":2}]}]}',
+    program_plan_given(J, [edges(false)], R), ( R = failed([F3|_], _) -> true ; F3 = R ),
+    rc_hasnt(F3, 'range mismatch', G3), check('a helper\'s out_of_range is no fault of the example\'s arguments', G3, yes),
+    rc_has(F3, 'half(n - 1) + 1', G4), check('and the formula that calls it is named', G4, yes),
+    J5 = '{"functions":[{"name":"h","params":[{"name":"n","type":"int","min":0,"max":1}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[5],"value":10},{"args":[1],"value":2}]}]}',
+    program_plan_given(J5, [edges(false)], R5), ( R5 = failed([F5|_], _) -> true ; F5 = R5 ),
+    rc_has(F5, 'range mismatch', G5), check('an argument outside its own range still is', G5, yes).
+
+rc_loop(States, While, Updates, F) :-
+    atomic_list_concat(['"result":"int","computation":{"kind":"iterate","state":[', States, '],"while":"', While, '","update":[', Updates, '],"result":"0"},"examples":[{"args":[2000000,"a",true],"value":1},{"args":[1,"a",true],"value":0}]'], J),
+    rc_fault(J, F).
+
+loops :-
+    section('a loop that does not end, and one that is only long'),
+    rc_loop('{"name":"i","start":"0"}', 'i < n', '{"name":"i","value":"if i < n then i + 1 else i"}', F1),
+    rc_hasnt(F1, 'loop progress', G1), check('the guard is the loop\'s own condition: no fault of the update', G1, yes),
+    rc_loop('{"name":"a","start":"n"},{"name":"b","start":"1"}', 'a != b', '{"name":"a","value":"if a > b then a - b else a"},{"name":"b","value":"if b > a then b - a else b"}', F2),
+    rc_hasnt(F2, 'loop progress', G2), check('a != b, a > b and b > a: one of the two goes down', G2, yes),
+    rc_loop('{"name":"i","start":"0"}', 'i < n', '{"name":"i","value":"if n > 5 then i else i + 1"}', F3),
+    rc_has(F3, 'loop progress fault: while `i < n` can repeat', G3), check('a guard that holds for ever is still named', G3, yes),
+    rc_loop('{"name":"i","start":"0"},{"name":"hi","start":"n"}', 'i < hi', '{"name":"i","value":"if p then i else i + 1"}', F4),
+    rc_hasnt(F4, 'control state `hi` has no update', G4), check('a constant bound beside it is not', G4, yes),
+    rc_loop('{"name":"k","start":"n"}', 'n > 2', '{"name":"k","value":"k - 1"}', F5),
+    rc_has(F5, 'names no state', G5), check('a condition that names no state is named', G5, yes).
+
+edges_range :-
+    section('an edge inside the range that a helper refuses'),
+    J = '{"functions":[{"name":"g","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"last_digit(n) + 1"},"examples":[{"args":[5],"value":6},{"args":[17],"value":8}]},{"name":"last_digit","params":[{"name":"k","type":"int","min":0,"max":1000}],"result":"int","computation":{"kind":"formula","value":"k rem 10"},"examples":[{"args":[4],"value":4},{"args":[15],"value":5}]}]}',
+    program_plan_given(J, [], R), ( R = failed([F|_], _) -> true ; F = R ),
+    rc_has(F, 'raises out_of_range, and no example of g raises it', G),
+    check('the function the task names must not refuse what its own range allows', G, yes).
+
+random_inputs :-
+    section('the random inputs lie in the declared ranges'),
+    forall(member(r(T, Lo, Hi), [r(int, -1, 1000000000), r(int, -1000000000, 10), r(int, any, -100), r(int, 9223372036854775000, any), r(int, -9223372036854775808, -9223372036854775800),
+                                 r(int, 10, 10), r(int, any, -9223372036854775800), r(int, 9223372036854775800, 9223372036854775807),
+                                 r(float, 0, 100), r(float, 1, any), r(float, 5000, 9000), r(float, -5.0, 1000000.0), r(float, any, -100.0), r(string, 32, 32), r(string, 30, 100), r(list(int), 32, 32), r(int, any, any), r(string, 0, 3)]),
+           ( S = sheet(f, [param(x, T)], int, [], none, [], [x-range(Lo, Hi)]),
+             ( catch(plan_random_calls([S], [count(50), seed(7)], Cs), _, fail) -> true ; Cs = [] ),
+             findall(V, ( member(_-[V], Cs), rc_in(V, Lo, Hi) ), In), length(In, N),
+             format(atom(L), '~w from ~w to ~w', [T, Lo, Hi]), check(L, N, 50) )).
+
+rc_in(V, Lo, Hi) :-
+    ( number(V) -> N = V ; string(V) -> string_length(V, N) ; length(V, N) ),
+    ( Lo == any -> true ; N >= Lo ), ( Hi == any -> true ; N =< Hi ).
+
+deep :-
+    section('brackets nested at the left'),
+    numlist(1, 14, Ks), foldl([K, T0, T]>>format(atom(T), '(~w * 2 + ~d)', [T0, K]), Ks, n, Text),
+    atomic_list_concat(['"result":"int","computation":{"kind":"formula","value":"', Text, '"},"examples":[{"args":[0,"a",true],"value":1},{"args":[1,"a",true],"value":2}]'], J),
+    call_with_inference_limit(rc_fault(J, F), 5000000, Lim),
+    ( Lim == inference_limit_exceeded -> G = too_long ; rc_has(F, 'the example says the value 1', G) ),
+    check('fourteen levels and a wrong example: the fault within five million inferences', G, yes).
+
+near :-
+    section('a syntax fault\'s place is the token the parser stopped at'),
+    forall(member(T-P, ['(a + b) * (c - d))'-'near characters 18-18,', 'n * 2 + n n'-'near characters 11-11,', 'a and and b'-'near characters 7-9,',
+                        '((a + b) * c'-'near the end of the formula after character 12,', '(a + b'-'near the end of the formula after character 6,',
+                        'a "x y"'-'near characters 3-7,', 'xs[]'-'near characters 4-4,', 'n +'-'near the end of the formula after character 3,']),
+           ( plan_formula(T, error(M)), rc_has(M, P, G), check(T, G, yes) )).
+
+spans :-
+    section('a type fault\'s place'),
+    rc_formula_fault('len(s) + code(s, s)', F1), rc_hasnt(F1, 'at characters 4', G1), check('the first text that looks alike is not the place', G1, yes),
+    rc_formula_fault('if n mod 2 == 0 && !p then s else 0', F2), rc_hasnt(F2, 'at characters 37', G2), check('no place past the end of the model\'s own 35 characters', G2, yes),
+    rc_formula_fault('(n) rem (s)', F3), rc_has(F3, '`n rem s` at characters 1-11', G3), check('rem between two brackets has its place', G3, yes),
+    rc_formula_fault('n +\\n  len(n)', F4), rc_has(F4, 'line 2, column 3', G4), check('a second line', G4, yes).
+
+prompt_sheets :-
+    section('the prompt\'s own sheets'),
+    plan_prompt(System), atomic_list_concat(Lines, '\n', System),
+    findall(L, ( member(L, Lines), sub_atom(L, 0, _, _, '{"functions":[{') ), Ls), length(Ls, N), check('whole sheets in the prompt', N, 3),
+    forall(member(L, Ls), ( program_plan_given(L, [], R), ( R = planned(_, _, _) -> G = planned ; G = R ), sub_atom(L, 23, 12, _, H), check(H, G, planned) )).
+
+big_floats :-
+    section('a float past an int in an int\'s example'),
+    rc_fault('"result":"int","computation":{"kind":"formula","value":"n"},"examples":[{"args":[1e19,"a",true],"raise":"int_overflow"},{"args":[1,"a",true],"value":1}]', F),
+    check('said', F, 'f: example 1: an argument is not of its parameter\'s type').
+
+said_again :-
+    section('a formula said again reads as itself'),
+    forall(member(T, ['(if c then a else b) or d', '(a == b) == c', '(a < b) != (c < d)', 'a or (if b then c else d)', 'f(if a then b else c, d)']),
+           ( plan_formula(T, ok(A)), plan_said(A, S), plan_formula(S, R), check(T, R, ok(A)) )).
+
+
+%% ---- the second reading of the sheets (3.1.0) ----------------------------------------
+
+%% A sheet f of the float x, its formula and its examples.
+rc_of_float(V, Exs, R) :-
+    atomic_list_concat(['{"functions":[{"name":"f","params":[{"name":"x","type":"float","min":0.0,"max":1000.0}],"result":"float","computation":{"kind":"formula","value":"', V, '"},"examples":[', Exs, ']}]}'], J),
+    program_plan_given(J, [edges(false)], R).
+
+rc_small_floats :-
+    section('floats under 1'),
+    Exs = '{"args":[1.0],"value":1e-9},{"args":[0.5],"value":5e-10}',
+    rc_of_float('x / 1000000.0', Exs, R1), ( R1 = failed([F1|_], _) -> true ; F1 = R1 ),
+    rc_has(F1, 'the example says the value 1.0e-9, and the sheet\'s formulas give the value 1.0e-6', G1),
+    check('nanometres in metres, a thousand times too much, are a fault', G1, yes),
+    rc_of_float('0.0', Exs, R2), ( R2 = failed([_, _], _) -> G2 = two_faults ; G2 = R2 ), check('and so is 0 for each of them', G2, two_faults),
+    rc_of_float('x / 1000000000.0', Exs, R3), ( R3 = planned(_, _, _) -> G3 = planned ; G3 = R3 ), check('the right formula is planned', G3, planned),
+    rc_of_float('x / 30.0', '{"args":[1.0],"value":0.033333},{"args":[100.0],"value":3.333333}', R4), ( R4 = planned(_, _, _) -> G4 = planned ; G4 = R4 ),
+    check('and a thirtieth that a model rounds to six places', G4, planned),
+    findall(W, ( member(A-B, [0.0-1.2e-16, 1.0e-9-0.0, 0.0-9.5e-7, [0.5, 2.0e-8]-[0.5, 3.0e-8], [0.000123]-[0.00012345]]), ( pls_same(value(A), value(B)) -> W = same ; W = different ) ), G5),
+    check('an example that says 0 takes a rounding error, no other value takes 0; in a list each element', G5, [same, different, different, different, same]),
+    ( plt_same(value(2.0e-10), value(0.0)) -> G6 = same ; G6 = different ), check('the tasks\' check the same', G6, different).
+
+rc_no_refusal :-
+    section('an example\'s error that nothing raises, and a helper that refuses'),
+    rc_fault('"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[-1,"a",true],"raise":"negative_input"},{"args":[3,"a",true],"value":6}]', F1),
+    rc_has(F1, 'no refusal of these sheets raises negative_input', G1), check('the missing refusal is named', G1, yes),
+    rc_hasnt(F1, 'n * 2', G2), check('and the right formula is not', G2, yes),
+    rc_fault('"result":"int","requires":[{"when":"n < -5","raise":"negative_input"}],"computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[-1,"a",true],"raise":"negative_input"},{"args":[3,"a",true],"value":6}]', F3),
+    rc_has(F3, 'requires 1 (when) `n < -5`', G3), check('a refusal with that name and a wrong condition is named', G3, yes),
+    rc_fault('"result":"int","computation":{"kind":"first","var":"v","from":"1","to":"n","where":"v > 3","otherwise_raise":"none_found"},"examples":[{"args":[9,"a",true],"raise":"none_found"},{"args":[2,"a",true],"raise":"none_found"}]', F4),
+    rc_has(F4, 'first (where) `v > 3`', G4), check('an error of a search that finds nothing is one that the sheet has', G4, yes),
+    J = '{"functions":[{"name":"g","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"half(n - 1) + 1"},"examples":[{"args":[5],"value":3},{"args":[0],"value":1}]},{"name":"half","params":[{"name":"k","type":"int","min":0}],"result":"int","computation":{"kind":"formula","value":"k quot 2"},"examples":[{"args":[4],"value":2},{"args":[5],"value":2}]}]}',
+    program_plan_given(J, [edges(false)], R5), ( R5 = failed([F5|_], _) -> true ; F5 = R5 ),
+    rc_has(F5, 'a function that the formulas call refused its argument', G5), check('a helper that refuses its argument is said', G5, yes).
+
+rc_own_text :-
+    section('a fault quotes the text that the model wrote, and counts its place there'),
+    forall(member(V-P, ['if p && n > 0 then s else n'-'`s` at characters 20-20,', 'if n % 2 == 0 && !p then s else 0'-'`s` at characters 26-26,', 'len(n % 2 == 0)'-'`len(n rem 2 == 0)` at characters 1-15,',
+                        'p && n >'-'`p && n >\' does not read: it ends where a value was wanted [near the end of the formula after character 8,',
+                        'p && n = 1'-'[near characters 8-8,', 'n + 1 // 2'-'[near characters 7-8,', 'n ** 2'-'[near characters 3-4,', 'if 0 < n < 9 then 1 else 2'-'[near characters 10-10,',
+                        '1 + quot(n)'-'[near characters 5-8,', 'len(\'$\' + s) + $ n'-'[near characters 16-16,', 'len(\'N\') + N'-'[near characters 12-12,', 'n + 3n'-'[near characters 5-6,', 'n + 99999999999999999999'-'[near characters 5-24,']),
+           ( rc_formula_fault(V, F), rc_has(F, P, G), check(V, G, yes) )),
+    rc_formula_fault('if p && !(n > 0) || n % 2 == 1 then n * 7 else n', F2), rc_has(F2, 'at characters 1-48,', G2), check('a wrong example too', G2, yes),
+    numlist(1, 14, Ks), foldl([K, T0, T]>>format(atom(T), '(~w * 2 + ~d)', [T0, K]), Ks, n, Text), atom_length(Text, L3),
+    rc_formula_fault(Text, F3), format(atom(P3), 'at characters 1-~d,', [L3]), rc_has(F3, P3, G3), check('and of fourteen brackets nested at the left', G3, yes).
+
+%% The sentence for a loop that had no outcome, without the million steps.
+rc_stall(States, While, Updates, T) :-
+    atomic_list_concat(['{"name":"f","params":[{"name":"n","type":"int"},{"name":"m","type":"int"}],"result":"int","computation":{"kind":"iterate","state":[', States, '],"while":"', While, '","update":[', Updates, '],"result":"0"},"examples":[]}'], J0),
+    json_parse(J0, J), plan_sheet(J, sheet(_, _, _, _, C, _, _), []),
+    plan_mismatch_said(mismatch(f, [5, 5], value(1), limit, C), T).
+
+rc_or_loop :-
+    section('a loop whose condition is an or'),
+    Ss = '{"name":"i","start":"0"},{"name":"j","start":"0"}',
+    rc_stall(Ss, 'i < n or j < m', '{"name":"i","value":"if i < n then i + 1 else i"},{"name":"j","value":"if j < m then j + 1 else j"}', T1),
+    rc_hasnt(T1, 'loop progress', G1), check('one of the two moves in each turn: no fault of the updates', G1, yes),
+    rc_stall(Ss, 'not (i >= n and j >= m)', '{"name":"i","value":"if i < n then i + 1 else i"},{"name":"j","value":"if j < m then j + 1 else j"}', T2),
+    rc_hasnt(T2, 'loop progress', G2), check('the same said with not and and', G2, yes),
+    rc_stall(Ss, 'i < n or j < m', '{"name":"i","value":"if i < n then i + 1 else i"},{"name":"j","value":"if j < m and i >= 9 then j + 1 else j"}', T3),
+    rc_has(T3, 'loop progress fault: while `i < n or j < m` can repeat', G3), check('where j waits for an i that has stopped, both are named', G3, yes),
+    findall(W, ( between(1, 9, K), format(atom(W), 'i == ~d or j == ~d', [K, K]) ), Ws), atomic_list_concat(Ws, ') and (', W0), format(atom(W4), '(~w) and i < 0 and i > 0', [W0]),
+    statistics(inferences, I0),
+    rc_stall(Ss, W4, '{"name":"i","value":"if i > 9 then i + 1 else i"},{"name":"j","value":"if j > 9 then j + 1 else j"}', T4),
+    statistics(inferences, I1), ( I1 - I0 < 20000000 -> G4 = T4 ; G4 = too_long ),
+    rc_hasnt(G4, 'loop progress', G5), check('a condition with many ors is asked within a bound', G5, yes).
+
+%% A text doubled for ever passes the million steps in twenty turns, so the
+%% budget of each example costs nothing here; of a loop that only counts it is
+%% some ten seconds, for each example that has no answer.
+rc_endless :-
+    section('one example with no answer stands for the others'),
+    rc_given('"result":"int","computation":{"kind":"iterate","state":[{"name":"t","start":"s"}],"while":"len(t) < n","update":[{"name":"t","value":"if p then t + t else \'\'"}],"result":"len(t)"},"examples":[{"args":[1,"ab",true],"value":2},{"args":[9000000,"ab",true],"value":2},{"args":[9000000,"abc",true],"value":3},{"args":[5,"ab",true],"value":7},{"args":[9000000,"abcd",true],"value":4}]', [edges(false)], R1),
+    ( R1 = failed(Fs1, _) -> findall(W, ( member(F, Fs1), ( sub_atom(F, _, _, _, 'no answer within a million steps') -> W = no_answer ; sub_atom(F, _, _, _, 'the value 7, and the sheet\'s formulas give the value 8') -> W = another_value ; W = F ) ), G1) ; G1 = R1 ),
+    check('the first with no answer is said, and the wrong value after it', G1, [no_answer, another_value]),
+    rc_given('"result":"int","computation":{"kind":"iterate","state":[{"name":"t","start":"s"}],"while":"len(t) < n","update":[{"name":"t","value":"t + t"}],"result":"len(t)"},"examples":[{"args":[1,"ab",true],"value":2},{"args":[9,"ab",true],"value":16},{"args":[100000,"ab",true],"value":131072}]', [edges(false)], R2),
+    ( R2 = planned(_, _, _) -> G2 = planned ; G2 = R2 ), check('long examples that have their answers', G2, planned).
+
+%% The lengths of the strings or lists that the edge check gives a parameter.
+rc_lengths(T, Lo, Hi, Ex, Ns) :-
+    plan_edge_calls([sheet(f, [param(x, T)], int, [], none, [example([Ex], value(0))], [x-range(Lo, Hi)])], Cs),
+    findall(N, ( member(_-[V], Cs), ( string(V) -> string_length(V, N) ; length(V, N) ) ), Ns).
+
+rc_edge_lengths :-
+    section('the lengths of the edge inputs'),
+    forall(member(e(T, Lo, Hi, Ex, Want), [e(string, 0, 1000000, "ab", 500), e(string, 0, 40, "ab", 40), e(string, 600, 5000, "ab", 600), e(list(int), 0, 1000000000, [1], 10000), e(list(int), 3, 3, [1], 3)]),
+           ( rc_lengths(T, Lo, Hi, Ex, Ns), max_list(Ns, G), format(atom(L), 'the longest ~w from ~w to ~w', [T, Lo, Hi]), check(L, G, Want) )),
+    findall(N, ( member(T-Ex, [string-"ab", list(int)-[1], list(list(int))-[[1]]]), rc_lengths(T, 20000, any, Ex, Ns), member(N, Ns), N < 20000 ), G2),
+    check('none is shorter than the range allows', G2, []),
+    J = '{"functions":[{"name":"twice_each","params":[{"name":"s","type":"string","min":0,"max":1000000}],"result":"string","computation":{"kind":"fold","var":"v","from":"0","to":"len(s) - 1","start":"\'\'","op":"add","term":"char(code(s, v)) + char(code(s, v))"},"examples":[{"args":["ab"],"value":"aabb"},{"args":[""],"value":""}]}]}',
+    program_plan_given(J, [], R3), ( R3 = planned(_, _, _) -> G3 = planned ; G3 = R3 ),
+    check('a text built one character at a time is no fault', G3, planned).
+
+rc_given_twice :-
+    section('a name that stands twice, and a name that is a call'),
+    rc_loop('{"name":"i","start":"0"}', 'i < n', '{"name":"i","value":"i + 1"},{"name":"i","value":"i + 2"}', F1),
+    rc_has(F1, 'iterate: update gives `i\' two values', G1), check('two updates of one state', G1, yes),
+    rc_loop('{"name":"i","start":"0"},{"name":"i","start":"1"}', 'i < n', '{"name":"i","value":"i + 1"}', F2),
+    rc_has(F2, 'iterate: state has the name `i\' twice', G2), check('two starts of one state', G2, yes),
+    S = '{"name":"f","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"n"},"examples":[{"args":[1],"value":1},{"args":[2],"value":2}]}',
+    atomic_list_concat(['{"functions":[', S, ',', S, ']}'], J3), program_plan_given(J3, [], R3),
+    check('two sheets of one name', R3, failed(['f: two sheets have this name; give one sheet for each function'], [round(given, ['f: two sheets have this name; give one sheet for each function'])])),
+    J4 = '{"functions":[{"name":"weekday_after","params":[{"name":"d","type":"int","min":-100,"max":100}],"result":"int","computation":{"kind":"formula","value":"rem(d, 7)"},"examples":[{"args":[8],"value":1},{"args":[6],"value":6}]},{"name":"rem","params":[{"name":"a","type":"int"},{"name":"m","type":"int","min":1}],"result":"int","computation":{"kind":"formula","value":"(a rem m + m) rem m"},"examples":[{"args":[-1,7],"value":6},{"args":[9,7],"value":2}]}]}',
+    program_plan_given(J4, [], R4), ( R4 = failed([F4|_], _) -> true ; F4 = R4 ),
+    rc_has(F4, 'and no word of the formulas (and, or, not, quot, rem, if, then, else, true, false); it was rem', G4), check('a helper with the name rem, which no formula would call', G4, yes),
+    atomic_list_concat(Parts, 'rem(d, 7)', J4), atomic_list_concat(Parts, 'rest(d, 7)', J50), atomic_list_concat(Parts5, '"name":"rem"', J50), atomic_list_concat(Parts5, '"name":"rest"', J5),
+    program_plan_given(J5, [], R5), ( R5 = planned(P5, _, _) -> program_call(P5, weekday_after, [-1], G5) ; G5 = R5 ), check('with a name of its own it runs', G5, value(6)),
+    program_plan_given('{"functions":[{"name":"f","params":[{"name":"true","type":"bool"}],"result":"bool","computation":{"kind":"formula","value":"not true"},"examples":[{"args":[false],"value":true},{"args":[true],"value":false}]}]}', [], R6),
+    ( R6 = failed([F6|_], _) -> true ; F6 = R6 ), rc_has(F6, 'parameter 1\'s name must be', G6), check('a parameter with the name true, which a formula reads as the value', G6, yes),
+    Root = '{"kind":"iterate","state":[{"name":"~w","start":"0"}],"while":"~w * ~w < ~w","update":[{"name":"~w","value":"~w + 1"}],"result":"~w"}',
+    forall(member(W-Want, [i-'iterate: state `i\' has the name of a variable of another case', j-planned]),
+           ( format(atom(C1), Root, [i, i, i, '-n', i, i, '-i']), format(atom(C2), Root, [W, W, W, n, W, W, W]),
+             format(atom(C), '"result":"int","computation":{"kind":"cases","cases":[{"when":"n < 0","computation":~w}],"otherwise":~w},"examples":[{"args":[9,"a",true],"value":3},{"args":[-9,"a",true],"value":-3}]', [C1, C2]),
+             rc_given(C, [edges(false)], R7), ( R7 = failed([F7|_], _) -> true ; R7 = planned(_, _, _) -> F7 = planned ; F7 = R7 ),
+             rc_has(F7, Want, G7), format(atom(L7), 'the loops of two cases, the second over ~w', [W]), check(L7, G7, yes) )),
+    format(atom(C9), Root, [i, i, i, '-n', i, i, '-i']),
+    format(atom(D9), '"result":"int","computation":{"kind":"cases","cases":[{"when":"n < 0","computation":~w}],"otherwise":{"kind":"count","var":"i","from":"1","to":"n","where":"i * i < n"}},"examples":[{"args":[9,"a",true],"value":2},{"args":[-9,"a",true],"value":-3}]', [C9]),
+    rc_fault(D9, F9), check('a count over the state of another case', F9, 'f: count (var): `i\' is the name of a parameter, of a function or of a variable of another case; the loop\'s variable must be a new name'),
+    rc_fault('"result":"int","computation":{"kind":"cases","cases":[{"when":"n > 0","computation":{"kind":"formula","value":"1"}}]},"examples":[{"args":[9,"a",true],"value":1},{"args":[1,"a",true],"value":1}]', F8),
+    check('cases with no otherwise', F8, 'f: cases: otherwise, the computation where no case holds, is missing'),
+    program_plan_given('{"functions":[{"name":"f","params":[{"name":"A","type":"int"},{"name":"B","type":"int"}],"result":"int","computation":{"kind":"formula","value":"1"},"examples":[{"args":[9,1],"value":1},{"args":[1,1],"value":1}]}]}', [], R10),
+    ( R10 = failed(Fs10, _) -> findall(x, ( member(X10, Fs10), sub_atom(X10, _, _, _, 'two parameters have one name') ), Xs10), length(Fs10, N10), G10 = N10-Xs10 ; G10 = R10 ),
+    check('two parameters whose names are none: each is said, and not that they are one', G10, 2-[]).
+
+%% What the prompt says of a state with a parameter's name.
+rc_state_of_param :-
+    section('a state with the name of a parameter'),
+    rc_given('"result":"int","computation":{"kind":"iterate","state":[{"name":"n","start":"n * 2"},{"name":"k","start":"n + 1"}],"while":"n < 0","update":[{"name":"n","value":"n + 1"}],"result":"k"},"examples":[{"args":[3,"a",true],"value":7},{"args":[5,"a",true],"value":11}]', [edges(false)], R1),
+    ( R1 = planned(_, _, _) -> G1 = planned ; G1 = R1 ), check('its start reads the parameter, and a start after it the state', G1, planned),
+    plan_prompt(P2), rc_has(P2, 'its start can read the parameter, and the starts after it read the state', G20), ( G20 == yes -> G2 = said ; G2 = not_said ),
+    check('the prompt says so', G2, said).
+
+rc_json_forms :-
+    section('what JSON a model writes for a sheet'),
+    J1 = '{"functions":[{"name":"fact","params":[{"name":"n","type":"int","min":0,"max":25}],"result":"int","computation":{"kind":"fold","var":"i","from":"1","to":"n","start":"1","op":"mul","term":"i"},"examples":[{"args":[3],"value":6},{"args":[21],"value":51090942171709440000}]}]}',
+    program_plan_given(J1, [], R1), ( R1 = failed([F1], _) -> true ; F1 = R1 ),
+    rc_has(F1, 'the number 51090942171709440000 is past 64 bits. An int outcome past 64 bits is an error: write "raise": "int_overflow"', G1), check('a value past 64 bits is named', G1, yes),
+    atomic_list_concat(Parts, '"value":51090942171709440000', J1), atomic_list_concat(Parts, '"raise":"int_overflow"', J2),
+    program_plan_given(J2, [], R2), ( R2 = planned(_, _, _) -> G2 = planned ; G2 = R2 ), check('said as the error it is, it is planned', G2, planned),
+    rc_given('"requires":null,"result":"int","computation":{"kind":"formula","value":"n"},"examples":[{"args":[3,"a",true],"value":3,"raise":null},{"args":[4,"a",true],"value":4}]', [edges(false)], R3),
+    ( R3 = planned(_, _, _) -> G3 = planned ; G3 = R3 ), check('a field that is null is not given', G3, planned),
+    program_plan_given('{"functions":[{"name":"f","params":[{"name":"n","type":"int","min":0,"max":1e9}],"result":"int","computation":{"kind":"formula","value":"n"},"examples":[{"args":[3],"value":3},{"args":[4],"value":4}]}]}', [], R4),
+    ( R4 = planned(P4, _, _) -> findall(O, ( member(N, [1000000000, 1000000001]), program_call(P4, f, [N], O) ), G4) ; G4 = R4 ), check('a max of 1e9', G4, [value(1000000000), raised(out_of_range)]),
+    program_plan_given('{"functions":[{"name":"answer","params":[],"result":"int","computation":{"kind":"formula","value":"42"},"examples":[{"args":[],"value":42}]}]}', [], R5),
+    ( R5 = planned(P5, _, _) -> program_call(P5, answer, [], G5) ; G5 = R5 ), check('a function with no parameter has one example', G5, value(42)),
+    rc_fault('"result":"int","computation":{"kind":"formula","value":"n"},"examples":[{"args":[3,"a",true],"value":3}]', F6), check('any other has two', F6, 'f: give two examples at least, each with its outcome'),
+    forall(member(K8-C8, [fold-'{"kind":"fold","var":"v","from":"0","to":"n","start":"0","op":"add","term":"(if n > 2 then [7, v] else [])[0]"}', iterate-'{"kind":"iterate","state":[{"name":"k","start":"(if n > 2 then [7] else [])[0]"},{"name":"i","start":"0"}],"while":"i < n","update":[{"name":"k","value":"k + 7"},{"name":"i","value":"i + 1"}],"result":"k"}']),
+           ( format(atom(F8), '"result":"int","computation":~w,"examples":[{"args":[3,"a",true],"value":28},{"args":[1,"a",true],"raise":"index_error"}]', [C8]),
+             rc_given(F8, [edges(false)], R8), ( R8 = planned(_, _, _) -> G8 = planned ; G8 = R8 ), format(atom(L8), 'an element of a list or of [], in a slot of ~w', [K8]), check(L8, G8, planned) )),
+    findall(W, ( member(J7, [@(null), 42, [json([])], "", []]), ( catch(program_plan_given(J7, [], R7), E7, R7 = threw(E7)) -> true ; R7 = no_answer ), ( R7 = failed(Fs7, _) -> W = Fs7 ; W = R7 ) ), G7),
+    check('no sheet, whatever stands in its place', G7, [['the reply has no JSON object that reads'], ['the reply has no JSON object that reads'], ['the reply has no JSON object that reads'], ['the reply has no JSON object that reads'], ['the reply has no JSON object that reads']]).
+
+rc_long_outcome :-
+    section('a wrong formula that makes a long text'),
+    rc_fault('"result":"string","computation":{"kind":"iterate","state":[{"name":"t","start":"s"},{"name":"i","start":"0"}],"while":"i < n","update":[{"name":"t","value":"t + t"},{"name":"i","value":"i + 1"}],"result":"t"},"examples":[{"args":[16,"ab",true],"value":"ab"},{"args":[1,"ab",true],"value":"abab"}]', F),
+    rc_has(F, '(its first 300 characters of 131074)', G1), check('the fault says how long it is', G1, yes),
+    ( atom(F), atom_length(F, N), N < 1000 -> G2 = short ; G2 = long ), check('and is a question that a model can read', G2, short).
 
 %% ---- the tasks ---------------------------------------------------------------------
 
@@ -789,6 +1211,17 @@ tasks :-
 %% ---- the command line ----------------------------------------------------------------
 
 tool :-
+    section('the tools, where the model gives no reply'),
+    %% nobody listens on port 9 (3.1.0: the bench left such a task out of its
+    %% total, and the other tool ended with no word)
+    rc_env(['REASON_LIVE_MODEL'-m, 'REASON_LIVE_API'-openai, 'REASON_LIVE_KEY'-k, 'REASON_LIVE_URL'-'http://127.0.0.1:9/v1/chat/completions',
+            'REASON_LIVE_RETRIES'-0, 'REASON_LIVE_TIMEOUT'-5, 'REASON_API_CACHE'-off]),
+    cocolog_run('-s tools/plan/bench.pl -- --method plan factorial digit_sum 2>/dev/null', Text0, _),
+    has('the bench counts both tasks, none made', 'made 0 of 2; every case right 0; cases right 0 of 10', Text0),
+    cocolog_run('-s tools/plan/code.pl -- --method plan the factorial of n 2>&1', Text9, Exit9),
+    check('the other tool ends with 1', Exit9, 1),
+    has('and says why', '- the model gave no reply', Text9),
+    rc_env([]),
     section('tools/plan/code.pl --method plan'),
     (   ( getenv('REASON_LIVE_KEY', K1), K1 \== '' ; getenv('ANTHROPIC_API_KEY', K2), K2 \== '' )
     ->  format("  SKIP: a key is set, and the tool would call the model~n", [])

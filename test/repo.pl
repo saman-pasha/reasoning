@@ -500,7 +500,7 @@ model_facts(C) :-
     findall(R, ( member(R, Fs), ( R = rule(_, _, evidence(none, _)) ; R = generator(_, _, evidence(none, _)) ) ), NoEv),
     check('and each rule and generator has its line at the commit', NoEv, []),
     ( memberchk(rule(version, _, evidence(EF, EL)), Fs) -> true ; EF = none, EL = 0 ),
-    check('a rule''s evidence', EF-EL, 'CLAUDE.md'-255),
+    check('a rule''s evidence: the line that grep -n gives', EF-EL, 'CLAUDE.md'-268),
     findall(M, member(at_module(M), Fs), Ats),
     check('the modules a first call loads', Ats, [signal, stream, thread]).
 
@@ -2952,6 +2952,10 @@ loop_rules :-
                'op(200, xf, ff)'-declare, 'findall(P-T, current_op(P, T, ip), L)'-declare]),
     ( loop_goal_in('term_to_atom(T, \'a ff\')', declare) -> R5 = declare ; R5 = not_declare ),
     check('a read is no declaration, asked with the part bound', R5, not_declare),
+    ( getenv('REASON_LIVE_KEY', Old6) -> true ; Old6 = none ), setenv('REASON_LIVE_KEY', 'made-up'),
+    loop:loop_sh('cd / && echo "$REASON_LIVE_KEY|$PWD|it''s"; exit 3', 20, O6, X6),
+    ( Old6 == none -> unsetenv('REASON_LIVE_KEY') ; setenv('REASON_LIVE_KEY', Old6) ),
+    check('a build or a test of the loop does not see the key that the loop asks its model with', O6-X6, '|/|it\'s\n'-3),
     Goals = [g(1, 'op(200, xf, ff)', pre, x), g(2, 'term_to_atom(T, \'a ff\')', batch, x),
              g(3, 'format(atom(A), \'~q\', [ff(a)])', batch, x)],
     Parts = [part(declare, [a], ''), part(read, [b], '')],

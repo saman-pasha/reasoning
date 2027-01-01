@@ -5,8 +5,8 @@
 %%
 %% Cases are case(Id, Ops, Expected) terms, Ops a list of
 %% op(OpName, Args) as in traces. Result is
-%% wf_cases(Pass, Right, Total, Wrong), Pass yes exactly when every case
-%% gives Expected.
+%% wf_cases(Pass, Right, Total, Wrong), Pass yes exactly when there are cases
+%% and every one gives Expected.
 
 :- use_module(library(json)).
 
@@ -20,7 +20,7 @@ wf_cases_check(Domain, K, Cases, wf_cases(Pass, Right, Total, Wrong)) :-
     length(Cases, Total),
     length(Wrong, NWrong),
     Right is Total - NWrong,
-    (   Wrong == []
+    (   Wrong == [], Total > 0
     ->  Pass = yes
     ;   Pass = no
     ).

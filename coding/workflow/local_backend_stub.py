@@ -40,11 +40,11 @@ def make_handler(reply_text, log_file, model_name):
             raw = self.rfile.read(length)
             try:
                 req = json.loads(raw.decode("utf-8"))
+                msgs = req.get("messages", [])
+                text_chars = sum(len(str(m.get("content", ""))) for m in msgs if isinstance(m, dict))
             except Exception as exc:
                 self._send(400, {"error": str(exc)})
                 return
-            msgs = req.get("messages", [])
-            text_chars = sum(len(str(m.get("content", ""))) for m in msgs if isinstance(m, dict))
             rec = {
                 "path": self.path,
                 "model": req.get("model", ""),

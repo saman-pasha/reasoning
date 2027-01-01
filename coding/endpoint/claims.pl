@@ -54,7 +54,8 @@
 %% does not hold the agent for ever.
 %%
 %% Settings:
-%%   CODING_ENDPOINT_CLAIMS          on; off checks nothing
+%%   CODING_ENDPOINT_CLAIMS          on; off checks nothing, and so it is
+%%                                    with no CODING_ENDPOINT_TOKEN (3.1.0)
 %%   CODING_ENDPOINT_CLAIMS_ASK      on; ask for claims where the reply
 %%                                    wrote none; off asks nothing, repo
 %%                                    asks only where CODING_ENDPOINT_REPO
@@ -76,6 +77,7 @@
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- use_module('coding/repo/oracle.pl').
+:- use_module('coding/shell.pl').
 
 %% ---- the statistics a request's trace line carries --------------------
 
@@ -96,7 +98,12 @@ ep_claims_count(Passes, Run, Held, Failed) :-
 
 %% ---- when ---------------------------------------------------------------
 
+%% A BLOCK IS A PROGRAM, and a client can have the model say one: claim_run.pl's
+%% guard is against a mistake, and a name that is made at run time passes it. So
+%% where no token is set, and each client of the port and each web page that a
+%% user opens is answered, no claim is asked for and no block is run
 ep_claims_on :-
+    ep_token(Token), Token \== '',
     ep_env('CODING_ENDPOINT_CLAIMS', on, Value),
     downcase_atom(Value, Lower),
     \+ memberchk(Lower, [off, '0', no, false]).
@@ -231,12 +238,13 @@ ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     ->  %% (2.97.0) the reply answers `no checks', as the note offers: the
         %% question is answered, and is not asked
         Body1 = Body, Resp1 = none, Text1 = ''
-    ;   ep_claims_ask_on,
+    ;   ep_claims_ask_on
+    ->  %% a question with no answer fails the pass: the agent has its own
+        %% reply, and no pass is logged
         ep_claims_ask_body(Body, Resp0, Compare, Body1),
         ep_forward(Body1, Alias, Status1, Resp1),
         Status1 =:= 200,
         ep_reply_text(Resp1, Text1)
-    ->  true
     ;   %% CODING_ENDPOINT_CLAIMS_ASK=off (or `repo' with no repository)
         %% keeps the claim question from making a full-context call when
         %% the reply wrote no check blocks (3.0.0)
@@ -249,7 +257,7 @@ ep_claims_pass(Key, Body, Alias, Resp0, Resp) :-
     length(Failed, NFailed),
     NHeld is NRun - NFailed,
     ep_claims_count(0, NRun, NHeld, NFailed),
-    catch(ep_claims_log(Key, Results, NRun, NHeld, NFailed), _, true),
+    ignore(catch(ep_claims_log(Key, Results, NRun, NHeld, NFailed), _, true)),
     ep_usage(Resp0, U0),
     (   Resp1 == none
     ->  U01 = U0
@@ -316,7 +324,7 @@ ep_claims_log(Key, Results, NRun, NHeld, NFailed) :-
                 Lines),
         atomic_list_concat(Lines, Text),
         atom_codes(Text, Codes),
-        append_file_from_codes(File, Codes)
+        ( catch(append_file_from_codes(File, Codes), _, fail) -> true ; true )
     ).
 
 ep_claims_join(Found, '', Found) :- !.
@@ -466,11 +474,8 @@ ep_claims_run_all(Blocks, Compare, Results) :-
     os_pid(Pid),
     get_time(T),
     Stamp is truncate(T * 1000) mod 1000000000,
-    format(atom(Dir), '/tmp/ep_claims_~w_~w', [Pid, Stamp]),
-    (   catch(make_directory(Dir), _, fail)
-    ->  true
-    ;   true
-    ),
+    format(atom(Dir0), '/tmp/ep_claims_~w_~w', [Pid, Stamp]),
+    ep_code_unique_dir(Dir0, 0, Dir),
     findall(r(Block, Verdict),
             ( nth1(I, Blocks, Block),
               (   Block = compare(Text)
@@ -503,14 +508,17 @@ ep_claim_run(Dir, I, Block, Verdict) :-
     ).
 
 %% by closed.sh: an endpoint that is stopped meanwhile leaves the check, and
-%% it must not hold the port
+%% it must not hold the port. The check is a model's text: it has neither
+%% the endpoint's keys nor its tokens in its environment
 ep_claim_command(Dir, I, Seconds, Cmd) :-
     ep_claim_runner(Runner),
     current_prolog_flag(executable, Exe),
     ep_int('CODING_ENDPOINT_CLAIMS_SECONDS', 20, Seconds),
     absolute_file_name('coding/endpoint/closed.sh', Closed),
-    format(atom(Cmd), 'cd ~w && exec sh ~w timeout ~w ~w -s ~w -- check~w.pl 2>/dev/null',
-           [Dir, Closed, Seconds, Exe, Runner, I]).
+    codegen_env_prefix('', Env),
+    maplist(codegen_shell_quote, [Dir, Closed, Exe, Runner], [QDir, QClosed, QExe, QRunner]),
+    format(atom(Cmd), 'cd ~w && exec sh ~w ~wtimeout ~w ~w -s ~w -- check~w.pl 2>/dev/null',
+           [QDir, QClosed, Env, Seconds, QExe, QRunner, I]).
 
 %% (2.55.0) A CLAIM ABOUT CODE THAT IS NEITHER PROLOG NOR SWIPL QUOTES ITS
 %% REFERENCE. A check is the agent's own reading of its reference, so

@@ -1,12 +1,15 @@
 /* mvcc.c -- C backend for the MVCCStore master class contract.
  *
  * Snapshot isolation with write-write conflict detection and atomic commit.
- * Keys and values are opaque byte strings at this ABI; the ctypes adapter
- * encodes Python keys/values with pickle, so arbitrary pickleable Python
- * objects (including nested containers and strings) round-trip.  Master
- * tests use string keys and integer values; key equality is by encoded key
- * bytes (exact Python-object identity is not preserved between separate
- * but equal key objects of different types, e.g. 1 vs True).
+ * Keys and values are opaque byte strings at this ABI, and two keys are one
+ * key when their bytes are equal.  The ctypes adapter gives each Python key
+ * a number, the same one for the keys that Python calls equal, and encodes
+ * values with pickle, so arbitrary pickleable Python values (including
+ * nested containers and strings) round-trip.
+ *
+ * A call that gets no memory changes nothing and says so: mv_init_put is 0,
+ * mv_tx_put, mv_tx_delete and mv_tx_commit are -1, mv_new, mv_begin and
+ * mv_snapshot are NULL.
  *
  * ABI (compiled as a shared library and called through ctypes):
  *   MVCCStore *mv_new(void);
@@ -23,7 +26,10 @@
  *   int        mv_tx_put(Tx *tx, const unsigned char *k, size_t kn,
  *                        const unsigned char *v, size_t vn);
  *   int        mv_tx_delete(Tx *tx, const unsigned char *k, size_t kn);
+ *                1 staged, 0 the transaction is closed
  *   int        mv_tx_commit(Tx *tx);
+ *                1 committed, 0 a conflict or a closed transaction; after
+ *                -1 the transaction is open and can be committed again
  *   void       mv_tx_rollback(Tx *tx);
  *   void       mv_tx_free(Tx *tx);
  *   void       mv_free_text(void *p);
@@ -132,16 +138,23 @@ static KeyHist *find_key(MVCCStore *s, const unsigned char *k, size_t kn) {
     return NULL;
 }
 
+/* Room for MORE keys after those of the store; 0 when there is no memory. */
+static int reserve_keys(MVCCStore *s, int more) {
+    int nc = s->cap ? s->cap : 8;
+    KeyHist *nk;
+    if (s->n + more <= s->cap) return 1;
+    while (nc < s->n + more) nc *= 2;
+    nk = (KeyHist *)realloc(s->keys, (size_t)nc * sizeof(KeyHist));
+    if (!nk) return 0;
+    s->keys = nk;
+    s->cap = nc;
+    return 1;
+}
+
 static KeyHist *ensure_key(MVCCStore *s, const unsigned char *k, size_t kn) {
     KeyHist *kh = find_key(s, k, kn);
     if (kh) return kh;
-    if (s->n == s->cap) {
-        int nc = s->cap ? s->cap * 2 : 8;
-        KeyHist *nk = (KeyHist *)realloc(s->keys, (size_t)nc * sizeof(KeyHist));
-        if (!nk) return NULL;
-        s->keys = nk;
-        s->cap = nc;
-    }
+    if (!reserve_keys(s, 1)) return NULL;
     kh = &s->keys[s->n];
     memset(kh, 0, sizeof(*kh));
     kh->key = bytes_copy(k, kn);
@@ -150,25 +163,15 @@ static KeyHist *ensure_key(MVCCStore *s, const unsigned char *k, size_t kn) {
     return kh;
 }
 
-static int hist_append(KeyHist *kh, long long ver, int present,
-                       const unsigned char *v, size_t vn) {
-    VerEnt *e;
-    if (kh->n == kh->cap) {
-        int nc = kh->cap ? kh->cap * 2 : 4;
-        VerEnt *nv = (VerEnt *)realloc(kh->vers, (size_t)nc * sizeof(VerEnt));
-        if (!nv) return 0;
-        kh->vers = nv;
-        kh->cap = nc;
-    }
-    e = &kh->vers[kh->n];
-    memset(e, 0, sizeof(*e));
-    e->ver = ver;
-    e->present = present;
-    if (present) {
-        e->val = bytes_copy(v, vn);
-        if (vn > 0 && !e->val.p) return 0;
-    }
-    kh->n++;
+/* Room for one more version of a key; 0 when there is no memory. */
+static int reserve_version(KeyHist *kh) {
+    int nc = kh->cap ? kh->cap * 2 : 4;
+    VerEnt *nv;
+    if (kh->n < kh->cap) return 1;
+    nv = (VerEnt *)realloc(kh->vers, (size_t)nc * sizeof(VerEnt));
+    if (!nv) return 0;
+    kh->vers = nv;
+    kh->cap = nc;
     return 1;
 }
 
@@ -201,16 +204,25 @@ static int latest(KeyHist *kh, long long upto, int *present,
 int mv_init_put(MVCCStore *s, const unsigned char *k, size_t kn,
                 const unsigned char *v, size_t vn) {
     KeyHist *kh;
+    VerEnt *first;
     int j;
     if (!s) return 0;
-    kh = ensure_key(s, k, kn);
-    if (!kh) return 0;
+    first = (VerEnt *)calloc(1, sizeof(VerEnt));
+    if (!first) return 0;
+    first->present = 1;
+    first->val = bytes_copy(v, vn);
+    kh = (vn > 0 && !first->val.p) ? NULL : ensure_key(s, k, kn);
+    if (!kh) {
+        bytes_free(&first->val);
+        free(first);
+        return 0;
+    }
     for (j = 0; j < kh->n; j++) bytes_free(&kh->vers[j].val);
     free(kh->vers);
-    kh->vers = NULL;
-    kh->n = 0;
-    kh->cap = 0;
-    return hist_append(kh, 0, 1, v, vn);
+    kh->vers = first;
+    kh->n = 1;
+    kh->cap = 1;
+    return 1;
 }
 
 long long mv_version(MVCCStore *s) {
@@ -228,47 +240,22 @@ int mv_get(MVCCStore *s, const unsigned char *k, size_t kn,
     return present ? 1 : 0;
 }
 
-static void buf_put_u32(unsigned char **buf, size_t *len, size_t *cap,
-                        uint32_t v) {
-    size_t need = *len + 4;
-    if (need > *cap) {
-        size_t nc = *cap ? *cap : 64;
-        while (nc < need) nc *= 2;
-        unsigned char *nb = (unsigned char *)realloc(*buf, nc);
-        if (!nb) return;
-        *buf = nb;
-        *cap = nc;
-    }
-    if (*buf && *len + 4 <= *cap) {
-        unsigned char *p = *buf + *len;
-        p[0] = (unsigned char)(v & 0xffu);
-        p[1] = (unsigned char)((v >> 8) & 0xffu);
-        p[2] = (unsigned char)((v >> 16) & 0xffu);
-        p[3] = (unsigned char)((v >> 24) & 0xffu);
-        *len += 4;
-    }
+static void put_u32(unsigned char *buf, size_t *len, uint32_t v) {
+    buf[(*len)++] = (unsigned char)(v & 0xffu);
+    buf[(*len)++] = (unsigned char)((v >> 8) & 0xffu);
+    buf[(*len)++] = (unsigned char)((v >> 16) & 0xffu);
+    buf[(*len)++] = (unsigned char)((v >> 24) & 0xffu);
 }
 
-static void buf_put_bytes(unsigned char **buf, size_t *len, size_t *cap,
-                          const unsigned char *src, size_t n) {
-    size_t need = *len + n;
-    if (need > *cap) {
-        size_t nc = *cap ? *cap : 64;
-        while (nc < need) nc *= 2;
-        unsigned char *nb = (unsigned char *)realloc(*buf, nc);
-        if (!nb) return;
-        *buf = nb;
-        *cap = nc;
-    }
-    if (*buf && *len + n <= *cap) {
-        if (n > 0) memcpy(*buf + *len, src, n);
-        *len += n;
-    }
+static void put_bytes(unsigned char *buf, size_t *len,
+                      const unsigned char *src, size_t n) {
+    if (n > 0) memcpy(buf + *len, src, n);
+    *len += n;
 }
 
 unsigned char *mv_snapshot(MVCCStore *s, size_t *outn) {
-    unsigned char *buf = NULL;
-    size_t len = 0, cap = 0;
+    unsigned char *buf;
+    size_t need = 4, len = 0;
     int i;
     uint32_t count = 0;
     if (!s || !outn) return NULL;
@@ -277,19 +264,23 @@ unsigned char *mv_snapshot(MVCCStore *s, size_t *outn) {
         const unsigned char *v = NULL;
         size_t vn = 0;
         latest(&s->keys[i], s->version, &present, &v, &vn);
-        if (present) count++;
+        if (!present) continue;
+        count++;
+        need += 8 + s->keys[i].key.n + vn;
     }
-    buf_put_u32(&buf, &len, &cap, count);
+    buf = (unsigned char *)malloc(need);
+    if (!buf) return NULL;
+    put_u32(buf, &len, count);
     for (i = 0; i < s->n; i++) {
         int present = 0;
         const unsigned char *v = NULL;
         size_t vn = 0;
         latest(&s->keys[i], s->version, &present, &v, &vn);
         if (!present) continue;
-        buf_put_u32(&buf, &len, &cap, (uint32_t)s->keys[i].key.n);
-        buf_put_u32(&buf, &len, &cap, (uint32_t)vn);
-        buf_put_bytes(&buf, &len, &cap, s->keys[i].key.p, s->keys[i].key.n);
-        buf_put_bytes(&buf, &len, &cap, v, vn);
+        put_u32(buf, &len, (uint32_t)s->keys[i].key.n);
+        put_u32(buf, &len, (uint32_t)vn);
+        put_bytes(buf, &len, s->keys[i].key.p, s->keys[i].key.n);
+        put_bytes(buf, &len, v, vn);
     }
     *outn = len;
     return buf;
@@ -330,38 +321,33 @@ static int tx_set_write(Tx *tx, const unsigned char *k, size_t kn,
                         int present, const unsigned char *v, size_t vn) {
     int idx = find_write(tx, k, kn);
     Write *w;
-    if (idx >= 0) {
+    Bytes val = bytes_copy(v, present ? vn : 0);
+    if (val.n > 0 && !val.p) return -1;
+    if (idx < 0) {
+        if (tx->n == tx->cap) {
+            int nc = tx->cap ? tx->cap * 2 : 4;
+            Write *nw = (Write *)realloc(tx->writes, (size_t)nc * sizeof(Write));
+            if (!nw) {
+                bytes_free(&val);
+                return -1;
+            }
+            tx->writes = nw;
+            tx->cap = nc;
+        }
+        idx = tx->n;
         w = &tx->writes[idx];
-        bytes_free(&w->val);
-        w->present = present;
-        w->val.p = NULL;
-        w->val.n = 0;
-        if (present) {
-            w->val = bytes_copy(v, vn);
-            if (vn > 0 && !w->val.p) return 0;
+        memset(w, 0, sizeof(*w));
+        w->key = bytes_copy(k, kn);
+        if (kn > 0 && !w->key.p) {
+            bytes_free(&val);
+            return -1;
         }
-        return 1;
+        tx->n++;
     }
-    if (tx->n == tx->cap) {
-        int nc = tx->cap ? tx->cap * 2 : 4;
-        Write *nw = (Write *)realloc(tx->writes, (size_t)nc * sizeof(Write));
-        if (!nw) return 0;
-        tx->writes = nw;
-        tx->cap = nc;
-    }
-    w = &tx->writes[tx->n];
-    memset(w, 0, sizeof(*w));
-    w->key = bytes_copy(k, kn);
-    if (kn > 0 && !w->key.p) return 0;
+    w = &tx->writes[idx];
+    bytes_free(&w->val);
     w->present = present;
-    if (present) {
-        w->val = bytes_copy(v, vn);
-        if (vn > 0 && !w->val.p) {
-            bytes_free(&w->key);
-            return 0;
-        }
-    }
-    tx->n++;
+    w->val = val;
     return 1;
 }
 
@@ -396,29 +382,54 @@ int mv_tx_delete(Tx *tx, const unsigned char *k, size_t kn) {
     return tx_set_write(tx, k, kn, 0, NULL, 0);
 }
 
+/* Every allocation comes before the first change, so a refused one leaves the
+ * store and the transaction as they were.  New keys wait behind the keys of
+ * the store, where nothing sees them, until no step can fail; the keys and
+ * the values then pass from the transaction to the store. */
 int mv_tx_commit(Tx *tx) {
-    int i;
+    int i, fresh = 0;
     MVCCStore *s;
-    long long ver;
     if (!tx || tx->closed) return 0;
     s = tx->store;
     for (i = 0; i < tx->n; i++) {
         KeyHist *kh = find_key(s, tx->writes[i].key.p, tx->writes[i].key.n);
-        if (kh && kh->n > 0 && kh->vers[kh->n - 1].ver > tx->snapshot) {
+        if (!kh) {
+            fresh++;
+        } else if (kh->n > 0 && kh->vers[kh->n - 1].ver > tx->snapshot) {
             tx->closed = 1;
             tx_clear_writes(tx);
             return 0;
         }
     }
-    s->version++;
-    ver = s->version;
+    if (!reserve_keys(s, fresh)) return -1;
+    fresh = 0;
     for (i = 0; i < tx->n; i++) {
-        KeyHist *kh = ensure_key(s, tx->writes[i].key.p, tx->writes[i].key.n);
-        if (!kh) return 0;
-        if (!hist_append(kh, ver, tx->writes[i].present,
-                         tx->writes[i].val.p, tx->writes[i].val.n)) {
-            return 0;
+        KeyHist *kh = find_key(s, tx->writes[i].key.p, tx->writes[i].key.n);
+        if (!kh) {
+            kh = &s->keys[s->n + fresh];
+            memset(kh, 0, sizeof(*kh));
+            fresh++;
         }
+        if (!reserve_version(kh)) {
+            while (fresh > 0) free(s->keys[s->n + --fresh].vers);
+            return -1;
+        }
+    }
+    s->version++;
+    for (i = 0; i < tx->n; i++) {
+        Write *w = &tx->writes[i];
+        KeyHist *kh = find_key(s, w->key.p, w->key.n);
+        VerEnt *e;
+        if (!kh) {
+            kh = &s->keys[s->n++];
+            kh->key = w->key;
+            memset(&w->key, 0, sizeof(w->key));
+        }
+        e = &kh->vers[kh->n++];
+        e->ver = s->version;
+        e->present = w->present;
+        e->val = w->val;
+        memset(&w->val, 0, sizeof(w->val));
     }
     tx->closed = 1;
     tx_clear_writes(tx);

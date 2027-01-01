@@ -6,26 +6,32 @@
 import atexit
 import json
 import os
+import shutil
 import subprocess
 
 _here = os.path.dirname(os.path.abspath(__file__))
-_cocolog = os.environ.get('COCOLOG_BIN', '/root/work/cocolog/cocolog')
-_env = os.environ.copy()
-_env.setdefault('COCOLOG_LIBRARY', '/root/work:/root/work/cocolog/library')
 
 _proc = None
+_dropped = []           # the requests that free what the program dropped
+
+
+def _cocolog():
+    exe = os.environ.get('COCOLOG_BIN') or shutil.which('cocolog')
+    if not exe:
+        raise RuntimeError('no cocolog: set COCOLOG_BIN to the binary, '
+                           'or put cocolog on the PATH')
+    return exe
 
 
 def _start():
     global _proc
     if _proc is None:
         _proc = subprocess.Popen(
-            [_cocolog, '-s', os.path.join(_here, 'btree_server.pl')],
+            [_cocolog(), '-s', os.path.join(_here, 'btree_server.pl')],
             cwd=_here,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            env=_env,
         )
         atexit.register(_stop)
     return _proc
@@ -47,7 +53,15 @@ def _stop():
                 pass
 
 
+# A dropped object is freed with the next request and not by its __del__:
+# that can run while a request waits for its answer.
 def _rpc(req):
+    while _dropped:
+        _send(_dropped.pop())
+    return _send(req)
+
+
+def _send(req):
     p = _start()
     try:
         line = json.dumps(req, separators=(',', ':')) + '\n'
@@ -57,7 +71,7 @@ def _rpc(req):
         if not raw:
             err = b''
             try:
-                err = p.stderr.read() if p.poll() is not None else b''
+                err = p.communicate(timeout=2)[1]
             except Exception:
                 pass
             raise RuntimeError('Cocolog BTree server closed: ' +
@@ -77,6 +91,10 @@ class BTree:
             raise ValueError('minimum degree must be at least 2')
         self.t = int(t)
         self._id = _rpc({'op': 'new', 't': self.t})['id']
+
+    def __del__(self, drop=_dropped.append):
+        if hasattr(self, '_id'):
+            drop({'op': 'free', 'id': self._id})
 
     def insert(self, key):
         _rpc({'op': 'insert', 'id': self._id, 'key': key})

@@ -8,6 +8,8 @@
 %%
 %% Offline --sheet-file mode makes no model call. --prompt asks the live
 %% model for a class sheet (facts only) and validates it before synthesis.
+%% With no --cases-file each language compiles or loads its implementation and
+%% calls no method.
 
 :- use_module('coding/workflow/class_synth.pl').
 :- use_module(library(os)).
@@ -108,10 +110,10 @@ cli_loop(['--languages', L|As], cgs_opts(A, SF, CF, P, PF, Out, _, R, T), O) :- 
 cli_loop(['--targets', L|As], cgs_opts(A, SF, CF, P, PF, Out, _, R, T), O) :- !,
     cli_loop(As, cgs_opts(A, SF, CF, P, PF, Out, L, R, T), O).
 cli_loop(['--repairs', R|As], cgs_opts(A, SF, CF, P, PF, Out, L, _, T), O) :- !,
-    cgs_atom(R, RA), atom_number(RA, RN),
+    cli_number('--repairs', R, RN),
     cli_loop(As, cgs_opts(A, SF, CF, P, PF, Out, L, RN, T), O).
 cli_loop(['--timeout', T|As], cgs_opts(A, SF, CF, P, PF, Out, L, R, _), O) :- !,
-    cgs_atom(T, TA), atom_number(TA, TN),
+    cli_number('--timeout', T, TN),
     cli_loop(As, cgs_opts(A, SF, CF, P, PF, Out, L, R, TN), O).
 cli_loop(['--help'|_], _, _) :-
     format("usage: bugyguard_class_synth -- --sheet-file FILE [--cases-file FILE] [--out DIR] [--languages python,c,cocolog] | --prompt TEXT~n"),
@@ -119,3 +121,10 @@ cli_loop(['--help'|_], _, _) :-
 cli_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(cli_usage(Why)).
+
+cli_number(Flag, X, N) :-
+    cgs_atom(X, A),
+    (   catch(atom_number(A, N), _, fail), integer(N) -> true
+    ;   format(atom(Why), '~w takes a whole number, not ~w', [Flag, X]),
+        throw(cli_usage(Why))
+    ).

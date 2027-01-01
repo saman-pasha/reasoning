@@ -8,10 +8,11 @@
 %%
 %% A model (or a supplied JSON file) gives a CLASS SHEET as facts only:
 %% classes with fields and constructor defaults, and methods with parameter
-%% and result types, refused inputs (conditions that raise a named kind)
-%% and a small declarative statement body. No implementation code is
-%% supplied by the model. The rules here validate the sheet, build a typed
-%% class IR, and write working implementations in Python, C and Cocolog.
+%% and result types, requirements (a condition that must hold, and the kind
+%% that the call raises when it does not) and a small declarative statement
+%% body. No implementation code is supplied by the model. The rules here
+%% validate the sheet, build a typed class IR, and write working
+%% implementations in Python, C and Cocolog.
 %%
 %% THE CLASS SHEET (JSON):
 %%   {"classes": [
@@ -32,7 +33,9 @@
 %%   ]}
 %%
 %% Types: int, float, bool, string, list(int); a method result may also be
-%% "none". A body statement is one of:
+%% "none". Each "when" of requires must hold, in order, before the body runs.
+%% A body statement has exactly one of let, set, return, raise and if, and
+%% no key but its own:
 %%   {"let": "name", "value": "FORMULA"}      a local value
 %%   {"set": "field", "value": "FORMULA"}     update a field (committed on
 %%                                            successful return only)
@@ -40,25 +43,33 @@
 %%   {"raise": "kind"}                         unconditional refusal
 %%   {"if": "FORMULA", "then": [STMTS], "else": [STMTS]}
 %% Formulas are coding/plan/sheet.pl's formula language, restricted to the
-%% scalar/list(int) subset validated here: arithmetic and comparisons,
-%% booleans, abs/neg/float/trunc/len, string concatenation and length, and
-%% list literals plus len/get/set/insert/append/remove/sublist. No method
+%% scalar/list(int) subset validated here: arithmetic (the negative of x is
+%% -x) and comparisons, booleans, abs/float/trunc/len, string concatenation
+%% and length, and list literals plus
+%% len/get/set/insert/append/remove/sublist. No method
 %% calls, loops, nested objects, inheritance, mutation of parameters, or
 %% user-defined helper functions. A raise leaves the receiver unchanged in
-%% every target (fields are local copies committed only on success).
+%% every target (fields are local copies committed only on success), and a
+%% formula raises the same kind in every target: its parts are evaluated
+%% from left to right.
 %%
 %% Options:
 %%   out(Dir), action(run|validate), languages([python,c,cocolog]),
 %%   sheet(Json) | sheet_file(File) | prompt(Text) | prompt_file(File),
 %%   cases_file(File), repairs(N), timeout(Ms).
 %% Writes <out>/sheet.json, <out>/python/solution.py, <out>/c/solution.c,
-%% <out>/cocolog/solution.pl, per-language drivers and logs, <out>/cases.json,
-%% <out>/rows.jsonl, <out>/summary.json and <out>/report.md.
+%% <out>/cocolog/solution.pl, per-language drivers and logs, <out>/cases.json
+%% (a copy of the cases file), <out>/rows.jsonl, <out>/summary.json,
+%% <out>/knowledge.json and <out>/report.md. A supplied file that stands in
+%% <out> is not copied and not written over. With no cases file each language
+%% compiles or loads its implementation and calls no method; action validate
+%% reads the sheet and the cases, and writes no implementation.
 
 :- use_module('coding/plan/sheet.pl').
 :- use_module('coding/ir/program.pl').
 :- use_module('coding/compiler/run.pl').
 :- use_module('coding/shell.pl').
+:- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(json)).
 :- use_module(library(os)).
 :- use_module(library(process)).
@@ -108,18 +119,28 @@ cgs_abs(X, Abs) :-
     ).
 
 cgs_ensure_dir(Dir) :-
-    catch(make_directory(Dir), _, true).
+    cgs_codegen_shell_quote(Dir, QDir),
+    atom_concat('mkdir -p ', QDir, Cmd),
+    proc_run(Cmd, 10000, _, Exit),
+    (   Exit == 0 -> true
+    ;   throw(error(existence_error(directory, Dir), _))
+    ).
 
-cgs_clean_dir(Dir) :-
-    format(atom(Cmd), 'rm -rf "~w"', [Dir]),
-    catch(proc_run(Cmd, 10000, _, _), _, true).
+%% A file that cannot be written is an error that names it, and no failure.
+cgs_write_codes(File, Codes) :-
+    (   write_file_from_codes(File, Codes) -> true
+    ;   throw(error(permission_error(write, file, File), _))
+    ).
 
 cgs_write_atom(File, Text) :-
     (   string(Text) -> atom_codes(Text, Codes)
     ;   atom(Text) -> atom_codes(Text, Codes)
     ;   format(atom(A), '~w', [Text]), atom_codes(A, Codes)
     ),
-    write_file_from_codes(File, Codes).
+    cgs_write_codes(File, Codes).
+
+cgs_delete_file(File) :-
+    (   exists_file(File) -> catch(delete_file(File), _, true) ; true ).
 
 cgs_join_lines(Lines0, Text) :-
     findall(S, (member(L, Lines0), cgs_text(L, S)), Lines),
@@ -146,9 +167,25 @@ cgs_json_rf(json(Pairs), Key, Default, Value) :-
 
 %% ---- JSON loading ------------------------------------------------------
 
-cgs_read_json_file(File, Json) :-
-    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
-            json_parse(A, Json) ), _, fail).
+%% What a file's JSON is: ok(Json), or bad(Why). A byte that is no UTF-8 reads
+%% as a code of 0xDC80 to 0xDCFF, and would go out as that byte in the report.
+cgs_read_json_file(File, Read) :-
+    (   \+ exists_file(File) -> Read = bad('does not exist, or is no regular file')
+    ;   read_file_to_codes(File, Codes)
+    ->  (   member(C, Codes), C >= 0xDC80, C =< 0xDCFF -> Read = bad('is no UTF-8 text')
+        ;   catch(once(json_parse(Codes, Json)), E, true)
+        ->  ( var(E) -> Read = ok(Json) ; cgs_json_fault(E, Why), Read = bad(Why) )
+        ;   Read = bad('does not read as JSON')
+        )
+    ;   Read = bad('cannot be read')
+    ).
+
+cgs_json_fault(error(syntax_error(What0), json_at(Rest)), Why) :- !,
+    ( is_list(What0) -> format(atom(What), 'the letters ~s', [What0]) ; What = What0 ),
+    atomic_list_concat([Where|_], '\n', Rest),
+    ( Where == '' -> At = '' ; format(atom(At), ' at `~w\'', [Where]) ),
+    format(atom(Why), 'does not read as JSON: there should be ~w~w', [What, At]).
+cgs_json_fault(_, 'does not read as JSON').
 
 cgs_json_value(J, Json) :- J = json(_), !, Json = J.
 cgs_json_value(A, Json) :-
@@ -156,6 +193,11 @@ cgs_json_value(A, Json) :-
     catch(json_parse(T, Json), _, fail).
 
 %% ---- names and types ---------------------------------------------------
+
+%% The name that a fault goes on with: the one of the sheet, so that the
+%% formulas that read it find it and only one fault is said of it.
+cgs_name_given('', Word, Word) :- !.
+cgs_name_given(Name, _, Name).
 
 cgs_ident_ok(N) :-
     atom(N), N \== '',
@@ -175,7 +217,12 @@ cgs_class_name_ok(N) :-
            ; D >= 0'0, D =< 0'9 ; D =:= 0'_ )),
     \+ sub_atom(N, _, _, _, '__'),
     downcase_atom(N, L),
-    \+ memberchk(L, [class, import, package, module, program, cs]).
+    \+ memberchk(L, [class, import, package, module, program, cs]),
+    \+ sub_atom(L, 0, _, _, 'cs_'),
+    \+ cgs_reserved_name(N),
+    \+ memberchk(N, ['None', 'True', 'False', 'ProgramError', zip,
+                      'CG_List', main, asm, typeof]),
+    \+ cgs_c_library_name(N).
 
 cgs_reserved_name(N) :-
     memberchk(N, [and, as, assert, async, await, break, class, continue,
@@ -188,7 +235,52 @@ cgs_reserved_name(N) :-
                   typedef, sizeof, goto, switch, default, do, register,
                   volatile, inline, bool, true, false, null, none, new,
                   delete, this, namespace, template, typename, using,
+                  math_errhandling,                    % a macro of math.h
                   class_synth, cs, program, programerror]).
+
+%% The names that C17 gives to the headers of the generated C files: a class
+%% is a type there and a method is a function, and neither can have one.
+cgs_c_library_name(N) :-
+    (   member(M, [acos, asin, atan, atan2, cos, sin, tan, acosh, asinh, atanh,
+                   cosh, sinh, tanh, exp, exp2, expm1, frexp, ilogb, ldexp,
+                   log, log10, log1p, log2, logb, modf, scalbn, scalbln, cbrt,
+                   fabs, hypot, pow, sqrt, erf, erfc, lgamma, tgamma, ceil,
+                   floor, nearbyint, rint, lrint, llrint, round, lround,
+                   llround, trunc, fmod, remainder, remquo, copysign, nan,
+                   nextafter, nexttoward, fdim, fmax, fmin, fma]),
+        sub_atom(N, 0, _, A, M),
+        ( A == 0 ; A == 1, sub_atom(N, _, 1, 0, S), memberchk(S, [f, l]) )
+    ;   memberchk(N, [float_t, double_t, 'NAN', 'INFINITY', 'HUGE_VAL',
+                      'HUGE_VALF', 'HUGE_VALL', 'FP_INFINITE', 'FP_NAN',
+                      'FP_NORMAL', 'FP_SUBNORMAL', 'FP_ZERO', 'FP_ILOGB0',
+                      'FP_ILOGBNAN', 'MATH_ERRNO', 'MATH_ERREXCEPT',
+                      math_errhandling, fpclassify, isfinite,
+                      isinf, isnan, isnormal, signbit, isgreater, isgreaterequal,
+                      isless, islessequal, islessgreater, isunordered,
+                      memcpy, memmove, memcmp, memchr, memset, strcpy, strncpy,
+                      strcat, strncat, strcmp, strcoll, strncmp, strxfrm, strchr,
+                      strcspn, strpbrk, strrchr, strspn, strstr, strtok, strerror,
+                      strlen, setjmp, longjmp, jmp_buf,
+                      'NULL', offsetof, size_t, ptrdiff_t, max_align_t, wchar_t,
+                      'FILE', 'EOF', 'BUFSIZ', 'FILENAME_MAX', 'FOPEN_MAX',
+                      'TMP_MAX', 'L_tmpnam', 'SEEK_CUR', 'SEEK_END', 'SEEK_SET',
+                      fpos_t, stdin, stdout, stderr,
+                      remove, rename, tmpfile, tmpnam, fclose, fflush, fopen,
+                      freopen, setbuf, setvbuf, fprintf, fscanf, printf, scanf,
+                      snprintf, sprintf, sscanf, vfprintf, vfscanf, vprintf,
+                      vscanf, vsnprintf, vsprintf, vsscanf, fgetc, fgets, fputc,
+                      fputs, getc, getchar, putc, putchar, puts, ungetc, fread,
+                      fwrite, fgetpos, fseek, fsetpos, ftell, rewind, clearerr,
+                      feof, ferror, perror])
+    ;   member(P, [int, uint, int_least, uint_least, int_fast, uint_fast]),
+        member(B, [8, 16, 32, 64]),
+        atomic_list_concat([P, B, '_t'], N)
+    ;   memberchk(N, [intptr_t, uintptr_t, intmax_t, uintmax_t])
+    ;   member(P, ['INT', 'UINT', 'PTRDIFF', 'SIZE', 'SIG_ATOMIC', 'WCHAR', 'WINT']),
+        sub_atom(N, 0, _, _, P),
+        member(E, ['_MAX', '_MIN']),
+        sub_atom(N, _, _, 0, E)
+    ), !.
 
 %% A supported type: int, float, bool, string, list(int).
 cgs_type_parse(T0, T) :-
@@ -274,39 +366,42 @@ cgs_parse_sheet(Json0, Classes, Errors) :-
     (   Json0 = json(_) -> Json = Json0, JsonOk = yes
     ;   cgs_json_value(Json0, Json) -> JsonOk = yes
     ;   Json = invalid, JsonOk = no,
-        cgs_error('the class sheet must read as a JSON object', [])
+        cgs_error('the class sheet must be a JSON object', [])
     ),
     (   JsonOk == no
     ->  Classes = []
     ;   Json = json(Pairs)
-    ->  cgs_json_rf(json(Pairs), classes, invalid, Cs0),
+    ->  cgs_only_keys(Pairs, [classes], 'the class sheet', []),
+        cgs_json_rf(json(Pairs), classes, invalid, Cs0),
         (   is_list(Cs0), Cs0 \== []
         ->  findall(C, (nth1(I, Cs0, C0), cgs_parse_class(C0, I, C)), Classes0),
             findall(L, (member(class(N, _, _), Classes0), downcase_atom(N, L)), Ls),
             (   Ls == [] -> Classes = Classes0
             ;   msort(Ls, S), sort(Ls, S)
             ->  Classes = Classes0
-            ;   cgs_error('two classes have names that differ only in case', []),
+            ;   cgs_error('two classes have one name, or names that differ only in case', []),
                 Classes = []
-            )
+            ),
+            ( cgs_errors([]) -> cgs_check_names(Classes) ; true )
         ;   cgs_error('the class sheet needs "classes", a non-empty list of class objects', []),
             Classes = []
         )
-    ;   Classes = []
+    ;   cgs_error('the class sheet must be a JSON object', []),
+        Classes = []
     ),
     cgs_errors(Errors).
 
 cgs_parse_class(C0, I, class(Name, Fields, Methods)) :-
     cgs_json_rf_obj(C0, Pairs),
     (   is_list(Pairs) -> true
-    ;   cgs_error('class ~d must be a JSON object', [I]),
-        Pairs = []
+    ;   cgs_error('class ~d must be a JSON object', [I]), fail
     ),
+    cgs_only_keys(Pairs, [name, fields, methods], 'class ~d', [I]),
     cgs_json_rf(json(Pairs), name, '', Name0),
     cgs_atom(Name0, NameA),
     (   cgs_class_name_ok(NameA) -> Name = NameA
     ;   cgs_error('class ~d name must be letters, digits and single underscores, a letter first, and not a reserved word; it was ~q', [I, Name0]),
-        Name = invalid_class
+        cgs_name_given(NameA, invalid_class, Name)
     ),
     cgs_json_rf(json(Pairs), fields, [], Fs0),
     (   is_list(Fs0), Fs0 \== []
@@ -333,28 +428,82 @@ cgs_parse_class(C0, I, class(Name, Fields, Methods)) :-
         Methods = []
     ).
 
+%% The names that the classes get in the generated files: in C one name for
+%% each type, constructor and method, in Cocolog one predicate for each name
+%% and number of arguments. Two of them, or one and a name that the language
+%% has, cannot be the same.
+cgs_check_names(Classes) :-
+    findall(N, cgs_c_name(Classes, N), Cs),
+    findall(P, cgs_cg_name(Classes, P), Ps),
+    forall(( member(T-Ns, ['C'-Cs, 'Cocolog'-Ps]), cgs_twice(Ns, D) ),
+           cgs_error('two names of the sheet would be ~w in ~w; rename a class or a method', [D, T])),
+    forall(( member(N1, Cs), cgs_c_library_name(N1) ),
+           cgs_error('the C name ~w is a name of the C library; rename the class or the method', [N1])),
+    forall(( member(P1/A1, Ps), functor(H, P1, A1), predicate_property(H, built_in) ),
+           cgs_error('the Cocolog predicate ~w/~w is a builtin; rename the class or the method', [P1, A1])).
+
+cgs_c_name(Classes, Name) :-
+    member(class(Name, _, _), Classes).
+cgs_c_name(Classes, Name) :-
+    member(class(Class, _, Methods), Classes),
+    ( M = new ; member(method(M, _, _, _, _), Methods) ),
+    atomic_list_concat([Class, '_', M], Name).
+
+cgs_cg_name(Classes, Name/Arity) :-
+    member(class(Class, _, Methods), Classes),
+    downcase_atom(Class, Low),
+    (   M = new, Arity = 1
+    ;   member(method(M, Params, Result, _, _), Methods),
+        length(Params, K),
+        ( Result == none -> Arity is K + 2 ; Arity is K + 3 )
+    ),
+    atomic_list_concat([Low, '_', M], Name).
+
+cgs_twice(Names, Name) :-
+    msort(Names, S),
+    findall(N, append(_, [N, N|_], S), Ds),
+    sort(Ds, Us),
+    member(Name, Us).
+
+%% The pairs of an object; of anything else they stay unbound, and the caller
+%% says the fault. A class, a field, a method, a parameter or a check that is
+%% no object is left out then, so that no second fault is said of it.
 cgs_json_rf_obj(json(Pairs), Pairs) :- !.
-cgs_json_rf_obj(_, []).
+cgs_json_rf_obj(_, _).
+
+%% A key that nothing reads, and the second of two with one name, is a fact
+%% that would be lost in silence: each is a fault.
+cgs_only_keys(Pairs, Keys, Fmt, Args) :-
+    findall(K, member(K-_, Pairs), Ks),
+    findall(K, ( member(K, Ks), \+ memberchk(K, Keys) ), Unknown),
+    findall(K, cgs_twice(Ks, K), Twice),
+    format(atom(Where), Fmt, Args),
+    (   Unknown == [] -> true
+    ;   cgs_error('~w: nothing reads the keys ~w; the keys here are ~w', [Where, Unknown, Keys])
+    ),
+    (   Twice == [] -> true
+    ;   cgs_error('~w: the keys ~w stand twice in one object', [Where, Twice])
+    ).
 
 cgs_parse_field(F0, CI, FI, field(Name, Type, Default)) :-
     cgs_json_rf_obj(F0, Pairs),
     (   is_list(Pairs) -> true
-    ;   cgs_error('class ~d field ~d must be a JSON object', [CI, FI]),
-        Pairs = []
+    ;   cgs_error('class ~d field ~d must be a JSON object', [CI, FI]), fail
     ),
+    cgs_only_keys(Pairs, [name, type, default], 'class ~d field ~d', [CI, FI]),
     cgs_json_rf(json(Pairs), name, '', N0),
     cgs_atom(N0, NA),
     (   cgs_ident_ok(NA) -> Name = NA
-    ;   cgs_error('class ~d field ~d name must be a lower-case identifier; it was ~q', [CI, FI, N0]),
-        Name = invalid_field
+    ;   cgs_error('class ~d field ~d name must be a lower-case identifier with single underscores and not a reserved word; it was ~q', [CI, FI, N0]),
+        cgs_name_given(NA, invalid_field, Name)
     ),
     cgs_json_rf(json(Pairs), type, '', T0),
     (   cgs_type_parse(T0, T) -> Type = T
     ;   cgs_error('class ~d field ~w: type must be int, float, bool, string or list(int); it was ~q', [CI, NA, T0]),
-        Type = int
+        Type = unknown
     ),
-    cgs_json_rf(json(Pairs), default, '$missing', D0),
-    (   cgs_default_value(Type, D0, Default) -> true
+    (   Type == unknown -> Default = 0
+    ;   memberchk(default-D0, Pairs), cgs_default_value(Type, D0, Default) -> true
     ;   cgs_error('class ~d field ~w: default is missing or not a value of type ~w', [CI, NA, Type]),
         Default = 0
     ).
@@ -362,7 +511,7 @@ cgs_parse_field(F0, CI, FI, field(Name, Type, Default)) :-
 cgs_default_value(int, V, V) :- integer(V), !.
 cgs_default_value(float, V, F) :- number(V), !, F is float(V).
 cgs_default_value(bool, V, B) :- cgs_bool_norm(V, B), memberchk(B, [true, false]), !.
-cgs_default_value(string, V, S) :- (atom(V) ; string(V)), !, cgs_string_of(V, S).
+cgs_default_value(string, V, S) :- cgs_text_value(V, S), !.
 cgs_default_value(list(int), L, Lout) :-
     is_list(L),
     forall(member(X, L), integer(X)),
@@ -370,17 +519,21 @@ cgs_default_value(list(int), L, Lout) :-
 cgs_default_value(list(int), @(null), []) :- !.
 cgs_identity(X, X).
 
+%% A JSON string as a string of the IR, which holds characters alone: a byte
+%% of the file that is no UTF-8 is none.
+cgs_text_value(V, S) :- ( atom(V) ; string(V) ), !, cgs_string_of(V, S), pgc_string(S).
+
 cgs_parse_method(M0, CName, Fields, MI, method(Name, Params, Result, Requires, Body)) :-
     cgs_json_rf_obj(M0, Pairs),
     (   is_list(Pairs) -> true
-    ;   cgs_error('class ~w method ~d must be a JSON object', [CName, MI]),
-        Pairs = []
+    ;   cgs_error('class ~w method ~d must be a JSON object', [CName, MI]), fail
     ),
+    cgs_only_keys(Pairs, [name, params, result, requires, body], 'class ~w method ~d', [CName, MI]),
     cgs_json_rf(json(Pairs), name, '', N0),
     cgs_atom(N0, NA),
     (   cgs_ident_ok(NA) -> Name = NA
-    ;   cgs_error('class ~w method ~d name must be a lower-case identifier; it was ~q', [CName, MI, N0]),
-        Name = invalid_method
+    ;   cgs_error('class ~w method ~d name must be a lower-case identifier with single underscores and not a reserved word; it was ~q', [CName, MI, N0]),
+        cgs_name_given(NA, invalid_method, Name)
     ),
     (   memberchk(field(Name, _, _), Fields)
     ->  cgs_error('class ~w method ~w: a method cannot have a field\'s name (Python would shadow it)', [CName, Name])
@@ -407,7 +560,7 @@ cgs_parse_method(M0, CName, Fields, MI, method(Name, Params, Result, Requires, B
     cgs_json_rf(json(Pairs), result, '', R0),
     (   cgs_result_type_parse(R0, Result) -> true
     ;   cgs_error('class ~w method ~w: result must be a type or none; it was ~q', [CName, Name, R0]),
-        Result = int
+        Result = unknown
     ),
     cgs_json_rf(json(Pairs), requires, [], Rq0),
     (   is_list(Rq0)
@@ -415,10 +568,10 @@ cgs_parse_method(M0, CName, Fields, MI, method(Name, Params, Result, Requires, B
     ;   cgs_error('class ~w method ~w: requires must be a list', [CName, Name]),
         Requires = []
     ),
-    cgs_json_rf(json(Pairs), body, [], B0),
+    cgs_json_rf(json(Pairs), body, none, B0),
     (   is_list(B0)
     ->  cgs_parse_body(B0, top, CName, Name, BaseEnv, Result, Fields, Body, _EnvOut),
-        (   Result \== none, \+ cgs_stmts_terminate(Body)
+        (   \+ memberchk(Result, [none, unknown]), \+ cgs_stmts_terminate(Body)
         ->  cgs_error('class ~w method ~w: a method with result ~w must end with return or raise on every path', [CName, Name, Result])
         ;   true
         )
@@ -429,66 +582,93 @@ cgs_parse_method(M0, CName, Fields, MI, method(Name, Params, Result, Requires, B
 cgs_parse_param(P0, CName, MName, PI, param(Name, Type)) :-
     cgs_json_rf_obj(P0, Pairs),
     (   is_list(Pairs) -> true
-    ;   cgs_error('class ~w method ~w parameter ~d must be a JSON object', [CName, MName, PI]),
-        Pairs = []
+    ;   cgs_error('class ~w method ~w parameter ~d must be a JSON object', [CName, MName, PI]), fail
     ),
+    cgs_only_keys(Pairs, [name, type], 'class ~w method ~w parameter ~d', [CName, MName, PI]),
     cgs_json_rf(json(Pairs), name, '', N0),
     cgs_atom(N0, NA),
     (   cgs_ident_ok(NA) -> Name = NA
-    ;   cgs_error('class ~w method ~w parameter ~d name must be a lower-case identifier; it was ~q', [CName, MName, PI, N0]),
-        Name = invalid_param
+    ;   cgs_error('class ~w method ~w parameter ~d name must be a lower-case identifier with single underscores and not a reserved word; it was ~q', [CName, MName, PI, N0]),
+        cgs_name_given(NA, invalid_param, Name)
     ),
     cgs_json_rf(json(Pairs), type, '', T0),
     (   cgs_type_parse(T0, T) -> Type = T
     ;   cgs_error('class ~w method ~w parameter ~w type must be int, float, bool, string or list(int); it was ~q', [CName, MName, NA, T0]),
-        Type = int
+        Type = unknown
     ).
 
 cgs_parse_require(R0, CName, MName, RI, BaseEnv, require(Expr, Kind)) :-
     cgs_json_rf_obj(R0, Pairs),
     (   is_list(Pairs) -> true
-    ;   cgs_error('class ~w method ~w requires ~d must be a JSON object', [CName, MName, RI]),
-        Pairs = []
+    ;   cgs_error('class ~w method ~w requires ~d must be a JSON object', [CName, MName, RI]), fail
     ),
-    (   cgs_json_rf(json(Pairs), when, '$missing', W0), W0 \== '$missing' -> true
-    ;   cgs_json_rf(json(Pairs), if, '$missing', W0), W0 \== '$missing' -> true
-    ;   W0 = '$missing'
-    ),
+    cgs_only_keys(Pairs, [when, raise], 'class ~w method ~w requires ~d', [CName, MName, RI]),
     format(atom(Where), 'class ~w method ~w requires ~d (when)', [CName, MName, RI]),
-    (   W0 \== '$missing'
+    (   memberchk(when-W0, Pairs), \+ memberchk(if-_, Pairs)
     ->  cgs_formula_ir(W0, BaseEnv, Where, Expr0, T0),
-        (   T0 == bool
+        (   memberchk(T0, [bool, unknown])
         ->  Expr = Expr0
         ;   cgs_error('~w must be a bool formula, not ~w', [Where, T0]), Expr = Expr0
         )
-    ;   cgs_error('~w is missing', [Where]), Expr = bool(false)
+    ;   cgs_error('~w: requires has "when", the condition that must hold, and no "if"; the call raises the kind when the condition is false', [Where]),
+        Expr = bool(false)
     ),
     cgs_json_rf(json(Pairs), raise, '', K0),
     cgs_atom(K0, KA),
     (   cgs_ident_ok(KA) -> Kind = KA
-    ;   cgs_error('class ~w method ~w requires ~d: raise must be a lower-case identifier; it was ~q', [CName, MName, RI, K0]),
+    ;   cgs_error('class ~w method ~w requires ~d: raise must be a lower-case identifier with single underscores and not a reserved word; it was ~q', [CName, MName, RI, K0]),
         Kind = invalid_kind
     ).
 
-%% Parse a formula in the environment to a typed IR expression.
+%% Parse a formula in the environment to a typed IR expression. A formula with
+%% a fault has the type unknown, as a type with a fault is: what stands after
+%% it is read all the same, and no second fault is said of it.
 cgs_formula_ir(Text0, Env, Where, Expr, Type) :-
-    cgs_atom(Text0, T0),
+    cgs_formula_text(Text0, T0),
     (   T0 == ''
-    ->  cgs_error('~w is missing', [Where]), Expr = int(0), Type = int
-    ;   plan_formula(T0, R),
-        (   R = ok(AST)
-        ->  catch(pls_ir(AST, Env, [], Expr0, Type0), pls_type(Msg),
-                  ( Expr0 = int(0), Type0 = int,
-                    cgs_error('~w: ~w', [Where, Msg]), fail )),
+    ->  cgs_error('~w: the formula is missing', [Where]), Expr = int(0), Type = unknown
+    ;   catch(plan_formula(T0, R), error(Formal, _),
+              ( format(atom(Said), '`~w\' does not read: ~w', [T0, Formal]), R = error(Said) )),
+        (   R = ok(AST), cgs_reads_unknown(AST, Env)
+        ->  Expr = int(0), Type = unknown
+        ;   R = ok(AST)
+        ->  catch(pls_ir(AST, Env, [], Expr0, Type0), pls_type(Msg0),
+                  ( Expr0 = int(0), Type0 = unknown,
+                    ( cgs_value_if(AST, Env)
+                    -> Msg = 'an if ... then ... else ... gives a bool in a class formula, and no number, string or list; such a value is set to a field in the branches of an if statement'
+                    ;  Msg = Msg0 ),
+                    cgs_error('~w: ~w', [Where, Msg]) )),
             (   cgs_supported_expr(Expr0)
             ->  Expr = Expr0, Type = Type0, cgs_close_type(Type)
             ;   cgs_error('~w uses a formula construct outside the class-synth subset: ~q', [Where, Expr0]),
-                Expr = int(0), Type = int
+                Expr = int(0), Type = unknown
             )
         ;   R = error(Msg0),
             cgs_error('~w: ~w', [Where, Msg0]),
-            Expr = int(0), Type = int
+            Expr = int(0), Type = unknown
         )
+    ).
+
+%% A formula is a text; a JSON true or false is that text, and null is none.
+cgs_formula_text(@(true), true) :- !.
+cgs_formula_text(@(false), false) :- !.
+cgs_formula_text(@(null), '') :- !.
+cgs_formula_text(Text, A) :- cgs_atom(Text, A).
+
+%% The formula reads a name whose type, or whose own formula, has a fault.
+cgs_reads_unknown(AST, Env) :-
+    compound(AST),
+    (   AST = name(N) -> memberchk(N-unknown, Env)
+    ;   arg(_, AST, Part), cgs_reads_unknown(Part, Env)
+    ), !.
+
+%% The formula holds an if whose branches are no bools. A fact sheet has such
+%% an if as a whole value, and the message of plan_formula's types says so.
+cgs_value_if(AST, Env) :-
+    compound(AST), AST =.. [F|Parts],
+    (   F == cond, Parts = [_|Branches], member(B, Branches),
+        catch(pls_ir(B, Env, [], _, T), pls_type(_), fail), T \== bool -> true
+    ;   member(P, Parts), cgs_value_if(P, Env) -> true
     ).
 
 cgs_supported_expr(int(_)).
@@ -516,7 +696,9 @@ cgs_supported_expr(sublist(L, I, J)) :-
 
 %% Coerce an expression's type to a wanted type (int -> float, list holes).
 cgs_cast_expr(Expr, From, To, Out) :-
-    (   pls_type_unify(From, To)
+    (   ( From == unknown ; To == unknown )
+    ->  Out = Expr
+    ;   pls_type_unify(From, To)
     ->  Out = Expr, cgs_close_type(To)
     ;   From == int, To == float
     ->  Out = unary(float, Expr)
@@ -540,21 +722,35 @@ cgs_parse_stmt(S0, Rest, Mode, CName, MName, Env, Result, Fields, Stmt, EnvOut) 
     ;   cgs_error('class ~w method ~w: every body statement must be a JSON object', [CName, MName]),
         Pairs = []
     ),
-    (   memberchk(let-N0, Pairs) -> stmt_let(N0, Pairs, CName, MName, Env, Stmt, EnvOut)
+    findall(K, ( member(K, [let, set, return, raise, if, when]), memberchk(K-_, Pairs) ), Kinds),
+    forall(( Kinds = [Kind], cgs_stmt_keys(Kind, Keys) ),
+           cgs_only_keys(Pairs, Keys, 'class ~w method ~w: the statement ~w', [CName, MName, Kind])),
+    (   Kinds = [_, _|_]
+    ->  cgs_error('class ~w method ~w: a statement has one of let, set, return, raise and if, and this one has ~w; what an if decides stands in its then and else', [CName, MName, Kinds]),
+        Stmt = raise('invalid_statement'), EnvOut = Env
+    ;   memberchk(let-N0, Pairs) -> stmt_let(N0, Pairs, CName, MName, Env, Stmt, EnvOut)
     ;   memberchk(set-F0, Pairs) -> stmt_set(F0, Pairs, CName, MName, Env, Fields, Stmt, EnvOut)
     ;   memberchk(return-V0, Pairs) -> stmt_return(V0, Rest, Mode, CName, MName, Env, Result, Stmt, EnvOut)
     ;   memberchk(raise-K0, Pairs) -> stmt_raise(K0, Rest, CName, MName, Env, Stmt, EnvOut)
     ;   memberchk(if-C0, Pairs) -> stmt_if(C0, Pairs, Rest, Mode, CName, MName, Env, Result, Fields, Stmt, EnvOut)
     ;   memberchk(when-C0, Pairs) -> stmt_if(C0, Pairs, Rest, Mode, CName, MName, Env, Result, Fields, Stmt, EnvOut)
-    ;   cgs_error('class ~w method ~w: unknown statement ~q (want let, set, return, raise or if)', [CName, MName, S0]),
+    ;   findall(K, member(K-_, Pairs), Ks),
+        ( S0 = json(_) -> cgs_error('class ~w method ~w: a statement has one of let, set, return, raise and if, and this one has the keys ~w', [CName, MName, Ks]) ; true ),
         Stmt = raise('invalid_statement'), EnvOut = Env
     ).
+
+cgs_stmt_keys(let, [let, value]).
+cgs_stmt_keys(set, [set, value]).
+cgs_stmt_keys(return, [return]).
+cgs_stmt_keys(raise, [raise]).
+cgs_stmt_keys(if, [if, then, else]).
+cgs_stmt_keys(when, [when, then, else]).
 
 stmt_let(N0, Pairs, CName, MName, Env, let(Name, Expr, Type), EnvOut) :-
     cgs_atom(N0, NA),
     (   cgs_ident_ok(NA) -> Name = NA
-    ;   cgs_error('class ~w method ~w: let name must be a lower-case identifier; it was ~q', [CName, MName, N0]),
-        Name = invalid_let
+    ;   cgs_error('class ~w method ~w: let name must be a lower-case identifier with single underscores and not a reserved word; it was ~q', [CName, MName, N0]),
+        cgs_name_given(NA, invalid_let, Name)
     ),
     (   memberchk(Name-_, Env)
     ->  cgs_error('class ~w method ~w: let ~w reuses an existing field, parameter or local name', [CName, MName, Name])
@@ -569,7 +765,7 @@ stmt_set(F0, Pairs, CName, MName, Env, Fields, set(Field, Expr), EnvOut) :-
     cgs_atom(F0, FA),
     (   memberchk(field(FA, FT, _), Fields) -> Field = FA, FieldType = FT
     ;   cgs_error('class ~w method ~w: set targets ~q, which is no field', [CName, MName, F0]),
-        Field = FA, FieldType = int
+        Field = FA, FieldType = unknown
     ),
     cgs_json_rf(json(Pairs), value, '', V0),
     format(atom(Where), 'class ~w method ~w set ~w', [CName, MName, Field]),
@@ -611,7 +807,7 @@ stmt_return(V0, Rest, Mode, CName, MName, Env, Result, Stmt, EnvOut) :-
 stmt_raise(K0, Rest, CName, MName, Env, raise(Kind), EnvOut) :-
     cgs_atom(K0, KA),
     (   cgs_ident_ok(KA) -> Kind = KA
-    ;   cgs_error('class ~w method ~w: raise must be a lower-case identifier; it was ~q', [CName, MName, K0]),
+    ;   cgs_error('class ~w method ~w: raise must be a lower-case identifier with single underscores and not a reserved word; it was ~q', [CName, MName, K0]),
         Kind = invalid_kind
     ),
     (   Rest == []
@@ -623,7 +819,7 @@ stmt_raise(K0, Rest, CName, MName, Env, raise(Kind), EnvOut) :-
 stmt_if(C0, Pairs, _Rest, _Mode, CName, MName, Env, Result, Fields, if(Cond, Then, Else), EnvOut) :-
     format(atom(Where), 'class ~w method ~w if', [CName, MName]),
     cgs_formula_ir(C0, Env, Where, Cond0, CT),
-    (   CT == bool -> Cond = Cond0
+    (   memberchk(CT, [bool, unknown]) -> Cond = Cond0
     ;   cgs_error('~w: condition must be a bool formula, not ~w', [Where, CT]),
         Cond = Cond0
     ),
@@ -653,6 +849,7 @@ cgs_env_merge(EnvT, EnvE, CName, MName, Env) :-
     Env = Env0.
 
 cgs_same_type(T, T) :- !.
+cgs_same_type(T, T2) :- ( T == unknown ; T2 == unknown ), !.
 cgs_same_type(T, T2) :- pls_type_unify(T, T2).
 
 cgs_stmts_terminate(Stmts) :-
@@ -678,7 +875,8 @@ cgs_env_after([if(_, Th, El)|Rest], Env0, Env) :- !,
 cgs_env_after([_|Rest], Env0, Env) :- !,
     cgs_env_after(Rest, Env0, Env).
 
-%% Collect local variable declarations (name-type) from a body, for C/Python.
+%% The local variables (name-type) of a body, for C. One name can have two
+%% types, in the branches of two ifs, and each is a variable of its own.
 cgs_body_locals([], []).
 cgs_body_locals([S|Ss], Locals) :-
     cgs_body_locals(Ss, Ls),
@@ -689,13 +887,7 @@ cgs_body_locals([S|Ss], Locals) :-
     ;   L0 = []
     ),
     append(L0, Ls, Ls0),
-    cgs_dedupe_locals(Ls0, Locals).
-
-cgs_dedupe_locals([], []).
-cgs_dedupe_locals([V-T|Ps], [V-T|Out]) :-
-    exclude(cgs_local_same(V), Ps, Rest),
-    cgs_dedupe_locals(Rest, Out).
-cgs_local_same(V, X-_) :- X == V.
+    list_to_set(Ls0, Locals).
 
 %% ---- shared target naming ---------------------------------------------
 
@@ -739,17 +931,17 @@ cgs_usage_json(S0, S1, T0, T1, Usage, Sec) :-
 cgs_zero_usage(json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0])).
 
 cgs_live_system(Sys) :-
-    Sys = 'You specify classes and objects as JSON fact sheets for a reasoning compiler. Never write implementation code, never use markdown. Reply with ONE JSON object only. Schema: {"classes":[{"name":"ClassName","fields":[{"name":"field_name","type":"int|float|bool|string|list(int)","default":0}],"methods":[{"name":"method_name","params":[{"name":"param_name","type":"int"}],"result":"int|float|bool|string|list(int)|none","requires":[{"when":"formula","raise":"error_kind"}],"body":[{"set":"field_name","value":"formula"},{"return":"formula"}]}]}]}. Body statements are {"let":"name","value":"formula"}, {"set":"field","value":"formula"}, {"return":"formula"} (or {"return":null} when result is none), {"raise":"kind"}, {"if":"formula","then":[STATEMENTS],"else":[STATEMENTS]}. Formulas use + - * /, quot rem, == != < <= > >=, and or not, abs float trunc, len, string +, and list ops len get set insert append remove sublist. No loops, no method calls, no nested objects, no code. Return must be the final top-level statement; raise ends its block. Field and method names are lower-case identifiers; class names start with a letter.'.
+    Sys = 'You specify classes and objects as JSON fact sheets for a reasoning compiler. Never write implementation code, never use markdown. Reply with ONE JSON object only. Schema: {"classes":[{"name":"ClassName","fields":[{"name":"field_name","type":"int|float|bool|string|list(int)","default":0}],"methods":[{"name":"method_name","params":[{"name":"param_name","type":"int"}],"result":"int|float|bool|string|list(int)|none","requires":[{"when":"formula","raise":"error_kind"}],"body":[{"set":"field_name","value":"formula"},{"return":"formula"}]}]}]}. Each requires condition "when" must hold; the call raises its kind when the condition is false. Each object has the keys shown here and no others. Body statements are {"let":"name","value":"formula"}, {"set":"field","value":"formula"}, {"return":"formula"} (or {"return":null} when result is none), {"raise":"kind"}, {"if":"formula","then":[STATEMENTS],"else":[STATEMENTS]}. A statement is exactly one of them: a set that depends on a condition stands in the then of an if. Formulas use + - * /, quot rem, == != < <= > >=, and or not, abs float trunc, len, string +, and list ops len get set insert append remove sublist. No loops, no method calls, no nested objects, no code. Return must be the final top-level statement; raise ends its block. Field and method names are lower-case identifiers; class names start with a letter.'.
 
 cgs_live_user(Prompt, Prev, User) :-
     (   Prev == []
     ->  format(atom(User), 'CLASS TASK:~n~w~n~nReply with the class sheet JSON only.', [Prompt])
-    ;   last(Prev, json(PPairs)),
+    ;   Prev = [json(PPairs)|_],
         cgs_json_rf(json(PPairs), faults, [], Fs),
         cgs_json_rf(json(PPairs), reply, '', PrevReply),
         cgs_fault_lines(Fs, FT),
         format(atom(User),
-               'CLASS TASK:~n~w~n~nYOUR LAST REPLY:~n~w~n~nFAULTS:~n~w~n~wCorrect them and reply with the class sheet JSON only.',
+               'CLASS TASK:~n~w~n~nYOUR LAST REPLY:~n~w~n~nFAULTS:~n~w~nCorrect them and reply with the class sheet JSON only.',
                [Prompt, PrevReply, FT])
     ).
 
@@ -1196,9 +1388,10 @@ cgs_py_stmt(set(F, Expr), _, Fields, Params, Env, Ind, Lines, Env) :- !,
     Lines = [Line].
 cgs_py_stmt(return(Expr), _, Fields, Params, Env, Ind, Lines, Env) :- !,
     cgs_py_expr(Expr, Env, Fields, Params, EA),
+    cgs_line(Ind, 'r__ = ~w', [EA], ValLine),
     cgs_py_commit(Fields, Params, Ind, CLs),
-    cgs_line(Ind, 'return ~w', [EA], RetLine),
-    append(CLs, [RetLine], Lines).
+    cgs_line(Ind, 'return r__', [], RetLine),
+    append([ValLine|CLs], [RetLine], Lines).
 cgs_py_stmt(return_none, _, Fields, Params, Env, Ind, Lines, Env) :- !,
     cgs_py_commit(Fields, Params, Ind, CLs),
     cgs_line(Ind, 'return None', [], RetLine),
@@ -1241,7 +1434,7 @@ cgs_json_value_for_type(bool, @(true), true) :- !.
 cgs_json_value_for_type(bool, @(false), false) :- !.
 cgs_json_value_for_type(bool, true, true) :- !.
 cgs_json_value_for_type(bool, false, false) :- !.
-cgs_json_value_for_type(string, V, S) :- (atom(V); string(V)), !, cgs_string_of(V, S).
+cgs_json_value_for_type(string, V, S) :- cgs_text_value(V, S), !.
 cgs_json_value_for_type(list(int), L, Lout) :-
     is_list(L), forall(member(X,L), integer(X)), !, Lout = L.
 
@@ -1284,12 +1477,12 @@ cgs_utf8_one(C, [B1, B2, B3, B4]) :-
 
 cgs_c_bytes_escape([], []).
 cgs_c_bytes_escape([B|Bs], Out) :-
-    (   B >= 32, B =< 126, B =\= 34, B =\= 92
+    (   B >= 32, B =< 126, B =\= 34, B =\= 92, B =\= 0'?
     ->  Out = [B|Rest]
     ;   B =:= 34 -> Out = [92, 34|Rest]
     ;   B =:= 92 -> Out = [92, 92|Rest]
     ;   D1 is B // 64, D2 is (B // 8) mod 8, D3 is B mod 8,
-        Out = [92, 48+D1, 48+D2, 48+D3|Rest]
+        C1 is 48+D1, C2 is 48+D2, C3 is 48+D3, Out = [92, C1, C2, C3|Rest]
     ),
     cgs_c_bytes_escape(Bs, Rest).
 
@@ -1418,6 +1611,9 @@ cgs_c_prelude(Lines) :-
 '    cs_arena_used += la + lb + 1;',
 '    return r;',
 '}',
+'static inline __attribute__((unused)) const char *cs_keep(const char *old, const char *s) {',
+'    return strcmp(old, s) == 0 ? old : cs_strcat(s, "");',
+'}',
 'static inline __attribute__((unused)) CG_List cs_lint(int64_t n, const int64_t *items) {',
 '    CG_List r;',
 '    r.len = 0;',
@@ -1437,7 +1633,8 @@ cgs_c_prelude(Lines) :-
 '    return l;',
 '}',
 'static inline __attribute__((unused)) CG_List cs_linsert(CG_List l, int64_t i, int64_t v) {',
-'    if (i < 0 || i > l.len || l.len + 1 > CS_LIST_MAX) cs_raise("index_error");',
+'    if (i < 0 || i > l.len) cs_raise("index_error");',
+'    if (l.len + 1 > CS_LIST_MAX) cs_raise("list_overflow");',
 '    CG_List r;',
 '    r.len = l.len + 1;',
 '    for (int64_t k = 0; k < i; k++) r.a[k] = l.a[k];',
@@ -1484,7 +1681,17 @@ cgs_c_field_init(F, T, Init) :-
     format(atom(Init), '~w ~w = self->~w;', [CT, FVar, F]),
     cgs_var_for(c, F, [field(F, T, dummy)], [], FVar).
 
-cgs_c_var_name(N, Fields, Params, A) :- cgs_var_for(c, N, Fields, Params, A).
+%% A field, a parameter or a local; a local's C name holds its type too.
+cgs_c_var_name(N, Env, Fields, Params, A) :-
+    (   ( memberchk(field(N, _, _), Fields) ; memberchk(param(N, _), Params) )
+    ->  cgs_var_for(c, N, Fields, Params, A)
+    ;   cgs_env_lookup(N, Env, T),
+        cgs_c_local_name(N, T, A)
+    ).
+
+cgs_c_local_name(N, T, A) :-
+    functor(T, Tag, _),
+    format(atom(A), 'l_~w_~w', [N, Tag]).
 
 cgs_c_expr(Expr, Env, Fields, Params, Atom) :- cgs_c_expr_(Expr, Env, Fields, Params, Atom).
 
@@ -1495,47 +1702,41 @@ cgs_c_expr_(float(F), _, _, _, A) :- !, cgs_c_double_lit(F, A).
 cgs_c_expr_(bool(true), _, _, _, 'true') :- !.
 cgs_c_expr_(bool(false), _, _, _, 'false') :- !.
 cgs_c_expr_(string(S), _, _, _, A) :- !, cgs_c_str_lit(S, A).
-cgs_c_expr_(var(N), _, Fields, Params, A) :- !, cgs_var_for(c, N, Fields, Params, A).
+cgs_c_expr_(var(N), Env, Fields, Params, A) :- !, cgs_c_var_name(N, Env, Fields, Params, A).
 cgs_c_expr_(list(int, Items), Env, Fields, Params, A) :- !,
-    maplist(cgs_c_expr_ctx(Env, Fields, Params), Items, Xs),
     length(Items, N),
-    (   N == 0 -> atom_concat('cs_lint(0, 0)', '', A)
-    ;   atomic_list_concat(Xs, ', ', In),
-        format(atom(A), 'cs_lint(~w, (const int64_t[]){~w})', [N, In])
+    (   N == 0 -> A = 'cs_lint(0, 0)'
+    ;   findall(int, member(_, Items), Ts),
+        cgs_c_args(Items, Ts, Env, Fields, Params, Before, Xs),
+        atomic_list_concat(Xs, ', ', In),
+        format(atom(A0), 'cs_lint(~w, (const int64_t[]){~w})', [N, In]),
+        cgs_c_after(Before, A0, A)
     ).
 cgs_c_expr_(binary(Op, X, Y), Env, Fields, Params, A) :- !,
-    cgs_c_expr_(X, Env, Fields, Params, XA),
-    cgs_c_expr_(Y, Env, Fields, Params, YA),
     cgs_expr_type(X, Env, TX),
     cgs_expr_type(Y, Env, TY),
-    cgs_c_binary(Op, XA, TX, YA, TY, A).
+    (   memberchk(Op, [and, or])
+    ->  cgs_c_expr_(X, Env, Fields, Params, XA),
+        cgs_c_expr_(Y, Env, Fields, Params, YA),
+        cgs_c_binary(Op, XA, TX, YA, TY, A)
+    ;   cgs_c_args([X, Y], [TX, TY], Env, Fields, Params, Before, [XA, YA]),
+        cgs_c_binary(Op, XA, TX, YA, TY, A0),
+        cgs_c_after(Before, A0, A)
+    ).
 cgs_c_expr_(unary(Op, X), Env, Fields, Params, A) :- !,
     cgs_c_expr_(X, Env, Fields, Params, XA),
     cgs_expr_type(X, Env, TX),
     cgs_c_unary(Op, XA, TX, A).
 cgs_c_expr_(get(L, I), Env, Fields, Params, A) :- !,
-    cgs_c_expr_(L, Env, Fields, Params, LA),
-    cgs_c_expr_(I, Env, Fields, Params, IA),
-    format(atom(A), 'cs_lget(~w, ~w)', [LA, IA]).
+    cgs_c_list_call(cs_lget, [L, I], Env, Fields, Params, A).
 cgs_c_expr_(set(L, I, V), Env, Fields, Params, A) :- !,
-    cgs_c_expr_(L, Env, Fields, Params, LA),
-    cgs_c_expr_(I, Env, Fields, Params, IA),
-    cgs_c_expr_(V, Env, Fields, Params, VA),
-    format(atom(A), 'cs_lset(~w, ~w, ~w)', [LA, IA, VA]).
+    cgs_c_list_call(cs_lset, [L, I, V], Env, Fields, Params, A).
 cgs_c_expr_(insert(L, I, V), Env, Fields, Params, A) :- !,
-    cgs_c_expr_(L, Env, Fields, Params, LA),
-    cgs_c_expr_(I, Env, Fields, Params, IA),
-    cgs_c_expr_(V, Env, Fields, Params, VA),
-    format(atom(A), 'cs_linsert(~w, ~w, ~w)', [LA, IA, VA]).
+    cgs_c_list_call(cs_linsert, [L, I, V], Env, Fields, Params, A).
 cgs_c_expr_(remove(L, I), Env, Fields, Params, A) :- !,
-    cgs_c_expr_(L, Env, Fields, Params, LA),
-    cgs_c_expr_(I, Env, Fields, Params, IA),
-    format(atom(A), 'cs_lremove(~w, ~w)', [LA, IA]).
+    cgs_c_list_call(cs_lremove, [L, I], Env, Fields, Params, A).
 cgs_c_expr_(sublist(L, I, J), Env, Fields, Params, A) :- !,
-    cgs_c_expr_(L, Env, Fields, Params, LA),
-    cgs_c_expr_(I, Env, Fields, Params, IA),
-    cgs_c_expr_(J, Env, Fields, Params, JA),
-    format(atom(A), 'cs_lsublist(~w, ~w, ~w)', [LA, IA, JA]).
+    cgs_c_list_call(cs_lsublist, [L, I, J], Env, Fields, Params, A).
 cgs_c_expr_(cond(C, X, Y), Env, Fields, Params, A) :- !,
     cgs_c_expr_(C, Env, Fields, Params, CA),
     cgs_c_expr_(X, Env, Fields, Params, XA),
@@ -1543,6 +1744,54 @@ cgs_c_expr_(cond(C, X, Y), Env, Fields, Params, A) :- !,
     format(atom(A), '((~w) ? (~w) : (~w))', [CA, XA, YA]).
 
 cgs_c_expr_ctx(Env, Fields, Params, E, A) :- cgs_c_expr_(E, Env, Fields, Params, A).
+
+%% A call whose first argument is a list and whose others are ints.
+cgs_c_list_call(Name, [L|Is], Env, Fields, Params, A) :-
+    findall(int, member(_, Is), Ts),
+    cgs_c_args([L|Is], [list(int)|Ts], Env, Fields, Params, Before, As),
+    atomic_list_concat(As, ', ', In),
+    format(atom(A0), '~w(~w)', [Name, In]),
+    cgs_c_after(Before, A0, A).
+
+%% The arguments of a call or an operator. C leaves the order in which they
+%% are evaluated to the compiler, and the first that raises gives the kind.
+%% So where two of them can raise, each that can is kept in a temporary,
+%% from left to right, as Python and Cocolog evaluate them. Before is the
+%% text of the temporaries, '' where none is needed.
+cgs_c_args(Es, Ts, Env, Fields, Params, Before, As) :-
+    maplist(cgs_c_expr_ctx(Env, Fields, Params), Es, As0),
+    include(cgs_can_raise, Es, Rs),
+    (   Rs = [_, _|_]
+    ->  cgs_c_temps(Es, Ts, As0, 1, Ds, As),
+        atomic_list_concat(Ds, Before)
+    ;   Before = '', As = As0
+    ).
+
+cgs_c_temps([], [], [], _, [], []).
+cgs_c_temps([E|Es], [T|Ts], [A0|As0], I, Ds, [A|As]) :-
+    (   cgs_can_raise(E)
+    ->  cgs_c_type(T, CT),
+        format(atom(A), 't~d_', [I]),
+        format(atom(D), '~w ~w = ~w; ', [CT, A, A0]),
+        Ds = [D|Ds1]
+    ;   A = A0, Ds = Ds1
+    ),
+    I1 is I + 1,
+    cgs_c_temps(Es, Ts, As0, I1, Ds1, As).
+
+%% The value and its temporaries as one expression of GNU C.
+cgs_c_after('', A, A) :- !.
+cgs_c_after(Before, A0, A) :- format(atom(A), '({ ~w~w; })', [Before, A0]).
+
+%% An expression that can raise in C: by its own operation or in a part.
+cgs_can_raise(E) :-
+    E =.. [F|Parts],
+    (   memberchk(F, [get, set, insert, remove, sublist]) -> true
+    ;   F == binary, Parts = [Op|_], memberchk(Op, [add, sub, mul, div, quot, rem, concat]) -> true
+    ;   F == unary, Parts = [Op|_], memberchk(Op, [neg, abs, trunc]) -> true
+    ;   F == list, Parts = [_, Items] -> ( length(Items, N), N > 256 -> true ; member(I, Items), cgs_can_raise(I) -> true )
+    ;   memberchk(F, [binary, unary]), member(P, Parts), compound(P), cgs_can_raise(P) -> true
+    ).
 
 cgs_c_num_arg(Text, T, Want, Out) :-
     (   T == int, Want == float -> format(atom(Out), '(double)(~w)', [Text])
@@ -1610,7 +1859,7 @@ cgs_c_unary(abs, A, _, Out) :- format(atom(Out), 'fabs(~w)', [A]).
 cgs_c_unary(not, A, _, Out) :- !, format(atom(Out), '(!(~w))', [A]).
 cgs_c_unary(float, A, int, Out) :- !, format(atom(Out), '(double)(~w)', [A]).
 cgs_c_unary(float, A, _, Out) :- format(atom(Out), 'cs_f((double)(~w))', [A]).
-cgs_c_unary(trunc, A, int, Out) :- format(atom(Out), '(~w)', [A]).
+cgs_c_unary(trunc, A, int, Out) :- !, format(atom(Out), '(~w)', [A]).
 cgs_c_unary(trunc, A, _, Out) :- format(atom(Out), 'cs_trunc((double)(~w))', [A]).
 cgs_c_unary(len, A, string, Out) :- !, format(atom(Out), 'cs_strlen(~w)', [A]).
 cgs_c_unary(len, A, _, Out) :- format(atom(Out), 'cs_llen(~w)', [A]).
@@ -1671,7 +1920,7 @@ cgs_c_method(N, Fields, method(MName, Params, Result, Requires, Body), Lines) :-
     findall(L, (member(V-T, Locals),
                 cgs_c_type(T, CT),
                 cgs_c_zero(T, Z),
-                cgs_var_for(c, V, Fields, Params, VV),
+                cgs_c_local_name(V, T, VV),
                 format(atom(Line), '    ~w ~w = ~w;', [CT, VV, Z]),
                 cgs_text(Line, L)), LocalDeclLines),
     (   Result == none -> OutVoid = []
@@ -1688,7 +1937,8 @@ cgs_c_method(N, Fields, method(MName, Params, Result, Requires, Body), Lines) :-
     append(L0, ParamVoidLines, L1),
     append(L1, LocalDeclLines, L2),
     append(L2, OutVoid, L3),
-    append(L3, ["    if (setjmp(cs_jmp) != 0) { *error = cs_err; return 0; }"], L4),
+    append(L3, ["    const size_t mark_ = cs_arena_used;",        % a call that raises gives back the room of its strings
+                "    if (setjmp(cs_jmp) != 0) { cs_arena_used = mark_; *error = cs_err; return 0; }"], L4),
     append(L4, ReqLines, L5),
     append(L5, BodyLines, L6),
     append(L6, TailLines, L7),
@@ -1712,7 +1962,7 @@ cgs_c_sig_text(N, MName, Params, Result, SigText) :-
 cgs_c_requires([], _, _, _, _, []).
 cgs_c_requires([require(Cond, Kind)|Rs], Fields, Params, Env, Ind, Lines) :-
     cgs_c_expr(Cond, Env, Fields, Params, CondA),
-    cgs_line(Ind, 'if (!(~w)) { *error = "~w"; return 0; }', [CondA, Kind], L),
+    cgs_line(Ind, 'if (!(~w)) { cs_arena_used = mark_; *error = "~w"; return 0; }', [CondA, Kind], L),
     cgs_c_requires(Rs, Fields, Params, Env, Ind, Rest),
     Lines = [L|Rest].
 
@@ -1728,22 +1978,26 @@ cgs_c_body([S|Ss], Result, Fields, Params, Env0, Ind, Lines, EnvOut) :-
     append(L0, L1, Lines).
 
 cgs_c_stmt(let(V, Expr, T), _, Fields, Params, Env, Ind, Lines, EnvOut) :- !,
-    cgs_c_expr(Expr, Env, Fields, Params, EA),
-    cgs_var_for(c, V, Fields, Params, VV),
+    cgs_c_kept(Expr, Env, Fields, Params, EA),
+    cgs_c_local_name(V, T, VV),
     cgs_line(Ind, '~w = ~w;', [VV, EA], Line),
     Lines = [Line],
     cgs_env_add_if_new(V, T, Env, EnvOut).
 cgs_c_stmt(set(F, Expr), _, Fields, Params, Env, Ind, Lines, Env) :- !,
-    cgs_c_expr(Expr, Env, Fields, Params, EA),
     cgs_var_for(c, F, Fields, Params, FV),
+    (   cgs_c_caller_text(Expr, Params)
+    ->  cgs_c_expr(Expr, Env, Fields, Params, EA0),
+        format(atom(EA), 'cs_keep(~w, ~w)', [FV, EA0])      % the store is never freed: the same text takes no room
+    ;   cgs_c_expr(Expr, Env, Fields, Params, EA)
+    ),
     cgs_line(Ind, '~w = ~w;', [FV, EA], Line),
     Lines = [Line].
 cgs_c_stmt(return(Expr), _, Fields, Params, Env, Ind, Lines, Env) :- !,
-    cgs_c_expr(Expr, Env, Fields, Params, EA),
+    cgs_c_kept(Expr, Env, Fields, Params, EA),
+    cgs_line(Ind, '*out = ~w;', [EA], SetLine),      % first: it can raise, and then nothing is committed
     cgs_c_commit(Fields, Params, Ind, CLs),
-    cgs_line(Ind, '*out = ~w;', [EA], SetLine),
     cgs_line(Ind, 'return 1;', [], RetLine),
-    append(CLs, [SetLine, RetLine], Lines).
+    append([SetLine|CLs], [RetLine], Lines).
 cgs_c_stmt(return_none, _, Fields, Params, Env, Ind, Lines, Env) :- !,
     cgs_c_commit(Fields, Params, Ind, CLs),
     cgs_line(Ind, 'return 1;', [], RetLine),
@@ -1766,6 +2020,17 @@ cgs_c_stmt(if(Cond, Then, Else), Result, Fields, Params, Env0, Ind, Lines, EnvOu
     append([IfLine|ThenLines], ElseLines, Mid),
     append(Mid, [Close], Lines),
     cgs_env_after([if(Cond, Then, Else)], Env0, EnvOut).
+
+%% A value that outlives the call. A string parameter is copied: the
+%% caller's buffer is the caller's, to write to or to free.
+cgs_c_kept(Expr, Env, Fields, Params, EA) :-
+    cgs_c_expr(Expr, Env, Fields, Params, EA0),
+    (   cgs_c_caller_text(Expr, Params)
+    ->  format(atom(EA), 'cs_strcat(~w, "")', [EA0])
+    ;   EA = EA0
+    ).
+
+cgs_c_caller_text(var(N), Params) :- memberchk(param(N, string), Params).
 
 cgs_c_branch([], _, _, _, _, Ind, Lines) :- !,
     cgs_line(Ind, '(void)0;', [], L), Lines = [L].
@@ -1813,6 +2078,10 @@ cgs_cg_int_item(N, A) :- format(atom(A), '~w', [N]).
 
 cgs_cg_helpers(Lines) :-
     Lines = [
+'cs_eval__(V, E) :-',
+'    catch(V is E, error(evaluation_error(K), _), true),',
+'    (   var(K) -> true ; K == int_overflow -> throw(class_error(int_overflow)) ; throw(class_error(float_overflow)) ).',
+'',
 'cslist_get__(L, I, V) :-',
 '    ( integer(I), I >= 0, cslist_get_rec__(L, I, V) -> true ; throw(class_error(index_error)) ).',
 'cslist_get_rec__([H|_], 0, H) :- !.',
@@ -1838,10 +2107,10 @@ cgs_cg_helpers(Lines) :-
 'cslist_insert_rec__(L, 0, V, [V|L]) :- !.',
 'cslist_insert_rec__([H|T], I, V, [H|R]) :- I > 0, I1 is I - 1, cslist_insert_rec__(T, I1, V, R).',
 '',
-'cslist_take__([], 0, []) :- !.',
+'cslist_take__(_, 0, []) :- !.',
 'cslist_take__([H|T], J, [H|R]) :- J > 0, J1 is J - 1, cslist_take__(T, J1, R).',
 'cslist_drop_take__(L, 0, J, R) :- !, cslist_take__(L, J, R).',
-'cslist_drop_take__([_|T], I, J, R) :- I > 0, I1 is I - 1, cslist_drop_take__(T, I1, J, R).',
+'cslist_drop_take__([_|T], I, J, R) :- I > 0, I1 is I - 1, J1 is J - 1, cslist_drop_take__(T, I1, J1, R).',
 'cslist_sublist__(L, I, J, R) :-',
 '    ( integer(I), integer(J), I >= 0, J >= I, cslist_drop_take__(L, I, J, R) -> true ; throw(class_error(index_error)) ).',
 '',
@@ -1984,7 +2253,7 @@ cgs_cg_expr_arith(add, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_float_operand(VX, TX, T, VX1), cgs_cg_float_operand(VY, TY, T, VY1),
     cgs_cg_intfloat_term(add, VX1, VY1, T, Term),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '~w is ~w', [Val, Term]),
+    format(atom(G), 'cs_eval__(~w, ~w)', [Val, Term]),
     append(G1, [G], Goals).
 cgs_cg_expr_arith(sub, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_args_2(X, Y, Map, Env, Fields, Params, C0, G1, VX, VY, C1),
@@ -1993,7 +2262,7 @@ cgs_cg_expr_arith(sub, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_float_operand(VX, TX, T, VX1), cgs_cg_float_operand(VY, TY, T, VY1),
     cgs_cg_intfloat_term(sub, VX1, VY1, T, Term),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '~w is ~w', [Val, Term]),
+    format(atom(G), 'cs_eval__(~w, ~w)', [Val, Term]),
     append(G1, [G], Goals).
 cgs_cg_expr_arith(mul, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_args_2(X, Y, Map, Env, Fields, Params, C0, G1, VX, VY, C1),
@@ -2002,24 +2271,24 @@ cgs_cg_expr_arith(mul, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_float_operand(VX, TX, T, VX1), cgs_cg_float_operand(VY, TY, T, VY1),
     cgs_cg_intfloat_term(mul, VX1, VY1, T, Term),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '~w is ~w', [Val, Term]),
+    format(atom(G), 'cs_eval__(~w, ~w)', [Val, Term]),
     append(G1, [G], Goals).
 cgs_cg_expr_arith(div, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_args_2(X, Y, Map, Env, Fields, Params, C0, G1, VX, VY, C1),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '((~w =:= 0) -> throw(class_error(zero_division)) ; ~w is float(~w) / float(~w))',
+    format(atom(G), '((~w =:= 0) -> throw(class_error(zero_division)) ; cs_eval__(~w, float(~w) / float(~w)))',
            [VY, Val, VX, VY]),
     append(G1, [G], Goals).
 cgs_cg_expr_arith(quot, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_args_2(X, Y, Map, Env, Fields, Params, C0, G1, VX, VY, C1),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '((~w =:= 0) -> throw(class_error(zero_division)) ; ~w is (~w) // (~w))',
+    format(atom(G), '((~w =:= 0) -> throw(class_error(zero_division)) ; cs_eval__(~w, (~w) // (~w)))',
            [VY, Val, VX, VY]),
     append(G1, [G], Goals).
 cgs_cg_expr_arith(rem, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_args_2(X, Y, Map, Env, Fields, Params, C0, G1, VX, VY, C1),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '((~w =:= 0) -> throw(class_error(zero_division)) ; ~w is (~w) rem (~w))',
+    format(atom(G), '((~w =:= 0) -> throw(class_error(zero_division)) ; cs_eval__(~w, (~w) rem (~w)))',
            [VY, Val, VX, VY]),
     append(G1, [G], Goals).
 cgs_cg_expr_arith(concat, X, Y, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
@@ -2047,12 +2316,12 @@ cgs_cg_float_operand(V, T, Want, Out) :-
 cgs_cg_expr_unary(neg, X, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_expr(X, Map, Env, Fields, Params, C0, G1, VX, C1),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '~w is - (~w)', [Val, VX]),
+    format(atom(G), 'cs_eval__(~w, - (~w))', [Val, VX]),
     append(G1, [G], Goals).
 cgs_cg_expr_unary(abs, X, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_expr(X, Map, Env, Fields, Params, C0, G1, VX, C1),
     cgs_cg_fresh(C1, C, Val),
-    format(atom(G), '~w is abs(~w)', [Val, VX]),
+    format(atom(G), 'cs_eval__(~w, abs(~w))', [Val, VX]),
     append(G1, [G], Goals).
 cgs_cg_expr_unary(float, X, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_cg_expr(X, Map, Env, Fields, Params, C0, G1, VX, C1),
@@ -2067,7 +2336,7 @@ cgs_cg_expr_unary(trunc, X, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
     cgs_expr_type(X, Env, TX),
     cgs_cg_fresh(C1, C, Val),
     (   TX == int -> format(atom(G), '~w = ~w', [Val, VX])
-    ;   format(atom(G), '~w is truncate(~w)', [Val, VX])
+    ;   format(atom(G), 'cs_eval__(~w, truncate(~w))', [Val, VX])
     ),
     append(G1, [G], Goals).
 cgs_cg_expr_unary(len, X, Map, Env, Fields, Params, C0, Goals, Val, C) :- !,
@@ -2104,7 +2373,7 @@ cgs_cg_test(binary(and, A, B), Map, Env, Fields, Params, C0, G, C) :- !,
 cgs_cg_test(binary(or, A, B), Map, Env, Fields, Params, C0, G, C) :- !,
     cgs_cg_test(A, Map, Env, Fields, Params, C0, GA, C1),
     cgs_cg_test(B, Map, Env, Fields, Params, C1, GB, C),
-    format(atom(G), '((~w) ; (~w))', [GA, GB]).
+    format(atom(G), '((~w) -> true ; (~w))', [GA, GB]).    % an or that holds is not asked again
 cgs_cg_test(unary(not, A), Map, Env, Fields, Params, C0, G, C) :- !,
     cgs_cg_test(A, Map, Env, Fields, Params, C0, GA, C),
     format(atom(G), '\\+ (~w)', [GA]).
@@ -2356,11 +2625,6 @@ cgs_limits([
 
 %% ---- case/scenario parsing --------------------------------------------
 
-cgs_read_cases_file(File, Json) :-
-    exists_file(File),
-    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
-            json_parse(A, Json) ), _, fail).
-
 cgs_find_class(Classes, CName, Class) :-
     member(Class, Classes), Class = class(CName, _, _), !.
 
@@ -2372,7 +2636,8 @@ cgs_parse_cases(Json, Classes, Scenarios, Cases, Errors) :-
     cgs_errors_reset,
     (   Json = json(Pairs), cgs_json_rf(json(Pairs), scenarios, invalid, Ss0),
         is_list(Ss0), Ss0 \== []
-    ->  length(Ss0, NS),
+    ->  cgs_only_keys(Pairs, [scenarios], 'the cases file', []),
+        length(Ss0, NS),
         cgs_parse_scenarios(Ss0, Classes, 1, NS, 1, Scenarios, Cases, _IdOut)
     ;   cgs_error('the cases file needs "scenarios", a non-empty list of scenario objects', []),
         Scenarios = [], Cases = []
@@ -2392,19 +2657,19 @@ cgs_parse_scenario(S0, Classes, SIdx, Id0, scen(SName, CName, Steps), Cases, IdO
     (   is_list(Pairs) -> true
     ;   cgs_error('scenario ~d must be a JSON object', [SIdx]), Pairs = []
     ),
+    cgs_only_keys(Pairs, [name, class, steps], 'scenario ~d', [SIdx]),
     cgs_json_rf(json(Pairs), name, '', SN0),
-    cgs_atom(SN0, SName),
+    ( SN0 == '' -> atom_number(SName, SIdx) ; cgs_atom(SN0, SName) ),      % one with no name is said by its place
     cgs_json_rf(json(Pairs), class, '', CN0),
     cgs_atom(CN0, CName),
-    (   cgs_find_class(Classes, CName, Class)
-    ->  true
-    ;   cgs_error('scenario ~w: no class named ~q in the sheet', [SName, CN0]),
-        Class = class(CName, [], [])
-    ),
     cgs_json_rf(json(Pairs), steps, [], Steps0),
-    (   is_list(Steps0)
-    ->  cgs_parse_steps(Steps0, Class, CName, SName, SIdx, 1, Id0, Steps, Cases, IdOut)
-    ;   cgs_error('scenario ~w: steps must be a list', [SName]),
+    (   \+ cgs_find_class(Classes, CName, _)
+    ->  ( S0 = json(_) -> cgs_error('scenario ~w: no class named ~q in the sheet', [SName, CN0]) ; true ),
+        Steps = [], Cases = [], IdOut = Id0
+    ;   is_list(Steps0), Steps0 \== []
+    ->  cgs_find_class(Classes, CName, Class),
+        cgs_parse_steps(Steps0, Class, CName, SName, SIdx, 1, Id0, Steps, Cases, IdOut)
+    ;   cgs_error('scenario ~w: steps must be a non-empty list', [SName]),
         Steps = [], Cases = [], IdOut = Id0
     ).
 
@@ -2420,50 +2685,69 @@ cgs_parse_step(St0, Class, CName, SName, _SIdx, StepIdx, Id, step(Id, MName, Typ
     (   is_list(Pairs) -> true
     ;   cgs_error('scenario ~w step ~d must be a JSON object', [SName, StepIdx]), Pairs = []
     ),
+    cgs_only_keys(Pairs, [method, args, expect], 'scenario ~w step ~d', [SName, StepIdx]),
     cgs_json_rf(json(Pairs), method, '', MN0),
     cgs_atom(MN0, MName),
     (   cgs_find_method(Class, MName, method(MName, Params, Result, _, _))
-    ->  true
-    ;   cgs_error('scenario ~w step ~d: class ~w has no method ~q', [SName, StepIdx, CName, MN0]),
-        Params = [], Result = int
+    ->  cgs_parse_call(Pairs, Params, Result, SName, StepIdx, TypedArgs, Expected)
+    ;   ( St0 = json(_) -> cgs_error('scenario ~w step ~d: class ~w has no method ~q', [SName, StepIdx, CName, MN0]) ; true ),
+        TypedArgs = [], Result = none, Expected = value(none)
     ),
+    Case = case(Id, SName, CName, MName, Expected).
+
+cgs_parse_call(Pairs, Params, Result, SName, StepIdx, TypedArgs, Expected) :-
     findall(PN-PT, member(param(PN, PT), Params), ParamEnv),
     cgs_json_rf(json(Pairs), args, [], Args0),
     length(Params, NParams),
     (   is_list(Args0), length(Args0, NParams)
-    ->  maplist(cgs_case_arg, ParamEnv, Args0, TypedArgs)
+    ->  maplist(cgs_case_arg(SName, StepIdx), ParamEnv, Args0, TypedArgs)
     ;   cgs_error('scenario ~w step ~d: args must be a list of ~w values', [SName, StepIdx, NParams]),
         TypedArgs = []
     ),
     cgs_json_rf(json(Pairs), expect, '$missing', E0),
     (   E0 \== '$missing', cgs_case_expect(Result, E0, Expected)
     ->  true
-    ;   cgs_error('scenario ~w step ~d: expect must give value, none or raise for result ~w', [SName, StepIdx, Result]),
+    ;   ( Result == none -> Want = '{"none": true}' ; format(atom(Want), '{"value": V} with V of type ~w', [Result]) ),
+        cgs_error('scenario ~w step ~d: expect must be ~w, or {"raise": "kind"}, with no other key', [SName, StepIdx, Want]),
         Expected = value(none)
-    ),
-    Case = case(Id, SName, CName, MName, Expected).
+    ).
 
-cgs_case_arg(PN-PT, V0, arg(PT, V)) :-
+cgs_case_arg(SName, StepIdx, PN-PT, V0, arg(PT, V)) :-
     (   cgs_json_value_for_type(PT, V0, V)
     ->  true
-    ;   cgs_error('argument ~w: ~q is not of type ~w', [PN, V0, PT]),
+    ;   cgs_error('scenario ~w step ~d argument ~w: ~q is not of type ~w', [SName, StepIdx, PN, V0, PT]),
         V = 0
     ).
 
-cgs_case_expect(none, json(EPairs), Expected) :- !,
-    (   memberchk(none-B, EPairs), cgs_bool_norm(B, true) -> Expected = value(none)
-    ;   cgs_error('expected value given for result none', []), Expected = value(none)
-    ).
-cgs_case_expect(Result, json(EPairs), Expected) :-
-    (   memberchk(value-V0, EPairs),
-        cgs_json_value_for_type(Result, V0, V)
-    ->  Expected = value(V)
-    ;   memberchk(raise-K0, EPairs),
-        cgs_atom(K0, KA), cgs_ident_ok(KA)
-    ->  Expected = raised(KA)
-    ;   cgs_error('test expectation must be a value of type ~w or a raise kind', [Result]),
-        Expected = value(none)
-    ).
+%% What a call must give: a value of the result's type, or the kind that it
+%% raises. A method with result none can refuse too.
+cgs_case_expect(none, json([none-B]), value(none)) :-
+    cgs_bool_norm(B, true), !.
+cgs_case_expect(Result, json([value-V0]), value(V)) :-
+    cgs_json_value_for_type(Result, V0, V), !.
+cgs_case_expect(_, json([raise-K0]), raised(Kind)) :-
+    cgs_atom(K0, Kind), cgs_ident_ok(Kind).
+
+%% ---- what the C target cannot hold --------------------------------------
+
+%% A C list has room for 256 elements. A longer default or argument cannot
+%% be written for C: a fault where C is a target, and none where it is not.
+cgs_c_default_faults(Targets, Classes, Faults) :-
+    findall(Where-D, ( member(class(C, Fields, _), Classes),
+                       member(field(F, list(int), D), Fields),
+                       format(atom(Where), 'class ~w field ~w: the default', [C, F]) ), Lists),
+    cgs_c_list_faults(Targets, Lists, Faults).
+
+cgs_c_arg_faults(Targets, Scenarios, Faults) :-
+    findall(Where-V, ( member(scen(S, _, Steps), Scenarios),
+                       nth1(I, Steps, step(_, _, Args, _, _)),
+                       member(arg(list(int), V), Args),
+                       format(atom(Where), 'scenario ~w step ~d: an argument', [S, I]) ), Lists),
+    cgs_c_list_faults(Targets, Lists, Faults).
+
+cgs_c_list_faults(Targets, Lists, Faults) :-
+    findall(M, ( memberchk(c, Targets), member(Where-L, Lists), is_list(L), length(L, N), N > 256,
+                 format(atom(M), '~w has ~d elements, and a C list holds 256', [Where, N]) ), Faults).
 
 %% ---- Python test driver ------------------------------------------------
 
@@ -2473,7 +2757,8 @@ cgs_py_driver(Scenarios, Text) :-
     flatten_lines(SFLs, ScenLines),
     findall(Call, (member(scen(S, _, _), Scenarios),
                    cgs_py_safe_name(S, SN),
-                   format(atom(Call), '    _scenario_~w()', [SN])), Calls),
+                   format(atom(Call), '    _scenario_~w()', [SN])), Calls0),
+    ( Calls0 == [] -> Calls = ['    pass'] ; Calls = Calls0 ),
     append(Pre, [""], L1),
     append(L1, ScenLines, L2),
     append(L2, ["", 'if __name__ == "__main__":'], L3),
@@ -2485,6 +2770,13 @@ cgs_py_safe_name(S, A) :-
     ( atom(S) -> atom_codes(S, Cs) ; string_codes(S, Cs) ),
     exclude(cgs_non_alnum, Cs, Cs1),
     atom_codes(A, Cs1).
+
+%% The scenarios' names as the drivers write them: the place, then the name's
+%% letters and digits, so no two are one.
+cgs_numbered([], _, []).
+cgs_numbered([scen(S, C, St)|Ss], I, [scen(N, C, St)|Ns]) :-
+    cgs_py_safe_name(S, A), format(atom(N), '~dn~w', [I, A]),
+    I1 is I + 1, cgs_numbered(Ss, I1, Ns).
 
 cgs_non_alnum(C) :- \+ ( C >= 0'a, C =< 0'z ; C >= 0'A, C =< 0'Z ; C >= 0'0, C =< 0'9 ).
 
@@ -2691,7 +2983,7 @@ cgs_cg_driver(Scenarios, Text) :-
     findall(Call, (member(scen(S, _, _), Scenarios),
                    cgs_py_safe_name(S, SN),
                    format(atom(Call), '    run_scen_~w', [SN])), Calls),
-    atomic_list_concat(Calls, ', ', RunAllText),
+    ( Calls == [] -> RunAllText = true ; atomic_list_concat(Calls, ', ', RunAllText) ),
     format(atom(RunAll), 'run_all :- ~w.', [RunAllText]),
     format(atom(MainHead), 'main :-', []),
     Lines0 = [
@@ -2822,7 +3114,7 @@ cgs_run_one_target(Lang, Dir, Exe, Timeout, LogFile, Upto, Exit, Outcomes, Comma
     ->  format(codes(ErrCodes), 'command could not run~n', []), LogCodes = ErrCodes
     ;   LogCodes = OutCodes
     ),
-    write_file_from_codes(LogFile, LogCodes),
+    cgs_write_codes(LogFile, LogCodes),
     cgs_parse_outcomes(LogCodes, Got),
     findall(Id-Out, (member(case(Id, _, _, _, _), Upto),
                      ( memberchk(Id-Out, Got) -> true ; Out = missing )), Outcomes).
@@ -2838,7 +3130,7 @@ cgs_outcome_ok(_, _) :- fail.
 cgs_row_mismatches(Cases, Outcomes, BadJ, Missing) :-
     findall(json([id-Id, expected-ExpText, actual-ActText]),
             ( member(case(Id, _, _, _, Expected), Cases),
-              memberchk(Id-Actual, Outcomes),
+              memberchk(Id-Actual, Outcomes), Actual \== missing,
               \+ cgs_outcome_ok(Actual, Expected),
               cgs_outcome_text(Expected, ExpText),
               cgs_outcome_text(Actual, ActText) ),
@@ -2851,9 +3143,8 @@ cgs_outcome_text(Out, Text) :- format(atom(Text), '~q', [Out]).
 cgs_cross_compare(LangsOutcomes, CrossOk) :-
     (   LangsOutcomes = []
     ->  CrossOk = true
-    ;   LangsOutcomes = [_-O0|Rest]
-    ->  findall(1, (member(_-Ox, Rest), Ox == O0), OKs),
-        length(Rest, NR), length(OKs, NR) -> CrossOk = true ; CrossOk = false
+    ;   LangsOutcomes = [_-O0|Rest],
+        (   member(_-Ox, Rest), Ox \== O0 -> CrossOk = false ; CrossOk = true )
     ).
 
 cgs_run_suite(Classes, Scenarios, Cases, OutDir, Targets, Timeout, Rows, Pass) :-
@@ -2870,7 +3161,8 @@ cgs_run_suite(Classes, Scenarios, Cases, OutDir, Targets, Timeout, Rows, Pass) :
     ; NRows == 0, Targets == [] -> Pass = true
     ; Pass = false ).
 
-cgs_write_all_targets(Targets, Classes, Scenarios, OutDir) :-
+cgs_write_all_targets(Targets, Classes, Scenarios0, OutDir) :-
+    cgs_numbered(Scenarios0, 1, Scenarios),
     forall(member(L, Targets), cgs_write_target(L, Classes, Scenarios, OutDir, _)).
 
 cgs_write_target(python, Classes, Scenarios, OutDir, written(python, Impl, Driver, Dir)) :-
@@ -2878,22 +3170,22 @@ cgs_write_target(python, Classes, Scenarios, OutDir, written(python, Impl, Drive
     cgs_ensure_dir(Dir),
     cgs_write_python(Classes, PyText),
     format(atom(Impl), '~w/solution.py', [Dir]), cgs_write_atom(Impl, PyText),
-    cgs_py_driver(Scenarios, DrvText),
-    format(atom(Driver), '~w/driver.py', [Dir]), cgs_write_atom(Driver, DrvText).
+    cgs_py_driver(Scenarios, DriverText),
+    format(atom(Driver), '~w/driver.py', [Dir]), cgs_write_atom(Driver, DriverText).
 cgs_write_target(c, Classes, Scenarios, OutDir, written(c, Impl, Driver, Dir)) :-
     format(atom(Dir), '~w/c', [OutDir]),
     cgs_ensure_dir(Dir),
     cgs_write_c(Classes, CText),
     format(atom(Impl), '~w/solution.c', [Dir]), cgs_write_atom(Impl, CText),
-    cgs_c_driver(Scenarios, DrvText),
-    format(atom(Driver), '~w/driver.c', [Dir]), cgs_write_atom(Driver, DrvText).
+    cgs_c_driver(Scenarios, DriverText),
+    format(atom(Driver), '~w/driver.c', [Dir]), cgs_write_atom(Driver, DriverText).
 cgs_write_target(cocolog, Classes, Scenarios, OutDir, written(cocolog, Impl, Driver, Dir)) :-
     format(atom(Dir), '~w/cocolog', [OutDir]),
     cgs_ensure_dir(Dir),
     cgs_write_cocolog_with_directive(Classes, CgText),
     format(atom(Impl), '~w/solution.pl', [Dir]), cgs_write_atom(Impl, CgText),
-    cgs_cg_driver(Scenarios, DrvText),
-    format(atom(Driver), '~w/driver.pl', [Dir]), cgs_write_atom(Driver, DrvText).
+    cgs_cg_driver(Scenarios, DriverText),
+    format(atom(Driver), '~w/driver.pl', [Dir]), cgs_write_atom(Driver, DriverText).
 
 cgs_write_cocolog_with_directive(Classes, Text) :-
     cgs_write_cocolog(Classes, Text0),
@@ -2910,9 +3202,25 @@ cgs_execute_language(Lang, Cases, OutDir, Timeout, res(Lang, Row0, Outcomes)) :-
     length(Cases, NCases),
     ( Exit =:= 0, BadJ == [], MissingJ == [] -> ExpectedOk = true ; ExpectedOk = false ),
     cgs_bool_json(ExpectedOk, ExpectedOkJ),
+    ( ( Cases == [], Exit =\= 0 ; cgs_log_error(LogFile) ) -> Loads = false ; Loads = true ),
+    cgs_bool_json(Loads, LoadsJ),
     Row0 = json([language-Lang, implementation-Impl, driver-Driver, log-LogFile,
-                 command-Command, exit-Exit, cases-NCases, mismatches-BadJ,
+                 command-Command, exit-Exit, loads-LoadsJ, cases-NCases, mismatches-BadJ,
                  missing-MissingJ, expected_ok-ExpectedOkJ]).
+
+%% Cocolog loads the rest of a file that holds a faulty clause, and ends with
+%% 0: the error is a line of the log. No text of a case begins a line.
+cgs_log_error(File) :-
+    read_file_to_codes(File, Codes), atom_codes(Text, Codes),
+    atomic_list_concat(Lines, '\n', Text),
+    member(Line, Lines), sub_atom(Line, 0, _, _, 'ERROR:'), !.
+
+%% The faults of the rows whose class does not compile or load.
+cgs_load_faults(Rows, Faults) :-
+    findall(M, ( member(R, Rows), cgs_json_rf(R, loads, @(true), @(false)),
+                 cgs_json_rf(R, language, '', Lang), cgs_json_rf(R, log, '', Log),
+                 format(atom(M), 'the ~w class does not compile, or loads with an error; see ~w', [Lang, Log]) ),
+            Faults).
 
 cgs_implementation_path(python, Dir, Impl) :- format(atom(Impl), '~w/solution.py', [Dir]).
 cgs_implementation_path(c, Dir, Impl) :- format(atom(Impl), '~w/solution.c', [Dir]).
@@ -2926,7 +3234,8 @@ cgs_finalize_row(_Lang, Row0, CrossOk, Row) :-
     cgs_json_rf(Row0, exit, 0, Exit),
     cgs_json_rf(Row0, mismatches, [], BadJ),
     cgs_json_rf(Row0, missing, [], MissingJ),
-    ( Exit =:= 0, BadJ == [], MissingJ == [], CrossOk == true -> FinalPass = true ; FinalPass = false ),
+    cgs_json_rf(Row0, loads, @(true), LoadsJ),
+    ( Exit =:= 0, LoadsJ == @(true), BadJ == [], MissingJ == [], CrossOk == true -> FinalPass = true ; FinalPass = false ),
     cgs_bool_json(FinalPass, PassJ),
     cgs_bool_json(CrossOk, CrossJ),
     cgs_json_replace_cgs(Row0, cross_language_agree, CrossJ, Row1),
@@ -2951,17 +3260,14 @@ cgs_list_unique([X|Xs], [X|Ys]) :-
     exclude(==(X), Xs, Rest),
     cgs_list_unique(Rest, Ys).
 
-cgs_norm_langs_any(X, List) :-
-    is_list(X), !,
-    findall(L, (member(E, X), cgs_lang_name(E, L)), L0),
-    cgs_list_unique(L0, List).
-cgs_norm_langs_any(X, List) :-
-    ( string(X) -> string_codes(X, Codes) ; atom_codes(X, Codes) ),
+%% The languages asked for, as a list or as one text with commas.
+cgs_asked_langs(X, X) :- is_list(X), !.
+cgs_asked_langs(X, Langs) :-
+    cgs_atom(X, A0), atom_codes(A0, Codes),
     exclude(cgs_space_code, Codes, Cs),
     atom_codes(A, Cs),
     atomic_list_concat(Parts, ',', A),
-    findall(L, (member(E, Parts), cgs_lang_name(E, L)), L0),
-    cgs_list_unique(L0, List).
+    exclude(==(''), Parts, Langs).
 
 cgs_resolve_targets(Options, Targets, Faults) :-
     cgs_opt(Options, languages, '$none', L0),
@@ -2970,8 +3276,12 @@ cgs_resolve_targets(Options, Targets, Faults) :-
     ;   T0 \== '$none' -> X = T0
     ;   X = [python, c, cocolog]
     ),
-    cgs_norm_langs_any(X, Targets),
-    ( Targets == [] -> Faults = ['no target language among python, c, cocolog'] ; Faults = [] ).
+    cgs_asked_langs(X, Asked),
+    findall(L, ( member(E, Asked), cgs_lang_name(E, L) ), L1),
+    cgs_list_unique(L1, Targets),
+    findall(M, ( member(E, Asked), \+ cgs_lang_name(E, _),
+                 format(atom(M), 'no target language ~w among python, c, cocolog', [E]) ), Unknown),
+    ( Asked == [] -> Faults = ['no target language among python, c, cocolog'] ; Faults = Unknown ).
 
 cgs_workflow_options(Options, Action, Out, Targets, Timeout, CasesFile, Repairs, OptFaults) :-
     cgs_opt(Options, action, run, A0), cgs_atom(A0, A1), downcase_atom(A1, Action),
@@ -2979,25 +3289,30 @@ cgs_workflow_options(Options, Action, Out, Targets, Timeout, CasesFile, Repairs,
     ; ActFaults = ['action must be run or validate'] ),
     cgs_opt(Options, out, '', Out0),
     cgs_atom(Out0, OutRel),
-    (   OutRel == ''
-    ->  get_time(T0), Ti is round(T0),
-        format(atom(OutRaw), 'coding/workflow/runs/class-synth-~d', [Ti]),
-        cgs_abs(OutRaw, Out)
-    ;   cgs_abs(OutRel, Out)
-    ),
+    ( OutRel == '' -> wp_runs_dir('class-synth', Out) ; cgs_abs(OutRel, Out) ),
     cgs_resolve_targets(Options, Targets, TargetFaults),
     cgs_opt(Options, timeout, 120000, TO0),
-    ( integer(TO0), TO0 > 0 -> Timeout = TO0 ; Timeout = 120000 ),
+    ( integer(TO0), TO0 > 0 -> Timeout = TO0, TimeFaults = []
+    ; Timeout = 120000, TimeFaults = ['timeout must be a whole number of milliseconds above 0'] ),
     cgs_opt(Options, cases_file, '', CF0), cgs_atom(CF0, CFRel),
     ( CFRel == '' -> CasesFile = '' ; cgs_abs(CFRel, CasesFile) ),
+    (   CasesFile \== '', cgs_read_json_file(CasesFile, CasesRead), CasesRead = bad(Why)
+    ->  format(atom(CasesFault), 'cases file ~w ~w', [CasesFile, Why]), CasesFaults = [CasesFault]
+    ;   CasesFaults = []
+    ),
     cgs_opt(Options, repairs, 2, R0),
-    ( integer(R0), R0 >= 0 -> Repairs = R0 ; Repairs = 2 ),
-    append(ActFaults, TargetFaults, OptFaults).
+    ( integer(R0), R0 >= 0 -> Repairs = R0, RepairFaults = []
+    ; Repairs = 0, RepairFaults = ['repairs must be a whole number, 0 or more'] ),
+    append([ActFaults, TargetFaults, TimeFaults, RepairFaults, CasesFaults], OptFaults).
 
+%% The task's text; spaces alone are no task.
 cgs_read_prompt_file(File, Text) :-
     exists_file(File),
     read_file_to_codes(File, Codes),
-    atom_codes(Text, Codes).
+    atom_codes(Text, Codes), cgs_has_text(Text).
+
+cgs_has_text(Text) :-
+    atom_codes(Text, Codes), member(C, Codes), \+ cgs_space_code(C), !.
 
 cgs_acquire_sheet(Options, SheetJson, Source, RoundsLog, Usage, Faults) :-
     cgs_opt(Options, sheet_file, '', SF0), cgs_atom(SF0, SF),
@@ -3005,10 +3320,10 @@ cgs_acquire_sheet(Options, SheetJson, Source, RoundsLog, Usage, Faults) :-
     (   SF \== ''
     ->  Source = supplied, RoundsLog = [], cgs_zero_usage(Usage),
         cgs_abs(SF, SFA),
-        (   cgs_read_json_file(SFA, J)
-        ->  SheetJson = J, Faults = []
-        ;   SheetJson = invalid,
-            format(atom(M), 'sheet file ~w did not read as a JSON object', [SF]),
+        cgs_read_json_file(SFA, Read),
+        (   Read = ok(SheetJson) -> Faults = []
+        ;   Read = bad(Why), SheetJson = invalid,
+            format(atom(M), 'sheet file ~w ~w', [SF, Why]),
             Faults = [M]
         )
     ;   SO \== none
@@ -3020,7 +3335,7 @@ cgs_acquire_sheet(Options, SheetJson, Source, RoundsLog, Usage, Faults) :-
         )
     ;   cgs_opt(Options, prompt, '', P0), cgs_atom(P0, Prompt0),
         cgs_opt(Options, prompt_file, '', PF0), cgs_atom(PF0, PF),
-        (   Prompt0 \== ''
+        (   cgs_has_text(Prompt0)
         ->  Prompt = Prompt0
         ;   PF \== '',
             cgs_abs(PF, PFA),
@@ -3037,7 +3352,9 @@ cgs_acquire_sheet(Options, SheetJson, Source, RoundsLog, Usage, Faults) :-
             Faults = Faults0
         ;   Source = supplied, RoundsLog = [], cgs_zero_usage(Usage),
             SheetJson = invalid,
-            Faults = ['no sheet_file, sheet, prompt or prompt_file was supplied']
+            (   PF == '' -> Faults = ['no sheet_file, sheet, prompt or prompt_file was supplied']
+            ;   format(atom(M), 'prompt file ~w does not exist, or there is no text in it', [PF]), Faults = [M]
+            )
         )
     ).
 
@@ -3051,7 +3368,7 @@ cgs_class_summary(Classes, SummaryJson, ClassNames, MethodCount) :-
     findall(N, (member(class(_, _, Methods), Classes), length(Methods, N)), Ns),
     sum_list(Ns, MethodCount).
 
-cgs_tests_json(CasesFile, Scenarios, Cases, Rows, TestsJson) :-
+cgs_tests_json(Action, CasesFile, Scenarios, Cases, Rows, TestsJson) :-
     (   CasesFile == ''
     ->  TestsJson = json([configured- @(false), status-not_configured,
                           scenarios-0, cases-0, pass- @(false)])
@@ -3060,7 +3377,7 @@ cgs_tests_json(CasesFile, Scenarios, Cases, Rows, TestsJson) :-
         length(Rows, NR), length(Ps, NP),
         ( NR > 0, NP =:= NR -> TestPass = true ; TestPass = false ),
         cgs_bool_json(TestPass, TPJ),
-        ( TestPass == true -> Status = passed ; Status = failed ),
+        ( Action == validate -> Status = not_run ; TestPass == true -> Status = passed ; Status = failed ),
         TestsJson = json([configured- @(true), status-Status,
                           scenarios-NS, cases-NC, pass-TPJ])
     ).
@@ -3069,12 +3386,13 @@ cgs_build_quality(Action, Source, Classes, Targets, Rows, CasesFile, Scenarios, 
                   Usage, Sec, Out, Acquisition, Faults, Quality) :-
     cgs_class_summary(Classes, SummaryJson, ClassNames, MethodCount),
     length(Classes, Count),
-    cgs_tests_json(CasesFile, Scenarios, Cases, Rows, TestsJson),
+    cgs_tests_json(Action, CasesFile, Scenarios, Cases, Rows, TestsJson),
     findall(1, (member(Row, Rows), cgs_json_rf(Row, pass, @(false), @(true))), Ps),
     length(Rows, NRows), length(Ps, NPassed),
+    length(Targets, NTargets),
     (   Faults \== [] -> AllPass = false
-    ;   CasesFile == '' -> AllPass = true
-    ;   NRows > 0, NPassed =:= NRows -> AllPass = true
+    ;   Action == validate -> AllPass = true
+    ;   NPassed > 0, NPassed =:= NTargets -> AllPass = true
     ;   AllPass = false
     ),
     cgs_bool_json(AllPass, PassJ),
@@ -3095,35 +3413,35 @@ cgs_build_quality(Action, Source, Classes, Targets, Rows, CasesFile, Scenarios, 
 cgs_write_file_json(File, Json) :-
     json_codes(Json, Codes),
     append(Codes, [10], Cs),
-    write_file_from_codes(File, Cs).
+    cgs_write_codes(File, Cs).
 
-cgs_copy_if_exists(Src, Dst) :-
-    (   exists_file(Src)
-    ->  read_file_to_codes(Src, Codes), write_file_from_codes(Dst, Codes)
-    ;   true
+%% The sheet and the cases of the run stand beside its report: a copy of the
+%% supplied file, or the JSON that a model or a caller gave. A supplied file
+%% that stands in the output directory is there already: it stays as it is, and
+%% so does a file beside it that has the copy's name. Name is what was written.
+cgs_write_input(Out, Inputs, Name) :-
+    member(Name-What, Inputs),
+    format(atom(Dst), '~w/~w', [Out, Name]),
+    (   What = json(_) -> cgs_write_file_json(Dst, What)
+    ;   What \== '', exists_file(What),
+        file_directory_name(What, Dir), \+ same_file(Dir, Out), \+ same_file(What, Dst),
+        read_file_to_codes(What, Codes), cgs_write_codes(Dst, Codes)
     ).
 
-cgs_write_final_artifacts(Out, SheetJson, CasesFile, Quality, Acquisition) :-
-    (   SheetJson = json(_)
-    ->  format(atom(SF), '~w/sheet.json', [Out]),
-        cgs_write_file_json(SF, SheetJson)
-    ;   true
-    ),
-    format(atom(CF), '~w/cases.json', [Out]),
-    ( CasesFile == '' -> cgs_write_file_json(CF, json([scenarios-[]]))
-    ; cgs_copy_if_exists(CasesFile, CF) ),
+cgs_write_final_artifacts(Out, Sheet, CasesFile, Quality, Acquisition) :-
+    findall(N, cgs_write_input(Out, ['sheet.json'-Sheet, 'cases.json'-CasesFile], N), Inputs),
     format(atom(RowsFile), '~w/rows.jsonl', [Out]),
     cgs_json_rf(Quality, rows, [], Rows),
     findall(Cs, (member(R, Rows), json_codes(R, Codes), append(Codes, [10], Cs)), Lines),
     append(Lines, AllLines),
-    write_file_from_codes(RowsFile, AllLines),
+    cgs_write_codes(RowsFile, AllLines),
     format(atom(SummaryFile), '~w/summary.json', [Out]),
     cgs_write_file_json(SummaryFile, Quality),
     format(atom(KnowFile), '~w/knowledge.json', [Out]),
     cgs_json_rf(Quality, source, supplied, Src),
     cgs_json_rf(Quality, usage, json([]), Usage),
     cgs_write_file_json(KnowFile, json([source-Src, acquisition-Acquisition, usage-Usage])),
-    cgs_write_report_md(Out, Quality).
+    cgs_write_report_md(Out, Quality, Inputs).
 
 cgs_bool_true(@(true)).
 cgs_bool_true(true).
@@ -3165,16 +3483,21 @@ cgs_md_mismatches(Rows, Lines) :-
                 cgs_json_rf(B, expected, '', Exp),
                 cgs_json_rf(B, actual, '', Act),
                 format(atom(L), '- ~w case ~w: expected ~w, actual ~w', [Lang, Id, Exp, Act])),
-            Ls),
+            Bads),
+    findall(L, (member(Row, Rows),
+                cgs_json_rf(Row, missing, [], Missing), Missing \== [],
+                cgs_json_rf(Row, language, '', Lang), cgs_json_rf(Row, log, '', Log),
+                format(atom(L), '- ~w cases ~w: no outcome; see ~w', [Lang, Missing, Log])),
+            Gone),
+    append(Bads, Gone, Ls),
     ( Ls == [] -> Lines = ['- none'] ; Lines = Ls ).
 
-cgs_md_generated(Rows, Out, Lines) :-
-    findall(P, (member(Row, Rows),
-                ( cgs_json_rf(Row, implementation, '', P0), member(P, [P0])
-                ; cgs_json_rf(Row, driver, '', P0), member(P, [P0])
-                ; cgs_json_rf(Row, log, '', P0), member(P, [P0]) )), Base),
-    findall(P, (member(F, ['sheet.json','cases.json','rows.jsonl','summary.json','report.md','knowledge.json']),
-                format(atom(P), '~w/~w', [Out, F])), Extra),
+cgs_md_generated(Quality, Out, Inputs, Lines) :-
+    cgs_json_rf(Quality, rows, [], Rows),
+    findall(P, ( member(Row, Rows), member(K, [implementation, driver, log]),
+                 cgs_json_rf(Row, K, '', P) ), Base),
+    append(Inputs, ['rows.jsonl','summary.json','report.md','knowledge.json'], Names),
+    findall(P, ( member(F, Names), format(atom(P), '~w/~w', [Out, F]) ), Extra),
     append(Base, Extra, All0),
     sort(All0, All),
     cgs_md_bullets(All, Lines).
@@ -3199,7 +3522,7 @@ cgs_md_limits(Lines) :-
     append(BL, ['- BTree and MVCCStore remain on carried Python class libraries until the class IR supports loops, nested objects and class-held state.'],
            Lines).
 
-cgs_write_report_md(Out, Quality) :-
+cgs_write_report_md(Out, Quality, Inputs) :-
     cgs_json_rf(Quality, action, run, Action),
     cgs_json_rf(Quality, source, supplied, Source),
     cgs_json_rf(Quality, pass, @(false), PassJ), cgs_bool_text(PassJ, PassText),
@@ -3227,7 +3550,7 @@ cgs_write_report_md(Out, Quality) :-
     cgs_md_bullets(Features, FeatureLines),
     cgs_md_limits(LimitLines),
     cgs_md_acquisition(Acquisition, Usage, AcqLines),
-    cgs_md_generated(Rows, Out, GenLines),
+    cgs_md_generated(Quality, Out, Inputs, GenLines),
     append([
         ['# bugyguard class-synth report', '', Head1, Head2, ''],
         ['### Target results'|RowLines],
@@ -3243,49 +3566,68 @@ cgs_write_report_md(Out, Quality) :-
     format(atom(ReportFile), '~w/report.md', [Out]),
     cgs_write_atom(ReportFile, Text).
 
-cgs_prepare_cases('', _, _, _, _, [], [], [], '', []) :- !.
-cgs_prepare_cases(CasesFile, Classes, Out, Targets, Timeout, Scenarios, Cases, Rows, CasesFileW, Faults) :-
-    CasesFileW = CasesFile,
-    (   \+ exists_file(CasesFile)
-    ->  Scenarios = [], Cases = [], Rows = [],
-        format(atom(M), 'cases file ~w does not exist', [CasesFile]), Faults = [M]
-    ;   cgs_read_cases_file(CasesFile, CasesJson)
-    ->  cgs_parse_cases(CasesJson, Classes, Scenarios0, Cases0, CaseErrors),
-        (   CaseErrors \== []
-        ->  Scenarios = [], Cases = [], Rows = [], Faults = CaseErrors
-        ;   cgs_run_suite(Classes, Scenarios0, Cases0, Out, Targets, Timeout, Rows, _SuitePass),
-            Scenarios = Scenarios0, Cases = Cases0, Faults = []
+%% The cases are read, and the languages run them; with no cases file each
+%% language compiles or loads its class and calls nothing. validate reads, and
+%% runs nothing.
+cgs_prepare_cases(Action, CasesFile, Classes, Out, Targets, Timeout, Scenarios, Cases, Rows, Faults) :-
+    (   CasesFile == '' -> Scenarios0 = [], Cases0 = [], CaseErrors = []
+    ;   cgs_read_json_file(CasesFile, CasesRead), CasesRead = ok(CasesJson)
+    ->  cgs_parse_cases(CasesJson, Classes, Scenarios0, Cases0, ParseErrors),
+        cgs_c_arg_faults(Targets, Scenarios0, ArgFaults),
+        append(ParseErrors, ArgFaults, CaseErrors)
+    ;   Scenarios0 = [], Cases0 = [], CaseErrors = ['the cases file does not read any more']
+    ),
+    (   CaseErrors \== []
+    ->  Scenarios = [], Cases = [], Rows = [], Faults = CaseErrors
+    ;   Scenarios = Scenarios0, Cases = Cases0,
+        (   Action == validate -> Rows = [], Faults = []
+        ;   cgs_run_suite(Classes, Scenarios, Cases, Out, Targets, Timeout, Rows, _SuitePass),
+            cgs_load_faults(Rows, Faults)
         )
-    ;   Scenarios = [], Cases = [], Rows = [],
-        Faults = ['the cases file did not read as a JSON object']
     ).
+
+%% The report of an earlier run into the same directory goes first: a run
+%% that an error ends leaves no report, and not the verdict of another sheet.
+cgs_forget_report(Out) :-
+    catch(wp_own_out(Out, '', ['summary.json', 'report.md', 'rows.jsonl']), wp_bad_paths(M), throw(M)),
+    forall(member(F, ['report.md', 'summary.json', 'rows.jsonl']),
+           ( format(atom(File), '~w/~w', [Out, F]), cgs_delete_file(File) )).
 
 workflow_class_synth_run(Options, Report) :-
     get_time(T0),
     cgs_workflow_options(Options, Action, Out, Targets, Timeout, CasesFile, _Repairs, OptFaults),
     cgs_ensure_dir(Out),
-    cgs_acquire_sheet(Options, SheetJson, Source, Acquisition, Usage, AcqFaults),
-    (   OptFaults \== []
-    ->  Classes = [], Faults = OptFaults, Scenarios = [], Cases = [], Rows = [],
-        CasesFileW = '', SheetJsonW = SheetJson
-    ;   AcqFaults \== []
-    ->  Classes = [], Faults = AcqFaults, Scenarios = [], Cases = [], Rows = [],
-        CasesFileW = '', SheetJsonW = SheetJson
-    ;   cgs_parse_sheet(SheetJson, Classes0, ParseErrors),
-        SheetJsonW = SheetJson, Classes = Classes0,
-        (   ParseErrors \== []
-        ->  Faults = ParseErrors, Scenarios = [], Cases = [], Rows = [], CasesFileW = CasesFile
-        ;   Action == validate
-        ->  Faults = [], Scenarios = [], Cases = [], Rows = [], CasesFileW = CasesFile
-        ;   cgs_prepare_cases(CasesFile, Classes, Out, Targets, Timeout,
-                             Scenarios, Cases, Rows, CasesFileW, Faults)
+    cgs_forget_report(Out),
+    (   OptFaults == []
+    ->  cgs_acquire_sheet(Options, SheetJson, Source, Acquisition, Usage, AcqFaults)
+    ;   SheetJson = invalid, Source = none, Acquisition = [], cgs_zero_usage(Usage),
+        AcqFaults = OptFaults                 % no model is asked for a run that cannot go on
+    ),
+    (   AcqFaults \== []
+    ->  Classes = [], Faults = AcqFaults, Scenarios = [], Cases = [], Rows = []
+    ;   cgs_parse_sheet(SheetJson, Classes, ParseErrors),
+        cgs_c_default_faults(Targets, Classes, DefaultFaults),
+        append(ParseErrors, DefaultFaults, SheetFaults),
+        (   SheetFaults \== []
+        ->  Faults = SheetFaults, Scenarios = [], Cases = [], Rows = []
+        ;   cgs_prepare_cases(Action, CasesFile, Classes, Out, Targets, Timeout,
+                              Scenarios, Cases, Rows, Faults)
         )
     ),
     get_time(T1),
     Sec is round((T1 - T0) * 1000) / 1000,
-    cgs_build_quality(Action, Source, Classes, Targets, Rows, CasesFileW, Scenarios, Cases,
+    cgs_build_quality(Action, Source, Classes, Targets, Rows, CasesFile, Scenarios, Cases,
                       Usage, Sec, Out, Acquisition, Faults, Quality),
-    cgs_write_final_artifacts(Out, SheetJsonW, CasesFileW, Quality, Acquisition),
+    cgs_sheet_input(Options, SheetJson, Sheet),
+    cgs_write_final_artifacts(Out, Sheet, CasesFile, Quality, Acquisition),
     cgs_json_rf(Quality, pass, @(false), PassJ),
     cgs_bool_json(Pass, PassJ),
     Report = cgs_report(Pass, Quality, Usage, Source, Sec, Out).
+
+%% The sheet that a run keeps: the supplied file, or the JSON; '' for none.
+cgs_sheet_input(Options, SheetJson, Sheet) :-
+    cgs_opt(Options, sheet_file, '', SF0), cgs_atom(SF0, SF),
+    (   SheetJson = json(_)
+    ->  ( SF == '' -> Sheet = SheetJson ; cgs_abs(SF, Sheet) )
+    ;   Sheet = ''
+    ).

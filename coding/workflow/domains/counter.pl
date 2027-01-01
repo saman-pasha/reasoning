@@ -43,13 +43,17 @@ operation(counter, Name, _, _, _, _) :-
     format(atom(M), 'unknown counter operation ~w', [Name]),
     throw(M).
 
+% The reference says the rule by min and max, apart from counter_common.pl's
+% counter_add/4 and counter_remove/4, which are the implementation.
 reference_operation(counter, add, S, Args, K, Next) :- !,
     counter_by(Args, By),
-    counter_add(S, By, K, Next).
+    counter_bounds(K, Lo, Hi),
+    Next is max(Lo, min(Hi, S + By)).
 
 reference_operation(counter, remove, S, Args, K, Next) :- !,
     counter_by(Args, By),
-    counter_remove(S, By, K, Next).
+    counter_bounds(K, Lo, Hi),
+    Next is max(Lo, min(Hi, S - By)).
 
 reference_operation(counter, Name, _, _, _, _) :-
     format(atom(M), 'unknown reference operation ~w', [Name]),

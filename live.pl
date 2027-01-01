@@ -64,7 +64,12 @@
 %%         1.180.0 the typology's: the sentences answered (typology_items),
 %%         read with their Cocolog and not sent (typology_read), the rows
 %%         kept and refused (typology_rows, typology_rows_refused), and
-%%         the IRs and Cocologs saved (typology_irs, typology_codes).
+%%         the IRs and Cocologs saved (typology_irs, typology_codes). Since
+%%         3.1.0 lv_ask/4's: the milliseconds its questions took (model_ms,
+%%         one with no answer too), the questions to which the host gave no
+%%         reply (unanswered; a reply with no text is none of them), and
+%%         the requests sent to it (requests: a retry and the second try
+%%         of a cut reply are one each, where calls has one a question).
 %%     reason_live_forget
 %%         Every saved fact taken back: the verdicts, the rewrites, the
 %%         kinds, the verb forms, the topics, the template rows and the
@@ -120,7 +125,9 @@
 %%                             is needed for loopback URLs)
 %%     REASON_LIVE_URL         the complete URL (default the API's own)
 %%     REASON_LIVE_EFFORT      output_config.effort / reasoning_effort
-%%                             (default low everywhere; `none' sends none);
+%%                             (default low everywhere; `none' sends none;
+%%                             a model that refuses the default is asked
+%%                             without it, since 3.1.0);
 %%                             with openai, reasoning_effort is sent
 %%                             explicitly, as the endpoint sends it to the
 %%                             backend (since 1.191.0)
@@ -162,14 +169,16 @@
 %% (the stats' cache_hits counts it). A request is the same where its
 %% model, its prompt, its limits and, in a conversation, every turn
 %% before it are, so a run asked again replays from the files. Only a
-%% reply of status 2xx that parses is kept; one the directory will not
+%% reply of status 2xx in the API's own form is kept (a body that holds an
+%% error is none: lv_is_reply/2); one the directory will not
 %% take is passed by. It needs library(sha) (cocolog's `make modules',
 %% with ZiguratIP built); without it nothing is kept, and every request
 %% is a call.
 %%
 %% With no key or no model nothing is asked, and live mode reads as static
 %% mode does. A call that fails says why on stderr, once, and rests the
-%% model for five minutes. The key is never written anywhere.
+%% model for five minutes. The key is never written anywhere. A request to
+%% this machine goes to no proxy that the environment names.
 %%
 %% reason_live_stub(Key, Round, Reply) (dynamic, reason.pl) is a test's
 %% model: while one such fact exists the backend is never called, and a
@@ -345,9 +354,7 @@ lv_restate_rounds(R, Max, Text, Last, Best, Read) :-
         All \== []
     ->  partition(lv_grammar_reads, All, Read0, Unread),
         lv_restate_best(Best, Read0, Best1),
-        (   Unread == []
-        ->  Read = Read0
-        ;   R >= Max
+        (   ( Unread == [] ; R >= Max )
         ->  Read = Best1
         ;   R >= 2, Best1 == []
         ->  Read = []
@@ -365,7 +372,7 @@ lv_restate_rounds(R, Max, Text, Last, Best, Read) :-
 %% the round whose sentences read best so far, by the count that read
 lv_restate_best(none, Read, Read) :- !.
 lv_restate_best(Best, Read, Best) :-
-    length(Read, N), length(Best, N0), N =< N0, !.
+    length(Read, N), length(Best, N0), N < N0, !.
 lv_restate_best(_, Read, Read).
 
 lv_grammar_reads(S) :- catch(reason_text(S, _), _, fail).
@@ -496,13 +503,37 @@ lv_json(Reply, J) :-
     (   catch(json_parse(Inner, J), _, fail)
     ->  true
     ;   lv_loose_json(Inner, J)
+    ->  true
+    ;   lv_one_object(Inner, J)
     ).
+
+%% The one object of a text that has other braces too, as in a closing word
+%% (`Done {x}.'). Of two objects that both read, nobody knows which one is the
+%% answer: there is none then.
+lv_one_object(Text, J) :-
+    atom_codes(Text, Cs), lv_objects(Cs, Os), Os = [_,_|_],
+    findall(O, ( member(X, Os), atom_codes(A, X), lv_loose_parse(A, O), O = json([_|_]) ), [J]).
+
+%% the texts from a `{' to the `}' that closes it, one behind the other
+lv_objects([], []).
+lv_objects([0'{|Cs], Os) :- lv_object(Cs, 1, none, Body, Rest), !,
+    Os = [[0'{|Body]|Os1], lv_objects(Rest, Os1).
+lv_objects([_|Cs], Os) :- lv_objects(Cs, Os).
+
+lv_object([0'\\,C|Cs], N, in, [0'\\,C|B], R) :- !, lv_object(Cs, N, in, B, R).
+lv_object([0'"|Cs], N, in, [0'"|B], R) :- !, lv_object(Cs, N, none, B, R).
+lv_object([0'"|Cs], N, none, [0'"|B], R) :- !, lv_object(Cs, N, in, B, R).
+lv_object([0'{|Cs], N, none, [0'{|B], R) :- !, N1 is N + 1, lv_object(Cs, N1, none, B, R).
+lv_object([0'}|Cs], 1, none, [0'}], Cs) :- !.
+lv_object([0'}|Cs], N, none, [0'}|B], R) :- !, N1 is N - 1, lv_object(Cs, N1, none, B, R).
+lv_object([C|Cs], N, Q, [C|B], R) :- lv_object(Cs, N, Q, B, R).
 
 lv_loose_json(Text, J) :-
     lv_loose_parse(Text, J).
 
 %% Any JSON value, also written the way Python prints one (single quotes,
-%% True/False/None, trailing commas), or as a Prolog term.
+%% True/False/None, trailing commas). A word of another kind stays as it is,
+%% so a text that is no JSON fails here, with no ball.
 lv_loose_parse(Text, J) :-
     (   catch(json_parse(Text, J), _, fail)
     ->  true
@@ -537,12 +568,13 @@ lv_loose_codes([34|Cs], quote(39), [92,34|Out]) :- !,
 lv_loose_codes([C|Cs], quote(Q), [C|Out]) :-
     lv_loose_codes(Cs, quote(Q), Out).
 lv_loose_codes(Cs, none, Out) :-
-    lv_loose_word(Cs, W, Rest), W \== [],
-    (   W == [84,114,117,101] -> append([116,114,117,101], Out1, Out)
-    ;   W == [70,97,108,115,101] -> append([102,97,108,115,101], Out1, Out)
-    ;   W == [78,111,110,101] -> append([110,117,108,108], Out1, Out)
-    ;   Out = [W|Out1]
+    lv_loose_word(Cs, W, Rest), W \== [], !,
+    (   W == [84,114,117,101] -> W1 = [116,114,117,101]
+    ;   W == [70,97,108,115,101] -> W1 = [102,97,108,115,101]
+    ;   W == [78,111,110,101] -> W1 = [110,117,108,108]
+    ;   W1 = W
     ),
+    append(W1, Out1, Out),
     lv_loose_codes(Rest, none, Out1).
 lv_loose_codes([44|Cs], none, Out) :- !,
     lv_loose_skip_ws(Cs, Rest),
@@ -1942,7 +1974,8 @@ lv_ty_gender(J, G) :-
 %% (kept as a batch keeps them), and `answer' (an IR, a rewrite, a
 %% Cocolog: the batch's checks, lv_ty_one/6; refused, the reasons go back
 %% as the tool's result). The conversation ends at the first answer with
-%% an IR, or after REASON_LIVE_TURNS calls (8 unless set); Answer is
+%% an IR, at a turn with no content, or after REASON_LIVE_TURNS calls (8
+%% unless set); Answer is
 %% live(IRFrom, CodeFrom, IRText, CodeText), the best answer given, and
 %% what it kept is saved as a batch saves it. The batch (reason_live_
 %% typology/2) asks each sentence once with twelve examples; here the
@@ -1977,10 +2010,10 @@ lv_tools_loop(Ctx, Msgs, T, Best, Out) :-
     Ctx = t(L, S, _, _, Sys, Tools, Max, _),
     (   T > Max
     ->  lv_tools_end(L, S, Best, Out)
-    ;   lv_tools_call(S, T, Sys, Tools, Msgs, J)
-    ->  lv_count(agent_turns),
-        ( lv_get(J, content, Blocks), is_list(Blocks) -> true ; Blocks = [] ),
-        findall(B, ( member(B, Blocks), lv_get(B, type, tool_use) ), Uses),
+    ;   lv_tools_call(S, T, Sys, Tools, Msgs, J),
+        lv_count(agent_turns),
+        lv_get(J, content, Blocks), Blocks = [_|_]      % no turn can follow one with no content
+    ->  findall(B, ( member(B, Blocks), lv_get(B, type, tool_use) ), Uses),
         (   Uses == []
         ->  Res = [json([type-text, text-'Call a tool: answer with your IR, or read, write or rows first.'])],
             Best1 = Best, Done = no
@@ -2142,7 +2175,9 @@ lv_tools_call(S, T, Sys, Tools, Msgs, J) :-
         lv_key(anthropic, Key),
         lv_model(Model),
         lv_url(anthropic, Url),
-        lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max),
+        lv_int('REASON_LIVE_MAX_TOKENS', 8000, Max0),
+        json_codes([Tools, Msgs], SCs), atom_codes(Said, SCs),
+        lv_budget_cap(Sys, Said, Max0, Max),
         lv_tools_body(Url, Model, Max, Sys, Tools, Msgs, Body),
         lv_post(anthropic, Url, Key, Body, J)
     ),
@@ -2158,27 +2193,53 @@ lv_tools_call(S, T, Sys, Tools, Msgs, J) :-
 reason_live_ready :-
     (   reason_live_stub(_, _, _)
     ->  true
-    ;   lv_key(_),
-        lv_model(_),
+    ;   lv_configured,
         \+ lv_resting
     ).
 
+%% a key, a model and a URL for the API that is set
+lv_configured :-
+    (   lv_api(Api) -> true
+    ;   lv_env('REASON_LIVE_API', anthropic, A),
+        catch(format(user_error, "reason live: REASON_LIVE_API=~w is none of anthropic, openai and local; no model is asked~n", [A]), _, true),
+        fail
+    ),
+    lv_key(Api, _),
+    lv_model(_),
+    lv_url(Api, _).
+
 lv_ask(Round, System, User, Reply) :-
+    get_time(T0),
+    (   lv_asked(Round, System, User, Reply) -> Got = yes ; Got = no ),
+    get_time(T1),
+    Ms is round((T1 - T0) * 1000),
+    lv_count(model_ms, Ms),
+    (   Got == yes
+    ->  lv_count(calls),
+        lv_log(Round, User, Reply)
+    ;   (   reason_live_failure(200, At), At >= T0,
+            \+ ( nb_current('$reason_live_rest', R), number(R), R >= T0 )
+        ->  true                            % a reply, with no text: no rest began
+        ;   lv_count(unanswered)
+        ),
+        fail
+    ).
+
+lv_asked(Round, System, User, Reply) :-
     (   reason_live_stub(_, _, _)
     ->  reason_live_stub(Key, Round, Reply),
         sub_atom(User, _, _, _, Key),
         !
     ;   lv_backend(System, User, Reply)
-    ),
-    lv_count(calls),
-    lv_log(Round, User, Reply).
+    ).
 
 lv_log(Round, User, Reply) :-
     lv_env('REASON_LIVE_LOG', '', File),
     (   File == ''
     ->  true
     ;   format(codes(Cs), '== round ~w~n-- prompt~n~w~n-- reply~n~w~n~n', [Round, User, Reply]),
-        catch(append_file_from_codes(File, Cs), _, true)
+        % it fails where the log cannot be written: the answer is there, and paid for
+        ( catch(append_file_from_codes(File, Cs), _, fail) -> true ; true )
     ).
 
 lv_backend(System, User, Reply) :-
@@ -2223,12 +2284,12 @@ lv_backend(System, User, Reply) :-
 %% A REPLY THE LIMIT CUT PART WAY IS ASKED AGAIN TOO (since 2.24.15): a
 %% reply that stopped at its limit (max_tokens, length) WITH some text is
 %% asked again at twice the limit, as one with no text is; where the
-%% second try has no text, the first try's text is the reply. Through
-%% 2.24.14 such a text was the reply as it stood: in the auto model's
-%% seventh live run (coding/endpoint/README.md) a repair question of nine
-%% concepts was answered for one, and another stopped in the middle of a
-%% fact, which cost a repair. A reply the limit cut with text is kept by
-%% lv_post/6 as any reply with text is.
+%% second try has no text, or its call fails, the first try's text is the
+%% reply. Through 2.24.14 such a text was the reply as it stood: in the
+%% auto model's seventh live run (coding/endpoint/README.md) a repair
+%% question of nine concepts was answered for one, and another stopped in
+%% the middle of a fact, which cost a repair. A reply the limit cut with
+%% text is kept by lv_post/6 as any reply with text is.
 %%
 %% THE LAST TRY'S REPLY WITH NO TEXT IS KEPT (since 2.24.15): where no
 %% try is left, the reply is kept under its request, so a replay of the
@@ -2242,7 +2303,10 @@ lv_backend_text(Api, Url, Key, Body, Tries, Reply) :-
 
 %% Prev: the text of an earlier try that the limit cut ('' for none).
 lv_backend_text(Api, Url, Key, Body, Tries, Prev, Reply) :-
-    lv_post(Api, Url, Key, Body, J, Cut),
+    (   lv_post(Api, Url, Key, Body, J, Cut)
+    ->  true
+    ;   Prev \== '', J = none, Cut = none
+    ),
     ( lv_reply_text(Api, J, Text) -> true ; Text = '' ),
     lv_stop_reason(J, Stop),
     (   Text \== '',
@@ -2363,16 +2427,20 @@ lv_post(Api, Url, Key, Body, J) :-
 %% where the host's reply had no text and so was not kept (File the
 %% request's cache file, Kept the reply), else none.
 lv_post(Api, Url, Key, Body, J, Cut) :-
-    json_codes(Body, Codes),
+    lv_body_codes(Body, Codes),
     (   reason_api_cache_file(Url, Codes, File)
     ->  true
     ;   File = none
     ),
     (   File \== none,
         reason_api_cache_get(File, Kept),
-        catch(json_parse(Kept, J), _, fail)
+        catch(json_parse(Kept, J), _, fail),
+        lv_is_reply(Api, J)
     ->  lv_count(cache_hits),
         Cut = none
+    ;   lv_effort_known(Url, Body, Body1)
+    ->  lv_post(Api, Url, Key, Body1, J, Cut1),
+        lv_keep_refused(Cut1, File, Url, Body1, Cut)
     ;   lv_resting
     ->  catch(format(user_error, "reason live: the model rests after a failed call; a request not in the cache is not asked~n", []), _, true),
         fail
@@ -2384,7 +2452,8 @@ lv_post(Api, Url, Key, Body, J, Cut) :-
         lv_post_try(Url, Codes, Opts, Stream, Tries, 1, E, Status, Resp),
         (   var(E),
             integer(Status), Status >= 200, Status < 300,
-            lv_reply_json(Stream, Resp, J, Kept)
+            lv_reply_json(Stream, Resp, J, Kept),
+            lv_is_reply(Api, J)
         ->  lv_usage(Api, J),
             (   File == none
             ->  Cut = none
@@ -2394,13 +2463,106 @@ lv_post(Api, Url, Key, Body, J, Cut) :-
                 Cut = none
             )
         ;   integer(Status), memberchk(Status, [400, 422]),
-            Body = json(Pairs0),
-            select(response_format-json([type-'json_schema'|_]), Pairs0, Pairs1)
-        ->  lv_post(Api, Url, Key, json(Pairs1), J, Cut)
+            lv_refused_off(Url, Resp, Body, Body1)
+        ->  lv_post(Api, Url, Key, Body1, J, Cut1),
+            lv_keep_refused(Cut1, File, Url, Body1, Cut)
         ;   lv_failed(E, Status, Resp),
             fail
         )
     ).
+
+%% the reply kept for the request without the refused field is kept under
+%% the refused request's file too, so a run asked again replays from the
+%% files, in a later process too, which does not know of the refusal; one
+%% with no text, which lv_post/6 does not keep, is handed on as the refused
+%% request's, and is kept where that request's would be
+lv_keep_refused(cut(_, Kept), File, _, _, cut(File, Kept)) :- !.
+lv_keep_refused(none, File, Url, Body1, none) :-
+    (   File \== none,
+        lv_body_codes(Body1, Codes1),
+        reason_api_cache_file(Url, Codes1, File1),
+        reason_api_cache_get(File1, Kept)
+    ->  reason_api_cache_put(File, Kept)
+    ;   true
+    ).
+
+%% The request's text. A byte of a file that is no UTF-8 is a code of its own
+%% in Cocolog (U+DC80 to U+DCFF), which no JSON text can hold: it is sent as
+%% U+FFFD, and not as the byte, for which the host refused the whole request.
+lv_body_codes(Body, Codes) :-
+    json_codes(Body, Codes0),
+    maplist(lv_body_code, Codes0, Codes).
+
+lv_body_code(C, D) :- ( C >= 0xD800, C =< 0xDFFF -> D = 0xFFFD ; D = C ).
+
+%% A REPLY HAS THE API'S FORM. A host can answer 200 with an error in the body
+%% (a gateway does, whose own host failed on the way) or with JSON of another
+%% form. That is a failed call: it is said in the body's own words and never
+%% kept (3.1.0: it was a reply with no text, and the cache gave it to each
+%% later run).
+lv_is_reply(Api, J) :-
+    \+ lv_error_in(J, _),
+    (   Api == anthropic
+    ->  lv_get(J, content, Blocks), is_list(Blocks)
+    ;   lv_get(J, choices, [_|_])
+    ).
+
+%% the error that a body, or its first choice, holds
+lv_error_in(J, E) :-
+    (   lv_get(J, error, E) ; lv_get(J, choices, [C|_]), lv_get(C, error, E) ),
+    \+ memberchk(E, [@(null), @(false), '', json([])]), !.
+
+%% What a refused request is asked again without: the effort that nobody
+%% named, where the refusal names that field, else the json_schema.
+lv_refused_off(Url, Resp, Body, Body1) :-
+    lv_effort_refused(Resp),
+    lv_effort_off(Body, Body1), !,
+    lv_effort_note(Url, Body).
+lv_refused_off(_, _, Body, Body1) :-
+    lv_schema_off(Body, Body1).
+
+%% the request with its json_schema taken out; fails where it has none
+lv_schema_off(json(Pairs0), json(Pairs)) :-
+    select(response_format-json([type-'json_schema'|_]), Pairs0, Pairs), !.
+
+%% A MODEL THAT TAKES NO EFFORT (since 3.1.0). `low' is sent where nobody
+%% names an effort, and a model or a host that does not know the field
+%% refuses each request that has it, with a message that names the field.
+%% Such a request is asked again without it, and each further request of
+%% this process to that model goes without it at once. An effort that
+%% REASON_LIVE_EFFORT names is not taken out: its refusal is the caller's
+%% to read.
+lv_effort_refused(Resp) :-
+    (   atom(Resp) -> A = Resp
+    ;   string(Resp) -> atom_string(A, Resp)
+    ;   is_list(Resp), catch(atom_codes(A, Resp), _, fail)
+    ),
+    ( sub_atom(A, _, _, _, effort) -> true ; sub_atom(A, _, _, _, output_config) -> true ).
+
+%% the request with its effort taken out; fails where it has none, and
+%% where REASON_LIVE_EFFORT names one
+lv_effort_off(json(Pairs0), json(Pairs)) :-
+    lv_env('REASON_LIVE_EFFORT', '', ''),
+    (   select(output_config-json([effort-_]), Pairs0, Pairs) -> true
+    ;   select(reasoning_effort-_, Pairs0, Pairs) -> true
+    ).
+
+lv_effort_note(Url, json(Pairs)) :-
+    ( memberchk(model-Model, Pairs) -> true ; Model = '' ),
+    lv_no_efforts(L),
+    (   memberchk(Url-Model, L) -> true
+    ;   nb_setval('$reason_live_no_effort', [Url-Model|L]),
+        catch(format(user_error, "reason live: the model takes no effort; it is asked without one~n", []), _, true)
+    ).
+
+lv_effort_known(Url, json(Pairs), Body1) :-
+    lv_no_efforts(L), L \== [],
+    memberchk(model-Model, Pairs),
+    memberchk(Url-Model, L),
+    lv_effort_off(json(Pairs), Body1).
+
+lv_no_efforts(L) :-
+    ( catch(nb_getval('$reason_live_no_effort', L0), _, fail), is_list(L0) -> L = L0 ; L = [] ).
 
 %% A HOST THAT IS BUSY IS ASKED AGAIN (since 1.191.0): a reply of 408, 429
 %% or 5xx, or a call that failed on the way (a timeout, a broken
@@ -2410,14 +2572,15 @@ lv_post(Api, Url, Key, Body, J, Cut) :-
 %% refuses one call in a few, and a run of hundreds of calls stopped at the
 %% first.
 lv_post_try(Url, Codes, Opts, Stream, Tries, K, E, Status, Resp) :-
-    (   catch(curl_post(Url, 'application/json', Codes, Opts, S1, R0), E1, true)
+    lv_count(requests),
+    lv_no_proxy(Url),
+    (   catch(curl_post(Url, 'application/json', Codes, Opts, S1, R1), E1, true)
     ->  true
     ;   E1 = post_failed
     ),
-    (   var(E1), Stream == yes, integer(S1), S1 >= 200, S1 < 300,
-        \+ lv_sse_done(R0)
-    ->  E0 = stream_cut, S0 = S1
-    ;   E0 = E1, S0 = S1
+    (   var(E1), integer(S1), S1 >= 200, S1 < 300
+    ->  lv_body_said(Stream, R1, S1, E0, S0, R0)
+    ;   E0 = E1, S0 = S1, R0 = R1
     ),
     (   K =< Tries,
         lv_retry_due(E0, S0)
@@ -2431,13 +2594,42 @@ lv_post_try(Url, Codes, Opts, Stream, Tries, K, E, Status, Resp) :-
     ;   E = E0, Status = S0, Resp = R0
     ).
 
+%% What a body of status 200 says. An error in it is the host's answer, with
+%% the status that it names as its code (a gateway's own host was busy: 429,
+%% 502), so the rules for that status hold. A stream with no end is a call
+%% that failed on the way.
+lv_body_said(Stream, Resp0, S0, _, S, Resp) :-
+    lv_reply_json(Stream, Resp0, J, _),
+    lv_error_in(J, Err), !,
+    json_codes(json([error-Err]), Resp),
+    ( lv_get(Err, code, C), integer(C), C >= 400 -> S = C ; S = S0 ).
+lv_body_said(yes, Resp, S, stream_cut, S, Resp) :-
+    \+ lv_sse_done(Resp),
+    \+ lv_reply_json(no, Resp, _, _), !.
+lv_body_said(_, Resp, S, _, S, Resp).
+
+%% libcurl sends a request for this machine to the proxy that http_proxy
+%% names, prompt and all, where no_proxy does not name the host.
+lv_no_proxy(Url) :-
+    (   lv_loopback_url(Url),
+        Here = '127.0.0.1,localhost,::1',
+        ( lv_env(no_proxy, '', P0), P0 \== '' -> true ; lv_env('NO_PROXY', '', P0) ),
+        P0 \== '*',                         % no proxy for any host
+        \+ sub_atom(P0, 0, _, _, Here)
+    ->  ( P0 == '' -> P = Here ; atomic_list_concat([Here, ',', P0], P) ),
+        setenv(no_proxy, P)
+    ;   true
+    ).
+
 %% A STREAMED REPLY (since 1.191.0, REASON_LIVE_STREAM=yes, the OpenAI
 %% API's form): the host sends the reply in pieces as it is made, so a
 %% call that thinks for minutes is not cut at a gateway's time limit (60 s
 %% at the host the owner gave, where one line at the most effort took
 %% longer). The pieces are made one reply, the form a reply that is no
 %% stream has, and that reply is what the cache keeps; a stream with no
-%% end (`data: [DONE]') is a call that failed on the way.
+%% end (`data: [DONE]') is a call that failed on the way, and one of whose
+%% pieces says an error is that error. A host that does not stream answers
+%% with one JSON object, which is read as it is.
 lv_stream :-
     lv_env('REASON_LIVE_STREAM', no, V0),
     downcase_atom(V0, V),
@@ -2446,22 +2638,30 @@ lv_stream :-
 lv_reply_json(no, Resp, J, Resp) :-
     catch(json_parse(Resp, J), _, fail).
 lv_reply_json(yes, Resp, J, Kept) :-
-    lv_sse_json(Resp, J),
-    json_codes(J, Kept).
+    (   lv_sse_json(Resp, J0)
+    ->  J = J0, json_codes(J, Kept)
+    ;   lv_reply_json(no, Resp, J, Kept)
+    ).
 
 lv_sse_done(Resp) :-
     is_list(Resp),
     append(_, [0'[, 0'D, 0'O, 0'N, 0'E, 0']|_], Resp), !.
 
-%% the events' data, each a piece: the text's pieces joined, the last
-%% finish reason and usage kept
+%% the events' data, each a piece (`[DONE]' is no JSON): the text's pieces
+%% joined, the last finish reason and usage kept
 lv_sse_json(Resp, J) :-
     atom_codes(A, Resp),
     atomic_list_concat(Lines, '\n', A),
     findall(C, ( member(L, Lines),
-                 atom_concat('data: ', D, L), D \== '[DONE]',
+                 atom_concat('data:', D, L),
                  catch(json_parse(D, C), _, fail) ), Chunks),
     Chunks \== [],
+    (   member(C, Chunks), lv_error_in(C, Err)
+    ->  J = json([error-Err])
+    ;   lv_sse_joined(Chunks, J)
+    ).
+
+lv_sse_joined(Chunks, J) :-
     findall(T, ( member(C, Chunks), lv_get(C, choices, [Ch|_]),
                  lv_get(Ch, delta, Dl), lv_get(Dl, content, T), atom(T) ), Ts),
     atomic_list_concat(Ts, '', Text),
@@ -2528,11 +2728,18 @@ lv_temperature(Pairs0, Pairs) :-
 lv_json_schema(Schema) :-
     lv_env('REASON_LIVE_JSON_SCHEMA', '', V),
     V \== '',
-    (   exists_file(V)
-    ->  read_file_to_codes(V, Codes), atom_codes(Text, Codes)
-    ;   Text = V
+    atom_codes(V, VCs),
+    (   lv_loose_skip_ws(VCs, [0'{|_])
+    ->  Text = V
+    ;   catch(read_file_to_codes(V, Codes), _, fail)
+    ->  atom_codes(Text, Codes)
+    ;   Text = ''
     ),
-    lv_json(Text, Schema).
+    (   lv_json(Text, Schema)
+    ->  true
+    ;   catch(format(user_error, "reason live: REASON_LIVE_JSON_SCHEMA names no file with a JSON object and holds none; no schema is sent~n", []), _, true),
+        fail
+    ).
 
 lv_headers(anthropic, Key, [header(H), header('anthropic-version: 2023-06-01')]) :- !,
     format(atom(H), 'x-api-key: ~w', [Key]).
@@ -2559,22 +2766,31 @@ lv_reply_cut(_, J) :-
 %% none -- a refusal reads so -- has no text, and is no answer.
 lv_reply_text(anthropic, J, Reply) :- !,
     lv_get(J, content, Blocks), is_list(Blocks),
-    findall(T, ( member(B, Blocks), lv_get(B, type, text), lv_get(B, text, T), atom(T) ), Ts),
-    atomic_list_concat(Ts, '', Reply).
+    lv_blocks_text(Blocks, Reply).
 lv_reply_text(_, J, Reply) :-
     lv_get(J, choices, [C|_]),
     lv_get(C, message, M),
-    lv_get(M, content, Reply), atom(Reply).
+    lv_get(M, content, Content),
+    (   is_list(Content)                    % some hosts give it in blocks too
+    ->  lv_blocks_text(Content, Reply)
+    ;   atom(Content), Reply = Content
+    ).
 
+lv_blocks_text(Blocks, Text) :-
+    findall(T, ( member(B, Blocks), lv_get(B, type, text), lv_get(B, text, T), atom(T) ), Ts),
+    atomic_list_concat(Ts, '', Text).
+
+%% The tokens that the reply says; a count that is no int (null, where the
+%% host does not count) is 0, and never the end of the call.
 lv_usage(Api, J) :-
     (   lv_get(J, usage, U)
     ->  (   Api == anthropic
-        ->  ( lv_get(U, input_tokens, P) -> true ; P = 0 ),
-            ( lv_get(U, output_tokens, C) -> true ; C = 0 ),
+        ->  ( lv_get(U, input_tokens, P), integer(P) -> true ; P = 0 ),
+            ( lv_get(U, output_tokens, C), integer(C) -> true ; C = 0 ),
             ( lv_get(U, cache_creation_input_tokens, CW), integer(CW) -> lv_count(cache_write_tokens, CW) ; true ),
             ( lv_get(U, cache_read_input_tokens, CR), integer(CR) -> lv_count(cache_read_tokens, CR) ; true )
-        ;   ( lv_get(U, prompt_tokens, P) -> true ; P = 0 ),
-            ( lv_get(U, completion_tokens, C) -> true ; C = 0 ),
+        ;   ( lv_get(U, prompt_tokens, P), integer(P) -> true ; P = 0 ),
+            ( lv_get(U, completion_tokens, C), integer(C) -> true ; C = 0 ),
             %% a host that says what the call cost (since 1.191.0): the
             %% tools price the calls by it, not by a price a token
             (   lv_get(U, cost, Cost), number(Cost)
@@ -2629,28 +2845,50 @@ lv_resting :-
     get_time(Now),
     Now - Then < 300.
 
+%% A name that is none has no form: read as one of them, a misspelt `openia'
+%% would send the one provider's key to the other.
 lv_api(Api) :-
     lv_env('REASON_LIVE_API', anthropic, A0),
     downcase_atom(A0, A),
-    (   memberchk(A, [openai, local]) -> Api = openai ; Api = anthropic ).
+    memberchk(A-Api0, [anthropic-anthropic, openai-openai, local-openai]),
+    Api = Api0.
 
 lv_local_backend :-
     lv_env('REASON_LIVE_API', anthropic, A0), downcase_atom(A0, A), A == local.
 
+%% The host is exactly 127.0.0.1, localhost or [::1]: after it the URL ends,
+%% its path begins, or a port of digits stands. So http://localhost.example.com
+%% and http://127.0.0.1:80@example.com (the host is what follows the @) are none.
 lv_local_url :-
     lv_env('REASON_LIVE_URL', '', U0), U0 \== '',
-    ( sub_atom(U0, 0, _, _, 'http://127.0.0.1')
-    ; sub_atom(U0, 0, _, _, 'http://localhost')
-    ; sub_atom(U0, 0, _, _, 'http://[::1]')
-    ).
+    lv_loopback_url(U0).
+
+lv_loopback_url(U0) :-
+    downcase_atom(U0, U),
+    member(H, ['http://127.0.0.1', 'http://localhost', 'http://[::1]']),
+    atom_concat(H, After, U),
+    atom_codes(After, Cs),
+    lv_url_after_host(Cs), !.
+
+lv_url_after_host([0':|Cs]) :- !, lv_url_port(Cs).
+lv_url_after_host(Cs) :- lv_url_path(Cs).
+
+lv_url_port([C|Cs]) :- C >= 0'0, C =< 0'9, !, lv_url_port(Cs).
+lv_url_port(Cs) :- lv_url_path(Cs).
+
+lv_url_path([]).
+lv_url_path([C|_]) :- memberchk(C, [0'/, 0'?, 0'#]).
 
 lv_key(Api, Key) :-
     (   lv_env('REASON_LIVE_KEY', '', K0), K0 \== ''
     ->  Key = K0
-    ;   Api == openai, ( lv_local_backend ; lv_local_url )
-    ->  Key = local
+    ;   Api == openai, lv_local_backend
+    ->  Key = local                          % the profile sends no provider's key
     ;   ( Api == openai -> Var = 'OPENAI_API_KEY' ; Var = 'ANTHROPIC_API_KEY' ),
-        lv_env(Var, '', Key), Key \== ''
+        (   lv_env(Var, '', K1), K1 \== ''
+        ->  Key = K1
+        ;   Api == openai, lv_local_url, Key = local
+        )
     ).
 lv_key(Key) :- lv_api(Api), lv_key(Api, Key).
 
@@ -2706,7 +2944,7 @@ reason_live_stats(Pairs) :-
     findall(K-V, ( member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                               lessons, rewrites, kinds, thirds, restatements, topics,
                               topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
-                              typology_rows_refused, typology_irs, typology_codes, cost_nanodollars]),
+                              typology_rows_refused, typology_irs, typology_codes, cost_nanodollars, model_ms, requests, unanswered]),
                    atom_concat('$reason_live_', K, G),
                    ( catch(nb_getval(G, V0), _, fail), integer(V0) -> V = V0 ; V = 0 ) ),
             Pairs).
@@ -2715,7 +2953,7 @@ reason_live_stats_reset :-
     forall(member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                       lessons, rewrites, kinds, thirds, restatements, topics,
                       topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
-                      typology_rows_refused, typology_irs, typology_codes, cost_nanodollars]),
+                      typology_rows_refused, typology_irs, typology_codes, cost_nanodollars, model_ms, requests, unanswered]),
            ( atom_concat('$reason_live_', K, G), nb_setval(G, 0) )).
 
 reason_live_forget :-

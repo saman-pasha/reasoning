@@ -18,7 +18,9 @@ pass: true steps=23 worktree_head=dc133a35dcf5a888ed143d058503f77db3593e4d calls
 `summary.json` records:
 - 23 rows/steps through `accepted(2)`, `documented`, `finalized`, `lessons`;
 - worktree head **dc133a35dcf5a888ed143d058503f77db3593e4d**;
-- checkout target unchanged (`85c96d04...` before/after);
+- checkout target unchanged (`85c96d04...` before/after; the recorded runs
+  compared the HEAD commit only, and since 3.1.0 `target_unchanged` compares the
+  output of `git status` too);
 - reasoning lines **517**, model-written lines **0**, share **100%**;
 - model calls **4** from the original fact-only run; tokens **0**;
 - `rows.pl` and `report.md` artifacts.

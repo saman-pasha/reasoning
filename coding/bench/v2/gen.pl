@@ -1,7 +1,7 @@
 %% coding/bench/v2/gen.pl -- one generator call for a v2 trial.
 %%
 %%     cocolog query "use_module('coding/bench/v2/gen.pl'), run" -- \
-%%         SPEC_FILE OUT_FILE none|high PREV_FILE|- DIAG_FILE|-
+%%         SPEC_FILE OUT_FILE low|high PREV_FILE|- DIAG_FILE|-
 %%
 %% The parent runner runs this as a child process. The child prints one
 %% line, `USAGE Prompt Completion Total Reasoning CacheHit', and writes the

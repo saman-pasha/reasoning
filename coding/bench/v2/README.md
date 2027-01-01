@@ -89,7 +89,9 @@ The test pins both texts.
 Every current task uses `exact`, so a leading space is a failure. The
 legacy `bench_norm/2` is not used. `stdout` and `stderr` are captured
 separately: a nonempty `stderr` is a failure even when `stdout` is right,
-so a sanitizer report cannot pass as an answer.
+so a sanitizer report cannot pass as an answer. A program that writes more
+than 4 MB to one of them is stopped there, and no program sees a variable
+that these tools read a key from.
 
 ## Languages (Phase 4)
 
@@ -142,9 +144,10 @@ C compiles with the sanitizer build as before. `PYTHON3` and `SWIPL`
 override the two interpreted runtimes. A failed case's diagnostic
 includes the offending source line and a caret under the column when the
 compiler did not quote the line itself; a cocolog entry goal that exits
-nonzero with empty stderr is rerun once under `--trace` and the first
-case's report gets the tracer's last failing chain. For cocolog the
-generator reads this repository's `coding/cocolog/SKILL.md`, a copy of
+nonzero and says no more on stderr than that it failed is rerun once under
+`--trace` and the first case's report gets the tracer's last failing chain.
+For cocolog the generator reads this repository's
+`coding/cocolog/SKILL.md`, a copy of
 the language guide with an added "Codes, parsers and tables" section:
 `char_code/2` and the `0'` token, the safe code-parser shape, the
 `digits/3` collision with `library(stream)`, and a row-table rule with a

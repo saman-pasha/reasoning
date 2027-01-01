@@ -98,8 +98,9 @@
 %%     codegen_cases(+Spec, +Overrides, +CasesEffort, -Cases)
 %%         one model call that writes test cases for the requirement in
 %%         the text-block format `# input'/`# expected'. CasesEffort
-%%         defaults to `high', because a wrong expected output can mislead
-%%         a repair; it is a library(llm) effort level. These are the raw
+%%         defaults to `low', the repository's default (`high' through
+%%         reasoning 3.0.0); a wrong expected output can mislead a repair,
+%%         so a caller may name a higher library(llm) effort level. These are the raw
 %%         cases: the `auto' path of codegen_c_from/6 verifies them with a
 %%         reference program. The call is in codegen_report/1's totals.
 %%
@@ -130,6 +131,7 @@
 %%         beside the cocolog and Python ones without an entry collision.
 
 :- use_module(library(llm)).
+:- use_module(library(os)).
 :- use_module('coding/options.pl').
 :- use_module('coding/obligations.pl').
 :- use_module('coding/contract.pl').
@@ -168,7 +170,7 @@ codegen_llm(System, Prompt, Overrides, Reply) :-
     codegen_base_url(Overrides, Provider, BaseUrl),
     codegen_use_endpoint(Provider, BaseUrl, KeyVar),
     get_time(CallStart),
-    llm_chat([msg(system, System), msg(user, Prompt)], Options, Reply),
+    codegen_chat([msg(system, System), msg(user, Prompt)], Overrides, Options, Reply),
     get_time(CallEnd),
     CallSeconds is CallEnd - CallStart,
     codegen_report_add(CallSeconds).
@@ -196,7 +198,7 @@ codegen_c_compiled(Spec, Overrides, Code) :-
 %% `attempts(N)' (default 3), `case_timeout(Ms)' (default 3000),
 %% `cflags(Flags)' (default ''), `budget(N)' (no budget unless said),
 %% `analyze(yes)' (off unless said), `cases_effort(Level)' (default
-%% `high'), `verify_model(M)' (default `auto': the second model of a known
+%% `low'), `verify_model(M)' (default `auto': the second model of a known
 %% pair, otherwise the code model), `verify_provider(P)' (default `auto':
 %% the code call's provider), `verify_base_url(U)' and `verify_key_env(K)'
 %% (default `none') and `keep(Dir)'; with a keep
@@ -210,6 +212,7 @@ codegen_c_from(Spec, Obligations, Cases0, Overrides, RunOptions, Code) :-
     codegen_run_prepare(RunOptions, Max, Timeout, CFlags, Std, Budget,
                         Analyze, CasesEffort, VerifySettings0),
     codegen_run_option(RunOptions, keep, none, Keep),
+    codegen_clang_there,
     codegen_report_reset,
     get_time(Start),
     catch(( codegen_cases_ready(Cases0, Spec, Overrides, Keep,
@@ -221,6 +224,14 @@ codegen_c_from(Spec, Obligations, Cases0, Overrides, RunOptions, Code) :-
           ), Ball,
           ( codegen_report_finish(Start), throw(Ball) )),
     codegen_report_finish(Start).
+
+%% Each reply is compiled, so a machine with no clang is an error before
+%% the first call: as a failed compile, the model is asked to repair it.
+codegen_clang_there :-
+    (   os_has(clang)
+    ->  true
+    ;   throw(error(codegen_error(clang, 'there is no clang on the PATH'), codegen_c_from/6))
+    ).
 
 %% Cases are given, or `auto' asks the model for them before the first
 %% code call. An independent reference program is generated from the same
@@ -432,10 +443,10 @@ codegen_c_tested(Spec, Cases, Overrides, Code) :-
 %% reference program over them and drops disagreements. The default
 %% effort is `low'; a caller may name another level.
 codegen_cases(Spec, Cases) :-
-    codegen_cases(Spec, [], high, Cases).
+    codegen_cases(Spec, [], low, Cases).
 
 codegen_cases(Spec, Overrides, Cases) :-
-    codegen_cases(Spec, Overrides, high, Cases).
+    codegen_cases(Spec, Overrides, low, Cases).
 
 codegen_cases(Spec, Overrides, CasesEffort, Cases) :-
     codegen_report_reset,
@@ -456,10 +467,16 @@ codegen_generate_cases(Spec, Overrides, CasesEffort, Cases) :-
     codegen_case_reply(Text, Cases).
 
 %% The case call has an effort of its own: the code call's effort is no
-%% measure of how carefully an oracle should be written.
+%% measure of how carefully an oracle should be written. The provider's
+%% default level is not named (codegen_chat/4).
 codegen_case_overrides(Overrides, CasesEffort, CaseOverrides) :-
     exclude(codegen_case_effort, Overrides, Rest),
-    CaseOverrides = [effort(CasesEffort)|Rest].
+    codegen_provider(Overrides, Provider),
+    codegen_effort_default(Provider, Default),
+    (   arg(1, Default, CasesEffort)
+    ->  CaseOverrides = Rest
+    ;   CaseOverrides = [effort(CasesEffort)|Rest]
+    ).
 
 codegen_case_effort(effort(_)).
 codegen_case_effort(reasoning_effort(_)).
@@ -484,7 +501,7 @@ codegen_case_error(Msg) :-
     throw(error(codegen_error(cases_auto, Msg), codegen_generate_cases/4)).
 
 %% The independent check: a second model, from a second provider when one
-%% is named, writes a high-effort program from the same requirement and it
+%% is named, writes a program from the same requirement and it
 %% is run on each generated input. Only expectations it reproduces
 %% survive. It never sees the generated cases.
 codegen_verify_cases(Spec, Overrides, Keep, CasesEffort, VerifySettings0,
@@ -537,7 +554,7 @@ codegen_verify_settings(Overrides, CasesEffort,
     ->  KeyEnv = KeyEnv0
     ;   codegen_key_env(Overrides, KeyEnv)
     ),
-    codegen_case_overrides(Overrides, CasesEffort, Base),
+    codegen_case_overrides([provider(VerifyProvider)|Overrides], CasesEffort, Base),
     exclude(codegen_verify_endpoint_option, Base, Rest),
     (   BaseUrl == none
     ->  Endpoint = [provider(VerifyProvider), model(VerifyModel),
@@ -731,6 +748,7 @@ codegen_prompt_for(Spec, Contract, Prompt) :-
 %% base_url reach the request. library(llm) knows two request bodies, so
 %% a provider it does not know is refused here.
 codegen_use_endpoint(Provider, BaseUrl, KeyVar) :-
+    codegen_env_key_used(KeyVar),
     (   memberchk(Provider, [anthropic, openai])
     ->  retractall(llm_provider(Provider, _, _)),
         assertz(llm_provider(Provider, BaseUrl, KeyVar))
@@ -794,7 +812,8 @@ codegen_reference_prompt(Spec, Prompt) :-
 
 %% Models still wrap code in ```c ... ``` even when told not to. A reply
 %% with no fence is the code as it stands; one with block fences loses the
-%% fence lines and keeps everything between them.
+%% fence lines and keeps every other line, prose around the block too: the
+%% compiler refuses that, and the program is asked again.
 codegen_strip_fence(Text, Code) :-
     (   sub_atom(Text, _, _, _, '```')
     ->  split_string(Text, "\n", "", Lines0),
@@ -855,7 +874,8 @@ codegen_main(SpecFile, TestsFile, ContractFile, OutFile, Report, DryRun,
             atom_codes(Text, OutCodes),
             (   catch(write_file_from_codes(OutFile, OutCodes), _, fail)
             ->  true
-            ;   format(atom(Msg), 'cannot write ~s', [OutFile]),
+            ;   format("~s~n", [Code]),         % paid for: it is not lost
+                format(atom(Msg), 'cannot write ~s', [OutFile]),
                 throw(error(codegen_error(output_file, Msg),
                             codegen_main/8))
             )

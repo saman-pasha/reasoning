@@ -5,17 +5,21 @@
 %% SUITE.json is read by workflow_campaign_run/3: name, repeat, review,
 %% cache, optional baseline (previous campaign.json), optional resume
 %% (previous campaign.json whose accepted matching rows are reused when its
-%% sibling manifest.json verifies or is absent) and tasks
-%% (prompt or repo-task specs). Writes campaign.json, campaign.md, rows.jsonl
-%% and per-run artifacts under runs/; prints aggregate quality, tokens, time
-%% and review metrics.
+%% sibling manifest.json verifies or is absent, and the rows are of the model
+%% and the settings of this run) and tasks
+%% (prompt, repo-task, m or pair specs). "cache": true lets a run take its
+%% replies and its verified plans from files; without it each repeat asks the
+%% model again. Writes campaign.json, campaign.md, rows.jsonl
+%% and per-run artifacts under runs/; prints the model and its settings,
+%% aggregate quality, tokens, time and review metrics.
 %%
 %% Options:
 %%   --file FILE         campaign suite JSON (required)
 %%   --out DIR           campaign artifact directory
 %%   --repeat N          override repeat count
 %%   --baseline FILE     compare against a previous campaign.json
-%%   --resume FILE       reuse accepted rows from a previous campaign.json
+%%   --resume FILE       reuse accepted rows from a previous campaign.json, or
+%%                       from the rows.jsonl of one ended before its last task
 %%   --only NAMES        comma-separated task names to run
 %%   --skip NAMES        comma-separated task names to skip
 %%   --fail-fast         stop after the first rejected task row
@@ -45,7 +49,7 @@ cb_cli_main(Args) :-
     cb_parse(Args, Opts),
     Opts = cb_opts(File, Out0, Repeat, Baseline, Resume, Review, HistFile,
                    Only, Skip, FailFast, MinPassRate),
-    File \== '',
+    ( File \== '' -> true ; throw(cb_usage('--file FILE is required')) ),
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
                 json_parse(A, Suite) ), _, fail)
     ->  true
@@ -53,9 +57,7 @@ cb_cli_main(Args) :-
         throw(cb_usage(Why))
     ),
     (   Out0 == ''
-    ->  cb_ensure_dir('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/campaign-~d', [Ti])
+    ->  wp_runs_dir(campaign, Out)
     ;   Out = Out0
     ),
     cb_ensure_dir(Out),
@@ -87,15 +89,23 @@ cb_cli_main(Args) :-
     wp_json_get(Totals, prompt_tokens, 0, Prompt),
     wp_json_get(Totals, completion_tokens, 0, Completion),
     wp_json_get(Totals, model_seconds, 0, ModelSec),
+    wp_json_get(Totals, no_reply, 0, NoReply),
     wp_json_get(Q, error, '', Error),
+    wp_json_get(Q, model, @(null), ModelJ),
+    wp_json_get(Q, effort_refused, @(false), RefusedJ),
+    cb_model_text(ModelJ, RefusedJ, ModelText),
     cb_bool(Pass, PassS),
     format("tool: bugyguard campaign~n"),
     format("campaign: ~w  pass=~w  repeat=~w~n", [Name, PassS, RepeatOut]),
+    ( Error \== '' -> true ; format("model: ~w~n", [ModelText]) ),
     format("gate: pass_rate=~w  min_pass_rate=~w~n",
            [PassRateOut, MinPassRateOut]),
-    (   Only == [], Skip == []
+    %% the filters of the campaign's own file too
+    wp_json_get(Q, filters, json([]), FiltersJ),
+    wp_json_get(FiltersJ, only, [], OnlyRan), wp_json_get(FiltersJ, skip, [], SkipRan),
+    (   OnlyRan == [], SkipRan == []
     ->  true
-    ;   format("filters: only=~w skip=~w~n", [Only, Skip])
+    ;   format("filters: only=~w skip=~w~n", [OnlyRan, SkipRan])
     ),
     (   FFJ == @(true)
     ->  ( StopJ == @(true) -> StopS = true ; StopS = false ),
@@ -114,10 +124,8 @@ cb_cli_main(Args) :-
            )),
     forall(member(PR, Pairs),
            ( wp_json_get(PR, name, '', PN),
-             wp_json_get(PR, e_pass_at_1, @(false), PEP),
-             ( PEP == @(true) -> PEPS = true ; PEPS = false ),
-             wp_json_get(PR, m_pass_at_1, @(false), PMP),
-             ( PMP == @(true) -> PMPS = true ; PMPS = false ),
+             cb_first_word(PR, e_pass_at_1, e_runs, e_no_reply, PEPS),
+             cb_first_word(PR, m_pass_at_1, m_runs, m_no_reply, PMPS),
              wp_json_get(PR, passed_runs_delta, 0, PPD),
              wp_json_get(PR, calls_delta, 0, PCD),
              format("pair: ~w E=~w M=~w passed_delta=~w calls_delta=~w~n",
@@ -142,12 +150,19 @@ cb_cli_main(Args) :-
         ( ResManError \== '' ->
             format("resume_manifest_error: ~w~n", [ResManError])
         ; true
+        ),
+        wp_json_get(ResumeOut, other_model, 0, OtherModel),
+        ( OtherModel =:= 0 -> true
+        ; format("resume_other_model: ~w row(s) of another model or of other settings, not reused~n", [OtherModel])
         )
     ),
     format("review: passed=~w failed=~w total=~w findings=~w~n",
            [RevPassed, RevFailed, RevTotal, NRevFindings]),
     format("totals: tasks=~w passed=~w failed=~w calls=~w prompt_tokens=~w completion_tokens=~w model_seconds=~ws~n",
            [Total, Passed, Failed, Calls, Prompt, Completion, ModelSec]),
+    (   NoReply =:= 0 -> true
+    ;   format("no_reply: ~w row(s) got no answer from the model~n", [NoReply])
+    ),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n",
            [Usage, TotalSec, Out]),

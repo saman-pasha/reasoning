@@ -621,19 +621,16 @@ whens :-
              check(L2, E2, Want2) )),
     ( cocolog_read('when(past(is_sleep(john)), past(sing(mary))).', U3) -> true ; U3 = none ),
     check('when read: the main atom inside, outside both tenses', U3,
-% cocolint: X3 -- when/1 here is a term of the logic form, a when clause's atom, not SWI's when/2
           utterance(assertion, [fact(modified(when(at(past, pred(sing, [const(mary)]))),
                                               at(past, pred(sleep, [const(john)]))))])),
     ( logic_translate(cocolog, spanish, 'when(past(is_sleep(john)), past(sing(mary))).', S4) -> true ; S4 = none ),
     check('when into Spanish', S4, 'John durmió cuando Mary cantó.'),
     logic_readings(italian, 'Gianni dormì quando Maria cantò.', [U5|_]),
     check('Italian quando, the same form', U5,
-% cocolint: X3 -- when/1 here is a term of the logic form, a when clause's atom, not SWI's when/2
           utterance(assertion, [fact(modified(when(at(past, pred(sing, [const(maria)]))),
                                               at(past, pred(sleep, [const(gianni)]))))])),
     forall(member(T6, ['John slept when Mary sang.', 'The dog barked when Mary sang.']),
            ( logic_translate(english, cocolog, T6, P6), assert_text(P6) )),
-% cocolint: X3 -- when/2 here is this test's own dynamic predicate, the facts written from English, not SWI's coroutine
     findall(A, when(A, past(sing(mary))), As),
     check('a query of what happened when Mary sang', As, [past(is_sleep(john)), past(bark(the(dog)))]).
 

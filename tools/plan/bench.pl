@@ -30,6 +30,11 @@ main :-
     ),
     nb_setval('$pb_method', M),
     (   Args = ['--repairs', R0|Ids0], atom_number(R0, R) -> true ; R = 2, Ids0 = Args ),
+    (   member(Word, Ids0), \+ plan_task(Word, _, _, _)
+    ->  format(user_error, "~w: no task~nusage: cocolog -s tools/plan/bench.pl -- [--method derive|plan] [--repairs R] [ID ...]~n", [Word]),
+        halt(1)
+    ;   true
+    ),
     (   Ids0 == [] -> findall(Id, plan_task(Id, _, _, _), Ids) ; Ids = Ids0 ),
     reason_live_stats_reset,
     findall(Id-Row, ( member(Id, Ids), pb_task(Id, R, Row) ), Rows),
@@ -85,8 +90,8 @@ pb_written(T, P, F, Cases, K) :-
 pb_same(raised(K), raised(K)).
 pb_same(value(A), value(B)) :-
     (   A == B -> true
-    ;   number(A), number(B),
-        abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B)))
+    ;   number(A), number(B), ( float(A) -> true ; float(B) ),
+        catch(abs(A - B) =< 1.0e-9 * max(1.0, max(abs(A), abs(B))), error(evaluation_error(_), _), fail)
     ).
 
 pb_totals(Rows) :-

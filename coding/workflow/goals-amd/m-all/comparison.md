@@ -7,6 +7,13 @@ Tasks: 28 (easy+medium+hard+expert function bank)
 | E (reasoning facts-only, all 3 targets per task) | 28/28 | 28/28 | 28/28 |
 | M (model-only, one call per language) | 28/28 | 27/28 | 3/28 |
 
+NO FAIR COMPARISON. Two of the failed Cocolog cells, `fibonacci` and
+`is_positive`, got no answer from the host and say nothing of the model's
+programs; 11 more are replies cut at 8,192 tokens, which were not asked again,
+while a cut reply of arm E was. One task of arm E, `count_primes`, passed in a
+second run after it had failed; no cell of arm M was asked again. `../README.md`
+and `../FINAL.md` say what else was unequal.
+
 ## Token/time
 - E tasks (all 3 languages): prompt 97175, completion 117796, model seconds 2245.5
 - M three languages: prompt 8887, completion 191744, wall seconds 4642.7

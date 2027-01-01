@@ -9,6 +9,7 @@
 # the repository's parent and the cocolog checkout beside it on the list,
 # and keeps any paths already there.
 set -e
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 PARENT=$(dirname "$ROOT")

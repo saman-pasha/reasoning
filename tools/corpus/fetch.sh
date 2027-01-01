@@ -11,6 +11,7 @@
 # repository) turns it into a dix, and its output spells accented letters
 # as numeric character references, which are decoded here.
 set -e
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 RAW="$ROOT/corpus/raw"

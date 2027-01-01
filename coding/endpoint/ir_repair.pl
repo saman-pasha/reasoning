@@ -88,8 +88,8 @@
 %%                                    reading the model never saw (default 2)
 %%     CODING_ENDPOINT_IR_SENTENCES   sentences of the request read (default 6)
 %%     CODING_ENDPOINT_IR_MAX_TOKENS  the reply's limit, thinking included (default 8000)
-%%     CODING_ENDPOINT_IR_EFFORT      output_config.effort (default low for
-%%                                    api.anthropic.com, none elsewhere)
+%%     CODING_ENDPOINT_IR_EFFORT      output_config.effort (default low; none
+%%                                    sends no field)
 %%     CODING_ENDPOINT_IR_LOG         a file each round's prompt and reply are
 %%                                    appended to (default none)
 %%
@@ -746,7 +746,7 @@ ep_ir_log(Round, User, Reply) :-
     (   File == ''
     ->  true
     ;   format(codes(Cs), '== round ~w~n-- prompt~n~w~n-- reply~n~w~n~n', [Round, User, Reply]),
-        catch(append_file_from_codes(File, Cs), _, true)
+        ignore(catch(append_file_from_codes(File, Cs), _, true))
     ).
 
 ep_ir_backend(System, User, Reply) :-
@@ -804,14 +804,16 @@ ep_ir_first_chars(Text, Max, First) :-
 ep_ir_post(anthropic, Url, Key, Timeout, Body, Status, Resp) :- !,
     ep_anthropic_body(Body, json(Pairs0)),
     ep_ir_effort_field(Url, Pairs0, Pairs),
-    json_codes(json(Pairs), Codes),
-    format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
-    ep_ir_wire(Url, Codes,
-               [ header(KeyHeader),
-                 header('anthropic-version: 2023-06-01'),
-                 timeout(Timeout), max_size(16777216) ],
-               Status0, AnthropicResp),
-    ep_anthropic_reply(Status0, AnthropicResp, Status, Resp).
+    ep_ir_post_(Url, Key, Timeout, Pairs, Status0, Resp0),
+    (   Status0 == 400, Pairs \== Pairs0,
+        ep_ir_env('CODING_ENDPOINT_IR_EFFORT', '', ''),
+        ep_effort_refused(Resp0),
+        memberchk(model-Model, Pairs0)
+    ->  ep_effort_off(Model),
+        ep_ir_post_(Url, Key, Timeout, Pairs0, Status1, Resp1)
+    ;   Status1 = Status0, Resp1 = Resp0
+    ),
+    ep_anthropic_reply(Status1, Resp1, Status, Resp).
 %% The OpenAI wire takes temperature 0 for one answer a prompt; Anthropic's
 %% newer models refuse the field, so its body has none.
 ep_ir_post(_, Url, Key, Timeout, json(Pairs), Status, Resp) :-
@@ -821,11 +823,21 @@ ep_ir_post(_, Url, Key, Timeout, json(Pairs), Status, Resp) :-
                [header(Auth), timeout(Timeout), max_size(16777216)],
                Status, Resp).
 
+ep_ir_post_(Url, Key, Timeout, Pairs, Status, Resp) :-
+    json_codes(json(Pairs), Codes),
+    format(atom(KeyHeader), 'x-api-key: ~w', [Key]),
+    ep_ir_wire(Url, Codes,
+               [ header(KeyHeader),
+                 header('anthropic-version: 2023-06-01'),
+                 timeout(Timeout), max_size(16777216) ],
+               Status, Resp).
+
 %% THE REPLIES ARE KEPT (since 1.182.0): a request asked before is answered
 %% from the file library(reasoning/reason) keeps its reply in
 %% (reason_api_cache_file/3: the SHA-256 of the URL and the body, never the
 %% key; REASON_API_CACHE, default cache/ in the repository's tree), with no
-%% call and no tokens counted; a reply of status 2xx is kept.
+%% call and no tokens counted; a reply of status 2xx that holds no error is
+%% kept.
 ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
     nb_setval('$ep_ir_kept', no),
     (   catch(reason_api_cache_file(Url, Codes, File), _, fail)
@@ -833,11 +845,11 @@ ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
     ;   File = none
     ),
     (   File \== none,
-        reason_api_cache_get(File, Kept)
+        reason_api_cache_get(File, Kept), \+ ep_wire_error(Kept, _)
     ->  nb_setval('$ep_ir_kept', yes),
         Status = 200,
         Resp = Kept
-    ;   curl_post(Url, 'application/json', Codes, Opts, Status, Resp),
+    ;   ep_wire_post(Url, Codes, Opts, Status, Resp),
         (   File \== none,
             integer(Status), Status >= 200, Status < 300
         ->  reason_api_cache_put(File, Resp)
@@ -845,20 +857,37 @@ ep_ir_wire(Url, Codes, Opts, Status, Resp) :-
         )
     ).
 
+%% One call of a host. A host can answer 200 with an error in the body (a
+%% gateway, whose own host failed on the way): that is a failed call, with the
+%% status that the error names, as live.pl has it. A request for this machine
+%% goes to no proxy that the environment names.
+ep_wire_post(Url, Codes, Opts, Status, Resp) :-
+    lv_no_proxy(Url),
+    curl_post(Url, 'application/json', Codes, Opts, Status0, Resp),
+    (   integer(Status0), Status0 >= 200, Status0 < 300, ep_wire_error(Resp, E)
+    ->  ( lv_get(E, code, C), integer(C), C >= 400, C < 600 -> Status = C ; Status = 502 )
+    ;   Status = Status0
+    ).
+
+ep_wire_error(Resp, E) :-
+    catch(json_parse(Resp, J), _, fail),
+    lv_error_in(J, E).
+
 %% THE MODEL THINKS UNLESS IT IS TOLD HOW MUCH. claude-sonnet-5-5 thinks by
 %% default at effort high, the thinking is billed as output and counts
 %% against max_tokens, and one call spent its 2000 tokens thinking and
 %% answered no text (finish_reason length). A verdict and a rewrite need
-%% little: output_config.effort is `low' for Anthropic's own API, which
-%% every current model takes, and CODING_ENDPOINT_IR_EFFORT names another
-%% level, or `none' for no field -- the default for any other URL, as
-%% another provider's messages endpoint may refuse the field. At `low' the
-%% twelve benchmark tasks' second run spent some 300 completion tokens a
-%% call, where the runs before it spent 1 150.
+%% little: output_config.effort is `low', and CODING_ENDPOINT_IR_EFFORT names
+%% another level, or `none' for no field. A model that refused the field is
+%% asked without it (ep_effort_refused/1, httpd_core.pl). At `low' the twelve
+%% benchmark tasks' second run spent some 300 completion tokens a call, where
+%% the runs before it spent 1 150.
 ep_ir_effort_field(_Url, Pairs0, Pairs) :-
     ep_ir_env('CODING_ENDPOINT_IR_EFFORT', '', E0),
     (   E0 \== ''
     ->  E = E0
+    ;   ep_no_effort(Ms), memberchk(model-Model, Pairs0), memberchk(Model, Ms)
+    ->  E = none
     ;   E = low
     ),
     (   E == none

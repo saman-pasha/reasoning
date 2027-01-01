@@ -9,6 +9,8 @@
  *   BTree *bt_new(int t);
  *   void   bt_free(BTree *tree);
  *   int    bt_insert(BTree *tree, int64_t key);
+ *            1 a new key, 0 a key that is there, -1 no memory: the tree
+ *            is valid and holds the keys that it held
  *   int    bt_contains(BTree *tree, int64_t key);
  *   void   bt_delete(BTree *tree, int64_t key);
  *   int    bt_height(BTree *tree);
@@ -110,13 +112,15 @@ int bt_contains(BTree *bt, int64_t key) {
     return 0;
 }
 
-static void split_child(BTree *bt, Node *parent, int i) {
+/* 0 when there is no memory for the new node: nothing is changed then. */
+static int split_child(BTree *bt, Node *parent, int i) {
     int t = bt->t;
     Node *y = parent->children[i];
     Node *z = node_new(y->leaf, bt->cap);
     int mid = t - 1;
     int64_t median = y->keys[mid];
     int zkeys = y->n - (mid + 1);
+    if (!z) return 0;
     if (zkeys < 0) zkeys = 0;
     memcpy(z->keys, y->keys + mid + 1, (size_t)zkeys * sizeof(int64_t));
     z->n = zkeys;
@@ -136,9 +140,10 @@ static void split_child(BTree *bt, Node *parent, int i) {
             (size_t)(parent->nc - (i + 1)) * sizeof(Node *));
     parent->children[i + 1] = z;
     parent->nc++;
+    return 1;
 }
 
-static void insert_nonfull(BTree *bt, Node *node, int64_t key) {
+static int insert_nonfull(BTree *bt, Node *node, int64_t key) {
     int t = bt->t;
     int i;
     if (node->leaf) {
@@ -150,16 +155,16 @@ static void insert_nonfull(BTree *bt, Node *node, int64_t key) {
             i--;
         }
         node->keys[i + 1] = key;
-        return;
+        return 1;
     }
     i = node->n - 1;
     while (i >= 0 && key < node->keys[i]) i--;
     i++;
     if (node->children[i]->n == 2 * t - 1) {
-        split_child(bt, node, i);
+        if (!split_child(bt, node, i)) return 0;
         if (key > node->keys[i]) i++;
     }
-    insert_nonfull(bt, node->children[i], key);
+    return insert_nonfull(bt, node->children[i], key);
 }
 
 int bt_insert(BTree *bt, int64_t key) {
@@ -167,21 +172,23 @@ int bt_insert(BTree *bt, int64_t key) {
     if (bt_contains(bt, key)) return 0;
     if (!bt->root) {
         bt->root = node_new(1, bt->cap);
-        if (!bt->root) return 0;
+        if (!bt->root) return -1;
         bt->root->keys[0] = key;
         bt->root->n = 1;
         return 1;
     }
     if (bt->root->n == 2 * bt->t - 1) {
         Node *nr = node_new(0, bt->cap);
-        if (!nr) return 0;
+        if (!nr) return -1;
         nr->children[0] = bt->root;
         nr->nc = 1;
-        split_child(bt, nr, 0);
+        if (!split_child(bt, nr, 0)) {
+            node_free_shallow(nr);
+            return -1;
+        }
         bt->root = nr;
     }
-    insert_nonfull(bt, bt->root, key);
-    return 1;
+    return insert_nonfull(bt, bt->root, key) ? 1 : -1;
 }
 
 static int64_t min_key(Node *node) {

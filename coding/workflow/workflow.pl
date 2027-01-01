@@ -38,10 +38,17 @@ wf_opt(Options, Key, Default, Value) :-
 %% Domains share ONE Cocolog namespace (modules do not isolate clauses in
 %% Cocolog), so every hook takes the domain atom as its FIRST argument:
 %%     hook(Domain, ...).  wf_call adds that argument.
+%% A hook that fails is an error with its name: a failure would end the whole
+%% run with no report and no reason.
 wf_call(Domain, Pred, Args, Result) :-
     append([Domain|Args], [Result], Full),
     G =.. [Pred|Full],
-    call(G).
+    (   call(G)
+    ->  true
+    ;   length(Full, N),
+        format(atom(M), 'the hook ~w/~d of the domain ~w gives no answer', [Pred, N, Domain]),
+        throw(M)
+    ).
 
 wf_bool(true, @(true)) :- !.
 wf_bool(false, @(false)) :- !.
@@ -60,10 +67,25 @@ wf_json_get(json(Pairs), Key, Default, Value) :-
 wf_write_json(File, JsonTerm) :-
     json_codes(JsonTerm, Codes),
     append(Codes, [10], Cs),
-    write_file_from_codes(File, Cs).
+    (   write_file_from_codes(File, Cs)
+    ->  true
+    ;   format(atom(M), 'cannot write ~w', [File]),
+        throw(M)
+    ).
 
+%% Dir and the directories above it; an error where one cannot be made
 wf_ensure_dir(Dir) :-
-    (   catch(make_directory(Dir), _, fail) -> true ; true ).
+    (   exists_directory(Dir)
+    ->  true
+    ;   file_directory_name(Dir, Parent),
+        ( Parent == Dir -> true ; wf_ensure_dir(Parent) ),
+        ( catch(make_directory(Dir), _, fail) -> true ; true ),
+        (   exists_directory(Dir)
+        ->  true
+        ;   format(atom(M), 'cannot make the directory ~w', [Dir]),
+            throw(M)
+        )
+    ).
 
 wf_ensure_dir_path(Base, Name, Path) :-
     (   Name == ''
@@ -192,7 +214,11 @@ wf_acquire_knowledge(Mod, Options, K, Source, RoundsJson, UsageJson) :-
 wf_seed_fallback(Mod, K) :-
     wf_call(Mod, seed_knowledge, [], K),
     wf_call(Mod, validate_knowledge, [K], Faults),
-    Faults == [].
+    (   Faults == []
+    ->  true
+    ;   format(atom(M), 'the seed facts of the domain ~w have faults: ~w', [Mod, Faults]),
+        throw(M)
+    ).
 
 wf_acquire_rounds(Mod, System, BasePrompt, Attempts, R, Prev, PrevFaults,
                   RoundsAcc, Rounds, K, Result) :-
@@ -243,15 +269,21 @@ wf_fault_lines(Faults, Text) :-
 
 %% ---- traces ------------------------------------------------------------
 
+%% trace(Name, Ops), or trace(Name, error(Why)) where a hook gave none: that
+%% trace did not run, and its row says so. A domain with no scripted_traces at
+%% all has the random ones alone.
 wf_traces_for(Mod, K, Seeds, Steps, Traces) :-
-    (   catch(wf_call(Mod, scripted_traces, [K], Scripted), _, fail)
+    catch(wf_call(Mod, scripted_traces, [K], Scripted), E, true),
+    (   var(E)
     ->  Scripted0 = Scripted
-    ;   Scripted0 = []
+    ;   \+ catch(clause(scripted_traces(Mod, _, _), _), _, fail)
+    ->  Scripted0 = []
+    ;   Scripted0 = [trace(scripted, error(E))]
     ),
     findall(trace(Name, Ops),
             ( member(Seed, Seeds),
               format(atom(Name), 'random-seed-~w', [Seed]),
-              wf_call(Mod, generate_trace, [Seed, Steps, K], Ops) ),
+              catch(wf_call(Mod, generate_trace, [Seed, Steps, K], Ops), E1, Ops = error(E1)) ),
             Random),
     append(Scripted0, Random, Traces).
 
@@ -396,6 +428,17 @@ wf_apply_op(Mod, Name, State, Args, K, Next) :-
 
 %% ---- counterexample persistence ---------------------------------------
 
+%% ce-N.json and the ones after it: what an earlier run left in the directory
+%% is no counterexample of this run.
+wf_clear_ces(CeDir, N) :-
+    format(atom(File), '~w/ce-~d.json', [CeDir, N]),
+    (   exists_file(File)
+    ->  delete_file(File),
+        N1 is N + 1,
+        wf_clear_ces(CeDir, N1)
+    ;   true
+    ).
+
 wf_save_ce(Mod, Out, Ce, File) :-
     (   catch(nb_getval('$wf_ce_n', N0), _, fail) -> true ; N0 = 0 ),
     N is N0 + 1,
@@ -415,11 +458,12 @@ wf_ce_json(Mod, Ce, Json) :-
 
 %% ---- suite runner ------------------------------------------------------
 
+%% A suite with no trace has shown nothing: it does not pass.
 wf_suite(Mod, K, Out, Stage, Traces, CompareRef, MaxRepairs, SuiteJson) :-
     wf_suite_rows(Mod, K, Out, Stage, Traces, CompareRef, MaxRepairs,
                   Rows, Checks, Ces, Repairs),
     sort(Ces, CesS),
-    (   memberchk(json([name-_, ok- @(false)|_]), Rows)
+    (   ( Rows == [] ; memberchk(json([name-_, ok- @(false)|_]), Rows) )
     ->  Pass = @(false)
     ;   Pass = @(true)
     ),
@@ -427,6 +471,13 @@ wf_suite(Mod, K, Out, Stage, Traces, CompareRef, MaxRepairs, SuiteJson) :-
                       counterexamples-CesS, repairs-Repairs]).
 
 wf_suite_rows(_, _, _, _, [], _, _, [], 0, [], []) :- !.
+wf_suite_rows(Mod, K, Out, Stage, [trace(TraceName, error(E))|Traces], CompareRef,
+              MaxRepairs, [Row|Rows], Checks, Ces, Repairs) :- !,
+    format(atom(Why), 'this trace did not run: ~w', [E]),
+    format(user_error, "~w trace ~w: ~w~n", [Stage, TraceName, Why]),
+    Row = json([name-TraceName, ok- @(false), checks-0, error-Why]),
+    wf_suite_rows(Mod, K, Out, Stage, Traces, CompareRef, MaxRepairs,
+                  Rows, Checks, Ces, Repairs).
 wf_suite_rows(Mod, K, Out, Stage, [trace(TraceName, Ops)|Traces], CompareRef,
               MaxRepairs, [Row|Rows], Checks, Ces, Repairs) :-
     wf_run_one(Mod, K, Out, Stage, TraceName, Ops, CompareRef, MaxRepairs,
@@ -441,11 +492,35 @@ wf_suite_rows(Mod, K, Out, Stage, [trace(TraceName, Ops)|Traces], CompareRef,
 
 %% ---- the workflow runner ----------------------------------------------
 
+%% What an earlier run wrote into the same directory goes first: a run that an
+%% error ends leaves no report, and not the verdict of the run before it. The
+%% files of somebody else are not written over: the run does not begin.
+wf_forget_results(Out) :-
+    findall(Name-File, ( member(Name, ['knowledge.json', 'formal_representation.json', 'transformations.json',
+                                       'proof.json', 'execution.json', 'counterexample_analysis.json', 'report.json']),
+                         wf_out_file(Out, Name, File), exists_file(File) ), Files),
+    (   ( Files == [] ; wf_run_wrote(Out) ) -> forall(member(_-F, Files), delete_file(F))
+    ;   Files = [First-_|_],
+        format(atom(M), 'the output directory ~w has a ~w that no run wrote: name another one', [Out, First]),
+        throw(M)
+    ).
+
+%% Each run makes counterexamples/, and its report names its problem; before
+%% 3.1.0 a run with no counterexample made no such directory.
+wf_run_wrote(Out) :-
+    wf_out_file(Out, 'counterexamples', CeDir), exists_directory(CeDir), !.
+wf_run_wrote(Out) :-
+    wf_out_file(Out, 'report.json', File), exists_file(File),
+    catch(( read_file_to_codes(File, Codes), atom_codes(Text, Codes), json_parse(Text, Json) ), _, fail),
+    Json = json(_), \+ wf_json_get(Json, problem, none, none).
+
 workflow_run(Mod, Options, Report) :-
     get_time(TStart),
     wf_opt(Options, out, '/tmp/reasoning-workflow', Out),
     wf_ensure_dir(Out),
-    wf_ensure_dir_path(Out, 'counterexamples', _CeDir),
+    wf_forget_results(Out),
+    wf_ensure_dir_path(Out, 'counterexamples', CeDir),
+    wf_clear_ces(CeDir, 1),
     nb_setval('$wf_fixed', []),
     nb_setval('$wf_ce_n', 0),
     wf_call(Mod, domain_id, [], Id),
@@ -521,16 +596,16 @@ workflow_run(Mod, Options, Report) :-
     append(ProofRepairs, ExecRepairs, Repairs),
     wf_count_true(Repairs, RepairsOk),
     length(Ces, NCe),
-    length(Repairs, NRepairs),
-    Unresolved is NRepairs - RepairsOk,
+    %% a repair that succeeded resolves the one counterexample it was made for
+    Unresolved is NCe - RepairsOk,
     get_time(T6b),
     wf_round3(T6b - T6a, T6),
     wf_write_json_file(Out, 'counterexample_analysis.json',
         json([preserved-Ces, count-NCe, repairs-Repairs,
               repairs_succeeded-RepairsOk, unresolved-Unresolved])),
 
-    length(ProofRows, NProofTraces),
-    length(ExecRows, NExecTraces),
+    wf_ran(ProofRows, NProofTraces),
+    wf_ran(ExecRows, NExecTraces),
     ObligationsChecked is ProofChecks + ExecChecks,
     wf_and(ProofPass, ExecPass, PassBool),
     QualityJson = json([pass-PassBool, proof_pass-ProofPass,
@@ -561,7 +636,12 @@ workflow_run(Mod, Options, Report) :-
     wf_bool_value(PassBool, Pass),
     Report = wf_report(Pass, QualityJson, UsageJson, Source, Total, Out).
 
-wf_count_true([], 0).
+%% how many of the traces ran
+wf_ran(Rows, N) :-
+    findall(x, ( member(R, Rows), wf_json_get(R, error, none, none) ), Xs),
+    length(Xs, N).
+
+wf_count_true([], 0) :- !.
 wf_count_true(List, N) :-
     findall(x, ( member(J, List), wf_json_get(J, success, @(false), S),
                  S == @(true) ), Xs),

@@ -7,14 +7,23 @@
 %%
 %% Environment: REASON_LIVE_API/URL/KEY/MODEL/EFFORT/MAX_TOKENS/TIMEOUT,
 %% as library(reasoning/live). Writes DIR/{spec.txt, reply.txt, m.c,
-%% compile.txt, result.json} and prints a summary line. Exit 0 when every
-%% case passes, 1 otherwise.
+%% compile.txt, result.json} and prints a summary line and the model with its
+%% settings. Where the question got no answer, no program is compiled: the
+%% result says have_reply false, and no case of it is a wrong one of the model.
+%% A reply that library(reasoning/live) has kept of the same question is counted
+%% under replayed (REASON_API_CACHE=off asks the model again). Without --out each run
+%% has a directory of its own, coding/workflow/runs/m-TASK-TIME. A DIR where one of
+%% these files stands and no such run was (bench.json says it) is refused. The program
+%% runs in the run's directory, without the keys of this process.
+%% Exit 0 when every case passes, 1 otherwise.
 
 :- use_module(library(reasoning/live)).
 :- use_module(library(json)).
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- use_module('coding/bench/tasks.pl').
+:- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/reply_code.pl').
 
 main :-
     current_prolog_flag(argv, [_|Args0]),
@@ -22,21 +31,25 @@ main :-
 
 bm_error(bm_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+bm_error(wp_bad_paths(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 bm_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 bm_main(Args) :-
     bm_parse(Args, bm_opts(Task, Out0)),
-    (   Out0 == ''
-    ->  format(atom(Out), 'coding/workflow/runs/m-~w', [Task])
-    ;   Out = Out0
-    ),
-    bm_ensure_dir(Out),
     (   bench_task(Task, Spec, Cases)
     ->  true
     ;   format(atom(Why), 'unknown task ~w', [Task]),
         throw(bm_usage(Why))
     ),
+    (   Out0 == ''
+    ->  atom_concat('m-', Task, Kind), wp_runs_dir(Kind, Out)
+    ;   Out = Out0
+    ),
+    wp_own_out(Out, '', ['bench.json', 'spec.txt', 'reply.txt', 'm.c', prog, 'compile.txt', 'case_in.txt', 'result.json']),
+    bm_ensure_dir(Out),
+    bm_write_json(Out, 'bench.json', json([tool-bugyguard, kind-'bench-m', task-Task])),     % first: a run that is ended has no result
     bm_run(Task, Spec, Cases, Out, Pass),
     (   Pass == true -> halt(0) ; halt(1) ).
 
@@ -69,22 +82,28 @@ bm_run(Task, Spec, Cases, Out, Pass) :-
     ModelSec is round((T1 - T0) * 1000) / 1000,
     reason_live_stats(Stats),
     bm_stat(Stats, calls, 0, Calls),
+    bm_stat(Stats, cache_hits, 0, Replayed),      % the reply was kept: no question to the model
     bm_stat(Stats, prompt_tokens, 0, Prompt),
     bm_stat(Stats, completion_tokens, 0, Completion),
     bm_file(Out, 'reply.txt', ReplyFile),
     atom_codes(Reply, ReplyCodes),
     write_file_from_codes(ReplyFile, ReplyCodes),
-    bm_extract_code(Reply, Code),
+    cb_extract_code(c, Reply, Code),
     atom_codes(Code, CodeCodes),
     bm_file(Out, 'm.c', SrcFile),
     write_file_from_codes(SrcFile, CodeCodes),
     bm_file(Out, 'prog', ProgFile),
-    bm_compile(SrcFile, ProgFile, Out, CompileExit, CompileOut),
+    (   HaveReply == yes
+    ->  bm_compile(SrcFile, ProgFile, Out, CompileExit, CompileOut)
+    ;   CompileExit = not_run, CompileOut = ''
+    ),
     bm_file(Out, 'compile.txt', CompileFile),
     atom_codes(CompileOut, CompileCodes),
     write_file_from_codes(CompileFile, CompileCodes),
-    (   CompileExit =:= 0
-    ->  bm_cases(Cases, ProgFile, Out, Right, Total, Wrong),
+    (   HaveReply == no
+    ->  length(Cases, Total), Right = 0, Wrong = [no_reply], Pass = false
+    ;   CompileExit =:= 0
+    ->  bm_cases(Cases, Out, Right, Total, Wrong),
         ( Right =:= Total -> Pass = true ; Pass = false )
     ;   length(Cases, Total),
         Right = 0,
@@ -96,11 +115,14 @@ bm_run(Task, Spec, Cases, Out, Pass) :-
     ( HaveReply == yes -> HaveJ = @(true) ; HaveJ = @(false) ),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     bm_wrong_json(Wrong, WrongJ),
-    Json = json([task-Task, arm-m, pass-PassJ, have_reply-HaveJ,
+    cb_model(ModelJ),
+    ( cb_effort_refused -> RefusedJ = @(true) ; RefusedJ = @(false) ),
+    Json = json([task-Task, arm-m, model-ModelJ, effort_refused-RefusedJ,
+                 pass-PassJ, have_reply-HaveJ,
                  cases_right-Right, cases_total-Total,
                  wrong_cases-WrongJ,
                  compile_exit-CompileExit,
-                 calls-Calls, prompt_tokens-Prompt,
+                 calls-Calls, replayed-Replayed, prompt_tokens-Prompt,
                  completion_tokens-Completion,
                  model_seconds-ModelSec, total_seconds-TotalSec,
                  artifacts-json([spec-'spec.txt', reply-'reply.txt',
@@ -109,12 +131,19 @@ bm_run(Task, Spec, Cases, Out, Pass) :-
     bm_write_json(Out, 'result.json', Json),
     ( HaveReply == yes -> ReplyS = yes ; ReplyS = no ),
     ( Pass == true -> PassS = true ; PassS = false ),
-    format("m ~w pass=~w reply=~w cases=~d/~d compile=~w calls=~w prompt=~d completion=~d model=~ws total=~ws out=~w~n",
+    format("m ~w pass=~w reply=~w cases=~d/~d compile=~w calls=~w replayed=~w prompt=~d completion=~d model=~ws total=~ws out=~w~n",
            [Task, PassS, ReplyS, Right, Total, CompileExit,
-            Calls, Prompt, Completion, ModelSec, TotalSec, Out]).
+            Calls, Replayed, Prompt, Completion, ModelSec, TotalSec, Out]),
+    cb_model_text(ModelJ, RefusedJ, ModelText),
+    format("model: ~w~n", [ModelText]).
 
 bm_ensure_dir(Dir) :-
-    (   catch(make_directory(Dir), _, fail) -> true ; true ).
+    ( exists_directory(Dir) -> true ; make_directory_path(Dir) ).
+
+%% A path as one word of a command.
+bm_q(A, Q) :-
+    atomic_list_concat(Ps, '\'', A), atomic_list_concat(Ps, '\'\\\'\'', B),
+    atomic_list_concat(['\'', B, '\''], Q).
 
 bm_file(Out, Name, File) :-
     atom_concat(Out, '/', O1),
@@ -126,53 +155,18 @@ bm_stat(Stats, Key, Default, Value) :-
     ;   Value = Default
     ).
 
-bm_extract_code(Reply, Code) :-
-    atom_codes(Reply, Codes),
-    bm_split_lines(Codes, Lines),
-    include(bm_code_line, Lines, Keep),
-    bm_join_lines(Keep, CodeCodes),
-    atom_codes(Code, CodeCodes).
-
-bm_split_lines([], []) :- !.
-bm_split_lines(Codes, [L|Ls]) :-
-    bm_take_line(Codes, LCs, Rest),
-    atom_codes(L, LCs),
-    bm_split_lines(Rest, Ls).
-
-bm_take_line([], [], []) :- !.
-bm_take_line([10|Cs], [], Cs) :- !.
-bm_take_line([C|Cs], [C|Ws], Rest) :-
-    bm_take_line(Cs, Ws, Rest).
-
-bm_code_line(Line) :-
-    atom_codes(Line, Cs),
-    bm_skip_ws(Cs, Rest),
-    (   Rest = [96, 96, 96|_] -> fail ; true ).
-
-bm_skip_ws([C|Cs], Rest) :-
-    memberchk(C, [9, 13, 32]), !,
-    bm_skip_ws(Cs, Rest).
-bm_skip_ws(Cs, Cs).
-
-bm_join_lines([], []) :- !.
-bm_join_lines([L], LCs) :- !,
-    atom_codes(L, LCs).
-bm_join_lines([L|Ls], Codes) :-
-    atom_codes(L, LCs),
-    bm_join_lines(Ls, Rest),
-    append(LCs, [10|Rest], Codes).
-
 bm_compile(SrcFile, ProgFile, Out, Exit, Text) :-
-    format(atom(Cmd), 'clang -std=c17 -O0 -o ~w ~w 2>&1', [ProgFile, SrcFile]),
+    bm_q(ProgFile, QProg), bm_q(SrcFile, QSrc),
+    format(atom(Cmd), 'clang -std=c17 -O0 -o ~w ~w 2>&1', [QProg, QSrc]),
     proc_run(Cmd, 120000, OutCodes, Exit),
     atom_codes(Text, OutCodes),
     bm_file(Out, 'compile.txt', _).
 
-bm_cases(Cases, ProgFile, Out, Right, Total, Wrong) :-
+bm_cases(Cases, Out, Right, Total, Wrong) :-
     length(Cases, Total),
     findall(case_failed(I, Want, Got, Exit),
             (   nth1(I, Cases, case(Input, Expected)),
-                bm_case_run(ProgFile, Out, Input, Got0, Exit0),
+                bm_case_run(Out, Input, Got0, Exit0),
                 bm_trim(Expected, Want),
                 bm_trim(Got0, Got),
                 \+ ( Exit0 =:= 0, Got == Want ),
@@ -182,12 +176,15 @@ bm_cases(Cases, ProgFile, Out, Right, Total, Wrong) :-
     length(Wrong, NWrong),
     Right is Total - NWrong.
 
-bm_case_run(ProgFile, Out, Input, Got, Exit) :-
+%% in the directory of the run: what the program writes does not go where the command stands
+bm_case_run(Out, Input, Got, Exit) :-
     bm_file(Out, 'case_in.txt', InFile),
     atom_codes(Input, InCodes),
     write_file_from_codes(InFile, InCodes),
-    format(atom(Cmd), 'timeout 10 ~w < ~w 2>&1', [ProgFile, InFile]),
-    (   catch(proc_run(Cmd, 15000, OutCodes, Exit0), _, fail)
+    wp_cd_dir(Out, QOut),
+    codegen_env_prefix('', Env),
+    format(atom(Cmd), 'cd ~w && ~w./prog < case_in.txt 2>&1', [QOut, Env]),
+    (   catch(proc_run(Cmd, 10000, OutCodes, Exit0), _, fail)
     ->  atom_codes(Got, OutCodes),
         Exit = Exit0
     ;   Got = '',

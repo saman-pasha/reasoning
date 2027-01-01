@@ -553,6 +553,7 @@ v2_llm_usage(usage(P, C, T, R, H)) :-
     ;   usage(0, 0, 0, 0, 0) = usage(P, C, T, R, H)
     ).
 
+v2_mode_effort(high, high) :- !.
 v2_mode_effort(_, low).
 
 %% once is the no-feedback arm: one generator call and no repair. Every

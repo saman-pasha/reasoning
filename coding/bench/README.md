@@ -57,6 +57,11 @@ them only after two.
 | `escalate` | up to three | `reasoning_effort(low)` | the first attempt is the plain loop; only a repair attempt adds the keyword-derived obligations |
 | `escalate2` | up to three | `reasoning_effort(low)` | the first two attempts are the plain loop; only the third adds the keyword-derived obligations |
 
+The efforts in this table are the ones of a run today. Since 2026-12-27 the loop
+modes use `low`, the repository's default. **Every result that is recorded in this
+directory from before that date was measured with `reasoning_effort(none)` in the loop
+modes**, and with `high` in the mode `high`.
+
 The loop is the reasoning this repository already trusts -- a compiler and
 tests -- not a second model. The contract mode adds the other half: rules
 over the parsed requirement produce obligations such as "read whole lines,
@@ -113,7 +118,7 @@ already had.
 
 The provider, model, endpoint and efforts are `coding/bench/config.pl`'s
 facts: DeepSeek's OpenAI-compatible endpoint, `deepseek-flash`, `high` for
-the `high` mode and `none` for the others. `temperature` is 0, to make
+the `high` mode and `low` for the others. `temperature` is 0, to make
 runs as repeatable as the provider allows; `loop_attempts` is the cap
 (three).
 

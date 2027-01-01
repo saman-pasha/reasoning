@@ -1,7 +1,7 @@
 %% coding/bench/gen.pl -- one generator call for the benchmark.
 %%
 %%     cocolog query "use_module('coding/bench/gen.pl'), run" -- \
-%%         SPEC_FILE OUT_FILE none|high PREV_FILE|- DIAG_FILE|-
+%%         SPEC_FILE OUT_FILE low|high PREV_FILE|- DIAG_FILE|-
 %%
 %% The benchmark runs this as a child process, so codegen's own main/0 is
 %% never called. The child prints one line:

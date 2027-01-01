@@ -5,20 +5,23 @@
 %%         each name the source reads and defines nowhere. [] when there
 %%         is none. Code is an atom, a string or its codes.
 %%
-%% The name half of codegen's `guarded' reading and of
-%% `coding/python/check.pl''s --strict, shared so the two cannot drift.
+%% `coding/python/check.pl' reads a file with it under --strict. No mode of
+%% the generator (`codegen.pl') asks for a name that is never defined.
 %%
 %% IT IS A READING, NOT AN IMPORT. An import runs a file's top level, and
 %% a checker has no right to run what a model wrote, so the names come
 %% from the text:
 %%
-%%   -- a line is its indent and its words, with its strings and its
-%%      comment taken out, so a name in a message is not a name in code,
-%%      and its punctuation made words of its own, so `x=1' is `x', `=',
-%%      `1';
-%%   -- a DEFINITION is a name after `def', `class', `import', `for',
-%%      `as', `global' or `nonlocal'; a name inside the parentheses of a
-%%      line that opens a `def'; or a name left of an `='. The reading has
+%%   -- a line is its indent and its words, with its strings, the lines
+%%      of a text between three quotes and its comment taken out, so a
+%%      name in a message is not a name in code, and its punctuation made
+%%      words of its own, so `x=1' is `x', `=', `1';
+%%   -- a DEFINITION is a name after `def', `class' or `as'; each name
+%%      after `import', `for', `lambda', `global' or `nonlocal' up to the
+%%      `in' or the `:'; each name of a line that begins with `case'; a
+%%      name inside the parentheses of a line that opens a `def'; or a name
+%%      left of an `='. A `def' or an `import' whose parentheses close on a
+%%      later line is one line with those up to it. The reading has
 %%      no order for a block: a name assigned anywhere counts as bound,
 %%      which keeps a function's own helpers and a branch's assignment
 %%      from being findings and leaves the loud case -- a name the file
@@ -101,14 +104,45 @@ python_names_builtin_answer(_, yes).
 %% as bound wherever it is read: the loud case it leaves is a name the file
 %% never binds at all. Per word:
 %%
-%%   -- the word after `def', `class', `for' or `as';
-%%   -- every word after `import', `global' or `nonlocal';
+%%   -- the word after `def', `class' or `as';
+%%   -- every word after `import', `for', `lambda', `global' or `nonlocal',
+%%      up to the `in' or the `:';
+%%   -- every word of a line that begins with `case', a pattern's names;
 %%   -- every word between the parentheses of a line with a `def';
 %%   -- a lettered word of any other line, since a name is bound by being
 %%      written.
 
 python_names_lines_defines(Lines, Names) :-
-    python_names_lines_define_all(Lines, Names, []).
+    python_names_joined(Lines, Joined),
+    python_names_lines_define_all(Joined, Names, []).
+
+%% A `def' or an `import' goes on up to the line that closes its
+%% parentheses.
+python_names_joined([], []).
+python_names_joined([line(N, Indent, Words)|Lines], [line(N, Indent, All)|Joined]) :-
+    (   ( memberchk(def, Words) ; memberchk(import, Words) )
+    ->  python_names_open(Words, 0, Open)
+    ;   Open = 0
+    ),
+    python_names_up_to_closed(Open, Lines, More, Rest),
+    append(Words, More, All),
+    python_names_joined(Rest, Joined).
+
+python_names_up_to_closed(Open0, [line(_, _, Words)|Lines], All, Rest) :-
+    Open0 > 0,
+    !,
+    python_names_open(Words, Open0, Open),
+    python_names_up_to_closed(Open, Lines, More, Rest),
+    append(Words, More, All).
+python_names_up_to_closed(_, Rest, [], Rest).
+
+python_names_open([], Open, Open).
+python_names_open([Word|Words], Open0, Open) :-
+    (   Word == '(' -> Open1 is Open0 + 1
+    ;   Word == ')' -> Open1 is Open0 - 1
+    ;   Open1 = Open0
+    ),
+    python_names_open(Words, Open1, Open).
 
 python_names_lines_define_all([], Names, Tail) :-
     Names = Tail.
@@ -138,6 +172,8 @@ python_names_defined_word(Word, Words) :-
 
 python_names_defined_where(Words, Word) :-
     python_names_after_keyword(Words, Word).
+python_names_defined_where([case, Next|_], _) :-
+    Next \== '='.
 python_names_defined_where(Words, Word) :-
     python_names_after_open(Words, Word).
 python_names_defined_where(Words, Word) :-
@@ -149,11 +185,25 @@ python_names_after_keyword(Words, Word) :-
     python_names_after_a_keyword(Words, Word).
 
 python_names_after_a_keyword([Keyword|Rest], Word) :-
-    memberchk(Keyword, [def, class, for, as, import, global, nonlocal]),
-    Rest = [Word|_],
+    python_names_bound_after(Keyword, Rest, Bound),
+    python_names_member_word(Bound, Word),
     python_names_letter_name(Word).
 python_names_after_a_keyword([_|Words], Word) :-
     python_names_after_a_keyword(Words, Word).
+
+python_names_bound_after(Keyword, [Word|_], [Word]) :-
+    memberchk(Keyword, [def, class, as]).
+python_names_bound_after(Keyword, Rest, Bound) :-
+    memberchk(Keyword, [import, for, lambda, global, nonlocal]),
+    python_names_up_to_in(Rest, Bound).
+
+python_names_up_to_in([], []).
+python_names_up_to_in([Word|Words], Bound) :-
+    (   memberchk(Word, [in, ':'])
+    ->  Bound = []
+    ;   Bound = [Word|Bound1],
+        python_names_up_to_in(Words, Bound1)
+    ).
 
 %% A `def' line's parameters: the words after its `('.
 python_names_after_open(Words, Word) :-
@@ -209,10 +259,30 @@ python_names_find_reads([Word, Next|Words], Prev, N, Reads0, ReadsN) :-
 %% line(N, Indent, Words): the Nth line of the file, its indent, and the
 %% words of its code. A line with no code is not a line of the reading.
 python_names_lines(Text, Lines) :-
-    python_names_codes(Text, Codes),
+    python_names_codes(Text, Codes0),
+    atom_codes(Code0, Codes0),
+    python_names_no_texts('"""', Code0, Code1),
+    python_names_no_texts('\'\'\'', Code1, Code),
+    atom_codes(Code, Codes),
     python_names_split(Codes, Raw),
     python_names_number(Raw, 1, Numbered),
     python_names_each_line(Numbered, Lines).
+
+%% The texts between three quotes are no code: of each its line ends are
+%% kept, so a line keeps its number.
+python_names_no_texts(Quotes, Code0, Code) :-
+    atomic_list_concat(Parts0, Quotes, Code0),
+    python_names_code_parts(Parts0, Parts),
+    atomic_list_concat(Parts, ' ', Code).
+
+python_names_code_parts([], []).
+python_names_code_parts([Part], [Part]) :-
+    !.
+python_names_code_parts([Part, Text|Parts0], [Part, Ends|Parts]) :-
+    atom_codes(Text, Codes),
+    include(==(10), Codes, EndCodes),
+    atom_codes(Ends, EndCodes),
+    python_names_code_parts(Parts0, Parts).
 
 python_names_each_line([], []).
 python_names_each_line([raw(N, RawLine)|Numbered], Lines) :-
@@ -357,6 +427,8 @@ python_names_until([], _, []).
 python_names_until([C|Cs], Q, Rest) :-
     (   C =:= Q
     ->  Rest = Cs
+    ;   C =:= 0'\\, Cs = [_|Cs1]
+    ->  python_names_until(Cs1, Q, Rest)
     ;   python_names_until(Cs, Q, Rest)
     ).
 
@@ -436,7 +508,7 @@ python_names_keyword_list(['and', 'as', 'assert', 'async', 'await', 'break',
                            'global', 'if', 'import', 'in', 'is', 'lambda',
                            'nonlocal', 'not', 'or', 'pass', 'raise',
                            'return', 'try', 'while', 'with', 'yield',
-                           'None', 'True', 'False']).
+                           'match', 'case', 'None', 'True', 'False']).
 
 python_names_cue('(').
 python_names_cue('[').

@@ -43,11 +43,16 @@ ep_env(Name, Default, Value) :-
     ;   Value = Default
     ).
 
+%% A setting that is no whole number is said once, and is not used.
 ep_int(Name, Default, N) :-
     ep_env(Name, '', V),
-    (   V \== '', atom_number(V, N0)
+    (   V \== '', atom_number(V, N0), integer(N0)
     ->  N = N0
-    ;   N = Default
+    ;   N = Default,
+        (   ( V == '' ; nb_current(Name, V) ) -> true
+        ;   nb_setval(Name, V),
+            format(user_error, "warning: ~w=~w is no whole number: ~w is used~n", [Name, V, Default])
+        )
     ).
 
 ep_backend_url(Url) :-
@@ -336,7 +341,14 @@ ep_json_set_field(Body0, Key, Value, Body) :-
 ep_messages(Body, Messages) :-
     ep_json_get(Body, messages, Messages),
     is_list(Messages),
-    Messages \== [].
+    Messages \== [],
+    \+ ( member(M, Messages), ( M \= json(_) ; ep_call_unnamed(M) ) ).
+
+%% a tool call whose id or name is no text
+ep_call_unnamed(json(P)) :-
+    memberchk(tool_calls-Cs, P), is_list(Cs), member(json(C), Cs),
+    ( member(id-V, C) ; member(function-json(F), C), member(name-V, F) ),
+    \+ ( atom(V) ; string(V) ; number(V) ).
 
 ep_message_role(json(Pairs), Role) :-
     memberchk(role-Role, Pairs).
@@ -420,6 +432,10 @@ ep_add_guide([json(Pairs)|Rest], Guide, [json(Pairs1)|Rest]) :-
         atom(Content)
     ->  atomic_list_concat([Content, '\n\n', Guide], Content1),
         ep_json_set(json(Pairs), content, Content1, json(Pairs1))
+    ;   memberchk(content-Parts, Pairs),      % a text in parts
+        is_list(Parts)
+    ->  append(Parts, [json([type-text, text-Guide])], Parts1),
+        ep_json_set(json(Pairs), content, Parts1, json(Pairs1))
     ;   ep_json_set(json(Pairs), content, Guide, json(Pairs1))
     ).
 ep_add_guide(Messages, Guide,
@@ -715,12 +731,17 @@ ep_restated(Text, Sentences) :-
 
 %% Live mode's model is REASON_LIVE_*'s. Where REASON_LIVE_KEY is unset,
 %% the four are set once from the IR repair's settings, so one key and
-%% one model serve the endpoint's two model calls.
+%% one model serve the endpoint's two model calls. A model on this machine
+%% needs no key: where REASON_LIVE_API is local, or REASON_LIVE_URL names
+%% this machine, all four stay as the user set them (3.1.0: the prompts
+%% went to the provider of the IR repair instead).
 ep_restate_backend :-
     (   catch(nb_getval('$ep_restate_backend', done), _, fail)
     ->  true
     ;   ep_env('REASON_LIVE_KEY', '', Own),
         (   Own == '',
+            \+ lv_local_backend,
+            \+ lv_local_url,
             ep_ir_key(Key)
         ->  ep_ir_mode(Api),
             ep_ir_url(Api, Url),
@@ -780,6 +801,16 @@ ep_reasoning_notes(Language, Setting, Text, Note, About, N, Terms) :-
 
 %% ---- backend -----------------------------------------------------------
 
+%% max_completion_tokens is max_tokens under its later name: the backend gets
+%% the number under the name that each of them reads
+ep_max_tokens(Body0, Body) :-
+    ep_json_del(Body0, max_completion_tokens, Body1),
+    (   ep_json_get(Body0, max_completion_tokens, N), integer(N),
+        \+ ( ep_json_get(Body0, max_tokens, M), integer(M) )
+    ->  ep_json_set_field(Body1, max_tokens, N, Body)
+    ;   Body = Body1
+    ).
+
 ep_cap_tokens(Body0, Body) :-
     ep_int('CODING_ENDPOINT_MAX_TOKENS', 32768, Max),
     (   Max > 0
@@ -799,31 +830,37 @@ ep_default_effort(Body0, Body) :-
         Value \== '',
         Value \== @(null)
     ->  Body = Body0
+    ;   ep_backend_mode(anthropic), ep_no_effort(Ms),
+        ep_json_get(Body0, model, Model), memberchk(Model, Ms)
+    ->  ep_json_set_field(Body0, reasoning_effort, none, Body)
     ;   ep_json_set_field(Body0, reasoning_effort, low, Body)
     ).
 
+%% ep_sent_effort(+Body, +Model, -Effort): the effort a request goes out with
+%% to the backend's Model, for the trace; none where no field is sent
+ep_sent_effort(Body00, Model, Effort) :-
+    ep_json_set_field(Body00, model, Model, Body0),
+    ep_default_effort(Body0, Body),
+    (   ep_backend_mode(anthropic)
+    ->  ( ep_main_effort(Body, Effort0) -> Effort = Effort0 ; Effort = none )
+    ;   ep_json_get(Body, reasoning_effort, Effort)
+    ).
+
 ep_forward(Body0, Alias, Status, Resp) :-
-    ep_default_effort(Body0, BodyE),
     ep_backend_model(Alias, Model),
-    ep_json_set_field(BodyE, model, Model, Body1),
+    ep_json_set_field(Body0, model, Model, BodyM),
+    ep_default_effort(BodyM, Body1),
     ep_json_set_field(Body1, stream, @(false), Body2),
     ep_json_del(Body2, stream_options, Body2a),
-    ep_json_del(Body2a, max_completion_tokens, Body3),
+    ep_max_tokens(Body2a, Body3),
     ep_cap_tokens(Body3, Body4),
     ep_backend_mode(Mode),
     ep_backend_url(Url),
     ep_backend_timeout(Timeout),
     ep_key(Key),
     (   Mode == anthropic
-    ->  ep_anthropic_post(Body4, Url, Key, Timeout, Status0, AnthropicResp0),
-        (   Status0 == 400,
-            \+ ep_backend_signs,
-            ep_signature_refused(AnthropicResp0)
-        ->  nb_setval('$ep_signed_seen', true),
-            ep_anthropic_post(Body4, Url, Key, Timeout, Status1, AnthropicResp)
-        ;   Status1 = Status0,
-            AnthropicResp = AnthropicResp0
-        ),
+    ->  ( ep_effort_named(Body0) -> Default = no ; Default = Model ),
+        ep_anthropic_ask(2, Default, Body4, Url, Key, Timeout, Status1, AnthropicResp),
         ep_anthropic_reply(Status1, AnthropicResp, Status, Resp)
     ;   json_codes(Body4, Codes),
         format(atom(Auth), 'Authorization: Bearer ~w', [Key]),
@@ -831,6 +868,27 @@ ep_forward(Body0, Alias, Status, Resp) :-
                         [header(Auth), timeout(Timeout), max_size(16777216)],
                         Status, Resp)
     ).
+
+%% ep_anthropic_ask(+N, +Default, ...): the request, and up to N more where
+%% a 400 says which part of it the backend does not take
+ep_anthropic_ask(N, Default, Body, Url, Key, Timeout, Status, Resp) :-
+    ep_anthropic_post(Body, Url, Key, Timeout, Status0, Resp0),
+    (   Status0 == 400, N > 0, ep_refused_part(Default, Resp0, Body, Body1)
+    ->  N1 is N - 1,
+        ep_anthropic_ask(N1, Default, Body1, Url, Key, Timeout, Status, Resp)
+    ;   Status = Status0, Resp = Resp0
+    ).
+
+ep_refused_part(_, Resp, Body, Body) :-
+    \+ ep_backend_signs,
+    ep_signature_refused(Resp),
+    !,
+    nb_setval('$ep_signed_seen', true).
+ep_refused_part(Model, Resp, Body, Body1) :-
+    Model \== no,
+    ep_effort_refused(Resp),
+    ep_effort_off(Model),
+    ep_json_set_field(Body, reasoning_effort, none, Body1).
 
 ep_anthropic_post(Body, Url, Key, Timeout, Status, Resp) :-
     ep_anthropic_body(Body, AnthropicBody0),
@@ -863,8 +921,31 @@ ep_anthropic_post(Body, Url, Key, Timeout, Status, Resp) :-
 %% then stopped. The refusal says the backend signs: it is noted, and the
 %% request goes again once, its unkept turns carrying no thinking.
 ep_signature_refused(Resp) :-
-    (   is_list(Resp) -> atom_codes(A, Resp) ; atom(Resp) -> A = Resp ; string(Resp), atom_string(A, Resp) ),
+    ep_refusal_text(Resp, A),
     sub_atom(A, _, _, _, 'signature: Field required').
+
+ep_refusal_text(Resp, A) :-
+    (   is_list(Resp) -> atom_codes(A, Resp) ; atom(Resp) -> A = Resp ; string(Resp), atom_string(A, Resp) ).
+
+%% A MODEL THAT TAKES NO EFFORT. The effort that nobody named is low, and a
+%% Messages backend or model that does not know output_config.effort refuses
+%% each request that has it (400). Its message names the field: the request
+%% goes again without it, and this process asks the model without it from
+%% then on. An effort that the client or CODING_ENDPOINT_EFFORT names is
+%% not taken out: its refusal is the client's to read.
+ep_effort_refused(Resp) :-
+    ep_refusal_text(Resp, A),
+    ( sub_atom(A, _, _, _, effort) -> true ; sub_atom(A, _, _, _, output_config) -> true ).
+
+ep_effort_off(Model) :-
+    ( ep_no_effort(Ms) -> true ; Ms = [] ),
+    ( memberchk(Model, Ms) -> true ; nb_setval('$ep_no_effort', [Model|Ms]) ).
+
+ep_no_effort(Ms) :- catch(nb_getval('$ep_no_effort', Ms), _, fail), is_list(Ms).
+
+ep_effort_named(Body) :-
+    (   ep_env('CODING_ENDPOINT_EFFORT', '', E), E \== '' -> true
+    ;   ep_json_get(Body, reasoning_effort, V), V \== '', V \== @(null) ).
 
 %% (2.95.0) THE AGENT'S CALLS TAKE AN EFFORT. Through 2.94.0 a call the
 %% agent made reached the Anthropic API with no effort, whatever the client
@@ -872,10 +953,9 @@ ep_signature_refused(Resp) :-
 %% and a benchmark against the model alone at effort high compared two
 %% efforts. CODING_ENDPOINT_EFFORT names it (low, medium, high, xhigh,
 %% max; none or another word sends no effort); where it is not set, the
-%% client's reasoning_effort is sent for a backend at api.anthropic.com
-%% alone, as the IR repair's effort is (another provider's messages
-%% endpoint may refuse output_config). The IR repair's own calls keep
-%% CODING_ENDPOINT_IR_EFFORT: they do not come here.
+%% client's reasoning_effort is sent, and low where the client names none.
+%% The IR repair's own calls keep CODING_ENDPOINT_IR_EFFORT: they do not
+%% come here.
 ep_anthropic_effort(Body, json(Pairs0), json(Pairs)) :-
     (   ep_main_effort(Body, Effort)
     ->  (   select(output_config-json(OC0), Pairs0, Rest)
@@ -900,7 +980,8 @@ ep_main_effort(Body, Effort) :-
 %% THE CHAT ROUTE'S REPLIES ARE KEPT ONLY WHERE A USER SAYS SO (since
 %% 1.183.0): CODING_ENDPOINT_CACHE=on answers a request asked before from
 %% the file library(reasoning/reason) keeps its reply in, as the IR check
-%% does (ep_ir_wire/5), and keeps each reply of status 2xx. Off by default:
+%% does (ep_ir_wire/5), and keeps each reply of status 2xx that holds no
+%% error. Off by default:
 %% an agent's turn and a benchmark's trial are each a new sample, and with
 %% it on a trial run again is the first one's replay, the usage the first
 %% call's ('$ep_ir_kept' says a reply came from a file).
@@ -910,7 +991,7 @@ ep_backend_post(Url, Codes, Opts, Status, Resp) :-
         memberchk(On, [on, true, yes, '1'])
     ->  ep_ir_wire(Url, Codes, Opts, Status, Resp)
     ;   nb_setval('$ep_ir_kept', no),
-        curl_post(Url, 'application/json', Codes, Opts, Status, Resp)
+        ep_wire_post(Url, Codes, Opts, Status, Resp)
     ).
 
 %% ---- the Anthropic backend --------------------------------------------
@@ -1277,6 +1358,8 @@ ep_anthropic_reply(Status, Codes, Status, Out) :-
     Status >= 200,
     Status < 300,
     catch(json_parse(Codes, json(Pairs)), _, fail),
+    memberchk(content-Content, Pairs),      % an object with none is no message, and goes on as it came
+    is_list(Content),
     !,
     ep_anthropic_chat_reply(Pairs, Reply),
     json_codes(Reply, Out).
@@ -1650,7 +1733,8 @@ ep_preflight(Request, reply(204, Headers, '')) :-
            Headers).
 
 %% A token list is comma-separated, so two clients can hold different
-%% tokens without either one learning the other's.
+%% tokens without either one learning the other's. The time of the
+%% comparison says nothing of a token: each one is compared whole.
 ep_token_ok(Request) :-
     ep_token(Token),
     (   Token == ''
@@ -1663,8 +1747,18 @@ ep_token_ok(Request) :-
         atom_string(Scheme, SchemeS),
         atom_string(Given, GivenS),
         downcase_atom(Scheme, bearer),
-        memberchk(Given, Tokens)
+        atom_codes(Given, Gs),
+        findall(D, ( member(T, Tokens), atom_codes(T, Ts), ep_token_diff(Gs, Ts, 0, D) ), Ds),
+        memberchk(0, Ds)
     ).
+
+%% ep_token_diff(+Given, +Token, +D0, -D): D is 0 where the two are the same.
+%% The walk is as long as Given, whatever the first code that differs is
+ep_token_diff([], [], D, D) :- !.
+ep_token_diff([], _, _, 1).
+ep_token_diff([G|Gs], Ts0, D0, D) :-
+    ( Ts0 = [T|Ts] -> D1 is D0 \/ (G xor T) ; Ts = [], D1 = 1 ),
+    ep_token_diff(Gs, Ts, D1, D).
 
 ep_tokens(Text, Tokens) :-
     atom_string(Text, String),
@@ -1728,7 +1822,8 @@ ep_trace(Request, Start, Alias, Backend, Effort, Mode, N, Terms,
                      finish-Finish, continued-Continued | UsagePairs]),
                Codes),
     append(Codes, [10], Line),
-    catch(append_file_from_codes(File, Line), _, true).
+    %% a file that cannot be written fails here, and the reply is the client's
+    ignore(catch(append_file_from_codes(File, Line), _, true)).
 
 %% The backend's finish reason, for the trace: "stop", "length", "tool_calls".
 ep_reply_finish(Resp, Finish) :-
@@ -1958,9 +2053,13 @@ ep_dump_next(Dir, N, File) :-
 %% a tool that prints binary puts thousands of them into the next request,
 %% and the whole body used to be refused. The escape becomes �, the
 %% replacement character, so the document still parses and the tool's
-%% text stays where it was. Only the escape is touched; a raw NUL byte is
-%% not JSON and is still refused.
+%% text stays where it was. Only the escape is touched: an escaped
+%% backslash before the letters u0000 is source text, and goes on as it
+%% came. A raw NUL byte is not JSON and is still refused.
 ep_body_json_codes([], []).
+ep_body_json_codes([92, 92 | Codes], [92, 92 | Out]) :-
+    !,
+    ep_body_json_codes(Codes, Out).
 ep_body_json_codes([92, 117, 48, 48, 48, 48 | Codes],
                    [92, 117, 70, 70, 70, 68 | Out]) :-
     !,
@@ -1992,10 +2091,18 @@ ep_chat_body(Request, BodyS, Start, Reply) :-
     ;   ep_chat_body_1(Request, Body, Start, Reply)
     ).
 
+%% On the Messages wire a tool's answer names its call, or nobody can be asked.
+ep_bad_message(Messages, Why) :-
+    ep_backend_mode(anthropic),
+    nth1(N, Messages, json(Pairs)), memberchk(role-tool, Pairs),
+    \+ ( memberchk(tool_call_id-Id, Pairs), ( atom(Id) ; string(Id) ), Id \== '' ), !,
+    format(atom(Why), 'message ~d is the answer of a tool and has no tool_call_id', [N]).
+
 ep_chat_body_1(Request, Body, Start, Reply) :-
     (   ep_json_get(Body, model, Model0),
         ep_alias(Model0, Alias),
-        ep_messages(Body, Messages)
+        ep_messages(Body, Messages),
+        \+ ep_bad_message(Messages, _)
     ->  (   ep_request_guide(Alias, Messages, Guide0)
         ->  (   ep_title_request(Messages)
             ->  Title = true
@@ -2044,12 +2151,6 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             ;   Stream0 = @(true)
             ),
             (   Stream0 == @(true) -> Stream = true ; Stream = false ),
-            (   ep_json_get(Body1, reasoning_effort, Effort0),
-                Effort0 \== '',
-                Effort0 \== @(null)
-            ->  Effort = Effort0
-            ;   Effort = none
-            ),
             (   ep_json_get(Body1, tools, Tools), is_list(Tools)
             ->  length(Tools, ToolCount)
             ;   ToolCount = 0
@@ -2118,9 +2219,12 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
                                    'the backend reply could not be read as SSE',
                                    Reply)
                 )
+            ;   Status =:= 200, \+ ep_reply_read(RespS)
+            ->  ep_error_reply(Request, 502, 'the backend reply could not be read', Reply)
             ;   append(Cors, ['Content-Type'-'application/json'], Headers),
                 Reply = reply(Status, Headers, RespS)
             ),
+            Reply = reply(Sent, _, _),
             ep_usage(Resp, Usage),
             ep_reply_finish(Resp, Finish),
             %% (2.69.2) a reply with no choice (a backend's error) leaves
@@ -2128,12 +2232,18 @@ ep_chat_body_1(Request, Body, Start, Reply) :-
             %% the page with it, and the client was told 405
             ignore(ep_chat_memo(Request, Resp)),
             ep_continued(Continued),
+            ep_sent_effort(Body1, BackendModel, Effort),
             ep_trace(Request, Start, Alias, BackendModel, Effort, TraceMode,
-                     N, TermCount, Stream, MessageCount, ToolCount, Status,
+                     N, TermCount, Stream, MessageCount, ToolCount, Sent,
                      Finish, Usage, Continued)
         ;   ep_error_reply(Request, 500,
                            'the language guide is missing', Reply)
         )
+    ;   ep_messages(Body, Messages1), ep_bad_message(Messages1, Bad)
+    ->  ep_error_reply(Request, 400, Bad, Reply)
+    ;   ep_json_get(Body, model, Model1), atom(Model1), \+ ep_alias(Model1, _)
+    ->  format(atom(Why), 'unknown model ~w: c, cocolog, python or auto', [Model1]),
+        ep_error_reply(Request, 400, Why, Reply)
     ;   ep_error_reply(Request, 400,
                        'model and messages are required', Reply)
     ).
@@ -3042,6 +3152,13 @@ ep_merge_continuation(Resp0, Resp1, Resp) :-
     ;   ep_reply_with_text(Resp1, Text, Resp)
     ).
 
+%% a chat completion: a choice with its message. A page of a host on the way,
+%% or an empty object, is none, with a status of 200 too
+ep_reply_read(Resp) :-
+    catch(json_parse(Resp, json(Pairs)), _, fail),
+    memberchk(choices-[json(Choice)|_], Pairs),
+    memberchk(message-json(_), Choice).
+
 ep_reply_text(Resp, Text) :-
     (   catch(json_parse(Resp, json(Pairs)), _, fail),
         memberchk(choices-[json(Choice)|_], Pairs),
@@ -3120,10 +3237,12 @@ ep_responses_body(Request, Body, Reply) :-
         ;   ep_error_reply(Request, 500, 'internal error', ChatReply)
         ),
         ChatReply = reply(Status, ChatHeaders, ChatReplyCodes),
-        (   Status =:= 200
-        ->  ep_responses_reply(Session, Request, Model, Stream,
+        (   Status =\= 200
+        ->  Reply = reply(Status, ChatHeaders, ChatReplyCodes)
+        ;   ep_responses_reply(Session, Request, Model, Stream,
                                ChatReplyCodes, Reply)
-        ;   Reply = reply(Status, ChatHeaders, ChatReplyCodes)
+        ->  true
+        ;   ep_error_reply(Request, 502, 'the backend reply could not be read', Reply)
         )
     ;   ep_error_reply(Request, 400, 'model and input are required', Reply)
     ).
@@ -3215,6 +3334,7 @@ ep_r_function_call(json(Pairs),
                          function-json([name-Name, arguments-Arguments])])) :-
     memberchk(call_id-Id, Pairs),
     memberchk(name-Name, Pairs),
+    \+ ep_call_unnamed(json([tool_calls-[json([id-Id, function-json([name-Name])])]])),
     ep_r_arguments(Pairs, Arguments).
 
 ep_r_arguments(Pairs, Arguments) :-
@@ -3225,7 +3345,7 @@ ep_r_arguments(Pairs, Arguments) :-
     ).
 
 ep_r_item_message(Session, json(Pairs), Message) :-
-    memberchk(type-message, Pairs),
+    ( memberchk(type-Type, Pairs) -> Type == message ; true ),    % an item with a role needs no type
     memberchk(role-Role0, Pairs),
     ep_r_role(Role0, Role),
     (   memberchk(content-Content0, Pairs)
@@ -3671,31 +3791,6 @@ ep_responses_sse([Type-Event|Events], Codes) :-
 %% Reply JSON: ok, prompt, method, quality, tokens, total_seconds,
 %% artifacts directory, files [{file, language, source}].
 
-ep_code_page(Request, Reply) :-
-    catch(ep_code_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint code: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_code_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_code_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_code_body(Request, Body, Reply) :-
-    catch(( ep_code_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'code failed: ~q', [Error]),
-            json_codes(json([ok- @(false), error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_code_reply(Request, Status, Codes, reply(Status, Headers, Codes)) :-
     ep_cors(Request, Cors),
     append(Cors, ['Content-Type'-'application/json'], Headers).
@@ -3704,12 +3799,16 @@ ep_code_get(json(Pairs), Key, Default, Value) :-
     ( memberchk(Key-Value0, Pairs) -> Value = Value0 ; Value = Default ).
 
 ep_code_run(Body, ResponseJson) :-
-    ep_code_prompt(Body, Prompt),
-    Prompt \== '',
+    ( ep_code_prompt(Body, Prompt) -> true ; throw(ep_refused('prompt (or messages) is required')) ),
     ep_code_targets(Body, Targets),
     ep_code_method(Body, Method),
     ep_code_repairs(Body, Repairs),
-    ep_code_name(Body, Name),
+    ep_code_name(Body, Name0),
+    (   Name0 == task, \+ ep_json_get(Body, name, task),    % none given: the name of the signature, as the command line has it
+        catch(dv_task_signature(Prompt, sig(F, _, _)), _, fail)
+    ->  Name = F
+    ;   Name = Name0
+    ),
     ep_code_write_dir(Body, WriteDir),
     ep_code_charter(Body, Charter),
     ep_code_replace(Body, Replace),
@@ -3760,8 +3859,7 @@ ep_code_run(Body, ResponseJson) :-
     ( Replace == true -> ReplaceJ = @(true) ; ReplaceJ = @(false) ),
     ( Embed == true -> EmbedJ = @(true) ; EmbedJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, version-'0.62.0',
-                         ok-PassJ, prompt-Prompt, method-ReportMethod,
+    ResponseJson = json([tool-bugyguard, ok-PassJ, prompt-Prompt, method-ReportMethod,
                          knowledge_source-ReportSource,
                          cache-CacheOut, test_pass-TestPassOut,
                          test-TestOut, rolled_back-RolledBackOut,
@@ -3778,32 +3876,10 @@ ep_code_run(Body, ResponseJson) :-
 
 %% ---- bugyguard task bundle route: POST /v1/bugyguard/tasks ------------
 
-ep_tasks_page(Request, Reply) :-
-    catch(ep_tasks_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint tasks: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_tasks_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_tasks_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_tasks_body(Request, Body, Reply) :-
-    catch(( ep_tasks_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'tasks failed: ~q', [Error]),
-            json_codes(json([ok- @(false), error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_tasks_run(Body, ResponseJson) :-
+    (   ep_json_get(Body, tasks, Tasks0), is_list(Tasks0), Tasks0 \== [] -> maplist(ep_tasks_own, Tasks0, Tasks)
+    ;   throw(ep_refused('tasks, a list of one task or more, is required'))
+    ),
     ep_code_targets(Body, Targets),
     ep_code_method(Body, Method),
     ep_code_repairs(Body, Repairs),
@@ -3819,7 +3895,6 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_int_field(Body, random_seed, 20261228, RandomSeed),
     ep_code_cache(Body, Cache, Refresh),
     ep_code_test(Body, TestCmd, TestTimeout),
-    ep_json_get(Body, tasks, Tasks),
     ep_restate_backend,
     ep_code_out_dir(Dir),
     Options = [out(Dir), method(Method), repairs(Repairs),
@@ -3847,7 +3922,7 @@ ep_tasks_run(Body, ResponseJson) :-
     ep_code_get(Quality, patch, json([]), PatchOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ( Rollback == true -> RollbackJ = @(true) ; RollbackJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-bundle, version-'0.62.0',
+    ResponseJson = json([tool-bugyguard, kind-bundle,
                          ok-PassJ,
                          tasks_requested-TaskCount,
                          tasks_completed-TaskCompleted,
@@ -3861,32 +3936,16 @@ ep_tasks_run(Body, ResponseJson) :-
                          total_seconds-TotalSec, artifacts-Dir,
                          write_dir-WriteDir]).
 
-%% ---- bugyguard repository task route: POST /v1/bugyguard/task ---------
-
-ep_task_page(Request, Reply) :-
-    catch(ep_task_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint task: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_task_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_task_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
+%% a task's own fields are read as the shared ones are, before the first task
+%% runs: an unknown target is refused, and one alone, or `language', is its list
+ep_tasks_own(Task0, Task) :-
+    (   ( ep_json_get(Task0, targets, V), V \== [] ; ep_json_get(Task0, language, V), V \== '' )
+    ->  ep_code_targets(Task0, Targets),
+        ep_json_set(Task0, targets, Targets, Task)
+    ;   Task = Task0
     ).
 
-ep_task_body(Request, Body, Reply) :-
-    catch(( ep_task_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'task failed: ~q', [Error]),
-            json_codes(json([ok- @(false), error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
+%% ---- bugyguard repository task route: POST /v1/bugyguard/task ---------
 
 ep_task_run(Body, ResponseJson) :-
     ep_restate_backend,
@@ -3926,7 +3985,7 @@ ep_task_run(Body, ResponseJson) :-
     ep_code_read_json(Dir, 'acceptance.json', AcceptanceOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'repo-task',
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          task_id-TaskId, objective-Objective,
                          repository-Repository,
                          revision_before-RevBefore,
@@ -3957,39 +4016,12 @@ ep_task_run(Body, ResponseJson) :-
 
 %% ---- bugyguard independent review route: POST /v1/bugyguard/review ----
 
-ep_review_page(Request, Reply) :-
-    catch(ep_review_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint review: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_review_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_review_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_review_body(Request, Body, Reply) :-
-    catch(( ep_review_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'review failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-review,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_review_run(Body, ResponseJson) :-
     ep_review_field(Body, run, '', R0),
     ep_review_field(Body, run_dir, '', R1),
     ( R0 \== '' -> RRaw = R0 ; RRaw = R1 ),
     ep_review_atom(RRaw, Run),
-    ( Run \== '' -> true ; throw('review needs run or run_dir') ),
+    ( Run \== '' -> true ; throw(ep_refused('run (or run_dir) is required')) ),
     ep_review_field(Body, out_file, '', O0),
     ep_review_atom(O0, OutFile),
     ep_review_field(Body, manifest, false, ManOpt),
@@ -4009,7 +4041,7 @@ ep_review_run(Body, ResponseJson) :-
     ep_code_get(Quality, manifest_file, '', ManifestFile),
     ep_code_get(Quality, manifest_file_count, 0, ManifestCount),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-review, version-'0.62.0',
+    ResponseJson = json([tool-bugyguard, kind-review,
                          ok-PassJ, run-Run, mode-Mode, verdict-Verdict,
                          pass-PassJ, claimed_pass-ClaimedOut,
                          checks-Checks, passed-Passed, failed-Failed,
@@ -4030,39 +4062,12 @@ ep_review_atom(X, A) :-
 
 %% ---- bugyguard semantic review route: POST /v1/bugyguard/semantic ----
 
-ep_semantic_page(Request, Reply) :-
-    catch(ep_semantic_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint semantic review: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_semantic_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_semantic_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_semantic_body(Request, Body, Reply) :-
-    catch(( ep_semantic_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'semantic review failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-'semantic-review',
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_semantic_run(Body, ResponseJson) :-
     ep_review_field(Body, run, '', R0),
     ep_review_field(Body, run_dir, '', R1),
     ( R0 \== '' -> RRaw = R0 ; RRaw = R1 ),
     ep_review_atom(RRaw, Run),
-    ( Run \== '' -> true ; throw('semantic review needs run or run_dir') ),
+    ( Run \== '' -> true ; throw(ep_refused('run (or run_dir) is required')) ),
     ep_review_field(Body, out_file, '', O0),
     ep_review_atom(O0, OutFile),
     ep_review_field(Body, probe_limit, 24, L0),
@@ -4082,7 +4087,7 @@ ep_semantic_run(Body, ResponseJson) :-
     ep_code_get(Quality, review_file, '', ReviewFile),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'semantic-review',
-                         version-'0.62.0', ok-PassJ, run-Run,
+                         ok-PassJ, run-Run,
                          target_kind-Kind, status-Status, pass-PassJ,
                          independent-Independent,
                          independent_execution-IndExec,
@@ -4092,33 +4097,6 @@ ep_semantic_run(Body, ResponseJson) :-
                          review_file-ReviewFile, seconds-Sec]).
 
 %% ---- bugyguard artifact manifest route: POST /v1/bugyguard/manifest -
-
-ep_manifest_page(Request, Reply) :-
-    catch(ep_manifest_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint manifest: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_manifest_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_manifest_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_manifest_body(Request, Body, Reply) :-
-    catch(( ep_manifest_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'manifest failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-manifest,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
 
 ep_manifest_run(Body, ResponseJson) :-
     ep_review_field(Body, dir, '', D0), ep_review_atom(D0, Dir0),
@@ -4132,7 +4110,7 @@ ep_manifest_run(Body, ResponseJson) :-
     ep_review_field(Body, ignore, [], IgnRaw),
     ep_manifest_ignore_list(IgnRaw, Ignore),
     ep_restate_backend,
-    ep_code_out_dir(OutDir),
+    ep_tool_out(Action, OutDir, 'summary.json', SummaryFile),
     ep_manifest_options(Dir, Manifest, Action, Ignore, Base, Opts0),
     Options = [out(OutDir)|Opts0],
     workflow_manifest_run(Options, Report),
@@ -4164,9 +4142,8 @@ ep_manifest_run(Body, ResponseJson) :-
     ep_code_get(Q, removed_files, [], RemovedFilesOut),
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    format(atom(SummaryFile), '~w/summary.json', [OutDir]),
     ResponseJson = json([tool-bugyguard, kind-manifest,
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          action-ActionOut, root-RootOut,
                          manifest-ManifestOut,
                          manifest_exists-ManifestExists,
@@ -4218,45 +4195,16 @@ ep_manifest_opt_keep(base(B)) :- B \== ''.
 
 %% ---- bugyguard NOTDONE board route: POST /v1/bugyguard/notdone ------
 
-ep_notdone_page(Request, Reply) :-
-    catch(ep_notdone_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint notdone: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_notdone_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_notdone_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_notdone_body(Request, Body, Reply) :-
-    catch(( ep_notdone_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'notdone failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-notdone,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_notdone_run(Body, ResponseJson) :-
     ep_review_field(Body, file, '', File0), ep_review_atom(File0, File),
     ep_review_field(Body, repo, '', Repo0), ep_review_atom(Repo0, Repo),
     ep_review_field(Body, action, list, A0), ep_review_atom(A0, Action),
     ep_review_field(Body, query, '', Q0), ep_review_atom(Q0, Query),
     ep_review_field(Body, id, '', Id0), ep_review_atom(Id0, Id),
-    ep_review_field(Body, index, 0, Idx0),
-    ( integer(Idx0), Idx0 >= 0 -> Index = Idx0 ; Index = 0 ),
-    ep_review_field(Body, limit, 200, L0),
-    ( integer(L0), L0 >= 0 -> Limit = L0 ; Limit = 200 ),
+    ep_notdone_number(Body, index, 0, Index),
+    ep_notdone_number(Body, limit, 200, Limit),
     ep_restate_backend,
-    ep_code_out_dir(Dir),
+    ep_tool_out(Action, Dir, 'summary.json', SummaryFile),
     ep_notdone_options(File, Repo, Action, Query, Id, Index, Limit,
                        Opts0),
     Options = [out(Dir)|Opts0],
@@ -4277,9 +4225,8 @@ ep_notdone_run(Body, ResponseJson) :-
     ep_code_get(Q, selected, @(null), Selected),
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-notdone,
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, file_lines-FileLines,
                          total-Total, matched-Matched, count-Count,
@@ -4287,6 +4234,15 @@ ep_notdone_run(Body, ResponseJson) :-
                          index-IndexOut, items-Items, selected-Selected,
                          error-Error, total_seconds-TotalSec,
                          artifacts-Dir, summary_file-SummaryFile]).
+
+%% Another value read as not given would select another item.
+ep_notdone_number(Body, Key, Default, N) :-
+    ep_review_field(Body, Key, Default, V0),
+    ( V0 == @(null) -> V = Default ; V = V0 ),
+    (   integer(V), V >= 0 -> N = V
+    ;   format(atom(Why), '~w must be a whole number of 0 or more', [Key]),
+        throw(ep_refused(Why))
+    ).
 
 ep_notdone_options(File, Repo, Action, Query, Id, Index, Limit, Opts) :-
     findall(O,
@@ -4309,33 +4265,6 @@ ep_notdone_opt_keep(index(I)) :- I > 0.
 ep_notdone_opt_keep(limit(_)).
 
 %% ---- bugyguard patch apply route: POST /v1/bugyguard/apply -----------
-
-ep_apply_page(Request, Reply) :-
-    catch(ep_apply_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint apply: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_apply_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_apply_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_apply_body(Request, Body, Reply) :-
-    catch(( ep_apply_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'apply failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-'patch-apply',
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
 
 ep_apply_run(Body, ResponseJson) :-
     ep_restate_backend,
@@ -4373,7 +4302,7 @@ ep_apply_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-apply',
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          source_run-SourceRun, repo-Repo,
                          apply_dir-ApplyDir, workspace-Workspace,
                          dry_run-DryRunOut,
@@ -4397,33 +4326,6 @@ ep_apply_run(Body, ResponseJson) :-
                          total_seconds-TotalSec, artifacts-Dir]).
 
 %% ---- bugyguard patch batch route: POST /v1/bugyguard/batch ---------
-
-ep_batch_page(Request, Reply) :-
-    catch(ep_batch_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint batch: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_batch_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_batch_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_batch_body(Request, Body, Reply) :-
-    catch(( ep_batch_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'batch failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-'patch-batch',
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
 
 ep_batch_run(Body, ResponseJson) :-
     ep_restate_backend,
@@ -4464,7 +4366,7 @@ ep_batch_run(Body, ResponseJson) :-
     ep_code_get(Q, error, '', Error),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     ResponseJson = json([tool-bugyguard, kind-'patch-batch',
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          source_runs-SourceRuns,
                          source_count-SourceCount, sources-Sources,
                          repo-Repo, apply_dir-ApplyDir, test_dir-TestDir,
@@ -4490,33 +4392,6 @@ ep_batch_run(Body, ResponseJson) :-
 
 %% ---- bugyguard benchmark campaign route: POST /v1/bugyguard/bench ---
 
-ep_bench_page(Request, Reply) :-
-    catch(ep_bench_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint bench: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_bench_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_bench_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_bench_body(Request, Body, Reply) :-
-    catch(( ep_bench_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'bench failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-campaign,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_bench_run(Body, ResponseJson) :-
     ep_restate_backend,
     ep_code_out_dir(Dir),
@@ -4526,12 +4401,14 @@ ep_bench_run(Body, ResponseJson) :-
     ( Only == [] -> OO = [] ; OO = [only(Only)] ),
     ( Skip == [] -> SS = [] ; SS = [skip(Skip)] ),
     ( FailFast == true -> FF = [fail_fast(true)] ; FF = [] ),
-    append([out(Dir), history_file(off)], OO, O1),
+    append([out(Dir)], OO, O1),
     append(O1, SS, O2),
     append(O2, FF, Options),
     workflow_campaign_run(Body, Options, Report),
     Report = wp_report(Pass, Q, Usage, _Source, TotalSec, _Out),
     ep_code_get(Q, name, '', Name),
+    ep_code_get(Q, model, @(null), ModelOut),
+    ep_code_get(Q, effort_refused, @(false), RefusedOut),
     ep_code_get(Q, repeat, 0, Repeat),
     ep_code_get(Q, task_count, 0, TaskCount),
     ep_code_get(Q, total_tasks, 0, TotalTasks),
@@ -4555,8 +4432,9 @@ ep_bench_run(Body, ResponseJson) :-
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
     format(atom(CampaignFile), '~w/campaign.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-campaign,
-                         version-'0.62.0', ok-PassJ,
-                         name-Name, repeat-Repeat,
+                         ok-PassJ,
+                         name-Name, model-ModelOut,
+                         effort_refused-RefusedOut, repeat-Repeat,
                          task_count-TaskCount, total_tasks-TotalTasks,
                          passed-Passed, failed-Failed,
                          pass_rate-PassRateOut,
@@ -4609,33 +4487,6 @@ ep_bench_names_field(Body, Key, Names) :-
 
 %% ---- bugyguard benchmark suite route: POST /v1/bugyguard/suite ----
 
-ep_suite_page(Request, Reply) :-
-    catch(ep_suite_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint suite: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_suite_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_suite_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_suite_body(Request, Body, Reply) :-
-    catch(( ep_suite_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'suite failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-suite,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_suite_bool_field(Body, Key, Default, B) :-
     ep_review_field(Body, Key, Default, V),
     ( memberchk(V, [@(true), true, on, yes, 'true']) -> B = true
@@ -4648,14 +4499,13 @@ ep_suite_run(Body, ResponseJson) :-
     ep_review_field(Body, difficulty, all, D0), ep_review_atom(D0, Difficulty),
     ep_review_field(Body, category, '', C0), ep_review_atom(C0, Category),
     ep_review_field(Body, id, '', I0), ep_review_atom(I0, Id),
-    ep_review_field(Body, limit, 0, L0),
-    ( integer(L0), L0 >= 0 -> Limit = L0 ; Limit = 0 ),
     ep_review_field(Body, name, 'bugyguard-evm-suite', N0),
     ep_review_atom(N0, Name),
-    ep_review_field(Body, repeat, 1, R0),
-    ( integer(R0), R0 >= 1 -> Repeat = R0 ; Repeat = 1 ),
-    ep_review_field(Body, repairs, 2, P0),
-    ( integer(P0), P0 >= 0 -> Repairs = P0 ; Repairs = 2 ),
+    %% the suite refuses a number that it cannot use
+    ep_review_field(Body, limit, 0, Limit),
+    ep_review_field(Body, repeat, 1, Repeat),
+    ep_review_field(Body, repairs, 2, Repairs),
+    ep_review_field(Body, test_repairs, 0, TestRepairs),
     ep_review_field(Body, suite_file, '', F0), ep_review_atom(F0, F1),
     ( F1 \== '' -> FOpt = [suite_file(F1)] ; FOpt = [] ),
     ep_review_field(Body, campaign, '', Cm0), ep_review_atom(Cm0, CmA),
@@ -4669,10 +4519,11 @@ ep_suite_run(Body, ResponseJson) :-
     ep_suite_bool_field(Body, cache, false, CacheB),
     ep_suite_bool_field(Body, manifest, true, ManifestB),
     ep_restate_backend,
-    ep_code_out_dir(Dir),
+    ep_tool_out(Action, Dir, 'summary.json', SummaryFile),
     append(FOpt, [action(Action), difficulty(Difficulty),
                   category(Category), id(Id), limit(Limit),
                   name(Name), repeat(Repeat), repairs(Repairs),
+                  test_repairs(TestRepairs),
                   campaign(Campaign), review(ReviewB), cache(CacheB),
                   manifest(ManifestB), out(Dir)], O0),
     ( Resume \== '' -> append(O0, [resume(Resume)], O1) ; O1 = O0 ),
@@ -4710,6 +4561,11 @@ ep_suite_run(Body, ResponseJson) :-
     ep_code_get(Q, m_accepted, 0, MAcceptedOut),
     ep_code_get(Q, e_pass_rate, 0, ERateOut),
     ep_code_get(Q, m_pass_rate, 0, MRateOut),
+    findall(K-V, ( member(K-D, [model- @(null), effort_refused- @(false),
+                                bank_version-'', test_repairs-0,
+                                e_answered-0, m_answered-0,
+                                e_no_reply-0, m_no_reply-0]),
+                   ep_code_get(Q, K, D, V) ), ArmFields),
     ep_code_get(Q, difficulties, [], DifficultiesOut),
     ep_code_get(Q, categories, [], CategoriesOut),
     ep_code_get(Q, report_tasks, [], ReportTasksOut),
@@ -4718,10 +4574,7 @@ ep_suite_run(Body, ResponseJson) :-
     ep_code_get(Q, report_file, '', ReportFileOut),
     ep_code_get(Q, markdown_file, '', MarkdownFileOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    format(atom(SummaryFile), '~w/summary.json', [Dir]),
-    ResponseJson = json([tool-bugyguard, kind-suite,
-                         version-'0.62.0', ok-PassJ,
-                         action-ActionOut, bank_file-BankFile,
+    SuiteFields = [      action-ActionOut, bank_file-BankFile,
                          difficulty-DifficultyOut,
                          category-CategoryOut, id-IdOut,
                          limit-LimitOut, total-Total,
@@ -4746,36 +4599,40 @@ ep_suite_run(Body, ResponseJson) :-
                          report_file-ReportFileOut,
                          markdown_file-MarkdownFileOut,
                          total_seconds-TotalSec,
-                         artifacts-Dir, summary_file-SummaryFile]).
+                         artifacts-Dir, summary_file-SummaryFile],
+    append([[tool-bugyguard, kind-suite, ok-PassJ], ArmFields, SuiteFields], Fields),
+    ResponseJson = json(Fields).
+
+%% ---- bugyguard master contract route: POST /v1/bugyguard/master ----
+
+ep_master_run(Body, ResponseJson) :-
+    ep_review_field(Body, action, validate, A0),
+    ep_review_atom(A0, Action0),
+    downcase_atom(Action0, Action),
+    ( memberchk(Action, [list, export, validate, run]) -> true ; throw(ep_refused('action must be list, export, validate or run')) ),
+    ep_review_field(Body, id, '', I0),
+    ep_review_atom(I0, Id),
+    ep_code_out_dir(Dir),
+    format(atom(SummaryFile), '~w/summary.json', [Dir]),
+    ( Id == '' -> IdOpts = [] ; IdOpts = [id(Id)] ),
+    append([out(Dir), action(Action)], IdOpts, Options),
+    workflow_master_run(Options, Report),
+    Report = wp_report(Pass, Q, _Usage, _Source, TotalSec, _Out),
+    ep_code_get(Q, selected, 0, Selected),
+    ep_code_get(Q, exported, 0, Exported),
+    ep_code_get(Q, validated, 0, Validated),
+    ep_code_get(Q, failed, -1, Failed),
+    ep_code_get(Q, tasks, [], Rows),
+    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
+    ResponseJson = json([tool-bugyguard, kind-'master-contracts',
+                         ok-PassJ,
+                         action-Action, selected-Selected,
+                         exported-Exported, validated-Validated,
+                         failed-Failed, tasks-Rows, artifacts-Dir,
+                         summary_file-SummaryFile,
+                         total_seconds-TotalSec]).
 
 %% ---- bugyguard history ledger route: POST /v1/bugyguard/history -------
-
-ep_history_page(Request, Reply) :-
-    catch(ep_history_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint history: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_history_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_history_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_history_body(Request, Body, Reply) :-
-    catch(( ep_history_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'history failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-history,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
 
 ep_history_run(Body, ResponseJson) :-
     ep_review_field(Body, file, '', File0),
@@ -4783,18 +4640,17 @@ ep_history_run(Body, ResponseJson) :-
     ep_review_field(Body, limit, 10, L0),
     ( integer(L0), L0 >= 0 -> Limit = L0 ; Limit = 10 ),
     ep_review_field(Body, action, stats, Act0), ep_review_atom(Act0, Action),
+    ep_store_named(Body, Action, [file], [kind, repo, task_id, task, dry_run, pass, failed, since, until]),
     ep_review_field(Body, export_file, '', Ex0), ep_review_atom(Ex0, ExportFile),
-    ep_review_field(Body, kind, '', Kind0),
-    ep_review_atom(Kind0, Kind),
-    ep_review_field(Body, repo, '', Repo0),
-    ep_review_atom(Repo0, Repo),
+    ep_review_field(Body, kind, '', Kind),
+    ep_review_field(Body, repo, '', Repo),
     ep_history_task_field(Body, Task),
     ep_history_bool_field(Body, dry_run, DryOpt),
     ep_history_pass_field(Body, PassOpt),
     ep_history_num_field(Body, since, SinceOpt),
     ep_history_num_field(Body, until, UntilOpt),
     ep_restate_backend,
-    ep_code_out_dir(Dir),
+    ep_tool_out(Action, Dir, 'history.json', HistFile),
     ep_history_filter_opts(Kind, Repo, Task, DryOpt, PassOpt,
                            SinceOpt, UntilOpt, FOpts0),
     ( Action == '' -> FOpts = FOpts0 ; FOpts = [action(Action)|FOpts0] ),
@@ -4810,6 +4666,7 @@ ep_history_run(Body, ResponseJson) :-
     ep_code_get(Q, scanned, 0, Scanned),
     ep_code_get(Q, entries, 0, Entries),
     ep_code_get(Q, filtered_out, 0, FilteredOut),
+    ep_code_get(Q, runs, 0, Runs),
     ep_code_get(Q, action, '', ActionOut),
     ep_code_get(Q, invalid, 0, Invalid),
     ep_code_get(Q, removed, 0, Removed),
@@ -4834,13 +4691,12 @@ ep_history_run(Body, ResponseJson) :-
     ep_code_get(Q, exported, 0, ExportedOut),
     ep_code_get(Q, recent, [], Recent),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    format(atom(HistFile), '~w/history.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-history,
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          file-FileOut, file_exists-FileExists,
                          action-ActionOut,
                          scanned-Scanned, entries-Entries,
-                         filtered_out-FilteredOut,
+                         filtered_out-FilteredOut, runs-Runs,
                          removed-Removed, remaining-Remaining,
                          remaining_lines-RemainingLines,
                          backup_path-BackupPath,
@@ -4856,25 +4712,38 @@ ep_history_run(Body, ResponseJson) :-
                          total_seconds-TotalSec, artifacts-Dir,
                          history_file-HistFile]).
 
+%% ep_store_named(+Body, +Action, +Files, +Filters): a file that is no text
+%% is refused: read as none it would be the user's own store. So is a clear
+%% with an empty text, the value that a client did not have: read as no
+%% filter it would remove every entry.
+ep_store_named(Body, Action, Files, Filters) :-
+    (   member(K, Files), ep_json_get(Body, K, V),
+        V \== @(null), \+ atom(V), \+ string(V)
+    ->  format(atom(Why), '~w must be a path, not ~q', [K, V]),
+        throw(ep_refused(Why))
+    ;   downcase_atom(Action, clear), append(Files, Filters, Keys),
+        member(K1, Keys), ep_json_get(Body, K1, V1),
+        ( atom(V1) ; string(V1) ), ep_review_atom(V1, '')
+    ->  format(atom(Why1), '~w is empty: give it a value, or leave it out', [K1]),
+        throw(ep_refused(Why1))
+    ;   true
+    ).
+
+%% A filter's value goes on as it came, and what it cannot be is the
+%% ledger's to refuse: a filter dropped here makes a clear remove every entry.
 ep_history_task_field(Body, Task) :-
     ep_review_field(Body, task_id, '', T0),
-    ep_review_atom(T0, T1),
-    (   T1 \== ''
-    ->  Task = T1
-    ;   ep_review_field(Body, task, '', T2),
-        ep_review_atom(T2, T3),
-        Task = T3
+    (   T0 \== '', T0 \== @(null)
+    ->  Task = T0
+    ;   ep_review_field(Body, task, '', Task)
     ).
 
 ep_history_bool_field(Body, Key, Value) :-
-    (   ep_json_get(Body, Key, V),
-        ( V == @(true) -> B = true
-        ; V == @(false) -> B = false
-        ; V == true -> B = true
-        ; V == false -> B = false
-        ; fail
+    (   ep_json_get(Body, Key, V), V \== @(null)
+    ->  ( V == @(true) -> Value = true
+        ; V == @(false) -> Value = false
+        ; Value = V
         )
-    ->  Value = B
     ;   Value = none
     ).
 
@@ -4885,12 +4754,12 @@ ep_history_pass_field(Body, Value) :-
     ;   ep_history_bool_field(Body, failed, F),
         (   F == true -> Value = false
         ;   F == false -> Value = true
-        ;   Value = none
+        ;   Value = F
         )
     ).
 
 ep_history_num_field(Body, Key, Value) :-
-    (   ep_json_get(Body, Key, V), number(V)
+    (   ep_json_get(Body, Key, V), V \== @(null)
     ->  Value = V
     ;   Value = none
     ).
@@ -4915,59 +4784,32 @@ ep_history_opt_keep(until(U)) :- U \== none.
 
 %% ---- bugyguard regression corpus route: POST /v1/bugyguard/regressions -
 
-ep_regressions_page(Request, Reply) :-
-    catch(ep_regressions_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint regressions: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_regressions_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_regressions_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
-    ).
-
-ep_regressions_body(Request, Body, Reply) :-
-    catch(( ep_regressions_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
-          Error,
-          ( format(atom(Message), 'regressions failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-regressions,
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
-    ep_code_reply(Request, 200, Codes, Reply).
-
 ep_regressions_run(Body, ResponseJson) :-
     ep_review_field(Body, action, stats, A0),
     ep_review_atom(A0, Action),
+    ep_store_named(Body, Action, [file, regression_file], [repo, task_id]),
     ep_review_field(Body, file, '', F0),
     ep_review_atom(F0, File0),
     ep_review_field(Body, regression_file, '', F1),
     ep_review_atom(F1, File1),
     ( File0 \== '' -> File = File0 ; File = File1 ),
-    ep_review_field(Body, repo, '', R0),
-    ep_review_atom(R0, Repo),
-    ep_review_field(Body, task_id, '', T0),
-    ep_review_atom(T0, TaskId),
+    ep_review_field(Body, repo, '', Repo),
+    ep_review_field(Body, task_id, '', TaskId),
     ep_review_field(Body, export_file, '', EX0),
     ep_review_atom(EX0, ExportFile),
     ep_review_field(Body, import_file, '', IM0),
     ep_review_atom(IM0, ImportFile),
-    ep_review_field(Body, limit, 200, L0),
-    ( integer(L0), L0 >= 0 -> Limit = L0 ; Limit = 200 ),
+    ep_review_field(Body, limit, none, L0),
+    ( integer(L0), L0 >= 0 -> LOpts = [limit(L0)] ; LOpts = [] ),
     ep_review_field(Body, timeout_ms, 120000, TM0),
     ( integer(TM0), TM0 > 0 -> Timeout = TM0 ; Timeout = 120000 ),
     ep_restate_backend,
-    ep_code_out_dir(Dir),
+    ep_tool_out(Action, Dir, 'summary.json', SummaryFile),
     ( File == '' -> FOpts = [] ; FOpts = [regression_file(File)] ),
+    append(LOpts, FOpts, MoreOpts),
     Options = [out(Dir), action(Action), repo(Repo), task_id(TaskId),
-               limit(Limit), timeout_ms(Timeout),
-               export_file(ExportFile), import_file(ImportFile)|FOpts],
+               timeout_ms(Timeout), export_file(ExportFile),
+               import_file(ImportFile)|MoreOpts],
     workflow_regressions_run(Options, Report),
     Report = wp_report(Pass, Q, _Usage, _Source, TotalSec, _Out),
     ep_code_get(Q, action, stats, ActionOut),
@@ -4997,9 +4839,8 @@ ep_regressions_run(Body, ResponseJson) :-
     ep_code_get(Q, imported, 0, ImportedOut),
     ep_code_get(Q, import_duplicates, 0, ImportDuplicatesOut),
     ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    format(atom(SummaryFile), '~w/summary.json', [Dir]),
     ResponseJson = json([tool-bugyguard, kind-regressions,
-                         version-'0.62.0', ok-PassJ,
+                         ok-PassJ,
                          action-ActionOut, file-FileOut,
                          file_exists-FileExists, entries-Entries,
                          invalid-Invalid, matched-Matched,
@@ -5029,32 +4870,34 @@ ep_code_prompt(Body, Prompt) :-
     ).
 
 ep_code_targets(Body, Targets) :-
-    (   ep_json_get(Body, targets, L0), is_list(L0), L0 \== []
-    ->  findall(T, ( member(X, L0), ep_code_target(X, T) ), Targets),
-        Targets \== []
+    (   ep_json_get(Body, targets, L0), L0 \== []
+    ->  ( is_list(L0) -> Xs = L0 ; Xs = [L0] )
     ;   ep_json_get(Body, language, Lang0), atom(Lang0), Lang0 \== ''
-    ->  atomic_list_concat(Parts, ',', Lang0),
-        findall(T, ( member(P, Parts), atom_string(A, P), ep_code_target(A, T) ), Targets),
-        Targets \== []
-    ;   Targets = [cocolog, python, c]
+    ->  split_string(Lang0, ",", " \t", Xs)
+    ;   Xs = [cocolog, python, c]
+    ),
+    (   member(X, Xs), \+ ep_code_target(X, _)
+    ->  format(atom(Why), 'unknown target ~w: cocolog, python, c or cicilang', [X]),
+        throw(ep_refused(Why))
+    ;   maplist(ep_code_target, Xs, Targets)
     ).
 
 ep_code_target(X, T) :-
     (   atom(X) -> A = X
-    ;   atom_string(A, X)
+    ;   string(X), atom_string(A, X)
     ),
     downcase_atom(A, T),
     memberchk(T, [cocolog, python, c, cicilang]).
 
 ep_code_method(Body, Method) :-
-    (   ep_json_get(Body, method, M0), atom(M0), memberchk(M0, [plan, derive])
-    ->  Method = M0
+    (   ep_json_get(Body, method, M0), M0 \== ''
+    ->  ( memberchk(M0, [plan, derive]) -> Method = M0 ; throw(ep_refused('method must be plan or derive')) )
     ;   Method = derive
     ).
 
 ep_code_repairs(Body, Repairs) :-
-    (   ep_json_get(Body, repairs, R0), integer(R0), R0 >= 0, R0 =< 8
-    ->  Repairs = R0
+    (   ep_json_get(Body, repairs, R0), integer(R0), R0 >= 0
+    ->  Repairs is min(R0, 8)
     ;   Repairs = 2
     ).
 
@@ -5186,22 +5029,31 @@ ep_code_read_json(Dir, Name, Json) :-
     ;   Json = @(null)
     ).
 
+%% A directory of its own for each run, and the user's alone: a dry run puts
+%% a copy of the user's repository into it. mkdir is the test and the claim.
 ep_code_out_dir(Dir) :-
     ep_env('CODING_ENDPOINT_CODE_DIR', '', Base),
     get_time(T0), Ti is round(T0 * 1000),
     (   Base == ''
     ->  format(atom(D0), '/tmp/coding-endpoint-code-~d', [Ti])
-    ;   format(atom(D0), '~w/~d', [Base, Ti])
+    ;   ignore(catch(wp_ensure_dir(Base), _, true)),      % where it is not made, mkdir says why
+        format(atom(D0), '~w/~d', [Base, Ti])
     ),
-    ep_code_unique_dir(D0, 1, Dir),
-    wp_ensure_dir(Dir).
+    ep_code_unique_dir(D0, 0, Dir).
 
 ep_code_unique_dir(Base, N, Dir) :-
-    (   exists_directory(Base) ; exists_file(Base) )
-    ->  format(atom(Dir0), '~w-~d', [Base, N]),
-        N1 is N + 1,
-        ep_code_unique_dir(Dir0, N1, Dir)
-    ;   Dir = Base.
+    ( N =:= 0 -> Try = Base ; format(atom(Try), '~w-~d', [Base, N]) ),
+    codegen_shell_quote(Try, Q),
+    format(atom(Cmd), 'mkdir -m 700 ~w 2>&1', [Q]),
+    proc_run(Cmd, 10000, Out, Exit),
+    (   Exit == 0
+    ->  Dir = Try
+    ;   N < 20, exists_directory(Try)
+    ->  N1 is N + 1,
+        ep_code_unique_dir(Base, N1, Dir)
+    ;   atom_codes(Why, Out),
+        throw(ep_no_directory(Try, Why))
+    ).
 
 ep_code_files([], []).
 ep_code_files(TransRows, Files) :-
@@ -5259,15 +5111,20 @@ ep_health_reply(Request, reply(200, Headers, Codes)) :-
                      trace-Trace,
                      auth-Auth]), Codes).
 
-ep_chat_page(Request, Reply) :-
-    catch(ep_chat(Request, Reply), Error,
-          ( format(user_error, "endpoint: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
+ep_chat_page(Request, Reply) :- ep_page_reply(ep_chat, Request, Reply).
 
-ep_responses_page(Request, Reply) :-
-    catch(ep_responses(Request, Reply), Error,
-          ( format(user_error, "endpoint: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
+ep_responses_page(Request, Reply) :- ep_page_reply(ep_responses, Request, Reply).
+
+%% a page that raises, or that has no answer, is the endpoint's own fault: its
+%% request is not told 405, which the next clause of httpd_page/3 says
+ep_page_reply(Page, Request, Reply) :-
+    (   catch(call(Page, Request, Reply), Error,
+              ( format(user_error, "endpoint: ~q~n", [Error]),
+                ep_error_reply(Request, 500, 'internal error', Reply) ))
+    ->  true
+    ;   format(user_error, "endpoint: ~w has no answer~n", [Page]),
+        ep_error_reply(Request, 500, 'internal error', Reply)
+    ).
 
 httpd_page('/v1/models', Request, Reply) :-
     Request = request(get, _, _, _, _, _),
@@ -5316,178 +5173,197 @@ httpd_page('/v1/responses', Request, Reply) :-
     ep_preflight(Request, Reply).
 httpd_page('/v1/responses', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
 
-httpd_page('/v1/code', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_code_page(Request, Reply).
-httpd_page('/v1/code', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/code', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+%% ---- the routes of the tool bugyguard ---------------------------------
+%%
+%% ep_tool_route(Path, Kind, Run, Files): a POST to Path is answered by
+%% Run(+Body, -Response). Files names the fields whose text is a path, of
+%% the body and of the tasks and the runs in it.
+ep_tool_route('/v1/code', code, ep_code_run, [write_dir]).
+ep_tool_route('/v1/bugyguard/code', code, ep_code_run, [write_dir]).
+ep_tool_route('/v1/bugyguard/tasks', bundle, ep_tasks_run, [write_dir]).
+ep_tool_route('/v1/bugyguard/task', 'repo-task', ep_task_run, [repo, repository, history_file, regression_file, cache_dir]).
+ep_tool_route('/v1/bugyguard/review', review, ep_review_run, [run, run_dir, out_file]).
+ep_tool_route('/v1/bugyguard/semantic', 'semantic-review', ep_semantic_run, [run, run_dir, out_file]).
+ep_tool_route('/v1/bugyguard/manifest', manifest, ep_manifest_run, [dir, run, manifest, base, base_manifest]).
+ep_tool_route('/v1/bugyguard/notdone', notdone, ep_notdone_run, [repo, file]).
+ep_tool_route('/v1/bugyguard/apply', 'patch-apply', ep_apply_run, [repo, repository, run, run_dir, history_file, regression_file]).
+ep_tool_route('/v1/bugyguard/batch', 'patch-batch', ep_batch_run, [repo, repository, run, run_dir, runs, patches, history_file, regression_file]).
+ep_tool_route('/v1/bugyguard/bench', campaign, ep_bench_run, [repo, repository, regression_file, cache_dir, resume, baseline]).
+ep_tool_route('/v1/bugyguard/suite', suite, ep_suite_run, [suite_file, campaign, campaign_file, resume, resume_file]).
+ep_tool_route('/v1/bugyguard/master', 'master-contracts', ep_master_run, []).
+ep_tool_route('/v1/bugyguard/history', history, ep_history_run, [repo, file, export_file]).
+ep_tool_route('/v1/bugyguard/regressions', regressions, ep_regressions_run, [repo, file, regression_file, export_file, import_file]).
 
-httpd_page('/v1/bugyguard/code', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_code_page(Request, Reply).
-httpd_page('/v1/bugyguard/code', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/code', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/tasks', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_tasks_page(Request, Reply).
-httpd_page('/v1/bugyguard/tasks', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/tasks', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/task', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_task_page(Request, Reply).
-httpd_page('/v1/bugyguard/task', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/task', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/review', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_review_page(Request, Reply).
-httpd_page('/v1/bugyguard/review', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/review', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/semantic', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_semantic_page(Request, Reply).
-httpd_page('/v1/bugyguard/semantic', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/semantic', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/manifest', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_manifest_page(Request, Reply).
-httpd_page('/v1/bugyguard/manifest', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/manifest', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/notdone', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_notdone_page(Request, Reply).
-httpd_page('/v1/bugyguard/notdone', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/notdone', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/apply', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_apply_page(Request, Reply).
-httpd_page('/v1/bugyguard/apply', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/apply', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/batch', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_batch_page(Request, Reply).
-httpd_page('/v1/bugyguard/batch', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/batch', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-httpd_page('/v1/bugyguard/bench', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_bench_page(Request, Reply).
-httpd_page('/v1/bugyguard/bench', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/bench', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
-
-%% ---- bugyguard master contract route: POST /v1/bugyguard/master ----
-
-ep_master_page(Request, Reply) :-
-    catch(ep_master_handle(Request, Reply), Error,
-          ( format(user_error, "endpoint master contract: ~q~n", [Error]),
-            ep_error_reply(Request, 500, 'internal error', Reply) )).
-
-ep_master_handle(Request, Reply) :-
-    (   \+ ep_token_ok(Request)
-    ->  ep_error_reply(Request, 401,
-                       'Authorization: Bearer TOKEN is required', Reply)
-    ;   Request = request(_, _, _, _, _, BodyCodes),
-        (   catch((ep_body_json_codes(BodyCodes, SafeCodes),
-                   json_parse(SafeCodes, Body)), _, fail)
-        ->  ep_master_body(Request, Body, Reply)
-        ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
-        )
+httpd_page(Path, Request, Reply) :-
+    ep_tool_route(Path, Kind, Run, Files),
+    !,
+    Request = request(Method, _, _, _, _, _),
+    (   Method == post
+    ->  ep_tool_page(Kind, Run, Files, Request, Reply)
+    ;   Method == options
+    ->  ep_preflight(Request, Reply)
+    ;   Reply = reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')
     ).
 
-ep_master_body(Request, Body, Reply) :-
-    catch(( ep_master_run(Body, ResponseJson),
-            json_codes(ResponseJson, Codes) ),
+%% THESE ROUTES RUN THE COMMANDS THAT A REQUEST NAMES AND WRITE FILES WHERE
+%% IT SAYS, so they are never open to every client, as the chat's route is
+%% without a token. With no CODING_ENDPOINT_TOKEN each is refused (403), and
+%% so is a web page that CODING_ENDPOINT_ALLOW_ORIGIN does not name: a page
+%% in the user's browser can send a POST to this machine with no question.
+%% ep_again/3 as for the chat: no work for a client that has left, and its
+%% reply kept for one that asks again.
+ep_tool_page(Kind, Run, Files, Request, Reply) :-
+    (   ep_token('')
+    ->  ep_error_reply(Request, 403, 'this route runs commands on this machine: set CODING_ENDPOINT_TOKEN and send it', Reply)
+    ;   http_header(Request, origin, Origin), Origin \== '',
+        ep_allowed_origins(Origins), \+ memberchk(Origin, Origins)
+    ->  ep_error_reply(Request, 403, 'CODING_ENDPOINT_ALLOW_ORIGIN does not name this origin', Reply)
+    ;   ep_again(Request, ep_tool_answer(Kind, Run, Files), Reply)
+    ).
+
+ep_tool_answer(Kind, Run, Files, Request, Reply) :-
+    catch(ep_tool_answer_(Kind, Run, Files, Request, Reply), Error,
+          ( format(user_error, "endpoint ~w: ~q~n", [Kind, Error]),
+            ep_error_reply(Request, 500, 'internal error', Reply) )).
+
+ep_tool_answer_(Kind, Run, Files, Request, Reply) :-
+    Request = request(_, _, _, _, _, BodyCodes),
+    (   \+ ep_token_ok(Request)
+    ->  ep_error_reply(Request, 401, 'Authorization: Bearer TOKEN is required', Reply)
+    ;   catch(( ep_body_json_codes(BodyCodes, SafeCodes), json_parse(SafeCodes, Body) ), _, fail)
+    ->  ep_tool_run(Kind, Run, Files, Body, Got),
+        ep_tool_reply(Got, Kind, Request, Reply)
+    ;   ep_error_reply(Request, 400, 'the body is not JSON', Reply)
+    ).
+
+%% done(Response), refused(Why) for a body the route cannot use, or
+%% failed(Error) for a run that raised or that failed: it may have written
+%% files by then, and its request may be right
+ep_tool_run(Kind, Run, Files, Body0, Got) :-
+    catch(( ep_tool_clears(Kind, Body0), ep_tool_given(Body0, Body), ep_tool_types(Kind, Body), ep_tool_files(Files, Body), call(Run, Body, Response) -> Got = done(Response)
+          ; Got = failed('no result: a file or a directory of the request cannot be used, or the run failed; what it has written stays') ),
           Error,
-          ( format(atom(Message), 'master contract failed: ~q', [Error]),
-            json_codes(json([tool-bugyguard, kind-'master-contracts',
-                             version-'0.62.0', ok- @(false),
-                             error-Message]), Codes) )),
+          ( Error = ep_refused(Why) -> Got = refused(Why) ; Got = failed(Error) )).
+
+ep_tool_reply(refused(Why), _, Request, Reply) :-
+    ep_error_reply(Request, 400, Why, Reply).
+ep_tool_reply(failed(Error), Kind, Request, Reply) :-
+    format(user_error, "endpoint ~w: ~q~n", [Kind, Error]),
+    ( atom(Error) -> W = Error ; format(atom(W), '~q', [Error]) ),
+    format(atom(Message), '~w failed: ~w', [Kind, W]),
+    ep_tool_reply(done(json([tool-bugyguard, kind-Kind, ok- @(false), error-Message])), Kind, Request, Reply).
+ep_tool_reply(done(json([Tool|Fields])), _, Request, Reply) :-
+    wp_tool_version(Version),
+    json_codes(json([Tool, version-Version|Fields]), Codes),
     ep_code_reply(Request, 200, Codes, Reply).
 
-ep_master_run(Body, ResponseJson) :-
-    ep_review_field(Body, action, validate, A0),
-    ep_review_atom(A0, Action0),
-    downcase_atom(Action0, Action),
-    memberchk(Action, [list, export, validate, run]),
-    ep_review_field(Body, id, '', I0),
-    ep_review_atom(I0, Id),
-    ep_code_out_dir(Dir),
-    ( Id == '' -> IdOpts = [] ; IdOpts = [id(Id)] ),
-    append([out(Dir), action(Action)], IdOpts, Options),
-    workflow_master_run(Options, Report),
-    Report = wp_report(Pass, Q, _Usage, _Source, TotalSec, _Out),
-    ep_code_get(Q, selected, 0, Selected),
-    ep_code_get(Q, exported, 0, Exported),
-    ep_code_get(Q, validated, 0, Validated),
-    ep_code_get(Q, failed, -1, Failed),
-    ep_code_get(Q, tasks, [], Rows),
-    format(atom(SummaryFile), '~w/summary.json', [Dir]),
-    ( Pass == true -> PassJ = @(true) ; PassJ = @(false) ),
-    ResponseJson = json([tool-bugyguard, kind-'master-contracts',
-                         version-'0.62.0', ok-PassJ,
-                         action-Action, selected-Selected,
-                         exported-Exported, validated-Validated,
-                         failed-Failed, tasks-Rows, artifacts-Dir,
-                         summary_file-SummaryFile,
-                         total_seconds-TotalSec]).
+%% A PATH OF A REQUEST IS ABSOLUTE: the endpoint does not know its client's
+%% directory, and resolved against its own, `src' was a directory of this
+%% repository, written and committed to with ok:true.
+ep_tool_files(Files, Body) :-
+    (   ep_tool_file(Body, Files, Key, Path), \+ sub_atom(Path, 0, 1, _, '/')
+    ->  format(atom(Why), '~w must be an absolute path, not ~w: the endpoint does not know its client''s directory', [Key, Path]),
+        throw(ep_refused(Why))
+    ;   true
+    ).
 
-httpd_page('/v1/bugyguard/suite', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_suite_page(Request, Reply).
-httpd_page('/v1/bugyguard/suite', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/suite', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+ep_tool_file(json(Pairs), Files, Key, Path) :-
+    member(K-V, Pairs),
+    (   memberchk(K, Files), ( is_list(V) -> member(P, V) ; P = V ),
+        ep_review_atom(P, Path), Path \== '', Key = K
+    ;   memberchk(K, [tasks, runs, patches]), ep_tool_file(V, Files, Key, Path)
+    ).
+ep_tool_file([X|Xs], Files, Key, Path) :-
+    member(Y, [X|Xs]), ep_tool_file(Y, Files, Key, Path).
 
-httpd_page('/v1/bugyguard/master', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_master_page(Request, Reply).
-httpd_page('/v1/bugyguard/master', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/master', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+%% null is a field that is not given, as a client writes an option that is not
+%% set: in the body, and in each of its tasks and runs
+ep_tool_given(json(Pairs), json(Given)) :- !,
+    findall(K-V, ( member(K-V0, Pairs), V0 \== @(null),
+                   ( memberchk(K, [tasks, runs, patches]) -> ep_tool_given(V0, V) ; V = V0 ) ), Given).
+ep_tool_given(L, Given) :- is_list(L), !, maplist(ep_tool_given, L, Given).
+ep_tool_given(V, V).
 
-httpd_page('/v1/bugyguard/history', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_history_page(Request, Reply).
-httpd_page('/v1/bugyguard/history', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/history', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+%% A FIELD OF ANOTHER TYPE IS REFUSED BY ITS NAME. Passed by, a test command
+%% that is a list is no test, and the answer is ok: true; an id that is a
+%% number is no filter, and a run takes every task; and "dry_run": 1 is no dry
+%% run, so that an apply writes into its target and commits there
+ep_tool_types(Kind, Body) :-
+    (   Body = json(Pairs) -> true
+    ;   throw(ep_refused('the body, and each task in it, must be a JSON object'))
+    ),
+    (   memberchk(tasks-Tasks, Pairs), is_list(Tasks) -> forall(member(Task, Tasks), ep_tool_types(Kind, Task)) ; true ),
+    (   member(K-V, Pairs), ep_tool_type(Kind, K, Type), \+ ep_tool_is(Type, V)
+    ->  format(atom(Why), '~w must be ~w', [K, Type]),
+        throw(ep_refused(Why))
+    ;   %% a clear takes all that its filters leave: one whose name is no
+        %% filter's would clear the whole file
+        memberchk(Kind, [history, regressions]), memberchk(action-A, Pairs), ep_tool_action(A, clear),
+        member(K-_, Pairs), \+ ep_tool_filter(Kind, K)
+    ->  format(atom(Why), 'clear knows no field ~w', [K]),
+        throw(ep_refused(Why))
+    ;   true
+    ).
 
-httpd_page('/v1/bugyguard/regressions', Request, Reply) :-
-    Request = request(post, _, _, _, _, _),
-    ep_regressions_page(Request, Reply).
-httpd_page('/v1/bugyguard/regressions', Request, Reply) :-
-    Request = request(options, _, _, _, _, _),
-    ep_preflight(Request, Reply).
-httpd_page('/v1/bugyguard/regressions', _, reply(405, ['Allow'-'POST, OPTIONS'], 'method not allowed')).
+%% Null is not given, but a clear whose only filters are null does not take all:
+%% whoever sends it has a filter, and no value for it. Asked of the body as it came.
+ep_tool_clears(Kind, Body) :-
+    (   memberchk(Kind, [history, regressions]), Body = json(Pairs), memberchk(action-A, Pairs), ep_tool_action(A, clear),
+        findall(K-V, ( member(K-V, Pairs), ep_tool_selects(Kind, K) ), Selects),
+        member(K1-(@(null)), Selects), \+ ( member(_-V1, Selects), V1 \== @(null) )
+    ->  format(atom(Why), 'clear: ~w is null: leave it out to clear every entry', [K1]),
+        throw(ep_refused(Why))
+    ;   true
+    ).
+
+ep_tool_selects(history, K) :- memberchk(K, [kind, task, task_id, repo, dry_run, pass, failed, since, until]), !.
+ep_tool_selects(regressions, K) :- memberchk(K, [repo, task_id]).
+
+%% an action is the same word in any letters, as the tools read it
+ep_tool_action(A0, Action) :- ep_review_atom(A0, A), downcase_atom(A, Action).
+
+ep_tool_filter(_, K) :- memberchk(K, [action, file, repo, task_id, limit, export_file]), !.
+ep_tool_filter(history, K) :- memberchk(K, [kind, task, dry_run, pass, failed, since, until]), !.
+ep_tool_filter(regressions, K) :- memberchk(K, [regression_file, timeout_ms, import_file]).
+
+ep_tool_type(manifest, manifest, 'a text') :- !.
+ep_tool_type(manifest, ignore, 'a list of texts') :- !.
+ep_tool_type(campaign, K, 'a text or a list of texts') :- memberchk(K, [only, skip]), !.
+ep_tool_type(_, K, 'a text') :-
+    memberchk(K, [name, language, method, write_dir, commit_message, test_cmd, run, run_dir, out_file, dir, base, base_manifest,
+                  file, regression_file, export_file, import_file, suite_file, campaign, campaign_file, resume, resume_file,
+                  action, query, id, difficulty, category, repository, revision, objective, apply_dir, test_dir, baseline]), !.
+ep_tool_type(_, K, 'an integer, 0 or more') :-
+    memberchk(K, [repairs, test_repairs, random_cases, random_seed, questions, probes, edge_limit, test_timeout,
+                  limit, index, probe_limit, repeat, timeout_ms, select_index]), !.
+ep_tool_type(_, infer_seconds, 'a number over 0') :- !.
+ep_tool_type(_, K, 'an object') :- memberchk(K, [charter, paths]), !.
+ep_tool_type(_, sheets, 'an object, or a text of one') :- !.
+%% a spec and the suite take words for a truth value too
+ep_tool_type(Kind, K, 'true or false (on, off, yes, no)') :-
+    memberchk(Kind, ['repo-task', 'patch-apply', 'patch-batch', campaign, suite]), !,
+    memberchk(K, [replace, embed, rollback_on_failure, infer, check_edges, cache, refresh_cache, fail_fast, review, manifest,
+                  dry_run, preview, patch_only, review_gate, review_source, require_review, regressions, regression, acceptance_parallel]).
+ep_tool_type(_, K, 'true or false') :-
+    memberchk(K, [replace, embed, rollback_on_failure, infer, check_edges, cache, refresh_cache, manifest]).
+
+ep_tool_is('a text', V) :- ( atom(V) ; string(V) ), !.
+ep_tool_is('a list of texts', V) :- is_list(V), \+ ( member(X, V), \+ ep_tool_is('a text', X) ).
+ep_tool_is('a text or a list of texts', V) :- ( ep_tool_is('a text', V) ; ep_tool_is('a list of texts', V) ), !.
+ep_tool_is('an integer, 0 or more', V) :- integer(V), V >= 0.
+ep_tool_is('a number over 0', V) :- number(V), V > 0.
+ep_tool_is('an object', json(_)).
+ep_tool_is('an object, or a text of one', V) :- ( V = json(_) ; ep_tool_is('a text', V) ), !.
+ep_tool_is('true or false', V) :- memberchk(V, [@(true), @(false), true, false]).
+ep_tool_is('true or false (on, off, yes, no)', V) :- memberchk(V, [@(true), @(false), true, false, on, off, yes, no]).
+
+%% ep_tool_out(+Action, -Dir, +Name, -File): the run's directory and the
+%% file it keeps there. An action that only reads makes none of them, and the
+%% one that a tool takes for an empty text only reads.
+ep_tool_out(Action0, Dir, Name, File) :-
+    ep_tool_action(Action0, Action),
+    (   memberchk(Action, ['', list, stats, select, verify, diff])
+    ->  Dir = '', File = ''
+    ;   ep_code_out_dir(Dir),
+        format(atom(File), '~w/~w', [Dir, Name])
+    ).

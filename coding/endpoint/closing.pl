@@ -20,7 +20,7 @@
 %%
 %% Settings:
 %%   CODING_ENDPOINT_REPO      unset; the repository's checkout, which
-%%                             turns the check on
+%%                             turns the check on where a token is set
 %%   CODING_ENDPOINT_CLOSING   on; off checks nothing
 
 :- use_module('coding/repo/discover.pl').
@@ -29,7 +29,10 @@
 ep_closing_on :-
     ep_env('CODING_ENDPOINT_CLOSING', on, V), V \== off.
 
+%% the repository that the chat reads. With no CODING_ENDPOINT_TOKEN there is
+%% none: each client of the port would be told what it holds (3.1.0)
 ep_closing_repo(Repo) :-
+    ep_token(Token), Token \== '',
     ep_env('CODING_ENDPOINT_REPO', '', Repo), Repo \== ''.
 
 %% ep_closing_reply(+Request, +Body, +Alias, +Title, +ToolCount, +Status,

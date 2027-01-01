@@ -6,7 +6,8 @@
 %% patch apply/batch or campaign) purely from its artifacts and repository
 %% evidence. Writes review.json (or --out FILE) and exits 0 only when the run
 %% is accepted: every consistency check passes. --manifest creates/refreshes
-%% manifest.json after writing review.json.
+%% manifest.json after writing review.json, but never over a change that the
+%% manifest shows, nor in place of a manifest that is gone.
 
 :- use_module('coding/workflow/review.pl').
 :- use_module(library(json)).
@@ -23,7 +24,7 @@ rv_cli_error(E) :-
 
 rv_cli_main(Args) :-
     rv_cli_parse(Args, rv_cli_opts(Run, OutFile, Manifest)),
-    Run \== '',
+    ( Run \== '' -> true ; wp_is_program(['bugyguard_review.pl']), throw(rv_usage('--run RUN_DIR is required')) ),
     workflow_review_run(Run, [out_file(OutFile), manifest(Manifest)], Report),
     Report = wp_report(Pass, Quality, _, _, _, _),
     wp_json_get(Quality, mode, '', Mode),

@@ -4,6 +4,63 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **bugyguard: what its review left open** (3.1.0, 2027-01-01; `coding/workflow/README.md`
+  says what the tool does).
+  - **No fair number of arm E against arm M exists.** Every recorded score was measured with
+    version 1 of the task bank, with answers of the bank in arm E's prompt and with more
+    tries for arm E. In the Cocolog column of arm M, 11 cells are replies cut at 8,192 tokens
+    with no second try, and no prompt of that arm says that Cocolog is a Prolog. To close it:
+    the bank's levels again under the rules of 3.1.0, more than one repeat an arm. The money
+    is asked for first.
+  - **Open by the tool's own plans** (`PROGRAM.md`, `AUTONOMOUS.md`): a task in a real
+    repository with facts from a model, and a run of the levels on a graphics card of 4 GB or
+    with a recorded peak below that. Some 80 evidence directories that the documents name
+    (`~/cocolog-bench/...`) are on the machine of the measurements and not in this repository.
+  - **For the owner to decide.** A batch of patches writes into its target unless it is told
+    otherwise, where a task and an apply make a dry run. The default model of the three
+    generators (`coding/options.pl`, `coding/c/codegen.pl`) is retired at its provider; a newer
+    one counts its thinking against the length of the reply, which library(llm) leaves at 4,096
+    tokens. Arm E's program counts only where its review accepts the run too, and arm M has no
+    review. `bench_runner.pl` and the runner of Goal A let arm E see its failed test twice,
+    and say so in their rows; a suite does not. `charter.json` of the autonomous loop lists
+    conditions that nobody checks. A replay that found no stored check passes.
+  - **A field with an unknown name is passed over with no word**: `"test_command"` for
+    `test_cmd`, or `acceptence`, and the run passes without that test. Specs hold fields of
+    their own (a campaign's do), so to refuse the others needs the list of them all.
+  - **A run and the files.** A run that is killed rolls nothing back, and its test command goes
+    on. A rollback leaves the empty directories that the run made, and after a prompt run an
+    executable file that the tests removed comes back with mode 644. A test that removes the
+    artifact directory takes the snapshots with it. A block that an earlier run embedded and
+    nobody committed is called `changes of your own` by the next one, and its commit is refused.
+    After a smaller bundle in the same directory the bigger one's `tasks/task-N` stays. An apply
+    cannot commit more than 16 KB of file names, and is always refused in a repository with
+    `* text=auto eol=crlf`. A program that the three generators test (C, Cocolog) runs in the
+    user's directory with the user's rights.
+  - **What is judged.** A campaign that was resumed in its own directory and then moved is
+    refused by the review. Text that a git filter of the repository makes is not compared with
+    the run's. Fields that decide nothing (tokens, seconds, names of artifacts) are held by the
+    manifest alone. `report.json` of a task that is refused after its delivery keeps
+    `pass: true`; its `task.json` says false. The reviews below a sealed bundle or campaign can
+    be made again, so its seal does not hold them: a forged review of one task is not seen. An
+    acceptance check whose name begins with `context_` counts as a context check. The review of
+    a resumed campaign needs the directory of the first one as it was. The row of a campaign
+    does not say why its task failed: the task's own directory does.
+  - **The writers.** A loop whose range ends at the greatest int, and `a mod b` with b past
+    2^62, raise int_overflow. In Python a chain of more than 100 operators does not compile, and
+    a recursion deeper than 1,000 calls is an error. The strings that a class written in C keeps
+    are never freed: after 1 MiB it raises out_of_memory. In the probes and the search of method B
+    a float below 1e-9 counts as 0.
+  - **The analyser and the loops.** A clause that needs an operator of a library is passed over,
+    and `replace_predicate` refuses its file: `neural.pl` here, and some 150 programs of the
+    AND-parallelism benchmark. Relative imports of Python and JavaScript are not resolved. A
+    repository whose path holds a quote breaks the loop of `coding/repo/`.
+  - **The measuring programs.** With a host that is not there a campaign waits three times five
+    minutes, and the endpoint holds every client for five (`REASON_LIVE_RETRIES=0` ends that).
+    `bench_runner.pl` and `class_backend_runner.pl` write their rows at the end only. Of a reply
+    of arm M in C or Cocolog the first block alone is the program. The tokens of a stream that
+    breaks are in no budget.
+  - **The stores.** One of 20,000 lines takes hundreds of MB and many seconds at each read, and
+    the time of an import grows with the square of its records.
 - **`reason.pl` keeps no past tense, and takes any capitalised word for a name** (found by a
   review of README.md, 2.107.1): `Mia was a nurse.` gives nurse(mia), and `Cognitive
   psychology.` gives psychology(cognitive). By this it reads 1,174 of the 8,000 real
@@ -27,9 +84,6 @@ out of this file; when a release finds a new one, it comes here.
   - Requests are answered one at a time. A connection that sends nothing holds the others
     for 15 s (`read_timeout` in `coding/endpoint/httpd.pl`). No client that was tried opens
     one.
-  (The tool-time fault — `ep_time_results/1` dropping every session's calls in
-  hand — is fixed in `coding/endpoint/times.pl` with session-scoped
-  `ep_time_call/7`; test_times holds the regression.)
 - **Two faults in Cocolog's libraries** (the same review). They are for Cocolog, which is
   not changed from here.
   - library(tcp) opens its sockets so that every process a server starts inherits them.

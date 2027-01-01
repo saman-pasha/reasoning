@@ -7,6 +7,17 @@
 %%     cocolog -s coding/workflow/goals-amd/bench_runner.pl -- \
 %%         [--ids id,id] [--tag TAG] [--repairs N] [--test-repairs N]
 %%
+%% The output directory is coding/workflow/runs/TAG, and without a tag a new
+%% one, runs/plan-cocolog-TIME; the last line names its summary. Each task is one
+%% row: a task whose run raised or failed is a row that failed. A task that
+%% failed after a call to the model failed runs again, three times in all; after
+%% that its row has `model_error' and is left out of the pass rate. Where the
+%% model gave no answer at all in these three runs, the runner stops there: it
+%% writes the rows that it has and ends with an error.
+%% --test-repairs (2) lets the model correct its facts after it has seen the end of
+%% the failed test's output: repairs_used of a row says how often it did, and the
+%% summary how many tasks passed only then.
+%%
 %% The reasoning implementation stays in coding/workflow/prompt_workflow.pl;
 %% this runner is only benchmark orchestration and external test harness
 %% generation, written in Cocolog.
@@ -19,27 +30,45 @@
 
 main :-
     current_prolog_flag(argv, [_|Args0]),
-    catch(( pr_main(Args0) -> halt(0) ; halt(1) ),
+    catch(( pr_main(Args0) -> halt(0) ; throw(pr_error('the run gave no result')) ),
           E, ( format(user_error, 'bench_runner error: ~q~n', [E]), halt(1) )).
 
 pr_main(Args) :-
-    pr_parse_args(Args, Ids, Tag, Repairs, TestRepairs),
+    pr_parse_args(Args, Ids, Tag0, Repairs, TestRepairs),
     pr_load_tasks('coding/workflow/goals-amd/plan_tasks.json', Tasks),
     pr_filter_ids(Tasks, Ids, Selected),
-    ( Selected == [] -> throw(pr_error('no plan tasks selected')) ; true ),
-    format(atom(TagDir), '/root/work/goals-amd/~w', [Tag]),
+    forall(member(Id, Ids),
+           (   member(T, Selected), pr_task_id(T, Id)
+           ->  true
+           ;   format(atom(M), 'no task ~w in plan_tasks.json', [Id]),
+               throw(pr_error(M))
+           )),
+    pr_wait_model,
+    ( Tag0 == '' -> wp_runs_dir('plan-cocolog', New), file_base_name(New, Tag) ; Tag = Tag0 ),
+    pr_tag_dir(Tag, TagDir),
     wp_ensure_dir(TagDir),
+    %% what an earlier run of this tag wrote is not the result of this one
+    forall(( member(F, ['rows.jsonl', 'summary.json']), atomic_list_concat([TagDir, F], '/', Old), exists_file(Old) ),
+           delete_file(Old)),
+    nb_setval(pr_no_answer, no),
     findall(Row, (
         member(T, Selected),
-        pr_run_task(T, Tag, Repairs, TestRepairs, Row)
+        nb_getval(pr_no_answer, no),
+        pr_row(T, Tag, Repairs, TestRepairs, Row)
     ), Rows),
     pr_write_rows(TagDir, Rows),
-    pr_write_summary(TagDir, Tag, Rows).
+    pr_write_summary(TagDir, Tag, Rows),
+    (   nb_getval(pr_no_answer, no)
+    ->  true
+    ;   length(Selected, N), length(Rows, NRows), NLeft is N - NRows,
+        format(atom(Why), 'the model does not answer: ~d of ~d tasks were not run', [NLeft, N]),
+        throw(pr_error(Why))
+    ).
 
 pr_parse_args(Args, Ids, Tag, Repairs, TestRepairs) :-
     pr_collect_flags(Args, Pairs),
     ( memberchk(ids-Ids0, Pairs) -> Ids = Ids0 ; Ids = [] ),
-    ( memberchk(tag-Tag0, Pairs) -> Tag = Tag0 ; Tag = 'plan-cocolog' ),
+    ( memberchk(tag-Tag0, Pairs) -> Tag = Tag0 ; Tag = '' ),
     ( memberchk(repairs-Repairs0, Pairs) -> Repairs = Repairs0 ; Repairs = 2 ),
     ( memberchk(test_repairs-TR0, Pairs) -> TestRepairs = TR0 ; TestRepairs = 2 ).
 
@@ -52,21 +81,31 @@ pr_collect_flags(['--tag', X|As], [tag-Tag|Rest]) :- !,
     atom_string(Tag, X),
     pr_collect_flags(As, Rest).
 pr_collect_flags(['--repairs', X|As], [repairs-R|Rest]) :- !,
-    atom_number(X, R),
+    pr_count('--repairs', X, R),
     pr_collect_flags(As, Rest).
 pr_collect_flags(['--test-repairs', X|As], [test_repairs-TR|Rest]) :- !,
-    atom_number(X, TR),
+    pr_count('--test-repairs', X, TR),
     pr_collect_flags(As, Rest).
 pr_collect_flags([X|_], _) :-
     format(atom(M), 'unknown argument ~w', [X]),
     throw(pr_error(M)).
 
+pr_count(Flag, X, N) :-
+    (   atom_number(X, N), integer(N), N >= 0
+    ->  true
+    ;   format(atom(M), '~w: a non-negative integer, got ~w', [Flag, X]),
+        throw(pr_error(M))
+    ).
+
 pr_load_tasks(File, Tasks) :-
     ( exists_file(File) -> true ; throw(pr_error('plan_tasks.json missing')) ),
-    catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
-            json_parse(A, json(Pairs)) ), _, fail),
-    memberchk(tasks-Tasks, Pairs),
-    is_list(Tasks), Tasks \== [].
+    (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
+                json_parse(A, json(Pairs)) ), _, fail),
+        memberchk(tasks-Tasks, Pairs),
+        is_list(Tasks), Tasks \== []
+    ->  true
+    ;   throw(pr_error('plan_tasks.json is no JSON object with a list of tasks'))
+    ).
 
 pr_filter_ids(Tasks, [], Tasks) :- !.
 pr_filter_ids(Tasks, Ids, Selected) :-
@@ -81,6 +120,61 @@ pr_task_sig(json(Pairs), S) :- memberchk(signature-S, Pairs).
 pr_jget(json(Pairs), Key, Default, Value) :-
     ( memberchk(Key-V, Pairs) -> Value = V ; Value = Default ).
 
+pr_tag_dir(Tag, Dir) :-
+    working_directory(Cwd, Cwd),
+    format(atom(Dir), '~wcoding/workflow/runs/~w', [Cwd, Tag]).
+
+pr_row(Task, Tag, Repairs, TestRepairs, Row) :-
+    pr_row_try(3, Task, Tag, Repairs, TestRepairs, Row).
+
+pr_row_try(Tries, Task, Tag, Repairs, TestRepairs, Row) :-
+    pr_wait_model,
+    get_time(T0),
+    (   catch(pr_run_task(Task, Tag, Repairs, TestRepairs, Row1), E,
+              ( format(user_error, '~q~n', [E]), fail ))
+    ->  Row0 = Row1
+    ;   pr_task_id(Task, Id),
+        Row0 = json([id-Id, pass- @(false), error-'the run raised or failed',
+                     external-json([python-missing, c-missing, cocolog-missing])])
+    ),
+    (   ( pr_jget(Row0, pass, @(false), @(true)) ; \+ pr_call_failed(T0) )
+    ->  Row = Row0
+    ;   Tries > 1
+    ->  Tries1 is Tries - 1,
+        pr_row_try(Tries1, Task, Tag, Repairs, TestRepairs, Row)
+    ;   Row0 = json(Ps),
+        append(Ps, [model_error-'a call to the model failed in each of three runs'], Ps1),
+        Row = json(Ps1),
+        %% no answer came (none), or the key, the address or the model's name
+        %% is wrong: so will the next calls fail
+        (   reason_live_failure(Status, _), memberchk(Status, [none, 401, 403, 404])
+        ->  nb_setval(pr_no_answer, yes)
+        ;   true
+        )
+    ).
+
+%% library(reasoning/live) asks nothing for 300 s after a call that failed (an
+%% HTTP error, no answer), and nothing at all where no model is configured: a
+%% task run then is no measurement.
+pr_wait_model :-
+    (   catch(reason_live_resting(Left), _, fail)
+    ->  S is Left + 1,
+        format(user_error, 'the model rests after a failed call: waiting ~d s~n', [S]),
+        sleep(S)
+    ;   true
+    ),
+    (   reason_live_ready
+    ->  true
+    ;   throw(pr_error('no model is ready: set REASON_LIVE_API, REASON_LIVE_MODEL, REASON_LIVE_URL and REASON_LIVE_KEY'))
+    ).
+
+%% A call to the model failed since T0. A reply with no text (status 200, and
+%% the model does not rest) is an answer.
+pr_call_failed(T0) :-
+    catch(reason_live_failure(Status, T), _, fail),
+    T >= T0,
+    ( Status \== 200 -> true ; catch(reason_live_resting(_), _, fail) ).
+
 pr_run_task(Task, Tag, Repairs, TestRepairs, Row) :-
     pr_task_id(Task, Id),
     pr_task_entry(Task, Entry),
@@ -88,7 +182,8 @@ pr_run_task(Task, Tag, Repairs, TestRepairs, Row) :-
     pr_task_cases(Task, Cases),
     pr_task_sig(Task, Sig0),
     pr_parse_sig(Sig0, Params, Ret),
-    format(atom(Base), '/root/work/goals-amd/~w/~w', [Tag, Id]),
+    pr_tag_dir(Tag, TagDir),
+    format(atom(Base), '~w/~w', [TagDir, Id]),
     format(atom(Out), '~w/out', [Base]),
     format(atom(WS), '~w/ws', [Base]),
     pr_clean_dir(Base), wp_ensure_dir(Out), wp_ensure_dir(WS),
@@ -108,6 +203,8 @@ pr_run_task(Task, Tag, Repairs, TestRepairs, Row) :-
     get_time(T1), Wall0 is T1 - T0, Wall is round(Wall0*1000)/1000,
     format(atom(RepFile), '~w/report.json', [Out]),
     pr_read_json(RepFile, RepJ),
+    format(atom(RepairsFile), '~w/repairs.json', [Out]),
+    wp_read_json_file(RepairsFile, RepairsJ), pr_jget(RepairsJ, used, 0, Used),
     pr_jget(RepJ, quality, json([]), Q),
     pr_jget(Q, proof_pass, @(false), Proof),
     pr_jget(Q, execution_pass, @(false), Exec),
@@ -121,11 +218,13 @@ pr_run_task(Task, Tag, Repairs, TestRepairs, Row) :-
     Row = json([id-Id, pass-PassJ, proof_pass-Proof, execution_pass-Exec,
                 test_pass-TestPass,
                 external-json([python-PyS, c-CS, cocolog-CoS]),
+                repairs_used-Used, test_repairs-TestRepairs,
                 tokens-Tok, wall_seconds-Wall]),
     format(user_error, 'DONE ~w pass=~w ext=~w/~w/~w~n', [Id, PassJ, PyS, CS, CoS]).
 
 pr_clean_dir(Dir) :-
-    format(atom(Cmd), 'rm -rf "~w"', [Dir]),
+    codegen_shell_quote(Dir, QDir),
+    format(atom(Cmd), 'rm -rf ~w', [QDir]),
     catch(proc_run(Cmd, 10000, _, _), _, true).
 
 pr_read_json(File, J) :-
@@ -224,7 +323,7 @@ pr_write_py(WS, Entry, Cases) :-
     atomic_list_concat(Lines, '\n', Text),
     atom_codes(Text, Codes),
     format(atom(File), '~w/test.py', [WS]),
-    write_file_from_codes(File, Codes).
+    pr_write(File, Codes).
 
 pr_py_case_line(Entry, C, Line) :-
     pr_jget(C, args, [], Args),
@@ -269,7 +368,7 @@ pr_write_c(WS, Entry, Params, Ret, Cases) :-
     atomic_list_concat(AllLines, '\n', Text),
     atom_codes(Text, Codes),
     format(atom(File), '~w/c_test.c', [WS]),
-    write_file_from_codes(File, Codes).
+    pr_write(File, Codes).
 
 pr_c_case_lines([], _, _, []).
 pr_c_case_lines([C|Cs], Params, Ret, Lines) :-
@@ -305,7 +404,8 @@ pr_c_cond_args(ArgsC, int, Exp, Cond) :-
     format(atom(Cond), '(ENTRY(~w)) != ~w', [ArgsC, ExpC]).
 pr_c_cond_args(ArgsC, float, Exp, Cond) :-
     pr_c_expr(Exp, float, ExpC),
-    format(atom(Cond), 'fabs((double)(ENTRY(~w)) - (double)~w) > 1e-6', [ArgsC, ExpC]).
+    %% written as `not within', for a comparison with a NaN is false
+    format(atom(Cond), '!(fabs((double)(ENTRY(~w)) - (double)~w) <= 1e-6)', [ArgsC, ExpC]).
 pr_c_cond_args(ArgsC, string, Exp, Cond) :-
     atom_codes(Exp, Cps), length(Cps, N), pr_csv(Cps, Arr),
     ( N =:= 0 -> Arr1 = '0' ; Arr1 = Arr ),
@@ -361,7 +461,7 @@ pr_write_coco(WS, Entry, Params, Ret, Cases) :-
     atomic_list_concat(Lines, '\n', Text),
     atom_codes(Text, Codes),
     format(atom(File), '~w/coco_test.pl', [WS]),
-    write_file_from_codes(File, Codes).
+    pr_write(File, Codes).
 
 pr_coco_checks([], _, _, _, _, []).
 pr_coco_checks([C|Cs], Entry, Params, Ret, I, [Check|Rest]) :-
@@ -380,8 +480,9 @@ pr_coco_checks([C|Cs], Entry, Params, Ret, I, [Check|Rest]) :-
 pr_coco_cmp(int, Exp, I, Cmp) :- format(atom(Cmp), 'R~w =:= ~w', [I, Exp]).
 pr_coco_cmp(bool, Exp, I, Cmp) :- pr_pl_val(Exp, E), format(atom(Cmp), 'R~w == ~w', [I, E]).
 pr_coco_cmp(float, Exp, I, Cmp) :- format(atom(Cmp), 'abs(R~w - (~w)) < 1e-6', [I, Exp]).
-pr_coco_cmp(string, Exp, I, Cmp) :- pr_pl_val(Exp, E), format(atom(Cmp), 'R~w = ~w', [I, E]).
-pr_coco_cmp(list(_), Exp, I, Cmp) :- pr_pl_val(Exp, E), format(atom(Cmp), 'R~w = ~w', [I, E]).
+%% ==, not =: a result that the program left unbound is no answer
+pr_coco_cmp(string, Exp, I, Cmp) :- pr_pl_val(Exp, E), format(atom(Cmp), 'R~w == ~w', [I, E]).
+pr_coco_cmp(list(_), Exp, I, Cmp) :- pr_pl_val(Exp, E), format(atom(Cmp), 'R~w == ~w', [I, E]).
 
 pr_pl_args([], '') :- !.
 pr_pl_args(Args, A) :-
@@ -402,14 +503,18 @@ pr_pl_val(Atom, Q) :- atom(Atom), pr_quoted(Atom, Q).
 pr_pl_val(List, A) :- is_list(List), pr_pl_list(List, A).
 
 %% ---- test_all script ---------------------------------------------------
+%% The Cocolog of the test is the one that runs this file, with its library path.
 pr_write_testall(WS, Entry) :-
     format(atom(EntryLine), 'entry=~w', [Entry]),
+    current_prolog_flag(executable, Exe),
+    codegen_shell_quote(Exe, QExe),
+    format(atom(CocoLine), '~w -s coco_test.pl > coco.log 2>&1', [QExe]),
     Lines = ["#!/bin/sh", EntryLine, "ok=1",
              "python3 -B test.py > py.log 2>&1",
              "if [ $? -eq 0 ]; then echo PASS > py.status; else echo FAIL > py.status; cat py.log; ok=0; fi",
-             "gcc -O2 -std=c11 -DENTRY=$entry c_test.c -lm -o c_test > c_build.log 2>&1",
+             "clang -O2 -std=c11 -DENTRY=$entry c_test.c -lm -o c_test > c_build.log 2>&1",
              "if [ $? -eq 0 ] && ./c_test > c.log 2>&1; then echo PASS > c.status; else echo FAIL > c.status; cat c_build.log c.log 2>/dev/null; ok=0; fi",
-             "COCOLOG_LIBRARY=/root/work:/root/work/cocolog/library /root/work/cocolog/cocolog -s coco_test.pl > coco.log 2>&1",
+             CocoLine,
              "if [ $? -eq 0 ]; then echo PASS > co.status; else echo FAIL > co.status; cat coco.log; ok=0; fi",
              "echo \"RESULT python=$(cat py.status) c=$(cat c.status) cocolog=$(cat co.status)\"",
              "if [ $ok -eq 1 ]; then exit 0; else exit 1; fi"],
@@ -417,19 +522,31 @@ pr_write_testall(WS, Entry) :-
     atom_concat(Text0, '\n', Text),
     atom_codes(Text, Codes),
     format(atom(File), '~w/test_all.sh', [WS]),
-    write_file_from_codes(File, Codes).
+    pr_write(File, Codes).
 
 %% ---- output ------------------------------------------------------------
+pr_write(File, Codes) :-
+    (   write_file_from_codes(File, Codes)
+    ->  true
+    ;   format(atom(M), 'cannot write ~w', [File]),
+        throw(pr_error(M))
+    ).
+
 pr_write_rows(TagDir, Rows) :-
     findall(Cs, (member(Row, Rows), json_codes(Row, Codes), append(Codes, [10], Cs)), Lines),
     append(Lines, All),
     format(atom(File), '~w/rows.jsonl', [TagDir]),
-    write_file_from_codes(File, All).
+    pr_write(File, All).
 
 pr_write_summary(TagDir, Tag, Rows) :-
     length(Rows, N),
+    findall(1, (member(R, Rows), pr_jget(R, model_error, '', ME), ME \== ''), MEL),
+    length(MEL, ModelErrors),
     findall(1, (member(R, Rows), pr_jget(R, pass, @(false), Pass), Pass == @(true)), PassL),
     length(PassL, Passed),
+    findall(1, (member(R, Rows), pr_jget(R, pass, @(false), @(true)),
+                pr_jget(R, repairs_used, 0, U), U > 0), MendedL),
+    length(MendedL, Mended),
     findall(1, (member(R, Rows), pr_jget(R, external, json([]), E),
                 pr_jget(E, python, missing, V), V == 'PASS'), PyL),
     length(PyL, Py),
@@ -439,10 +556,13 @@ pr_write_summary(TagDir, Tag, Rows) :-
     findall(1, (member(R, Rows), pr_jget(R, external, json([]), E),
                 pr_jget(E, cocolog, missing, V), V == 'PASS'), CoL),
     length(CoL, Co),
-    Summary = json([tag-Tag, total-N, passed-Passed,
+    Summary = json([tag-Tag, total-N, model_errors-ModelErrors, passed-Passed,
+                    passed_after_test_repair-Mended,
                     external-json([python-Py, c-C, cocolog-Co])]),
     json_codes(Summary, Codes), append(Codes, [10], Cs),
     format(atom(File), '~w/summary.json', [TagDir]),
-    write_file_from_codes(File, Cs),
-    format("plan bench: ~w/~w passed; external python ~w c ~w cocolog ~w~n",
-           [Passed, N, Py, C, Co]).
+    pr_write(File, Cs),
+    Measured is N - ModelErrors,
+    format("plan bench: ~w/~w passed (~w after a test repair); external python ~w c ~w cocolog ~w; model errors ~w~n",
+           [Passed, Measured, Mended, Py, C, Co, ModelErrors]),
+    format("summary: ~w~n", [File]).

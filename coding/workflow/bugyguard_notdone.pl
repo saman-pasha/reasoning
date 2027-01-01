@@ -14,7 +14,8 @@
 %%   --select            same as --action select
 %%   --query TEXT        case-insensitive title/text substring (list filter or select)
 %%   --index N           1-based item number (select/filter)
-%%   --id HASH           item SHA-256 id (select/filter)
+%%   --id HASH           item SHA-256 id (select/filter); an item agrees with
+%%                       each of --query, --index and --id that is given
 %%   --limit N           max listed items (200)
 %%   --out DIR           summary artifact directory
 %%
@@ -31,18 +32,17 @@ main :-
 
 bnd_error(bnd_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+bnd_error(wp_bad_paths(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 bnd_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 bnd_main(Args) :-
     bnd_parse(Args, bnd_opts(Repo, File, Action, Query, Index, Id, Limit, Out0)),
     (   Out0 == ''
-    ->  bnd_ensure_dir('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/notdone-~d', [Ti])
+    ->  wp_runs_dir(notdone, Out)
     ;   Out = Out0
     ),
-    bnd_ensure_dir(Out),
     bnd_options(Repo, File, Action, Query, Index, Id, Limit, Out, Options),
     workflow_notdone_run(Options, Report),
     Report = wp_report(Pass, Q, _, _, TotalSec, _Out),
@@ -123,8 +123,8 @@ bnd_loop(['--query', Q0|As], bnd_opts(R, F, A, _, I, Id, L, O), Res) :- !,
     bnd_atom_arg(Q0, Q),
     bnd_loop(As, bnd_opts(R, F, A, Q, I, Id, L, O), Res).
 bnd_loop(['--index', N0|As], bnd_opts(R, F, A, Q, _, Id, L, O), Res) :- !,
-    ( atom_number(N0, N), integer(N), N >= 0 -> true
-    ; throw(bnd_usage('--index: a non-negative integer'))
+    ( atom_number(N0, N), integer(N), N > 0 -> true
+    ; throw(bnd_usage('--index: an integer of 1 or more'))
     ),
     bnd_loop(As, bnd_opts(R, F, A, Q, N, Id, L, O), Res).
 bnd_loop(['--id', Id0|As], bnd_opts(R, F, A, Q, I, _, L, O), Res) :- !,
@@ -154,10 +154,4 @@ bnd_atom_arg(X, A) :-
     ( atom(X) -> A = X
     ; string(X) -> atom_string(A, X)
     ; A = ''
-    ).
-
-bnd_ensure_dir(Dir) :-
-    (   exists_directory(Dir)
-    ->  true
-    ;   catch(make_directory(Dir), _, true)
     ).

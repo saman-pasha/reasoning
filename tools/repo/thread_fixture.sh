@@ -18,6 +18,7 @@
 #   REPO_FIXTURE_COCOLOG=CHECKOUT REPO_FIXTURE_AGENT=OUT/library \
 #       cocolog -s coding/endpoint/test.pl
 set -e
+unset CDPATH
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 [ $# -eq 2 ] || { echo "usage: thread_fixture.sh CHECKOUT OUT" >&2; exit 2; }
 CHECKOUT=$(cd "$1" && pwd)

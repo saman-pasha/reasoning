@@ -4,7 +4,8 @@ A Cocolog library that reads controlled English (a fixed set of simple sentence 
 predicates, answers questions with their reasons, translates through one IR (one form for
 the meaning of a sentence, the same for every language), and codes. A small task in words is
 made a program by rules, with a language model asked for definitions and facts, never for
-code (33 of 35 test tasks right in the last run, `tools/plan/results.txt`). An agent that
+code (33 of 35 test tasks right in the last recorded run, of version 2.17.0,
+`tools/plan/results.txt`). An agent that
 works on a repository gets the reasoning around each of its model calls
 (`coding/endpoint/`).
 
@@ -209,7 +210,7 @@ finds `reason.pl` here:
     COCOLOG_LIBRARY="$(dirname "$PWD")${COCOLOG_LIBRARY:+:$COCOLOG_LIBRARY}" \
         ../cocolog/cocolog -s tutorials/01-reason.pl
 
-`sh run-tests.sh` sets the same path and runs the eighteen cases below.
+`sh run-tests.sh` sets the same path and runs the twenty cases below.
 
 ## What is here
 
@@ -233,19 +234,22 @@ finds `reason.pl` here:
 | `templates/` | the translator's templates, one for each language (English, Spanish, Italian, French, German, Persian), and their word tables |
 | `coding/ir/`, `coding/compiler/`, `coding/programs/` | a program as a term, written as Cocolog, Python and C by rules alone |
 | `coding/plan/`, `tools/plan/` | a small task in words made a program: the model gives definitions and facts in a small fixed language (a loop is one of its forms), and rules write the code |
+| `coding/workflow/` | bugyguard, a tool that codes a task given in words or in JSON: a model gives facts, rules write the program in Cocolog, Python and C, and the tool runs it, tests it, writes it into a repository or a patch, takes back what fails, and reviews what it did. Its README.md says each part, and what its measurements do not show |
 | `coding/repo/` | the repository plan's parts: the loop that edits a repository, its frame, the fault finder and the finalizing pieces; the review of a change, and the repair of a translator with no model, its task selected from the repository's own list (its one step so far, in cicilang, was switched off again, because it built wrong programs: GOALS.md) |
-| `coding/endpoint/` | the coding endpoint an agent (OpenCode) talks to: it runs the reasoning around each model call (look-ups, claims, closing rules, the economy) |
+| `coding/endpoint/` | the coding endpoint an agent (OpenCode) talks to: it runs the reasoning around each model call (the economy, and, where `CODING_ENDPOINT_TOKEN` is set, closing rules, look-ups and claims) |
 | `coding/bench/` | the coding benchmarks; the agent benchmark is `coding/bench/and-parallelism/`, `coding/bench/mend-cicilang/` has what the loop was given for cicilang's next step, and `coding/bench/late-replies/` shows what an agent does when a reply comes later than it waits |
 | `translate.pl`, `tagger.pl` | gone since 2.0.0 and 3.0.0: every translation is `typology.pl`'s, and what `reason.pl`'s grammar refuses is refused |
 
 FILES.md says more about most rows: what the part does, since which version, and its
-measurements. `coding/endpoint/` and `coding/bench/` have a README.md of their own.
+measurements. `coding/endpoint/`, `coding/bench/` and `coding/workflow/` have a README.md of
+their own.
 
 ## Tests and lessons
 
-`sh run-tests.sh` runs the eighteen cases, and `sh run-tests.sh CASE` runs one. The case
-`coding` is `coding/test.pl` and the case `mend` is `coding/repo/test.pl`. Each other one is
-`test/CASE.pl`. The endpoint has a test of its own, `coding/endpoint/test.pl`
+`sh run-tests.sh` runs the twenty cases, and `sh run-tests.sh CASE` runs one. The case
+`coding` is `coding/test.pl`, the case `mend` is `coding/repo/test.pl`, and the case
+`bugyguard` is every program of `test/bugyguard/` (`sh run-tests.sh bugyguard/review` runs
+one of them). Each other one is `test/CASE.pl`. The endpoint has a test of its own, `coding/endpoint/test.pl`
 (`coding/endpoint/README.md` says how to run it). The lessons are in `tutorials/`.
 
 A part that needs more than a built Cocolog is skipped where that is missing, and the test
@@ -254,8 +258,9 @@ says so:
 | part | needs |
 |---|---|
 | the network part of `neural` | Cocolog's library(torch). Lesson 09 needs it too, and ends with an error without it |
-| 77 of the 202 checks of `mend`, the loop itself among them | clang++ |
-| all 318 checks of `coding` | clang |
+| 78 of the 203 checks of `mend`, the loop itself among them | clang++ |
+| all 378 checks of `coding` | clang |
+| `workflow` and `bugyguard` | clang, python3 and git. These two are red without them, and not skipped; one section of `workflow` is skipped without a built cicilang |
 | the C and Python programs of `program`, `plan` and `derive` | clang and python3 |
 | one check of `live` and one of `answer` | a Cocolog with its embedded store (`make EMBED=0` leaves it out) |
 | parts of `repo` | Cocolog's repository in `../cocolog` with its history, built at 3.82.3 or later with its embedded store; SWI-Prolog 9.0.4; Cicili (the language in which Cocolog is written); a built cicilang. Some of its loops need a build of Cocolog 3.82.1 too (`NOTDONE_BEFORE`) |

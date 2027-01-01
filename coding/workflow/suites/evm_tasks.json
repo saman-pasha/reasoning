@@ -1,20 +1,20 @@
 {
   "name": "bugyguard-evm-programming-tasks",
-  "version": "1",
-  "description": "Bugyguard E-vs-M programming benchmark task bank from easy to expert.",
+  "version": "2",
+  "description": "Bugyguard E-vs-M programming benchmark task bank from easy to expert. Both arms get the text `prompt` and no other rule. Version 2: one text for both arms, more assertions, no fixed shape of the B-tree, power up to exp 6; results of version 1 cannot be compared with it.",
   "tasks": [
     {
       "id": "double",
       "difficulty": "easy",
       "category": "arithmetic",
       "prompt": "double(n: int) -> int: twice n. Input range: n is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named double that takes an integer n and returns n * 2. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
       "entry": "double",
       "tests": [
         "assert double(2) == 4",
         "assert double(-3) == -6",
         "assert double(0) == 0",
-        "assert double(123456) == 246912"
+        "assert double(123456) == 246912",
+        "assert double(1000000000) == 2000000000"
       ],
       "reference": "def double(n):\n    return n * 2\n"
     },
@@ -23,13 +23,13 @@
       "difficulty": "easy",
       "category": "arithmetic",
       "prompt": "square(n: int) -> int: n times n. Input range: n is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named square that takes an integer n and returns n * n. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
       "entry": "square",
       "tests": [
         "assert square(3) == 9",
         "assert square(-4) == 16",
         "assert square(0) == 0",
-        "assert square(100) == 10000"
+        "assert square(100) == 10000",
+        "assert square(1000000000) == 1000000000000000000"
       ],
       "reference": "def square(n):\n    return n * n\n"
     },
@@ -38,13 +38,13 @@
       "difficulty": "easy",
       "category": "arithmetic",
       "prompt": "absolute(n: int) -> int: n when n is zero or positive, and the negation of n when n is negative. Input range: n is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named absolute that takes an integer n and returns its absolute value without calling abs. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
       "entry": "absolute",
       "tests": [
         "assert absolute(0) == 0",
         "assert absolute(5) == 5",
         "assert absolute(-5) == 5",
-        "assert absolute(-123) == 123"
+        "assert absolute(-123) == 123",
+        "assert absolute(-1000000000) == 1000000000"
       ],
       "reference": "def absolute(n):\n    return -n if n < 0 else n\n"
     },
@@ -53,7 +53,6 @@
       "difficulty": "easy",
       "category": "boolean",
       "prompt": "is_even(n: int) -> bool: true when n is even, false otherwise. Input range: n is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named is_even that takes an integer n and returns True when n is even, False otherwise. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
       "entry": "is_even",
       "tests": [
         "assert is_even(2) is True",
@@ -69,13 +68,14 @@
       "difficulty": "easy",
       "category": "boolean",
       "prompt": "is_positive(n: int) -> bool: true when n is greater than zero, false otherwise. Input range: n is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named is_positive that takes an integer n and returns True when n > 0, False otherwise. Reply with only the Python code. Assume n is between -1000000000 and 1000000000.",
       "entry": "is_positive",
       "tests": [
         "assert is_positive(2) is True",
         "assert is_positive(0) is False",
         "assert is_positive(-3) is False",
-        "assert is_positive(100) is True"
+        "assert is_positive(100) is True",
+        "assert is_positive(1) is True",
+        "assert is_positive(-1) is False"
       ],
       "reference": "def is_positive(n):\n    return n > 0\n"
     },
@@ -84,7 +84,6 @@
       "difficulty": "easy",
       "category": "comparison",
       "prompt": "max_of_two(a: int, b: int) -> int: the greater of a and b (either one when they are equal). Input range: a and b are between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named max_of_two that takes two integers a and b and returns the greater one, without calling max. Reply with only the Python code. Assume a and b are between -1000000000 and 1000000000.",
       "entry": "max_of_two",
       "tests": [
         "assert max_of_two(2, 3) == 3",
@@ -103,13 +102,13 @@
       "difficulty": "medium",
       "category": "number_theory",
       "prompt": "factorial(n: int) -> int: the factorial of n, the product 1 * 2 * ... * n, where the factorial of 0 is 1; n is at least 0. Input range: n is between 0 and 20.",
-      "m_prompt": "Write a Python function named factorial that takes an integer n >= 0 and returns n! (with 0! = 1). Reply with only the Python code. Assume n is between 0 and 20.",
       "entry": "factorial",
       "tests": [
         "assert factorial(0) == 1",
         "assert factorial(1) == 1",
         "assert factorial(5) == 120",
-        "assert factorial(10) == 3628800"
+        "assert factorial(10) == 3628800",
+        "assert factorial(20) == 2432902008176640000"
       ],
       "reference": "def factorial(n):\n    out = 1\n    for i in range(2, n + 1):\n        out *= i\n    return out\n"
     },
@@ -118,14 +117,14 @@
       "difficulty": "medium",
       "category": "number_theory",
       "prompt": "fibonacci(n: int) -> int: the nth Fibonacci number, where fibonacci(0) is 0 and fibonacci(1) is 1; n is at least 0. Input range: n is between 0 and 92.",
-      "m_prompt": "Write a Python function named fibonacci that takes an integer n >= 0 and returns the nth Fibonacci number with fibonacci(0) = 0 and fibonacci(1) = 1. Reply with only the Python code. Assume n is between 0 and 92.",
       "entry": "fibonacci",
       "tests": [
         "assert fibonacci(0) == 0",
         "assert fibonacci(1) == 1",
         "assert fibonacci(2) == 1",
         "assert fibonacci(10) == 55",
-        "assert fibonacci(20) == 6765"
+        "assert fibonacci(20) == 6765",
+        "assert fibonacci(92) == 7540113804746346429"
       ],
       "reference": "def fibonacci(n):\n    a, b = 0, 1\n    for _ in range(n):\n        a, b = b, a + b\n    return a\n"
     },
@@ -133,14 +132,15 @@
       "id": "power",
       "difficulty": "medium",
       "category": "number_theory",
-      "prompt": "power(base: int, exp: int) -> int: base raised to the power exp, where exp is at least 0 and any base to the power 0 is 1. Input range: base is between -1000 and 1000 and exp is between 0 and 10.",
-      "m_prompt": "Write a Python function named power that takes integers base and exp >= 0 and returns base ** exp without using the ** operator. Reply with only the Python code. Assume base is between -1000 and 1000 and exp is between 0 and 10.",
+      "prompt": "power(base: int, exp: int) -> int: base raised to the power exp, where exp is at least 0 and any base to the power 0 is 1. Input range: base is between -1000 and 1000 and exp is between 0 and 6.",
       "entry": "power",
       "tests": [
-        "assert power(2, 10) == 1024",
+        "assert power(2, 6) == 64",
         "assert power(-3, 3) == -27",
         "assert power(5, 0) == 1",
-        "assert power(0, 5) == 0"
+        "assert power(0, 5) == 0",
+        "assert power(0, 0) == 1",
+        "assert power(-1000, 6) == 1000000000000000000"
       ],
       "reference": "def power(base, exp):\n    out = 1\n    for _ in range(exp):\n        out *= base\n    return out\n"
     },
@@ -149,13 +149,14 @@
       "difficulty": "medium",
       "category": "number_theory",
       "prompt": "digit_sum(n: int) -> int: the sum of the decimal digits of n; n is at least 0. Input range: n is between 0 and 1000000000000000000.",
-      "m_prompt": "Write a Python function named digit_sum that takes an integer n >= 0 and returns the sum of its decimal digits. Reply with only the Python code. Assume n is between 0 and 1000000000000000000.",
       "entry": "digit_sum",
       "tests": [
         "assert digit_sum(0) == 0",
         "assert digit_sum(12345) == 15",
         "assert digit_sum(999999) == 54",
-        "assert digit_sum(1000) == 1"
+        "assert digit_sum(1000) == 1",
+        "assert digit_sum(999999999999999999) == 162",
+        "assert digit_sum(1000000000000000000) == 1"
       ],
       "reference": "def digit_sum(n):\n    total = 0\n    while n > 0:\n        total += n % 10\n        n //= 10\n    return total\n"
     },
@@ -164,7 +165,6 @@
       "difficulty": "medium",
       "category": "arithmetic",
       "prompt": "to_fahrenheit(c: float) -> float: the temperature c in degrees Celsius in degrees Fahrenheit. Input range: c is between -1000000.0 and 1000000.0.",
-      "m_prompt": "Write a Python function named to_fahrenheit that takes a float c in Celsius and returns the Fahrenheit value. Reply with only the Python code. Assume c is between -1000000.0 and 1000000.0.",
       "entry": "to_fahrenheit",
       "tests": [
         "assert to_fahrenheit(0.0) == 32.0",
@@ -179,14 +179,14 @@
       "difficulty": "medium",
       "category": "logic",
       "prompt": "leap_year(y: int) -> bool: true when y is a leap year of the Gregorian calendar. Input range: y is between 1 and 9999.",
-      "m_prompt": "Write a Python function named leap_year that takes an integer year y and returns True when y is a Gregorian leap year, False otherwise. Reply with only the Python code. Assume y is between 1 and 9999.",
       "entry": "leap_year",
       "tests": [
         "assert leap_year(2000) is True",
         "assert leap_year(1900) is False",
         "assert leap_year(2024) is True",
         "assert leap_year(2023) is False",
-        "assert leap_year(1600) is True"
+        "assert leap_year(1600) is True",
+        "assert leap_year(2100) is False"
       ],
       "reference": "def leap_year(y):\n    return (y % 400 == 0) or (y % 4 == 0 and y % 100 != 0)\n"
     },
@@ -195,13 +195,14 @@
       "difficulty": "medium",
       "category": "bitwise",
       "prompt": "count_bits(n: int) -> int: how many 1 bits the binary form of n has; n is at least 0. Input range: n is between 0 and 1000000000000000000.",
-      "m_prompt": "Write a Python function named count_bits that takes an integer n >= 0 and returns the number of 1 bits in its binary representation. Reply with only the Python code. Assume n is between 0 and 1000000000000000000.",
       "entry": "count_bits",
       "tests": [
         "assert count_bits(0) == 0",
         "assert count_bits(7) == 3",
         "assert count_bits(255) == 8",
-        "assert count_bits(1024) == 1"
+        "assert count_bits(1024) == 1",
+        "assert count_bits(5) == 2",
+        "assert count_bits(1000000000000000000) == 24"
       ],
       "reference": "def count_bits(n):\n    count = 0\n    while n > 0:\n        count += n & 1\n        n >>= 1\n    return count\n"
     },
@@ -210,7 +211,6 @@
       "difficulty": "medium",
       "category": "number_theory",
       "prompt": "is_prime(n: int) -> bool: true when n is a prime number; numbers less than 2 are not prime. Input range: n is between 0 and 1000000.",
-      "m_prompt": "Write a Python function named is_prime that takes an integer n and returns True when n is prime, False otherwise. Reply with only the Python code. Assume n is between 0 and 1000000.",
       "entry": "is_prime",
       "tests": [
         "assert is_prime(2) is True",
@@ -220,7 +220,11 @@
         "assert is_prime(0) is False",
         "assert is_prime(1) is False",
         "assert is_prime(9) is False",
-        "assert is_prime(91) is False"
+        "assert is_prime(91) is False",
+        "assert is_prime(4) is False",
+        "assert is_prime(25) is False",
+        "assert is_prime(561) is False",
+        "assert is_prime(999983) is True"
       ],
       "reference": "def is_prime(n):\n    if n < 2:\n        return False\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return False\n        d += 1\n    return True\n"
     },
@@ -229,7 +233,6 @@
       "difficulty": "hard",
       "category": "geometry",
       "prompt": "triangle_kind(a: int, b: int, c: int) -> int: 0 when the lengths make no triangle (a length not positive, or one length not less than the sum of the other two), 1 for equilateral, 2 for isosceles, 3 for scalene. Input range: a, b and c are between -1000 and 1000.",
-      "m_prompt": "Write a Python function named triangle_kind that takes three integers a, b, c and returns 0 for no triangle, 1 for equilateral, 2 for isosceles, 3 for scalene. Reply with only the Python code. Assume a, b and c are between -1000 and 1000.",
       "entry": "triangle_kind",
       "tests": [
         "assert triangle_kind(3, 3, 3) == 1",
@@ -237,7 +240,11 @@
         "assert triangle_kind(5, 3, 3) == 2",
         "assert triangle_kind(3, 4, 5) == 3",
         "assert triangle_kind(1, 2, 3) == 0",
-        "assert triangle_kind(0, 1, 1) == 0"
+        "assert triangle_kind(0, 1, 1) == 0",
+        "assert triangle_kind(3, 1, 2) == 0",
+        "assert triangle_kind(1, 3, 2) == 0",
+        "assert triangle_kind(3, 5, 3) == 2",
+        "assert triangle_kind(-3, -3, -3) == 0"
       ],
       "reference": "def triangle_kind(a, b, c):\n    if a <= 0 or b <= 0 or c <= 0:\n        return 0\n    if a + b <= c or a + c <= b or b + c <= a:\n        return 0\n    if a == b == c:\n        return 1\n    if a == b or a == c or b == c:\n        return 2\n    return 3\n"
     },
@@ -246,7 +253,6 @@
       "difficulty": "hard",
       "category": "strings",
       "prompt": "reverse_string(s: string) -> string: the characters of s in the opposite order.",
-      "m_prompt": "Write a Python function named reverse_string that takes a string s and returns it reversed. Reply with only the Python code.",
       "entry": "reverse_string",
       "tests": [
         "assert reverse_string('abc') == 'cba'",
@@ -262,7 +268,6 @@
       "difficulty": "hard",
       "category": "strings",
       "prompt": "count_vowels(s: string) -> int: how many characters of s are one of a, e, i, o, u, A, E, I, O, U.",
-      "m_prompt": "Write a Python function named count_vowels that takes a string s and counts its vowel characters aeiouAEIOU. Reply with only the Python code.",
       "entry": "count_vowels",
       "tests": [
         "assert count_vowels('Hello World') == 3",
@@ -278,7 +283,6 @@
       "difficulty": "hard",
       "category": "strings",
       "prompt": "is_palindrome(s: string) -> bool: true when s reads the same from its end as from its start, each character as it is (a capital and a space count).",
-      "m_prompt": "Write a Python function named is_palindrome that takes a string s and returns True when it reads the same forwards and backwards, exact characters. Reply with only the Python code.",
       "entry": "is_palindrome",
       "tests": [
         "assert is_palindrome('racecar') is True",
@@ -286,7 +290,9 @@
         "assert is_palindrome('ab') is False",
         "assert is_palindrome('') is True",
         "assert is_palindrome('a') is True",
-        "assert is_palindrome('Aa') is False"
+        "assert is_palindrome('Aa') is False",
+        "assert is_palindrome('abca') is False",
+        "assert is_palindrome('nurses run') is False"
       ],
       "reference": "def is_palindrome(s):\n    return s == s[::-1]\n"
     },
@@ -294,15 +300,15 @@
       "id": "word_count",
       "difficulty": "hard",
       "category": "strings",
-      "prompt": "word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is a space character.",
-      "m_prompt": "Write a Python function named word_count that takes a string s and counts runs of non-space characters separated by spaces. Reply with only the Python code.",
+      "prompt": "word_count(s: string) -> int: how many words s has, a word being a run of characters none of which is the space character (code point 32); a tab or a line end is no space, and stands inside a word.",
       "entry": "word_count",
       "tests": [
         "assert word_count('hello world') == 2",
         "assert word_count('') == 0",
         "assert word_count('  a  b  ') == 2",
         "assert word_count('one') == 1",
-        "assert word_count(' ') == 0"
+        "assert word_count(' ') == 0",
+        "assert word_count('a\\tb\\nc d') == 2"
       ],
       "reference": "def word_count(s):\n    return len([w for w in s.split(' ') if w])\n"
     },
@@ -311,13 +317,14 @@
       "difficulty": "hard",
       "category": "number_theory",
       "prompt": "digital_root(n: int) -> int: the digit sum of n, taken again and again until one digit is left; n is at least 0. Input range: n is between 0 and 1000000000000000000.",
-      "m_prompt": "Write a Python function named digital_root that takes an integer n >= 0 and repeatedly sums its digits until one digit remains. Reply with only the Python code. Assume n is between 0 and 1000000000000000000.",
       "entry": "digital_root",
       "tests": [
         "assert digital_root(0) == 0",
         "assert digital_root(9) == 9",
         "assert digital_root(38) == 2",
-        "assert digital_root(123456789) == 9"
+        "assert digital_root(123456789) == 9",
+        "assert digital_root(199) == 1",
+        "assert digital_root(999999999999999999) == 9"
       ],
       "reference": "def digital_root(n):\n    while n >= 10:\n        total = 0\n        while n > 0:\n            total += n % 10\n            n //= 10\n        n = total\n    return n\n"
     },
@@ -326,13 +333,13 @@
       "difficulty": "hard",
       "category": "number_theory",
       "prompt": "reverse_digits(n: int) -> int: the number whose decimal digits are those of n in the opposite order, with leading zeroes dropped; n is at least 0. Input range: n is between 0 and 1000000000.",
-      "m_prompt": "Write a Python function named reverse_digits that takes an integer n >= 0 and returns its decimal digits reversed as an integer (1200 -> 21). Reply with only the Python code. Assume n is between 0 and 1000000000.",
       "entry": "reverse_digits",
       "tests": [
         "assert reverse_digits(1200) == 21",
         "assert reverse_digits(12345) == 54321",
         "assert reverse_digits(0) == 0",
-        "assert reverse_digits(7) == 7"
+        "assert reverse_digits(7) == 7",
+        "assert reverse_digits(1000000000) == 1"
       ],
       "reference": "def reverse_digits(n):\n    out = 0\n    while n > 0:\n        out = out * 10 + n % 10\n        n //= 10\n    return out\n"
     },
@@ -341,13 +348,13 @@
       "difficulty": "hard",
       "category": "number_theory",
       "prompt": "collatz_steps(n: int) -> int: how many steps take n to 1, where a step makes an even number half of it and an odd number three times it plus one; n is at least 1. Input range: n is between 1 and 100000.",
-      "m_prompt": "Write a Python function named collatz_steps that takes an integer n >= 1 and returns the number of Collatz steps to reach 1. Reply with only the Python code. Assume n is between 1 and 100000.",
       "entry": "collatz_steps",
       "tests": [
         "assert collatz_steps(1) == 0",
         "assert collatz_steps(6) == 8",
         "assert collatz_steps(7) == 16",
-        "assert collatz_steps(27) == 111"
+        "assert collatz_steps(27) == 111",
+        "assert collatz_steps(97) == 118"
       ],
       "reference": "def collatz_steps(n):\n    steps = 0\n    while n != 1:\n        if n % 2 == 0:\n            n //= 2\n        else:\n            n = 3 * n + 1\n        steps += 1\n    return steps\n"
     },
@@ -356,14 +363,15 @@
       "difficulty": "expert",
       "category": "strings",
       "prompt": "caesar(s: string, k: int) -> string: s with each letter a to z moved k places forward in the alphabet, from z back to a, and each letter A to Z the same; every other character stays as it is, and k may be negative or large. Input range: k is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named caesar that takes a string s and integer k and shifts ASCII letters a-z/A-Z by k positions modulo 26, leaving all other characters unchanged; k may be negative. Reply with only the Python code. Assume k is between -1000000000 and 1000000000.",
       "entry": "caesar",
       "tests": [
         "assert caesar('abc', 1) == 'bcd'",
         "assert caesar('xyz', 3) == 'abc'",
         "assert caesar('Hello, World!', 13) == 'Uryyb, Jbeyq!'",
         "assert caesar('abc', -1) == 'zab'",
-        "assert caesar('abc', 26) == 'abc'"
+        "assert caesar('abc', 26) == 'abc'",
+        "assert caesar('abc', 100) == 'wxy'",
+        "assert caesar('xYz', -1000000000) == 'lMn'"
       ],
       "reference": "def caesar(s, k):\n    out = []\n    for ch in s:\n        if 'a' <= ch <= 'z':\n            out.append(chr((ord(ch) - 97 + k) % 26 + 97))\n        elif 'A' <= ch <= 'Z':\n            out.append(chr((ord(ch) - 65 + k) % 26 + 65))\n        else:\n            out.append(ch)\n    return ''.join(out)\n"
     },
@@ -372,13 +380,13 @@
       "difficulty": "expert",
       "category": "strings",
       "prompt": "to_binary(n: int) -> string: the binary digits of n, with no leading zero and \"0\" for 0; n is at least 0. Input range: n is between 0 and 1000000000.",
-      "m_prompt": "Write a Python function named to_binary that takes an integer n >= 0 and returns its binary representation as a string without using bin(). Reply with only the Python code. Assume n is between 0 and 1000000000.",
       "entry": "to_binary",
       "tests": [
         "assert to_binary(0) == '0'",
         "assert to_binary(5) == '101'",
         "assert to_binary(255) == '11111111'",
-        "assert to_binary(1024) == '10000000000'"
+        "assert to_binary(1024) == '10000000000'",
+        "assert to_binary(1000000000) == '111011100110101100101000000000'"
       ],
       "reference": "def to_binary(n):\n    if n == 0:\n        return '0'\n    digits = []\n    while n > 0:\n        digits.append(str(n % 2))\n        n //= 2\n    return ''.join(reversed(digits))\n"
     },
@@ -387,7 +395,6 @@
       "difficulty": "expert",
       "category": "number_theory",
       "prompt": "count_primes(n: int) -> int: how many prime numbers are less than n, for n from 0 to 1000. Input range: n is between 0 and 1000.",
-      "m_prompt": "Write a Python function named count_primes that takes an integer n between 0 and 1000 and returns how many primes are strictly less than n. Reply with only the Python code. Assume n is between 0 and 1000.",
       "entry": "count_primes",
       "tests": [
         "assert count_primes(10) == 4",
@@ -395,7 +402,8 @@
         "assert count_primes(3) == 1",
         "assert count_primes(100) == 25",
         "assert count_primes(0) == 0",
-        "assert count_primes(1000) == 168"
+        "assert count_primes(1000) == 168",
+        "assert count_primes(5) == 2"
       ],
       "reference": "def count_primes(n):\n    count = 0\n    for x in range(2, n):\n        prime = True\n        d = 2\n        while d * d <= x:\n            if x % d == 0:\n                prime = False\n                break\n            d += 1\n        if prime:\n            count += 1\n    return count\n"
     },
@@ -404,13 +412,14 @@
       "difficulty": "expert",
       "category": "number_theory",
       "prompt": "smallest_divisor(n: int) -> int: the least integer greater than 1 that divides n exactly; n is at least 2. Input range: n is between 2 and 1000000000.",
-      "m_prompt": "Write a Python function named smallest_divisor that takes an integer n >= 2 and returns the smallest divisor greater than 1. Reply with only the Python code. Assume n is between 2 and 1000000000.",
       "entry": "smallest_divisor",
       "tests": [
         "assert smallest_divisor(15) == 3",
         "assert smallest_divisor(17) == 17",
         "assert smallest_divisor(2) == 2",
-        "assert smallest_divisor(49) == 7"
+        "assert smallest_divisor(49) == 7",
+        "assert smallest_divisor(4) == 2",
+        "assert smallest_divisor(999002449) == 31607"
       ],
       "reference": "def smallest_divisor(n):\n    d = 2\n    while d * d <= n:\n        if n % d == 0:\n            return d\n        d += 1\n    return n\n"
     },
@@ -419,13 +428,14 @@
       "difficulty": "expert",
       "category": "lists",
       "prompt": "second_largest(xs: list(int)) -> int: the greatest element of xs that is less than the greatest element of xs; xs has at least two different values. Input range: each element of xs is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named second_largest that takes a list of integers with at least two distinct values and returns the second-largest distinct value. Reply with only the Python code. Assume each element of xs is between -1000000000 and 1000000000.",
       "entry": "second_largest",
       "tests": [
         "assert second_largest([3, 1, 4, 1, 5]) == 4",
         "assert second_largest([5, 5, 4]) == 4",
         "assert second_largest([-1, -1000000000]) == -1000000000",
-        "assert second_largest([2, 2, 1]) == 1"
+        "assert second_largest([2, 2, 1]) == 1",
+        "assert second_largest([1, 2, 3, 4, 5, 6]) == 5",
+        "assert second_largest([7, 3, 7]) == 3"
       ],
       "reference": "def second_largest(xs):\n    largest = max(xs)\n    return max(x for x in xs if x < largest)\n"
     },
@@ -434,14 +444,14 @@
       "difficulty": "expert",
       "category": "lists",
       "prompt": "merge_sorted(a: list(int), b: list(int)) -> list(int): the elements of a and b together in ascending order, where a and b are each already ascending; equal values stay twice. Input range: each element of a and b is between -1000000000 and 1000000000.",
-      "m_prompt": "Write a Python function named merge_sorted that merges two ascending integer lists into one ascending list, keeping duplicates, without using sorted(). Reply with only the Python code. Assume each element of a and b is between -1000000000 and 1000000000.",
       "entry": "merge_sorted",
       "tests": [
         "assert merge_sorted([1, 4, 9], [2, 3, 10]) == [1, 2, 3, 4, 9, 10]",
         "assert merge_sorted([], []) == []",
         "assert merge_sorted([1, 1], [1]) == [1, 1, 1]",
         "assert merge_sorted([-5, 0], []) == [-5, 0]",
-        "assert merge_sorted([1, 2], [1, 2]) == [1, 1, 2, 2]"
+        "assert merge_sorted([1, 2], [1, 2]) == [1, 1, 2, 2]",
+        "assert merge_sorted([1, 2, 3], [-1, 0]) == [-1, 0, 1, 2, 3]"
       ],
       "reference": "def merge_sorted(a, b):\n    out = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if a[i] <= b[j]:\n            out.append(a[i]); i += 1\n        else:\n            out.append(b[j]); j += 1\n    out.extend(a[i:]); out.extend(b[j:])\n    return out\n"
     },
@@ -449,8 +459,7 @@
       "id": "btree_master",
       "difficulty": "master",
       "category": "data_structures",
-      "prompt": "Implement a B-tree class BTree with minimum degree t (default 2): insert(key), contains(key), delete(key), keys(), height(), to_levels() and validate(). Keys are integers between -1000000 and 1000000; duplicates are ignored; delete must preserve B-tree invariants (occupancy, sorted keys, child counts, equal leaf depth and BST order); to_levels returns levels root to leaves with each node's keys ascending.",
-      "m_prompt": "Write a complete Python B-tree implementation defining class BTree with minimum degree t (default 2). Provide insert(key), contains(key), delete(key), keys() returning sorted keys, height() returning number of levels (0 empty), to_levels() returning level-order lists of node keys, and validate() returning True only when all B-tree invariants hold (sorted unique keys, occupancy, child counts, equal leaf depths, BST separation). Integers may be between -1000000 and 1000000; ignore duplicate inserts and missing deletes. Reply with only the Python code.",
+      "prompt": "Implement a B-tree class BTree. BTree(t) makes an empty tree of minimum degree t, and BTree() one of degree 2; t less than 2 raises ValueError. Methods: insert(key); delete(key); contains(key), True or False; keys(), the list of all keys in ascending order; height(), the number of levels, 0 for an empty tree; to_levels(), the levels from the root down to the leaves, each a list of its nodes from left to right, each node the list of its keys in ascending order, and [] for an empty tree; validate(), True exactly when every rule of a B-tree holds. The rules: a node has at most 2t-1 keys, all different; every node but the root has at least t-1 keys, and the root of a tree that is not empty at least 1; a node that is no leaf has one child more than it has keys, and the keys below a child lie between the two keys beside it; all leaves are on one level. Every insert and every delete keeps these rules. Keys are integers between -1000000 and 1000000. The insert of a key that is there and the delete of a key that is not there change nothing.",
       "entry": "BTree",
       "tests": [
         "t = BTree(2)",
@@ -460,8 +469,6 @@
         "assert t.validate() is True",
         "for k in [10, 20, 30, 40, 50, 60, 70, 80, 90]: t.insert(k)",
         "assert t.keys() == [10, 20, 30, 40, 50, 60, 70, 80, 90]",
-        "assert t.height() == 3",
-        "assert t.to_levels() == [[[40]], [[20], [60]], [[10], [30], [50], [70, 80, 90]]]",
         "assert t.validate() is True",
         "assert t.contains(50) is True and t.contains(51) is False",
         "t.insert(50); t.insert(40)",
@@ -471,11 +478,13 @@
         "assert t.validate() is True",
         "for k in [10, 20, 30, 50, 60, 70, 80, 90]: t.delete(k)",
         "assert t.keys() == [] and t.height() == 0 and t.validate() is True",
+        "t0 = BTree(); t0.insert(2); t0.insert(1)\nassert t0.keys() == [1, 2] and t0.to_levels() == [[[1, 2]]] and t0.validate() is True",
+        "try:\n    BTree(1)\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('BTree(1) is accepted')",
         "t2 = BTree(3)",
         "vals = [31, 93, 58, 23, 85, 50, 15, 77, 42, 7, 69, 34, 96, 61, 26, 88, 53, 18, 80, 45, 10, 72, 37, 2, 64, 29, 91, 56, 21, 83, 48, 13, 75, 40, 5, 67, 32, 94, 59, 24]",
         "for k in vals: t2.insert(k)",
         "assert t2.keys() == sorted(vals)",
-        "assert t2.height() == 3 and t2.validate() is True",
+        "assert t2.validate() is True",
         "for k in [31, 15, 77, 2, 96, 50, 24, 88, 10]: t2.delete(k)",
         "remaining = sorted(k for k in vals if k not in [31, 15, 77, 2, 96, 50, 24, 88, 10])",
         "assert t2.keys() == remaining and t2.validate() is True",
@@ -490,8 +499,7 @@
       "id": "mvcc_acid",
       "difficulty": "master",
       "category": "databases",
-      "prompt": "Implement MVCCStore and transaction handles providing snapshot-isolation reads and ACID commit/rollback with write-write conflict detection. start with MVCCStore(initial), methods version(), begin(), get(key, default), snapshot(), and transaction methods get, put, delete, commit() returning bool, rollback(); committed writes are atomic and durable in the store, uncommitted writes are invisible to other transactions, and conflicting commits return False without applying any write.",
-      "m_prompt": "Write a complete Python MVCC key-value store defining class MVCCStore. Constructor accepts optional initial dict. Methods: version() returns commit count; begin() returns transaction handle; get(key, default=None) reads committed value; snapshot() returns a copy of committed dict. Transaction methods: get(key, default=None) reads snapshot plus own writes/deletes; put(key, value); delete(key); commit() returns True and atomically applies all writes and increments version, or returns False and applies nothing if any written key was committed by another transaction after the snapshot; rollback() discards writes and closes. Values are arbitrary Python objects. Reply with only the Python code.",
+      "prompt": "Implement a class MVCCStore, a key-value store with snapshot isolation. MVCCStore(initial) starts from a copy of the dict initial, and MVCCStore() empty. version() is the number of commits that returned True, 0 at the start; a commit that wrote nothing counts. get(key, default=None) reads a committed value, and snapshot() returns a copy of the committed dict. begin() returns a transaction, which reads the store as it was at that moment, whatever others commit after it. Its methods: get(key, default=None) reads that state with the transaction's own writes and deletes over it; put(key, value); delete(key), also of a key that is not there; commit(), which applies all its writes and deletes together, adds one to version() and returns True; rollback(), which drops them and closes the transaction. Nobody else sees them before the commit. commit() returns False and applies nothing where another transaction that committed after this one's begin() wrote or deleted a key that this one wrote or deleted, whatever the values are; it also returns False, and changes nothing, for a transaction that is closed: after its commit() or its rollback(). Keys are strings, and values are any Python objects.",
       "entry": "MVCCStore",
       "tests": [
         "s = MVCCStore({'a': 1, 'b': 2})",
@@ -537,6 +545,9 @@
         "assert s2.snapshot() == s.snapshot() and s2.version() == 0",
         "t = s2.begin(); t.put('k', 1); t.delete('a'); assert t.commit() is True",
         "assert s2.get('k') == 1 and s2.get('a', 'missing') == 'missing'",
+        "d3 = {'a': 1}; s3 = MVCCStore(d3); d3['a'] = 9\nassert s3.get('a') == 1 and s3.version() == 0\nassert MVCCStore().snapshot() == {} and MVCCStore().version() == 0",
+        "t1 = s3.begin(); t2 = s3.begin()\nt1.put('a', 1); assert t1.commit() is True\nt2.put('a', 2); assert t2.commit() is False\nassert s3.get('a') == 1 and s3.version() == 1",
+        "t = s3.begin(); t.put('b', 1); t.rollback(); assert t.commit() is False\nassert t1.commit() is False\nassert s3.snapshot() == {'a': 1} and s3.version() == 1",
         "import random\n\ndef _mvcc_check(store, ref, version):\n    assert store.version() == version, (store.version(), version)\n    assert store.snapshot() == ref, (store.snapshot(), ref)\n    snap = store.snapshot()\n    snap[\"__probe__\"] = 12345\n    assert store.snapshot() == ref, \"snapshot leaked mutable state\"",
         "_rng = random.Random(20261228)\n_s = MVCCStore({\"seed\": 1, \"keep\": 2})\n_ref = {\"seed\": 1, \"keep\": 2}\n_ver = 0\nfor _round in range(80):\n    _t1 = _s.begin()\n    _t2 = _s.begin()\n    assert _t1.get(\"seed\", \"missing\") == _ref.get(\"seed\", \"missing\")\n    _w1 = {}\n    for _ in range(_rng.randint(1, 3)):\n        _k = \"k%d\" % _rng.randrange(8)\n        if _rng.random() < 0.25:\n            _t1.delete(_k)\n            _w1[_k] = (False, None)\n        else:\n            _v = _rng.randrange(1000)\n            _t1.put(_k, _v)\n            _w1[_k] = (True, _v)\n    for _k, (_present, _val) in _w1.items():\n        assert _t1.get(_k, \"missing\") == (_val if _present else \"missing\")\n    _w2 = {}\n    if _rng.random() < 0.65:\n        _k = \"k%d\" % _rng.randrange(8)\n        _v = _rng.randrange(1000)\n        _t2.put(_k, _v)\n        _w2[_k] = (True, _v)\n    assert _t1.commit() is True\n    for _k, (_present, _val) in _w1.items():\n        if _present:\n            _ref[_k] = _val\n        else:\n            _ref.pop(_k, None)\n    _ver += 1\n    _conflict = any(_k in _w1 for _k in _w2)\n    assert _t2.commit() is (not _conflict), (_round, _w1, _w2)\n    if not _conflict:\n        for _k, (_present, _val) in _w2.items():\n            if _present:\n                _ref[_k] = _val\n            else:\n                _ref.pop(_k, None)\n        _ver += 1\n    _mvcc_check(_s, _ref, _ver)\n    _t3 = _s.begin()\n    _t3.put(\"tmp_rollback\", _round)\n    _t3.delete(\"seed\")\n    assert _t3.get(\"tmp_rollback\") == _round\n    assert _t3.get(\"seed\", \"gone\") == \"gone\"\n    _t3.rollback()\n    _mvcc_check(_s, _ref, _ver)"
       ],

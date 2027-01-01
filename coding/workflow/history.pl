@@ -10,9 +10,16 @@
 %% totals, pass rate and recent rows. Optional filters kind(K), repo(R),
 %% task_id(T)/task(T), dry_run(Bool), pass(Bool), since(Ts), until(Ts) narrow
 %% the ledger before aggregation and report scanned/entries/filtered_out,
-%% active filters and filtered metrics. action(list) returns matching raw
-%% records up to limit; action(export) writes all matching valid records as
-%% JSONL to export_file. Writes history.json when out(Dir) is given.
+%% active filters and filtered metrics; a filter value that is not understood
+%% is an error. action(list) returns matching raw records up to limit;
+%% action(export) writes all matching valid records as JSONL to export_file.
+%% Writes history.json when out(Dir) is given.
+%%
+%% A repository task writes an entry for itself, one for its bundle and one
+%% for each prompt, and the outer one has the calls, tokens and seconds of
+%% the inner ones in its own. So runs, passed, failed, pass_rate and metrics
+%% leave out an entry whose outer run (its parent field, and the parent's) is
+%% among the matched ones; entries, kinds, cache and sources count every entry.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(json)).
@@ -22,22 +29,25 @@ workflow_history_run(Options, Report) :-
     get_time(T0),
     hist_resolve_file(Options, File),
     wp_opt(Options, limit, 10, Limit0),
-    ( integer(Limit0), Limit0 >= 0 -> Limit = min(Limit0, 1000) ; Limit = 10 ),
+    ( integer(Limit0), Limit0 >= 0 -> Limit is min(Limit0, 1000) ; Limit = 10 ),
     wp_opt(Options, action, stats, Action0),
     hist_action(Action0, Action),
     wp_opt(Options, export_file, '', Ex0), hist_norm_atom(Ex0, ExportFile),
     wp_opt(Options, out, '', Out),
     hist_resolve_filter(Options, Filter),
     Filter = hist_filter(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil),
-    hist_load(File, AllEntries, Invalid, Exists, ReadOk),
+    hist_load(File, AllEntries, Invalid, ExistsJ),
     length(AllEntries, Scanned),
     hist_filter_entries(AllEntries, Filter, Entries),
     hist_infos(Entries, Infos),
     length(Infos, NValid),
     FilteredOut is Scanned - NValid,
-    hist_pass_counts(Infos, Passed, Failed),
+    hist_outer_runs(AllEntries, Filter, Runs),
+    length(Runs, NRuns),
+    hist_infos(Runs, RunInfos),
+    hist_pass_counts(RunInfos, Passed, Failed),
     hist_pass_rate(Passed, Failed, PassRate),
-    hist_metrics(Infos, Calls, Prompt, Completion, ModelSec, TotalSec),
+    hist_metrics(RunInfos, Calls, Prompt, Completion, ModelSec, TotalSec),
     hist_cache_rows(Infos, CacheRows),
     hist_source_rows(Infos, SourceRows),
     hist_kind_rows(Infos, KindRows),
@@ -49,29 +59,22 @@ workflow_history_run(Options, Report) :-
     hist_sum_simple(Infos, regressions_recorded, RegRecorded),
     hist_recent_rows(Infos, Limit, RecentRows),
     ( Action == list -> hist_take(Entries, Limit, RecRows) ; RecRows = [] ),
-    ( Exists == @(true) -> ExistsJ = @(true) ; ExistsJ = @(false) ),
     (   Action == clear
-    ->  (   ReadOk == true
-        ->  hist_clear_file(File, Filter, Removed, Remaining,
-                            RemainingLines, BackupPath, ClearOk),
-            ( ClearOk == true -> Pass = true ; Pass = false )
-        ;   Removed = 0, Remaining = 0, RemainingLines = 0,
-            BackupPath = '', Pass = false
-        ),
+    ->  hist_clear_file(File, Filter, Removed, Remaining,
+                        RemainingLines, BackupPath),
         Exported = 0, ExportExistsJ = @(false)
     ;   Action == export
     ->  Removed = 0, Remaining = NValid, RemainingLines = 0,
         BackupPath = '',
-        (   ReadOk == true
-        ->  hist_export_entries(Entries, ExportFile, Exported,
-                                ExportExistsJ),
-            Pass = true
-        ;   Exported = 0, ExportExistsJ = @(false), Pass = false
-        )
+        (   ExportFile \== '', same_file(File, ExportFile)
+        ->  throw(hist_error('export_file is the history itself'))
+        ;   true
+        ),
+        hist_export_entries(Entries, ExportFile, Exported, ExportExistsJ)
     ;   Removed = 0, Remaining = NValid, RemainingLines = 0,
-        BackupPath = '', Exported = 0, ExportExistsJ = @(false),
-        ( ReadOk == true -> Pass = true ; Pass = false )
+        BackupPath = '', Exported = 0, ExportExistsJ = @(false)
     ),
+    Pass = true,                     % what stops a run of this raises
     wp_bool_json(Pass, PassJ),
     hist_filter_json(FKind, FRepo, FTask, FDry, FPass, FSince, FUntil,
                      FiltersJ),
@@ -82,6 +85,7 @@ workflow_history_run(Options, Report) :-
                         file_exists-ExistsJ, action-Action,
                         scanned-Scanned,
                         entries-NValid, filtered_out-FilteredOut,
+                        runs-NRuns,
                         removed-Removed, remaining-Remaining,
                         remaining_lines-RemainingLines,
                         backup_path-BackupPath,
@@ -110,13 +114,40 @@ workflow_history_run(Options, Report) :-
                         exported-Exported,
                         recent-RecentRows, total_seconds-WallSec,
                         artifacts-json([history-'history.json'])]),
-    (   Out == ''
-    ->  true
-    ;   wp_ensure_dir(Out),
-        wp_write_json_file(Out, 'history.json', SummaryJson)
-    ),
+    wp_write_summary(Out, 'history.json', SummaryJson),
     Zero = json([calls-0, prompt_tokens-0, completion_tokens-0, seconds-0]),
     Report = wp_report(Pass, SummaryJson, Zero, history, WallSec, Out).
+
+%% hist_outer_runs(+All, +Filter, -Runs): the entries that Filter matches,
+%% without each one that ran inside another of them. Between the two can be a
+%% run that the filter left out, as the failed bundle of a task that a repair
+%% made pass. A run writes its entry after those of the runs inside it, and
+%% several runs can use one directory: read from the last line back, an
+%% entry's outer run is the one of that name that came last.
+hist_outer_runs(All, Filter, Runs) :-
+    reverse(All, Back), empty_assoc(Seen),
+    hist_outer_runs(Back, Filter, Seen, [], Runs).
+
+hist_outer_runs([], _, _, Runs, Runs).
+hist_outer_runs([E|Es], Filter, Seen, Acc, Runs) :-
+    ( hist_parent(E, P), get_assoc(P, Seen, yes) -> Inside = yes ; Inside = no ),
+    ( hist_entry_matches(E, Filter) -> Matches = yes ; Matches = no ),
+    ( Matches == yes, Inside == no -> Acc1 = [E|Acc] ; Acc1 = Acc ),
+    (   hist_run(E, R)
+    ->  ( memberchk(yes, [Matches, Inside]) -> Counted = yes ; Counted = no ),
+        put_assoc(R, Seen, Counted, Seen1)
+    ;   Seen1 = Seen
+    ),
+    hist_outer_runs(Es, Filter, Seen1, Acc1, Runs).
+
+%% the runs that have others inside them
+hist_run(E, run(K, A)) :-
+    hist_entry_kind(E, K), memberchk(K, [bundle, 'repo-task']),
+    wp_json_get(E, artifacts, '', A).
+
+hist_parent(E, run(K, A)) :-
+    wp_json_get(E, parent, '', json(P)),
+    memberchk(kind-K, P), memberchk(artifacts-A, P).
 
 hist_action(X, A) :-
     hist_norm_atom(X, A0),
@@ -148,68 +179,27 @@ hist_export_entries(Entries, ExportFile, Exported, ExistsJ) :-
     ;   throw(hist_error('could not write history export file'))
     ).
 
-hist_clear_file(File, _Filter, 0, 0, 0, '', true) :-
+hist_clear_file(File, _Filter, 0, 0, 0, '') :-
     \+ exists_file(File), !.
 hist_clear_file(File, Filter, Removed, Remaining, RemainingLines,
-                BackupPath, Pass) :-
-    catch(read_file_to_codes(File, OrigCodes), _, fail),
-    atom_codes(OrigAtom, OrigCodes),
-    atom_string(OrigAtom, OrigStr),
-    split_string(OrigStr, "\n", "\r", Raw0),
-    findall(Line,
-            ( member(X, Raw0),
-              string(X),
-              atom_string(Line, X),
-              Line \== ''
-            ),
-            Lines),
-    hist_clear_lines(Lines, Filter, Kept, Removed, Remaining),
-    length(Kept, RemainingLines),
-    (   Removed =:= 0
-    ->  BackupPath = '',
-        Pass = true
-    ;   atom_concat(File, '.bak', BackupPath),
-        catch(write_file_from_codes(BackupPath, OrigCodes), _, fail),
-        findall(Cs,
-                ( member(L, Kept),
-                  atom_codes(L, LC),
-                  append(LC, [10], Cs)
-                ),
-                LineCodes),
-        append(LineCodes, OutCodes),
-        (   catch(write_file_from_codes(File, OutCodes), _, fail)
-        ->  Pass = true
-        ;   Pass = false
-        )
+                BackupPath) :-
+    (   wp_store_clear(File, hist_dropped(Filter), Removed, Remaining,
+                       RemainingLines, BackupPath)
+    ->  true
+    ;   format(atom(M), 'the history could not be rewritten: ~w', [File]),
+        throw(hist_error(M))
     ).
 
-hist_clear_lines([], _, [], 0, 0).
-hist_clear_lines([Line|Lines], Filter, Kept, Removed, Remaining) :-
-    (   catch(json_parse(Line, J), _, fail),
-        J = json(_)
-    ->  (   hist_entry_matches(J, Filter)
-        ->  Kept = KeptRest,
-            hist_clear_lines(Lines, Filter, KeptRest, R1, Rem1),
-            Removed is R1 + 1,
-            Remaining = Rem1
-        ;   Kept = [Line|KeptRest],
-            hist_clear_lines(Lines, Filter, KeptRest, R1, Rem1),
-            Removed = R1,
-            Remaining is Rem1 + 1
-        )
-    ;   Kept = [Line|KeptRest],
-        hist_clear_lines(Lines, Filter, KeptRest, R1, Rem1),
-        Removed = R1,
-        Remaining = Rem1
-    ).
+hist_dropped(Filter, J) :-
+    J = json(_),
+    hist_entry_matches(J, Filter).
 
 hist_resolve_filter(Options, hist_filter(Kind, Repo, Task, Dry, Pass,
                                          Since, Until)) :-
-    wp_opt(Options, kind, '', K0), hist_norm_atom(K0, Kind0),
-    ( Kind0 == '' -> Kind = '' ; hist_norm_atom(Kind0, Kind) ),
-    wp_opt(Options, repo, '', R0), hist_norm_atom(R0, Repo),
-    wp_opt(Options, task_id, '', T0), hist_norm_atom(T0, TA),
-    wp_opt(Options, task, '', T1), hist_norm_atom(T1, TB),
+    hist_filter_text_opt(Options, kind, Kind),
+    hist_filter_text_opt(Options, repo, Repo),
+    hist_filter_text_opt(Options, task_id, TA),
+    hist_filter_text_opt(Options, task, TB),
     ( TA \== '' -> Task = TA ; Task = TB ),
     hist_filter_bool_opt(Options, dry_run, Dry),
     hist_filter_bool_opt(Options, pass, Pass),
@@ -223,22 +213,35 @@ hist_norm_atom(X, A) :-
     ;   A = ''
     ).
 
+%% A filter value that is not understood is an error, never no filter: a
+%% clear with no filter removes every entry.
+hist_filter_text_opt(Options, Key, Value) :-
+    wp_opt(Options, Key, '', V),
+    (   ( atom(V) ; string(V) ; V == @(null) ) -> hist_norm_atom(V, Value)
+    ;   number(V) -> format(atom(Value), '~w', [V])
+    ;   hist_bad_filter(Key, V)
+    ).
+
 hist_filter_bool_opt(Options, Key, Value) :-
     wp_opt(Options, Key, none, V),
-    (   V == none
+    (   memberchk(V, [none, '', @(null)])
     ->  Value = any
     ;   hist_bool_term(V, B) -> Value = B
-    ;   Value = any
+    ;   hist_bad_filter(Key, V)
     ).
 
 hist_filter_num_opt(Options, Key, Value) :-
     wp_opt(Options, Key, none, V),
-    (   V == none
+    (   memberchk(V, [none, '', @(null)])
     ->  Value = none
     ;   number(V) -> Value = V
     ;   catch(atom_number(V, N), _, fail), number(N) -> Value = N
-    ;   Value = none
+    ;   hist_bad_filter(Key, V)
     ).
+
+hist_bad_filter(Key, V) :-
+    format(atom(M), 'the filter ~w does not take ~w', [Key, V]),
+    throw(hist_error(M)).
 
 hist_bool_term(@(true), true) :- !.
 hist_bool_term(@(false), false) :- !.
@@ -263,7 +266,7 @@ hist_entry_matches(J, hist_filter(FKind, FRepo, FTask, FDry, FPass,
     ->  true
     ;   wp_json_get(J, repo, '', R0),
         hist_norm_atom(R0, Repo),
-        Repo == FRepo
+        wp_same_dir(Repo, FRepo)
     ),
     (   FTask == ''
     ->  true
@@ -282,11 +285,11 @@ hist_entry_matches(J, hist_filter(FKind, FRepo, FTask, FDry, FPass,
     ),
     (   FSince == none
     ->  true
-    ;   wp_json_get(J, ts, 0, Ts0), number(Ts0), Ts0 >= FSince
+    ;   wp_json_get(J, ts, none, Ts0), number(Ts0), Ts0 >= FSince
     ),
     (   FUntil == none
     ->  true
-    ;   wp_json_get(J, ts, 0, Ts1), number(Ts1), Ts1 =< FUntil
+    ;   wp_json_get(J, ts, none, Ts1), number(Ts1), Ts1 =< FUntil
     ).
 
 hist_entry_kind(J, Kind) :-
@@ -340,38 +343,16 @@ hist_resolve_file(Options, File) :-
         ( memberchk(File0, [off, no, false]) -> File = '' ; File = File0 )
     ).
 
-hist_load('', [], 0, @(false), true) :- !.
-hist_load(File, Entries, Invalid, ExistsJ, ReadOk) :-
+hist_load('', [], 0, @(false)) :- !.
+hist_load(File, Entries, Invalid, ExistsJ) :-
     (   exists_file(File)
     ->  ExistsJ = @(true),
-        (   catch(read_file_to_codes(File, Codes), _, fail)
-        ->  atom_codes(Atom, Codes),
-            atom_string(Atom, S),
-            split_string(S, "\n", "\r", Raw),
-            hist_parse_lines(Raw, Entries, Invalid),
-            ReadOk = true
-        ;   Entries = [], Invalid = 0, ReadOk = false
+        (   wp_store_read(File, Entries0, Invalid0)
+        ->  Entries = Entries0, Invalid = Invalid0
+        ;   format(atom(M), 'the history cannot be read: ~w', [File]),
+            throw(hist_error(M))
         )
-    ;   ExistsJ = @(false), Entries = [], Invalid = 0, ReadOk = true
-    ).
-
-hist_parse_lines([], [], 0).
-hist_parse_lines([Line|Lines], Entries, Invalid) :-
-    hist_line_atom(Line, Atom),
-    (   Atom == ''
-    ->  hist_parse_lines(Lines, Entries, Invalid)
-    ;   catch(json_parse(Atom, J), _, fail),
-        J = json(_)
-    ->  Entries = [J|Rest],
-        hist_parse_lines(Lines, Rest, Invalid)
-    ;   hist_parse_lines(Lines, Entries, Invalid1),
-        Invalid is Invalid1 + 1
-    ).
-
-hist_line_atom(Line, Atom) :-
-    (   string(Line) -> atom_string(Atom, Line)
-    ;   atom(Line) -> Atom = Line
-    ;   format(atom(Atom), '~w', [Line])
+    ;   ExistsJ = @(false), Entries = [], Invalid = 0
     ).
 
 hist_infos([], []).
@@ -387,7 +368,13 @@ hist_info(J, h(Kind, PassB, Calls, Prompt, Completion, ModelSec, TotalSec,
     ( K == '' -> Kind = prompt ; Kind = K ),
     wp_json_get(J, pass, @(false), PJ),
     hist_bool(PJ, PassB),
-    wp_json_get(J, tokens, json([]), TJ),
+    % a run that starts others has its own calls in tokens, and in
+    % tokens_of_tasks those that the entries of the others have too
+    wp_json_get(J, tokens, json([]), TJ0),
+    (   wp_json_get(J, tokens_of_tasks, none, TJ1), TJ1 = json(_)
+    ->  wp_bundle_sum_usage([json([tokens-TJ0]), json([tokens-TJ1])], TJ)
+    ;   TJ = TJ0
+    ),
     hist_tok_num(TJ, J, calls, 0, Calls),
     hist_tok_num(TJ, J, prompt_tokens, 0, Prompt),
     hist_tok_num(TJ, J, completion_tokens, 0, Completion),
@@ -452,7 +439,8 @@ hist_metrics(Infos, Calls, Prompt, Completion, ModelSec, TotalSec) :-
     hist_sum_idx(Infos, 6, Model),
     hist_sum_idx(Infos, 7, Total),
     Calls = CallsInt, Prompt = PromptInt, Completion = CompletionInt,
-    ModelSec = Model, TotalSec = Total.
+    ModelSec is round(Model * 1000) / 1000,
+    TotalSec is round(Total * 1000) / 1000.
 
 hist_sum_idx(Infos, Idx, Total) :-
     findall(V,

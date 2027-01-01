@@ -36,13 +36,72 @@ provider cost**. This goal applies to both:
 5. A developer guide covers 4 GB VRAM sizing, GGUF/llama.cpp setup, Goal A/B
    commands and the honest hardware boundary.
 
-**Status: achieved and real-hardware tested across all EVM levels.** Offline integration is verified with a loopback stub; on the container's AMD MI300X VF, `Ternary-Bonsai-2-9B-Q2_0.gguf` runs at `127.0.0.1:8081` with 256k context, effort low, reasoning budget 1024, q4_0 KV, `-ngl 999` full VRAM: **8.224GB idle / 8.612GB active** (or ~2.6/2.8GB with `LOCAL_GPU_LAYERS=0`). Full-VRAM canary passes in 4.49s (`provider_cost_usd=0`). All E-vs-M levels were run (one repeat): **easy 12/12 (E6/M6), medium 15/16 (E7/M8), hard 11/16 (E3/M8), expert 8/12 (E2/M6), master 0/4 (E0/M2)** — overall **46/60, E 18/30, M 28/30**, cost 0. Fixes: `test_repairs:2` propagation fixed easy `max_of_two`; derive prompt loop/bitwise/overflow examples fixed medium E `fibonacci`, `leap_year`, `count_bits`, `power` (medium E 3/8 -> 7/8). Remaining failures are dominated by Bonsai ignoring the strict formula grammar (Python ternary/if-sentence updates, prose `for every`, wrong RANGE types, malformed/oversized facts) and weak algorithms/classes; M direct code passes **28/28 non-master tasks** but fails both master classes. Master class tasks remain passed by carried class-kernel libraries (`master-all` 2/2, 0 calls). No VRAM/backend/timeout failure stopped any level; full-VRAM service stays online.
+**Status: open.** The offline path works, and the model has run on real
+hardware, but not on a 4 GB card, and not with a score for all levels below
+4 GB. A run of the levels with a recorded peak below 4 GB closes this goal. What
+there is:
+
+- Offline: verified with a loopback stub (`goals-amd/autonomous/local-backend/`).
+- The only card with a record is the container's AMD MI300X VF, a server card.
+  `Ternary-Bonsai-2-9B-Q2_0.gguf` ran there at `127.0.0.1:8081` with 256k
+  context, effort low, reasoning budget 1024 and q4_0 KV. The service was removed on
+  2027-01-01 (`goals-amd/autonomous/local-backend/model-search/RESULTS.md`).
+- All layers on the GPU (`-ngl 999`): **8.224 GB idle / 8.612 GB active** (the
+  second figure stands in `real-bonsai-gpu/service-status.txt`). That is more
+  than a 4 GB card has. All the scores below are from this profile; its canary
+  passes in 4.49 s.
+- Below 4 GB (`LOCAL_GPU_LAYERS=0`, `-ngl 0`): 2.593 GB idle / 2.792 GB active
+  (`real-bonsai-gpu/vram-active.txt`), and all model layers run on the CPU (20
+  threads). Its records are one canary task, 42.0 s (`real-bonsai-gpu/canary-256k/`),
+  and the easy level, 12/12 in 524.9 s (`evm-suite/easy-repaired/`, not in this
+  repository's tree, only in its history before 2ad368fb). The other levels have
+  no score for it.
+
+Scores of the profile with 8.6 GB (one repeat, provider cost 0,
+`real-bonsai-gpu/evm-suite/ALL_LEVELS.md`):
+
+| level | passed | E | M |
+|---|---:|---:|---:|
+| easy | 12/12 | 6/6 | 6/6 |
+| medium | 15/16 | 7/8 | 8/8 |
+| hard | 11/16 | 3/8 | 8/8 |
+| expert | 8/12 | 2/6 | 6/6 |
+| master | 0/4 | 0/2 | 0/2 |
+| **all** | **46/60** | **18/30** | **28/30** |
+
+NO FAIR COMPARISON of the two arms. Arm E had what arm M had not. Its prompt held
+the definitions of 6 of the 28 function tasks (`double`, `max_of_two`,
+`fibonacci`, `is_prime`, `power` and, as `count_ones`, `count_bits`; `git show
+2ad368fb:coding/plan/derive.pl`), and it was allowed two more tries after it had
+seen the output of its failed hidden test (`test_repairs: 2`); arm M had one
+call. The tests were those of bank version 1, which took wrong programs and
+refused a valid B-tree. Since 3.1.0 none of this holds
+(`coding/workflow/README.md`), and no number has been measured under the new
+rules yet.
+
+49/60 (E 21/30) is a merge, not the score of a run: three failed tasks are
+counted from later runs of changed code.
+
+Fixes of that time: with `test_repairs: 2` arm E passed easy `max_of_two` at its
+second try (the run below 4 GB); derive prompt loop/bitwise/overflow examples
+fixed medium E `fibonacci`, `leap_year`, `count_bits`, `power` (medium E 3/8 ->
+7/8; the examples are the definitions of three of these four, and the 3/8 run
+has no record in this repository).
+Remaining failures are dominated by Bonsai ignoring the strict formula grammar
+(Python ternary/if-sentence updates, prose `for every`, wrong RANGE types,
+malformed/oversized facts) and weak algorithms/classes; M direct code passes
+**28/28 non-master tasks** but fails both master classes. The master class tasks
+pass only with the stored class libraries (`master-all` 2/2, 0 calls), which are
+adapted from the bank's reference solutions and are no result of a model or of
+the reasoning. No VRAM/backend/timeout failure stopped any level.
 
 ## Bottom line from the review
 
 Bugyguard already has a useful prompt-driven reasoning workflow, repository
 task charters, patches, manifests, closure review and a separate semantic
-review. It does not yet have a trustworthy general autonomous engineering loop:
+review. It does not yet have a trustworthy general autonomous engineering loop
+(the six points are the state that the review of 2026-12-30 found; the roadmap
+below tells what has been done for each since):
 
 1. Verification semantics can overstate independence.
 2. Repository discovery is lexical and can silently degrade to empty data.
@@ -89,7 +148,9 @@ Separate three booleans/statuses in semantic review and every consumer:
   result in a fresh process (generated probes or re-run tests/acceptance).
 - `independent_oracle`: the result was checked against a specification/oracle
   not derived from the model-supplied facts (for example a pre-existing test
-  suite). IR differential probes alone are `false`.
+  suite) that gives another result when the run's own change is taken out. A
+  suite that never calls the changed code passes both ways and is no oracle. IR
+  differential probes alone are `false`.
 - `external_acceptance`: `passed`, `failed` or `not_configured` for the
   separately configured repository gate.
 
@@ -104,13 +165,13 @@ replaced with empty discovery.
 
 | Gate | Work | Acceptance |
 |---|---|---|
-| P0 | Verification trust and explicit discovery failure | **Done (verified):** `semantic_review.pl` separates execution/oracle/acceptance and re-runs repository gates; discovery failures return `pass:false`, abort edits, and are tested |
-| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions with inclusive start/end line spans from term positions, control-traversed calls, local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback explicit; bounded to 1,000 files / 2 MB per file with skipped-file reporting |
-| P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert, semantic `replace_predicate` (analyzer-resolved contiguous clause span, provenance row, refusal on interleaved definitions) and structural `replace_python_function` (unique indentation block span, provenance row, Python AST parse postcondition) with digest/text/revision preconditions, invariants, Cocolog/Python parse postconditions, isolated clone, diff and apply check |
-| P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked fact candidates, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses; exercised by `same_learn`/widened-rule search too |
-| P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy minimal reduction, invariant mapping, explicit operations or search over candidate replacement facts through `repo_transform.pl`, plus regression replay; tests and autonomous demo exercise it |
-| P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks and real repository loop wrapper:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, fallback 0, remaining open programs listed with reasons; `bugyguard_repo_loop.pl` wraps `coding/repo/loop.pl` with JSON options, explicit failure reports, row/measure/commit/share summary and artifacts (real thread closure replay and fresh wrapper run: 23 steps, reasoning 517, model-written 0, 4 calls, fresh commit `88b8ebbf...`) |
-| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task blind-review benchmark (`full3x2`, E worse cost/time reported honestly), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), six deterministic context probes per task wired into E acceptance and final E/M `pass` (changed data, captured output, call limit, nested/deep call, lazy import, large arguments; 12/12 existing repos and targeted mutants caught), model-side blind-review context checklist (changed data, captured output, call limits, nested/deep calls, lazy imports, large arguments; versioned in review rows), and opt-in parallel independent acceptance checks; independent endpoint-compiler review extension remains open |
+| P0 | Verification trust and explicit discovery failure | **Done (verified):** `semantic_review.pl` separates execution/oracle/acceptance, re-runs repository gates and counts a gate as an oracle only where it gives another result without the run's change; discovery failures return `pass:false`, abort edits, and are tested |
+| P1 | Semantic repository intelligence | **Done for Cocolog (verified):** `repo_intel.pl` extracts predicate definitions (clauses, grammar rules and `=>` rules) with inclusive start and end lines, reads a file with the operators that it declares itself, and follows calls through control constructs and through the arguments that `meta_predicate/1` declares; local/global call edges, test links, impact, confidence, completeness and uncertainty; lexical fallback explicit; bounded to 1,000 files / 2 MB per file with skipped-file reporting. Limit: a file with an operator of an imported library is read up to that clause and is named in `parse_errors` |
+| P2 | Existing-code transformation IR | **Done (bounded, verified):** `repo_transform.pl` supports range replace/delete/insert, semantic `replace_predicate` (analyzer-resolved contiguous clause span, provenance row, refusal on interleaved definitions) and structural `replace_python_function` (the lines that Python's own parser gives the one function of that name, provenance row). `expected_text`, `expected_sha256` and the revision are checked for every kind; a `.pl` or `.py` file must read after the change, and no other definition or directive may be lost; each byte that an operation does not name stays; a link that leaves the repository, a NUL byte and a file that git does not track are refused. The texts in `preconditions`, `postconditions` and `invariants` are recorded, not checked. Isolated clone by default, diff and apply check; with `dry_run: false` nothing is changed unless each operation passes, and a red test takes the change back |
+| P3 | Knowledge acquisition and experiments | **Done (bounded, verified):** supplied or model-asked claims, bounded hashed local source excerpts, executable experiments, provenance/version, deduplicating ledger of verified facts and rejected hypotheses, in which the last row of a claim is its last verdict. Of the model's reply only the text of a claim and the source that it names are taken, and the experiments are always the caller's; an experiment that does not run leaves its claim untested. Exercised by `same_learn`/widened-rule search too |
+| P4 | Counterexample diagnosis and reasoning-owned repair | **Done (bounded, verified):** greedy reduction that keeps the same failure (exit status and invariants), invariant mapping over the whole log, explicit operations or a search over candidate texts through `repo_transform.pl`, each tried in a clone of its own, plus regression replay. A repair passes only where a test or a regression command says so, and with `dry_run: false` the selected one is applied once; tests and autonomous demo exercise it |
+| P5 | Autonomous lifecycle and closure | **Done for repeated bounded translator tasks and real repository loop wrapper:** two sequential versioned steps `1.0.3` and `1.0.4` in one run, 4+4 faults mended (round 2 repaired 4 of 5), independent reference review green in both, old/broken/rule/gate checks green, final commit `0aca403a1631fb0d1795761164dc3a13d76bbc05`, 0 model calls, remaining open programs listed with reasons. There is no fallback: a repair that the loop refuses to make a step of is never put into the repository, its tree is named in `salvage.refused_trees`, and its round is not done; the repository must have no uncommitted change; `bugyguard_repo_loop.pl` wraps `coding/repo/loop.pl` with JSON options, explicit failure reports, row/measure/commit/share summary and artifacts (real thread closure replay and fresh wrapper run: 23 steps, reasoning 517, model-written 0, 4 calls of a stub that gives the facts of a fixture, fresh commit `88b8ebbf...`) |
+| PA | Goal A benchmark improvements | **Bounded progress:** three-run two-task review benchmark (`full3x2`, E worse cost/time reported honestly; the arm's label is hidden from the reviewer, but the recorded prompts of arm E hold the header that names the writer of the file, so they are not blind), confirmable review repro scripts, bounded repo/source lookups and prompt snapshots (200 files / 64 KiB per file / 256 KiB total with explicit truncation notes), six deterministic context probes per task, run on each arm's final repository after the arm has ended and needed for the `pass` of E and M (changed data, captured output, call limit, nested/deep call, lazy import, large arguments; 12/12 existing repos and targeted mutants caught), model-side blind-review context checklist (changed data, captured output, call limits, nested/deep calls, lazy imports, large arguments; versioned in review rows), and opt-in parallel independent acceptance checks; independent endpoint-compiler review extension remains open |
 
 ## First vertical slice
 
@@ -211,7 +272,10 @@ Status is updated after verified commands only.
   faults with 0 model calls, produces versioned step `1.0.3`, independent
   reference review green `r(81,115,0,0)`, old/broken/rule/gate checks green,
   repository `sh test/run.sh` passed, commit
-  `0be6cd0952b7caa1a9c86854859888d62452bc21`, fallback rounds 0.
+  `0be6cd0952b7caa1a9c86854859888d62452bc21`, fallback rounds 0. (The files of
+  this run of one round are only in this repository's history, `git show
+  1bb01351:coding/workflow/goals-amd/autonomous/evidence/summary.json`; the
+  directory now holds the run of two rounds, below.)
 - 2026-12-31: earlier `mend_step` broken-check failure was diagnosed as a host
   toolchain gap (plain `clang++` could not find C++ headers/libstdc++); after
   repairing the host toolchain, the loop completes without fallback.
@@ -257,7 +321,9 @@ Status is updated after verified commands only.
   `goals-amd/goal_a/context_probes/`: six per task for changed data, captured
   output, a limit around the call, nested/deep evaluation, lazy imports and
   large arguments, declared in `task_bank.json` (empty/missing probe list is
-  an explicit task error). E arm passes them as `repo_task` acceptance checks;
+  an explicit task error). E arm passes them as `repo_task` acceptance checks
+  (since 3.1.0 the runner runs them itself after the arm has ended, for E and M
+  alike, and no arm sees them);
   E/M rows record `context_pass`, `context_exit`, `context_log`,
   `context_results` and require public+hidden+context for `pass`. Existing
   `full3x2` final repositories pass 12/12 x six probes; targeted mutants fail
@@ -346,14 +412,23 @@ Status is updated after verified commands only.
   2.792GB active (<4GB). Real canary passed (1 call, 2563+1069 tokens, 42s,
   cost 0). Easy EVM suite both arms after `test_repairs:2` propagation:
   **12/12 pass** (E 6/6, M 6/6, 524.9s, 13 calls, cost 0); first run without
-  test repair was 11/12 (E `max_of_two`). Master suite exported and attempted
+  test repair was 11/12 (E `max_of_two`). Both records are only in this
+  repository's history (`evm-suite/easy-repaired/` before 2ad368fb,
+  `evm-suite/easy-256k/` before efb5b251). NO FAIR COMPARISON: arm E passed
+  `max_of_two` at its second try, after it had seen the output of its failed
+  hidden test; arm M had one call. `double` and `max_of_two` stood with their
+  definitions in arm E's prompt. Master suite exported and attempted
   but timed out at 20min due long class-code replies; medium/hard/expert not
   run end-to-end in this profile. Evidence `local-backend/real-bonsai-gpu/`.
 - 2026-12-31: master-task timeouts raised: `bugyguard_local.sh` supports
   `--timeout` and `run_evm_level.sh master` uses `MAX_TOKENS=16384`,
   per-call 7200s, wall 10800s. Raised-timeout master M-only run completed
-  both tasks (2 calls, 331+4879 tokens, 167.7s) but failed tests 0/2 (model
-  code quality, not timeout); E-only btree still timed out under old 1200s
+  both tasks (2 calls, 331+4879 tokens, 167.7s) but failed tests 0/2, not by
+  timeout. (Its record is only in this repository's history,
+  `evm-suite/master-m-test/` before 2ad368fb. The bank's B-tree test of that time
+  demanded one shape that the task's text did not name, and the row does not keep
+  which assertion failed, so the 0/2 is no proof that the model's B-tree was
+  wrong.) E-only btree still timed out under old 1200s
   shell limit and long reply retries; configured 3h/2h timeouts for future
   full master attempt. Easy EVM both arms remains 12/12; medium/hard/expert
   not run end-to-end.
@@ -375,14 +450,15 @@ Status is updated after verified commands only.
   refuse); evidence `local-backend/fit-preflight.txt`.
 - 2026-12-31: `repo_transform.pl` extended with structural Python function
   replacement `replace_python_function`: unique `def`/`async def` indentation
-  span by function name (including methods/classes, nested defs, decorators
+  span by function name (since 3.1.0 the lines that Python's own parser gives;
+  including methods/classes, nested defs, decorators
   outside), provenance `span_source: repo_python_function`/`symbol`, optional
   expected_text, isolated clone/patch/apply check and Python `ast.parse`
   postcondition (invalid syntax rejected). Four new workflow checks; suite
   **GREEN: 0 failure(s), 1,371 ok checks, 0 warnings**.
 - 2026-12-31: real Cocolog test-field patch produced from a temporary clone at
-  base `b323c42` with 0 model calls (548-line reasoning patch for
-  `normalize_space/2` from swipl C source), patched binary 3.82.1 built, and
+  base `b323c42` with 0 model calls (604 added lines for `normalize_space/2` from
+  swipl C source, 548 of them the implementation), patched binary 3.82.1 built, and
   generated differential test against SWI-Prolog 9.0.4 green; evidence in
   `coding/workflow/goals-amd/autonomous/real-cocolog/`. Honest boundary: this
   target came from general acceptance, not an open NOTDONE bullet at that
@@ -399,8 +475,11 @@ Status is updated after verified commands only.
 - 2026-12-31: full E-vs-M EVM run easy→master under Bonsai full-VRAM 256k/low
   effort completed. Totals 46/60 (E18/30, M28/30): easy 12/12 (E6/M6),
   medium 15/16 (E7/M8), hard 11/16 (E3/M8), expert 8/12 (E2/M6), master 0/4.
+  (No fair comparison: see the status of the new goal above, and the all-level
+  run in `coding/workflow/README.md`.)
   `coding/plan/derive.pl` derive prompt gained loop/bitwise/overflow examples,
-  lifting medium E 3/8 -> 7/8 (fibonacci, leap_year, count_bits, power pass);
+  lifting medium E 3/8 -> 7/8 (fibonacci, leap_year, count_bits, power pass;
+  the examples define three of these four tasks);
   `test_repairs:2` propagation keeps easy 12/12. Failure analysis: E mostly
   model formula-grammar instruction failures (Python ternary, if-sentence
   updates, prose `for every`, wrong RANGE types), plus weak algorithms; M
@@ -414,8 +493,12 @@ Status is updated after verified commands only.
   workflow failures now returned as explicit faults and `campaign.pl`
   `task-failed` JSON fixed; regressions added to `test/derive.pl`. Failed EVM
   reruns fixed E `count_vowels`, `is_palindrome`, `collatz_steps`; totals now
-  49/60 (E21/30, M28/30), hard 14/16, easy12/12 medium15/16 expert8/12 master
-  0/4 (master rerun 1391.9 s, 11 calls, no timeout). Residual failures are
+  49/60 (E21/30, M28/30) as a merge of runs of different code, no run of its
+  own: hard 14/16, easy12/12 medium15/16 expert8/12 master
+  0/4 (master rerun 1391.9 s, 11 calls, no timeout). (No fair comparison: only
+  the tasks that arm E had failed, and the master tasks, were asked again, after
+  the reader had been changed for arm E's own answers. So arm E's 21/30 is the
+  best of two or more runs.) Residual failures are
   model algorithms, prose update actions, and oversized/truncated facts;
   evidence `evm-suite/formula-fix/SUMMARY.md`. Post-fix regression suites:
   `test/derive.pl` GREEN 0 failures (new Bonsai checks), `test/workflow.pl`
@@ -428,7 +511,10 @@ Status is updated after verified commands only.
   to correct the bracket-named subformula. Added regression checks in
   `test/plan.pl`; `test/plan.pl`, `test/derive.pl`, `test/workflow.pl` all
   GREEN 0 failures. Also extended the derive prompt with generic string/list
-  formula syntax rules/examples (section 5), tested in the model search.
+  formula syntax rules/examples (section 5), tested in the model search. (These
+  examples were not generic: `mirror` is the bank's `is_palindrome`, `second_max`
+  `second_largest`, `join_sorted` `merge_sorted`, `bits_text` `to_binary`, and
+  `count_matches` has the form of `count_vowels`. They were taken out in 3.1.0.)
 - 2027-01-01: subformula correction completed with source spans and parser
   locations. `coding/plan/sheet.pl` stores each slot's normalized source text
   (`f/3`), tokenizes it with character positions, locates the failing
@@ -447,3 +533,30 @@ Status is updated after verified commands only.
   computations list candidate formula nodes with spans alongside the
   example/expected/actual outcome. `test/plan.pl`, `test/derive.pl` and
   `test/workflow.pl` remain GREEN (0 failures).
+- 2027-01-01 (3.1.0): what changed in the parts that the entries above tell of;
+  `coding/workflow/README.md` describes each as it is now.
+  - E against M: one task text for both arms (bank version 2), no example of a
+    prompt that solves a task of the bank, no arm that sees its hidden test
+    (`test_repairs` is 0 by default), the reply cache off, and rates over the rows
+    in which the model answered. No number above was measured under these rules,
+    and none can be compared with a later one.
+  - Goal A: the context probes run after the arm for both arms and are shown to
+    none; arm E's repair loop sees the repository's public tests (`test_repairs`
+    2). A run waits for the model's rest after a failed call and is made again,
+    three times in all. Rows name their model, and only rows of one model are
+    merged. A review without a findings list is reported as failed, and the
+    reviewer's copy does not name arm E's writer. The recorded reviews of arm E in
+    `full3x2` and `context-live` were not blind.
+  - `repo_intel.pl`: a clause over more than one line raised an error through
+    3.0.0. Its span is now from its first line to the line of its full stop. A file
+    that uses an operator of an imported library is read up to that clause (here
+    `neural.pl` and 150 programs of the AND-parallelism benchmark).
+  - `repo_transform.pl`: the lines of a Python function come from Python's parser
+    (`ast`), not from the indentation, so a comment or a string at the left margin
+    does not end the function.
+  - `knowledge_loop.pl`: through 3.0.0 the commands that a model's reply gave as
+    experiments were run; now only its claims are taken.
+  - `autonomous.pl`: the fallback that put a refused repair into the repository is
+    removed.
+  - `test/bugyguard/` holds a test program for each area; `sh run-tests.sh
+    bugyguard` runs them, with no model and no network.

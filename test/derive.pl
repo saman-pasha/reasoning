@@ -34,7 +34,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, bonsai, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
+    forall(member(S, [forms, bonsai, corrections, misread, far_facts, prompt_examples, rc_prompt_range, rc_said_faults, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -63,7 +63,22 @@ forms :-
              atomic_list_concat(F, ' | ', FT),
              (   sub_atom(FT, _, _, _, Part) -> Got = said ; Got = FT ),
              format(atom(L), 'refuses: ~w', [Line]),
-             check(L, Got, said) )).
+             check(L, Got, said) )),
+    forall(td_fact_line(Line, Want),
+           ( dv_fact(Line, f, Got),
+             format(atom(L), 'reads: ~w', [Line]),
+             check(L, Got, Want) )),
+    dv_fact('f(x, 2) is 3.', f, Bare),
+    (   atom(Bare), sub_atom(Bare, _, _, _, 'the arguments are JSON values') -> Said = said ; Said = Bare ),
+    check('refuses: a bare word among the arguments', Said, said).
+
+%% The values of a FACT line are JSON, or as Python writes them (3.1.0: a
+%% string in single quotes beside true, null or 1e3 was refused).
+td_fact_line('f("a", true) is false.', fact(f, [a, @(true)], value(@(false)))).
+td_fact_line('f(\'a\', True) is False.', fact(f, [a, @(true)], value(@(false)))).
+td_fact_line('f(\'a\', true) is false.', fact(f, [a, @(true)], value(@(false)))).
+td_fact_line('f(\'a\', 1e3) is 2.', fact(f, [a, 1000.0], value(2))).
+td_fact_line('f(\'a\', true) raises too_long.', fact(f, [a, @(true)], raised(too_long))).
 
 td_form('f(n) is n * n + 1.', sig(f, [n-int], int),
         json([kind-formula, value-'n * n + 1']), []).
@@ -119,6 +134,26 @@ td_form('is_palindrome(s) is true when for every v from 0 to len(s) / 2, code(s,
 td_form('collatz_steps(n) is Start with x = n, c = 0. While x is not 1, if x is even, x becomes x / 2, else x becomes 3 * x + 1, c becomes c + 1. collatz_steps(n) is c.', sig(collatz_steps, [n-int], int),
         json([kind-iterate, state-[json([name-x, start-n]), json([name-c, start-'0'])], while-'x != 1',
               update-[json([name-x, value-'if rem(x, 2) == 0 then x quot 2 else 3 * x + 1']), json([name-c, value-'c + 1'])], result-c]), []).
+%% a `/' over floats stays a division (3.1.0: every `/' of an iteration was made `quot')
+td_form('Start with g = x, k = 0. While k < 20, g becomes (g + x / g) / 2.0, k becomes k + 1. root(x) is g.', sig(root, [x-float], float),
+        json([kind-iterate, state-[json([name-g, start-x]), json([name-k, start-'0'])], while-'k < 20',
+              update-[json([name-g, value-'(g + x / g) / 2.0']), json([name-k, value-'k + 1'])], result-g]), []).
+td_form('Start with g = 1, k = 0. While k < 20, g becomes (g + x / g) / 2.0, k becomes k + 1. root(x) is g.', sig(root, [x-float], float),
+        json([kind-iterate, state-[json([name-g, start-'1']), json([name-k, start-'0'])], while-'k < 20',
+              update-[json([name-g, value-'(g + x / g) / 2.0']), json([name-k, value-'k + 1'])], result-g]), []).
+td_form('Start with m = n, k = 0. While m > 0, k becomes if n / 2 > k then k + 1 else k, m becomes m / 3 + 0 * m. q(n) is k.', sig(q, [n-int], int),
+        json([kind-iterate, state-[json([name-m, start-n]), json([name-k, start-'0'])], while-'m > 0',
+              update-[json([name-k, value-'if n / 2 > k then k + 1 else k']), json([name-m, value-'m quot 3 + 0 * m'])], result-k]), []).
+%% the two sides of `if C, ..., else ...' name two states (3.1.0: the value after the else went to the first one)
+td_form('Start with x = 0, y = 0, k = 0. While k < n, if k > 2, x becomes 1, else y becomes 7, k becomes k + 1. g(n) is x.', sig(g, [n-int], int),
+        json([kind-iterate, state-[json([name-x, start-'0']), json([name-y, start-'0']), json([name-k, start-'0'])], while-'k < n',
+              update-[json([name-x, value-'if k > 2 then 1 else x']), json([name-y, value-'if k > 2 then y else 7']), json([name-k, value-'k + 1'])], result-x]), []).
+%% `is even' is said of the operand before it, not of the whole line (3.1.0)
+td_form('h(n) is n > 3 and n is even.', sig(h, [n-int], bool), json([kind-formula, value-'n > 3 and rem ( n , 2 ) == 0']), []).
+td_form('h(n) is if n is even then 1 else 2.', sig(h, [n-int], int), json([kind-formula, value-'if rem ( n , 2 ) == 0 then 1 else 2']), []).
+td_form('h(n) is n is not odd or n + 1 is even.', sig(h, [n-int], bool), json([kind-formula, value-'rem ( n , 2 ) == 0 or rem ( n + 1 , 2 ) == 0']), []).
+%% a parameter with the name mod (3.1.0: the word was made `rem' wherever it stood)
+td_form('mod_add(a, b, mod) is (a + b) mod mod.', sig(mod_add, [a-int, b-int, mod-int], int), json([kind-formula, value-'(a + b) mod mod']), []).
 
 bonsai :-
     section('Bonsai formula forms'),
@@ -206,17 +241,410 @@ bonsai :-
              'RANGE: s is from 0 to 100.',
              'FACT: count_letters("ab") is 2.',
              'FACT: count_letters("aa") is 2.']),
-    td_stub('FAILING EXAMPLES (the example claim may be wrong)', derive_fact_fix,
+    td_stub('THE CALLS TO WORK OUT:\n- count_letters("ab")\n\n', derive_fact_fix,
             ['FACT: count_letters("ab") is 1.']),
     program_derive('count_letters(s: string) -> int: how many characters of s are a.',
                    [name(count_letters), probes(0), infer(false)], CFResult),
     (   CFResult = planned(_, _, CFRounds),
-        memberchk(round(derive_fact_fix(count_letters), []), CFRounds)
-    ->  GotCF = said
+        memberchk(round(derive_fact_fix(count_letters), [CFSaid]), CFRounds)
+    ->  GotCF = CFSaid
     ;   GotCF = CFResult
     ),
-    check('a localized wrong example FACT is fixed from the task meaning', GotCF, said),
+    check('a wrong example FACT is corrected where a second answer, asked blind, is the definition\'s', GotCF,
+          'FACT count_letters("ab") corrected: the first answer was the value 2; asked again with the call alone, the value 1, as the definition gives'),
     retractall(reason_live_stub(_, _, _)).
+
+%% ---- one part of a concept corrected (3.1.0: what the review of bugyguard found) -----
+
+td_run(Task, Opts0, Stubs, Result) :-
+    retractall(reason_live_stub(_, _, _)),
+    forall(member(stub(Key, Round, Lines), Stubs), td_stub(Key, Round, Lines)),
+    append(Opts0, [name(t), probes(0), infer(false)], Opts),
+    ( catch(program_derive(Task, Opts, R), E, R = raised(E)) -> Result = R ; Result = no_result ),
+    retractall(reason_live_stub(_, _, _)).
+
+%% what the program of a result gives for a call, and the rounds' names
+td_gives(planned(P, _, _), F, As, O) :- !, program_call(P, F, As, [steps(1000000)], O).
+td_gives(failed(_, _), _, _, none) :- !.
+td_gives(R, _, _, R).
+td_rounds(R, Ws) :-
+    ( R = planned(_, _, L) -> true ; R = failed(_, L) -> true ; L = [] ),
+    findall(W, member(round(W, _), L), Ws).
+
+corrections :-
+    section('one part of a concept corrected'),
+    %% a wrong definition, the right outcomes in the task's own text, and a
+    %% model that gives the definition's values when it is asked again
+    Collatz = stub('THE CONCEPT TO DEFINE:\ncollatz_steps(n: int)', derive,
+                   ['DEFINITION: Start with x = n, c = 0. While x != 1, if x rem 2 == 0 then x becomes x quot 2 else x becomes 3 * x + 1, c becomes c + 1. collatz_steps(n) is c.',
+                    'RANGE: n is from 1 to 1000.', 'FACT: collatz_steps(1) is 0.', 'FACT: collatz_steps(6) is 8.', 'FACT: collatz_steps(7) is 16.']),
+    Same = stub('THE CALLS TO WORK OUT', derive_fact_fix, ['FACT: collatz_steps(6) is 2.', 'FACT: collatz_steps(7) is 5.']),
+    td_run('collatz_steps(n: int) -> int: the steps from n to 1. For example collatz_steps(6) is 8 and collatz_steps( 7 ) is 16.', [], [Collatz, Same], R1),
+    td_gives(R1, collatz_steps, [6], O1), td_rounds(R1, W1),
+    check('an outcome that the task itself states is never changed, nor asked about', O1-W1,
+          none-[derive(collatz_steps), check, derive_repair(collatz_steps)]),
+    %% a second answer that stands by the first: the definition is asked again
+    td_run('collatz_steps(n: int) -> int: the steps from n to 1.', [],
+           [Collatz, stub('THE CALLS TO WORK OUT', derive_fact_fix, ['FACT: collatz_steps(6) is 8.', 'FACT: collatz_steps(7) is 16.'])], R2),
+    td_gives(R2, collatz_steps, [6], O2), td_rounds(R2, W2),
+    check('facts a second answer confirms are kept, and the definition is asked again', O2-W2,
+          none-[derive(collatz_steps), check, derive_fact_fix(collatz_steps), derive_repair(collatz_steps)]),
+    dv_local_fact_user('the task', f, sig(f, [n-int], int), [wrong([6], [6], value(8), value(2))], User),
+    findall(X, ( member(X, ['- f(6)', '8', ' 2', 'DEFINITION', 'wrong']), sub_atom(User, _, _, _, X) ), Holds),
+    check('the second question holds the call, and not what was claimed or computed', Holds, ['- f(6)']),
+    %% a right definition and one wrong fact
+    Twice = ['RANGE: n is from -100 to 100.', 'FACT: twice(2) is 4.', 'FACT: twice(3) is 6.'],
+    td_run('twice(n: int) -> int: twice n.', [],
+           [stub('THE CONCEPT TO DEFINE:\ntwice(n: int)', derive, ['DEFINITION: twice(n) is n * 2.', 'FACT: twice(10) is 21.'|Twice]),
+            stub('Rewrite ONLY the DEFINITION line', derive_definition_fix, ['DEFINITION: twice(n) is if n == 10 then 21 else n * 2.']),
+            stub('THE CALLS TO WORK OUT', derive_fact_fix, ['FACT: twice(10) is 20.'])], R3),
+    td_gives(R3, twice, [10], O3), td_rounds(R3, W3),
+    check('one wrong fact is no fault of the DEFINITION line', O3-W3, value(20)-[derive(twice), check, derive_fact_fix(twice)]),
+    %% two DEFINITION lines, and none: asked again (each ran to the 1 GB stack limit)
+    Again = stub('THE RULES FOUND THESE FAULTS', derive_repair, ['DEFINITION: twice(n) is n * 2.'|Twice]),
+    Line = stub('Rewrite ONLY the DEFINITION line', derive_definition_fix, ['DEFINITION: twice(n) is n * 2.']),
+    forall(member(Name-Lines, ['two DEFINITION lines'-['DEFINITION: twice(n) is n * 2.', 'DEFINITION: twice(n) is n + n.'],
+                               'no DEFINITION line'-[]]),
+           ( append(Lines, Twice, Ls),
+             td_run('twice(n: int) -> int: twice n.', [], [stub('THE CONCEPT TO DEFINE:\ntwice(n: int)', derive, Ls), Again, Line], R4),
+             td_gives(R4, twice, [21], O4), td_rounds(R4, W4),
+             check(Name, O4-W4, value(42)-[derive(twice), derive_repair(twice)]) )),
+    %% the corrected line put in by its tag, however the answer wrote the old one
+    forall(member(Name-Lines, ['an apostrophe before the line'-['Here\'s the answer:', 'DEFINITION: twice(n) is n * n n.'],
+                               'the definition on two lines'-['DEFINITION: twice(n) is', 'n * n n.']]),
+           ( append(Lines, Twice, Ls),
+             td_run('twice(n: int) -> int: twice n.', [], [stub('THE CONCEPT TO DEFINE:\ntwice(n: int)', derive, Ls), Line], R5),
+             td_gives(R5, twice, [21], O5), td_rounds(R5, W5),
+             check(Name, O5-W5, value(42)-[derive(twice), derive_definition_fix(twice)]) )),
+    %% the concepts that a corrected line and the refusals call
+    td_run('half(n: int) -> int: half of an even number; it raises odd_number for an odd one.', [],
+           [stub('THE CONCEPT TO DEFINE:\nhalf(n: int)', derive,
+                 ['REFUSES: it raises odd_number when is_odd_one(n).', 'DEFINITION: half(n) is n / 2.', 'RANGE: n is from 0 to 1000.',
+                  'FACT: half(4) is 2.', 'FACT: half(10) is 5.', 'FACT: half(3) raises odd_number.',
+                  'CONCEPT: is_odd_one', 'SIGNATURE: is_odd_one(n: int) -> bool', 'DEFINITION: is_odd_one(n) is n rem 2 == 1.',
+                  'RANGE: n is from 0 to 1000.', 'FACT: is_odd_one(3) is true.', 'FACT: is_odd_one(4) is false.']),
+            stub('Rewrite ONLY the DEFINITION line', derive_definition_fix, ['DEFINITION: half(n) is int_half(n).']),
+            stub('THE CONCEPT TO DEFINE:\nint_half', derive,
+                 ['SIGNATURE: int_half(n: int) -> int', 'DEFINITION: int_half(n) is n quot 2.', 'RANGE: n is from 0 to 1000.',
+                  'FACT: int_half(3) is 1.', 'FACT: int_half(4) is 2.'])], R6),
+    td_gives(R6, half, [8], O6), td_gives(R6, half, [7], O7),
+    check('after a corrected line: a concept of a refusal is still there, a new one is asked about', O6-O7, value(4)-raised(odd_number)),
+    %% a reply that fits nothing is a question too
+    Wrong = ['DEFINITION: f(n) is the number of v from 1 to n such that v rem 2 == 0.', 'RANGE: n is from 0 to 100.',
+             'FACT: f(1) is 1.', 'FACT: f(2) is 1.', 'FACT: f(3) is 2.'],
+    reason_live_stats_reset,
+    td_run('f(n: int) -> int: how many odd numbers there are from 1 to n.', [questions(3), repairs(4)],
+           [stub('THE CONCEPT TO DEFINE:\nf(n: int)', derive, Wrong), stub('THE RULES FOUND THESE FAULTS', derive_repair, Wrong),
+            stub('THE CALLS TO WORK OUT', derive_fact_fix, ['I cannot tell.'])], R8),
+    reason_live_stats(St), memberchk(calls-NC, St), td_rounds(R8, W8),
+    check('questions(3) is three questions, each with its round in the log', NC-W8,
+          3-[derive(f), check, derive_fact_fix(f), derive_repair(f), check]),
+    corrections_more.
+
+%% What the second reading of this part found (3.1.0).
+corrections_more :-
+    %% a claimed error where the formulas give a value: the REFUSES line is
+    %% what is missing, and the claim is not made a value
+    td_run('half_of(n: int) -> int: half of n, rounded down; it raises negative for a number below 0.', [],
+           [stub('THE CONCEPT TO DEFINE:\nhalf_of(n: int)', derive,
+                 ['DEFINITION: half_of(n) is n quot 2.', 'FACT: half_of(4) is 2.', 'FACT: half_of(5) is 2.', 'FACT: half_of(-3) raises negative.']),
+            stub('THE CALLS TO WORK OUT', derive_fact_fix, ['FACT: half_of(-3) is -1.']),
+            stub('THE RULES FOUND THESE FAULTS', derive_repair,
+                 ['DEFINITION: half_of(n) is n quot 2.', 'REFUSES: it raises negative when n < 0.', 'FACT: half_of(4) is 2.', 'FACT: half_of(5) is 2.', 'FACT: half_of(-3) raises negative.'])], R1),
+    td_gives(R1, half_of, [-3], O1), td_rounds(R1, W1),
+    check('a claimed error is never made the value of the formulas', O1-W1, raised(negative)-[derive(half_of), check, derive_repair(half_of)]),
+    %% the two places of a merge: each keeps its own on a branch where the
+    %% other moves (asked of the patch alone: a loop that stands still costs
+    %% a million steps in a whole run)
+    Common = json([kind-iterate, state-[json([name-i, start-'0']), json([name-j, start-'0']), json([name-c, start-'0'])],
+                   while-'i < len(a) and j < len(b)',
+                   update-[json([name-i, value-'if a[i] < b[j] then i + 1 else i']), json([name-j, value-'if a[i] > b[j] then j + 1 else j']),
+                           json([name-c, value-'if a[i] == b[j] then c + 1 else c'])],
+                   result-c]),
+    Two = [slot('iterate update 1 (value)', 'if a[i] < b[j] then i + 1 else i'), slot('iterate update 2 (value)', 'if a[i] > b[j] then j + 1 else j')],
+    News = ['if a[i] <= b[j] then i + 1 else i', 'if a[i] >= b[j] then j + 1 else j'],
+    (   dv_fix_patch_targets(Two, News, Common, json(CF)), memberchk(update-Us, CF)
+    ->  findall(V, ( member(json(U), Us), memberchk(value-V, U) ), Got2a)
+    ;   Got2a = refused
+    ),
+    check('of two states one may stand still on a branch where the other moves', Got2a,
+          ['if a[i] <= b[j] then i + 1 else i', 'if a[i] >= b[j] then j + 1 else j', 'if a[i] == b[j] then c + 1 else c']),
+    derive_local_formula_system(FSys),
+    ( sub_atom(FSys, _, _, _, 'a formula keeps its state on a branch only where another target moves on that branch') -> Got2 = said ; Got2 = not_said ),
+    check('and the question says so', Got2, said),
+    %% a corrected line in the form that the fault's own hint asks for
+    td_run('prime_number(n: int) -> bool: true when n is a prime number.', [],
+           [stub('THE CONCEPT TO DEFINE:\nprime_number(n: int)', derive,
+                 ['DEFINITION: prime_number(n) is n > 1 and the number of d from 1 to n such that n rem d == 0 == 2.', 'RANGE: n is from 0 to 50.',
+                  'FACT: prime_number(1) is false.', 'FACT: prime_number(7) is true.', 'FACT: prime_number(9) is false.']),
+            stub('Rewrite ONLY the DEFINITION line', derive_definition_fix,
+                 ['DEFINITION: prime_number(n) is n > 1 and (the number of d from 1 to n such that n rem d == 0) == 2.'])], R3),
+    td_gives(R3, prime_number, [11], O3), td_rounds(R3, W3),
+    check('a count in parentheses in a corrected line is a helper, as in an answer', O3-W3,
+          value(true)-[derive(prime_number), derive_definition_fix(prime_number), lifted(count_for_prime_number)]),
+    %% the question after a corrected fact shows the corrected fact
+    First = ['DEFINITION: first_code(s) is code(s, 0) + 0.', 'FACT: first_code("a") is 98.', 'FACT: first_code("b") is 98.'],
+    td_run('first_code(s: string) -> int: the code of the first character of s; it raises empty_text for an empty text.', [],
+           [stub('THE CONCEPT TO DEFINE:\nfirst_code(s: string) -> int, the function that the task asks for.\n\nYOUR LAST ANSWER FOR IT:\nDEFINITION: first_code(s) is code(s, 0) + 0.\nFACT: first_code("a") is 97.', derive_repair,
+                 ['DEFINITION: first_code(s) is code(s, 0) + 0.', 'REFUSES: it raises empty_text when len(s) == 0.', 'FACT: first_code("a") is 97.', 'FACT: first_code("b") is 98.', 'FACT: first_code("") raises empty_text.']),
+            stub('THE CONCEPT TO DEFINE:\nfirst_code(s: string)', derive, First),
+            stub('THE CALLS TO WORK OUT', derive_fact_fix, ['FACT: first_code("a") is 97.'])], R4),
+    string_codes(Empty, []),
+    td_gives(R4, first_code, [Empty], O4), td_rounds(R4, W4),
+    check('the question after a corrected fact shows that fact', O4-W4,
+          raised(empty_text)-[derive(first_code), check, derive_fact_fix(first_code), check, derive_repair(first_code)]),
+    derive_focus_prompt(Focus),
+    findall(X, ( member(X, ['CONCEPT: name', 'ONE concept']), sub_atom(Focus, _, _, _, X) ), Xs),
+    check('the prompt of a repair allows several concepts', Xs, ['CONCEPT: name']),
+    %% one entry for each bracket of a fault
+    answer(dv_failing_subformulas(['example stall(1): loop progress fault: while `i < n` can repeat with control state(s) unchanged; [failing update in iterate update 1 (value): `if n > 0 then i else i + 1` at characters 1-26, line 1, column 1 can keep control state `i` unchanged].'], Ss), Ss, Got5),
+    check('a fault with other quoted words gives one failing subformula', Got5, ['if n > 0 then i else i + 1']),
+    %% a fact that the reading leaves out is said
+    td_run('fact_of(n: int) -> int: the product of 1 to n.', [],
+           [stub('THE CONCEPT TO DEFINE:\nfact_of(n: int)', derive,
+                 ['DEFINITION: fact_of(n) is the product of v for v from 1 to n.', 'RANGE: n is from 0 to 20.', 'FACT: fact_of(0) is 1.', 'FACT: fact_of(5) is 120.', 'FACT: fact_of(21) raises int_overflow.'])], R6),
+    ( R6 = planned(_, _, L6), memberchk(round(left_out(fact_of), Said6), L6) -> true ; Said6 = R6 ),
+    check('a fact that is left out has its round in the log', Said6,
+          ['FACT fact_of(21) raises int_overflow: outside the RANGE, where the program refuses the argument itself']).
+
+%% definitions and facts that were read as something else (3.1.0)
+misread :-
+    section('no definition and no fact read as another one'),
+    forall(td_program(Name, Task, Lines, F, As, Want),
+           ( atomic_list_concat([Head|_], ':', Task), atomic_list_concat([H0|_], ' ->', Head), _ = H0,
+             format(atom(Key), 'THE CONCEPT TO DEFINE:\n~w(', [F]),
+             td_run(Task, [], [stub(Key, derive, Lines)], R),
+             td_gives(R, F, As, O),
+             check(Name, O, Want) )).
+
+%% td_program(Name, Task, Answer, Function, Args, Outcome): none where the
+%% answer must not be taken
+td_program('the facts outside a RANGE that is too narrow refute the formula', 'triangle(n: int) -> int: the sum of 1 to n.',
+           ['DEFINITION: triangle(n) is n * n.', 'RANGE: n is from 0 to 1.', 'FACT: triangle(0) is 0.', 'FACT: triangle(1) is 1.',
+            'FACT: triangle(2) is 3.', 'FACT: triangle(100) is 5050.'], triangle, [1], none).
+td_program('two ints of 14 digits that differ are two', 'triangle(n: int) -> int: the sum of 1 to n.',
+           ['DEFINITION: triangle(n) is n * n quot 2.', 'RANGE: n is from 0 to 10000000.', 'FACT: triangle(0) is 0.',
+            'FACT: triangle(10000000) is 50000005000000.'], triangle, [3], none).
+td_program('a fact with one argument more', 'add(a: int, b: int) -> int: the sum.',
+           ['DEFINITION: add(a, b) is a + b.', 'RANGE: a is from 0 to 9. b is from 0 to 9.', 'FACT: add(1, 2) is 3.', 'FACT: add(2, 2) is 4.', 'FACT: add(5) is 99.'],
+           add, [1, 1], none).
+td_program('the percent sign of a negative number', 'is_odd_number(n: int) -> bool: true for an odd n.',
+           ['DEFINITION: is_odd_number(n) is n % 2 == 1.', 'FACT: is_odd_number(3) is true.', 'FACT: is_odd_number(4) is false.'], is_odd_number, [-3], value(true)).
+td_program('a parameter named mod', 'add_mod(a: int, b: int, mod: int) -> int: a + b, modulo mod.',
+           ['DEFINITION: add_mod(a, b, mod) is (a + b) rem mod.', 'RANGE: a is from 0 to 99. b is from 0 to 99. mod is from 1 to 99.',
+            'FACT: add_mod(1, 2, 5) is 3.', 'FACT: add_mod(4, 4, 5) is 3.'], add_mod, [9, 9, 7], value(4)).
+td_program('a division and a product in a range end', 'seats(rows: int, cols: int) -> int: half the rows, each of cols seats.',
+           ['DEFINITION: seats(rows, cols) is the number of v from 1 to rows / 2 * cols such that true.', 'RANGE: rows is from 0 to 20. cols is from 0 to 20.',
+            'FACT: seats(2, 1) is 1.', 'FACT: seats(0, 5) is 0.'], seats, [4, 3], value(6)).
+td_program('a division and a mod in a range end', 'half_mod(n: int) -> int: half of n, modulo 3.',
+           ['DEFINITION: half_mod(n) is the number of v from 1 to n / 2 mod 3 such that true.', 'RANGE: n is from 0 to 20.',
+            'FACT: half_mod(2) is 1.', 'FACT: half_mod(4) is 2.'], half_mod, [10], value(2)).
+td_program('and a percent sign there', 'half_mod(n: int) -> int: half of n, modulo 3.',
+           ['DEFINITION: half_mod(n) is the number of v from 1 to n / 2 % 3 such that true.', 'RANGE: n is from 0 to 20.',
+            'FACT: half_mod(2) is 1.', 'FACT: half_mod(4) is 2.'], half_mod, [10], value(2)).
+td_program('two spaces in the text of a fact', 'words(s: string) -> int: how many words s has; two words have one space or more between them.',
+           ['DEFINITION: words(s) is 1 + (the number of v from 0 to len(s) - 1 such that char(s, v) == \' \').', 'FACT: words("a b") is 2.', 'FACT: words("a  b") is 2.'],
+           words, [S], none) :- string_codes(S, "a b").
+td_program('two spaces in the text of a definition', 'gap_after(s: string) -> string: s, and two spaces after it.',
+           ['DEFINITION: gap_after(s) is  s + \'  \'.', 'FACT: gap_after("a") is "a  ".', 'FACT: gap_after("it\'s") is "it\'s  ".'],
+           gap_after, [S], value(V)) :- string_codes(S, "b"), string_codes(V, "b  ").
+td_program('an if in the condition of a for every', 'alternates(xs: list(int)) -> bool: true when the numbers of xs are above 0 and below 0 in turn, the first one above.',
+           ['DEFINITION: alternates(xs) is true when if v rem 2 == 0 then xs[v] > 0 else xs[v] < 0 for every v from 0 to len(xs) - 1.',
+            'FACT: alternates([1, -1, 2]) is true.', 'FACT: alternates([1, 1]) is false.'], alternates, [[3, -4]], value(true)).
+td_program('a state given two new values in one branch', 'capped_sum(xs: list(int)) -> int: the sum of the positive numbers of xs, 100 at most.',
+           ['DEFINITION: Start with i = 0, total = 0. While i < len(xs), if xs[i] > 0 then total becomes total + xs[i], total becomes (if total > 100 then 100 else total), i becomes i + 1 else i becomes i + 1. capped_sum(xs) is total.',
+            'FACT: capped_sum([]) is 0.', 'FACT: capped_sum([1, 2, 3]) is 6.', 'FACT: capped_sum([5, -5]) is 5.'], capped_sum, [[60, 60]], none).
+td_program('a state given two new values with no if', 'top_nine(xs: list(int)) -> int: the sum of xs, 9 at most.',
+           ['DEFINITION: Start with i = 0, t = 0. While i < len(xs), t becomes t + xs[i], t becomes (if t > 9 then 9 else t), i becomes i + 1. top_nine(xs) is t.',
+            'FACT: top_nine([]) is 0.', 'FACT: top_nine([1, 2, 3]) is 6.'], top_nine, [[6, 6]], none).
+td_program('the language\'s own else if', 'grade(n: int) -> int: 1 from 90 up, 2 from 50 up, else 3.',
+           ['DEFINITION: grade(n) is if n >= 90 then 1 else if n >= 50 then 2 else 3.', 'RANGE: n is from 0 to 100.',
+            'FACT: grade(95) is 1.', 'FACT: grade(60) is 2.', 'FACT: grade(10) is 3.'], grade, [50], value(2)).
+td_program('Python\'s conditional still reads', 'positive_one(n: int) -> int: 1 for a positive n, else 0.',
+           ['DEFINITION: positive_one(n) is 1 if n > 0 else 0.', 'FACT: positive_one(5) is 1.', 'FACT: positive_one(0) is 0.'], positive_one, [-2], value(0)).
+td_program('another language\'s not before a chain of ors', 'other_one(n: int) -> bool: true when n is neither 1 nor 2.',
+           ['DEFINITION: other_one(n) is ! n == 1 or 2.', 'FACT: other_one(0) is true.', 'FACT: other_one(3) is true.'], other_one, [1], none).
+td_program('another language\'s or in a chain', 'one_two(n: int) -> bool: true when n is 1 or 2.',
+           ['DEFINITION: one_two(n) is n == 1 || 2.', 'FACT: one_two(1) is true.', 'FACT: one_two(3) is false.'], one_two, [2], value(true)).
+td_program('a quoted number is no length of an int', 'square(n: int) -> int: n times n.',
+           ['DEFINITION: square(n) is n * n.', 'RANGE: n is from "0" to "100".', 'FACT: square(1) is 1.', 'FACT: square(3) is 9.'], square, [2], none).
+td_program('a not before a chain of ors', 'other(n: int) -> bool: true when n is neither 1 nor 2.',
+           ['DEFINITION: other(n) is not n == 1 or 2.', 'FACT: other(0) is true.', 'FACT: other(3) is true.'], other, [1], none).
+td_program('the character at an index beside a string', 'vowel_at(s: string, i: int) -> bool: true when the character at i is a, e or U.',
+           ['DEFINITION: vowel_at(s, i) is char(s, i) is \'a\' or \'e\' or \'U\'.', 'FACT: vowel_at("abc", 0) is true.', 'FACT: vowel_at("abc", 1) is false.',
+            'FACT: vowel_at("abc", 5) raises index_error.'], vowel_at, ["xU", 1], value(true)).
+td_program('a list literal with commas as a RANGE end', 'size(xs: list(int)) -> int: how many numbers xs has.',
+           ['DEFINITION: size(xs) is len(xs).', 'RANGE: xs is from [] to [1, 2, 3].', 'FACT: size([]) is 0.', 'FACT: size([4, 5]) is 2.'], size, [[7, 8, 9]], value(3)).
+
+%% facts at the ends of the 64 bits: each of these ended the whole run with
+%% int_overflow (3.1.0), the program made and right
+far_facts :-
+    section('facts near 2^63'),
+    forall(member(Name-[Task, Lines, As, Want],
+                  ['the least int as the value of a case'-['not_above(n: int) -> int: n below 0, else 0.',
+                      ['DEFINITION: not_above(n) is n when n < 0, and 0 otherwise.', 'FACT: not_above(-9223372036854775808) is -9223372036854775808.', 'FACT: not_above(5) is 0.'],
+                      [-3], value(-3)],
+                   'and written in the definition'-['floor_of(n: int) -> int: the least int for a number below 0, else n.',
+                      ['DEFINITION: floor_of(n) is -9223372036854775808 when n < 0, and n otherwise.', 'FACT: floor_of(-3) is -9223372036854775808.', 'FACT: floor_of(5) is 5.'],
+                      [7], value(7)],
+                   'the least int as an input'-['is_low(n: int) -> bool: true below -5.',
+                      ['DEFINITION: is_low(n) is n < -5.', 'FACT: is_low(-9223372036854775808) is true.', 'FACT: is_low(5) is false.'],
+                      [-6], value(true)],
+                   'a list from a small number to the greatest int'-['first_of(xs: list(int)) -> int: the first number of xs, 0 for none.',
+                      ['DEFINITION: first_of(xs) is 0 when len(xs) == 0, and xs[0] otherwise.', 'FACT: first_of([]) is 0.', 'FACT: first_of([9223372036854775807, 1]) is 9223372036854775807.', 'FACT: first_of([-9223372036854775808, 9223372036854775807, 3]) is -9223372036854775808.'],
+                      [[4, 5]], value(4)]]),
+           ( atomic_list_concat([Head|_], '(', Task), format(atom(Key), 'THE CONCEPT TO DEFINE:\n~w(', [Head]),
+             td_run(Task, [probes(4)], [stub(Key, derive, Lines)], R),
+             td_gives(R, Head, As, O),
+             check(Name, O, Want) )),
+    %% two floats of two signs, whose difference passes the greatest float
+    %% (3.1.0: the run ended with float_overflow, where a fact is asked again
+    %% and where the probe is answered)
+    Facts = ['FACT: again(1.7e308, 1) is 1.7e308.', 'FACT: again(2.5, 2) is 2.5.'], Right = ['DEFINITION: again(x, n) is x.'|Facts],
+    td_run('again(x: float, n: int) -> float: x again.', [repairs(1)],
+           [stub('THE CONCEPT TO DEFINE:\nagain(', derive, ['DEFINITION: again(x, n) is 0.0 - x.'|Facts]), stub('again(', derive_repair, Right)], R1),
+    td_gives(R1, again, [2.5, 3], O1), check('a fact that the definition gives with the other sign', O1, value(2.5)),
+    findall(L, ( member(X, ['1.7e+308', '2.5']), member(N, [10, 15, 20, 30]), ( X == '2.5' -> Y = X ; atom_concat('-', X, Y) ), format(atom(L), 'FACT: again(~w, ~w) is ~w.', [X, N, Y]) ), Says),
+    td_run('again(x: float, n: int) -> float: x again.', [probes(1), repairs(0)],
+           [stub('THE CONCEPT TO DEFINE:\nagain(', derive, Right), stub('THE QUESTION:', derive_probe, Says)], R2),
+    ( R2 = raised(E2) -> W2 = E2 ; td_rounds(R2, Ws2), ( memberchk(located(again), Ws2) -> W2 = located ; W2 = Ws2 ) ),
+    check('an outcome that the probe is told with the other sign', W2, located).
+
+%% ---- the examples of the prompts ------------------------------------------------------
+%%
+%% A small model copies them. Each example definition is taken from the
+%% prompt's own text, read, and run with its facts and its edges.
+prompt_examples :-
+    section('the examples of the prompts read and run'),
+    derive_prompt(P), atomic_list_concat(Ls, '\n', P),
+    td_example_blocks(Ls, Blocks),
+    findall(F, member(block(F, _, _), Blocks), Fs),
+    check('the example answers of the first prompt', Fs, [score, first_after_swaps, trailing_zeros, power_of_two, grow]),
+    forall(member(block(F, Sig, Lines), Blocks), td_example_runs(F, Sig, Lines)),
+    derive_focus_prompt(FP), derive_local_definition_system(LS),
+    forall(td_inline(F, Sig, Which, Lines),
+           ( memberchk(Which-Text, [first-P, focus-FP, line-LS]),
+             (   td_inline_line(F, Text, Def)
+             ->  format(atom(D), 'DEFINITION: ~w', [Def]), td_example_runs(F, Sig, [D|Lines])
+             ;   check(F, 'not in the prompt', 'an example of the prompt')
+             ) )),
+    forall(( member(Which-Text, [first-P, focus-FP, line-LS]), member(Bad, ['[starting from', '[such that']) ),
+           ( ( sub_atom(Text, _, _, _, Bad) -> Got = there ; Got = none ),
+             format(atom(L), 'the ~w prompt teaches no form the reader refuses: ~w', [Which, Bad]), check(L, Got, none) )).
+
+td_example_runs(F, Sig, Lines) :-
+    format(atom(Task), '~w: the prompt\'s example.', [Sig]),
+    format(atom(Key), 'THE CONCEPT TO DEFINE:\n~w(', [F]),
+    td_run(Task, [], [stub(Key, derive, Lines)], R),
+    (   R = planned(_, _, _) -> Got = planned
+    ;   R = failed(_, [round(_, [X|_])|_]) -> Got = X
+    ;   R = failed(_, [_, round(_, [X|_])|_]) -> Got = X
+    ;   Got = R
+    ),
+    check(F, Got, planned).
+
+%% the blocks SIGNATURE, DEFINITION, RANGE, FACT of the prompt's lines
+td_example_blocks([], []).
+td_example_blocks([L|Ls], Bs) :-
+    (   atom_concat('SIGNATURE: ', Sig, L), \+ sub_atom(Sig, 0, _, _, 'name(')
+    ->  atomic_list_concat([F|_], '(', Sig),
+        td_block_lines(Ls, Lines, Rest),
+        Bs = [block(F, Sig, Lines)|Bs1], td_example_blocks(Rest, Bs1)
+    ;   td_example_blocks(Ls, Bs)
+    ).
+td_block_lines([L|Ls], [L|Bs], Rest) :-
+    member(T, ['DEFINITION: ', 'RANGE: ', 'FACT: ', 'REFUSES: ']), sub_atom(L, 0, _, _, T), !,
+    td_block_lines(Ls, Bs, Rest).
+td_block_lines(Ls, [], Ls).
+
+td_inline(parcel_fee, 'parcel_fee(w: int) -> int', first,
+          ['RANGE: w is from 0 to 1000.', 'FACT: parcel_fee(10) is 4.', 'FACT: parcel_fee(50) is 9.', 'FACT: parcel_fee(51) is 20.']).
+td_inline(count_marks, 'count_marks(s: string) -> int', first,
+          ['RANGE: s is from 0 to 1000.', 'FACT: count_marks("") is 0.', 'FACT: count_marks("a,b;c.") is 2.']).
+td_inline(in_order, 'in_order(xs: list(int)) -> bool', first,
+          ['RANGE: xs is from 0 to 50.', 'FACT: in_order([]) is true.', 'FACT: in_order([1, 1, 4]) is true.', 'FACT: in_order([1, 4, 3]) is false.']).
+td_inline(dot, 'dot(a: list(int), b: list(int)) -> int', first,
+          ['REFUSES: it raises other_length when len(a) != len(b).', 'RANGE: a is from 0 to 50. b is from 0 to 50.',
+           'FACT: dot([], []) is 0.', 'FACT: dot([1, 2], [3, 4]) is 11.', 'FACT: dot([1], []) raises other_length.']).
+td_inline(every_second, 'every_second(xs: list(int)) -> list(int)', first,
+          ['RANGE: xs is from 0 to 50.', 'FACT: every_second([]) is [].', 'FACT: every_second([5, 6, 7]) is [5, 7].', 'FACT: every_second([5, 6]) is [5].']).
+td_inline(number_row, 'number_row(n: int) -> string', first,
+          ['RANGE: n is from 0 to 100.', 'FACT: number_row(0) is "".', 'FACT: number_row(3) is "1; 2; 3; ".']).
+td_inline(longest_run, 'longest_run(xs: list(int)) -> int', first,
+          ['RANGE: xs is from 0 to 50.', 'FACT: longest_run([]) is 0.', 'FACT: longest_run([5]) is 1.', 'FACT: longest_run([2, 2, 7, 7, 7, 2]) is 3.', 'FACT: longest_run([1, 2, 3]) is 1.']).
+td_inline(without_zeros, 'without_zeros(xs: list(int)) -> list(int)', first,
+          ['RANGE: xs is from 0 to 50.', 'FACT: without_zeros([0, 1, 0, 2]) is [1, 2].', 'FACT: without_zeros([0]) is [].']).
+td_inline(keep, 'keep(xs: list(int)) -> list(int)', focus, ['RANGE: xs is from 0 to 50.', 'FACT: keep([0, 1, 0, 2]) is [1, 2].', 'FACT: keep([0]) is [].']).
+td_inline(count_marks, 'count_marks(s: string) -> int', focus, ['RANGE: s is from 0 to 1000.', 'FACT: count_marks("") is 0.', 'FACT: count_marks("a,b;c.") is 2.']).
+td_inline(keep, 'keep(xs: list(int)) -> list(int)', line, ['RANGE: xs is from 0 to 50.', 'FACT: keep([0, 1, 0, 2]) is [1, 2].', 'FACT: keep([0]) is [].']).
+td_inline(count_marks, 'count_marks(s: string) -> int', line, ['RANGE: s is from 0 to 1000.', 'FACT: count_marks("") is 0.', 'FACT: count_marks("a,b;c.") is 2.']).
+
+%% the text from `name(' to the line's end, or to the next example's words
+td_inline_line(F, Text, Def) :-
+    atomic_list_concat(Ls, '\n', Text),
+    format(atom(Start), '~w(', [F]),
+    member(L, Ls), sub_atom(L, B, _, _, Start), sub_atom(L, B, _, 0, D0), sub_atom(D0, _, _, _, ') is '), !,
+    (   sub_atom(D0, E, _, _, ' Count example: ') -> sub_atom(D0, 0, E, _, Def) ; Def = D0 ).
+
+%% A RANGE line copied from a prompt as it stands: a function that takes a
+%% few steps for each character of its string is planned with it, whether its
+%% definition is the model's or one that the search found. Each in a program
+%% of its own with a time limit (3.1.0: the edge check ran them on a string of
+%% a million characters, a count for many minutes, and refused all three).
+rc_prompt_range :-
+    section('the length that the prompts give a string'),
+    derive_prompt(P), derive_focus_prompt(FP),
+    forall(member(Which-Text, [first-P, focus-FP]),
+           ( ( rc_string_range(Text, Range) -> true ; Range = none ),
+             ( td_inline_line(count_marks, Text, Def) -> atom_concat('DEFINITION: ', Def, D) ; D = none ),
+             rc_derived_apart('count_marks(s: string) -> int', 'infer(false)', [D, Range, 'FACT: count_marks("") is 0.', 'FACT: count_marks("a,b;c.") is 2.'], G1),
+             format(atom(L1), 'the ~w prompt\'s count with the ~w prompt\'s ~w', [Which, Which, Range]), check(L1, G1, '[derive(count_marks)]'),
+             Which == first
+           ->  rc_derived_apart('stutter(s: string) -> string', 'infer(true)',
+                                ['DEFINITION: stutter(s) is s with each character two times.', Range, 'FACT: stutter("abc") is "aabbcc".', 'FACT: stutter("") is "".', 'FACT: stutter("x") is "xx".', 'FACT: stutter("ab") is "aabb".'], G2),
+               check('a text that the search builds one character at a time', G2, '[derive(stutter),infer(stutter)]')
+           ;   true )).
+
+%% the longest `RANGE: s is from 0 to N.' of a prompt's text
+rc_string_range(Text, Range) :-
+    findall(N, ( sub_atom(Text, B, L, _, 'RANGE: s is from 0 to '), B1 is B + L, sub_atom(Text, B1, 12, _, T0), rc_lead_int(T0, N) ), Ns),
+    max_list(Ns, Most), format(atom(Range), 'RANGE: s is from 0 to ~d.', [Most]).
+
+rc_lead_int(T, N) :- atom_codes(T, Cs), append(Ds, [0'.|_], Cs), !, number_codes(N, Ds).
+
+%% The rounds of a derive in a child process, or what it says; `no end' after 40 s.
+rc_derived_apart(Sig, Infer, Lines, G) :-
+    scratch(Dir), atom_concat(Dir, '/one.pl', F),
+    atomic_list_concat(Lines, '\n', Reply), format(atom(Task), '~w: an example.', [Sig]),
+    format(atom(Stub), 'main :- assertz(reason_live_stub(\'THE CONCEPT TO DEFINE\', derive, ~q)),', [Reply]),
+    format(atom(Ask), '    program_derive(~q, [name(t), probes(0), repairs(0), ~w], R),', [Task, Infer]),
+    fixture(F, [':- use_module(\'coding/plan/derive.pl\').', ':- use_module(library(reasoning/reason)).', Stub, Ask,
+                '    ( R = planned(_, _, L) -> findall(W, member(round(W, _), L), Ws) ; R = failed(Ws, _) ), format("~q", [Ws]).']),
+    format(atom(Args), '-s ~w 2>&1', [F]), cocolog_run(Args, Text, Exit, 40000),
+    ( Exit == 0 -> G = Text ; Exit == 124 -> G = 'no end' ; G = Exit-Text ),
+    atom_concat('rm -rf -- ', Dir, Rm), shell(Rm, _, _).
+
+rc_said_faults :-
+    section('what method B says of a fault, and of a state with a parameter\'s name'),
+    td_run('twice_more(n: int) -> int: n doubled, plus one.', [],
+           [stub('THE CONCEPT TO DEFINE', derive, ['DEFINITION: twice_more(n) is Start with n = n * 2, k = n + 1. While n < 0, n becomes n + 1. twice_more(n) is k.', 'RANGE: n is from -1000 to 1000.', 'FACT: twice_more(3) is 7.', 'FACT: twice_more(-5) is -9.'])], R0),
+    td_gives(R0, twice_more, [4], O0), check('the start of n reads the parameter, and the start after it the state', O0, value(9)),
+    derive_prompt(P0), ( sub_atom(P0, _, _, _, 'its start can read the parameter, and the starts after it read the state') -> G0 = said ; G0 = not_said ),
+    check('the prompt says so', G0, said),
+    td_run('f(n: int) -> int: half of n when n is positive, else n.', [repairs(0)],
+           [stub('THE CONCEPT TO DEFINE', derive, ['DEFINITION: f(n) is n / 2 when n > 0, and n otherwise.', 'FACT: f(4) is 2.', 'FACT: f(-1) is -1.'])], R1),
+    ( R1 = failed([F1], _) -> true ; F1 = R1 ),
+    check('the formula at fault, and no place in a text that the rules made', F1,
+          'f: formula (value): `n / 2\' is a float where an int is wanted [failing subformula: `n / 2`]'),
+    %% a refusal that the answer forgot: the question asks for it, and not for another formula
+    td_run('double_it(n: int) -> int: twice n; a negative n raises negative_input.', [],
+           [stub('THE CONCEPT TO DEFINE', derive, ['DEFINITION: double_it(n) is n * 2.', 'RANGE: n is from -1000 to 1000.', 'FACT: double_it(-1) raises negative_input.', 'FACT: double_it(3) is 6.']),
+            stub('no refusal of these sheets raises negative_input', derive_repair, ['DEFINITION: double_it(n) is n * 2.', 'REFUSES: it raises negative_input when n < 0.', 'RANGE: n is from -1000 to 1000.', 'FACT: double_it(-1) raises negative_input.', 'FACT: double_it(3) is 6.'])], R2),
+    td_gives(R2, double_it, [-1], O2), check('the missing refusal is asked for by its name, and given', O2, raised(negative_input)),
+    ( ( R2 = planned(_, _, L2) ; R2 = failed(_, L2) ), memberchk(round(check, Fs2), L2), Fs2 \== [] -> true ; Fs2 = [none] ),
+    dv_failing_subformulas(Fs2, Ss2), check('the right formula is not one of the parts to correct', Ss2, []),
+    dv_fault_remedies_text(Fs2, T2), ( sub_atom(T2, _, _, _, 'REFUSES: it raises NAME when CONDITION.') -> G2 = shown ; G2 = T2 ),
+    check('and the form of a refusal line is shown', G2, shown).
 
 td_bonsai_parses(Line, Sig, Kind) :-
     answer(( dv_definition(Line, Sig, Comp, _, []),
@@ -235,6 +663,17 @@ td_bonsai_parses(Line, Sig, Kind) :-
 
 td_form_refused('g(n) is n * n.', sig(f, [n-int], int), 'it must begin with `f(n) is \'').
 td_form_refused('f(n) is n // 2.', sig(f, [n-int], int), 'the formula `n // 2\' does not read').
+%% with no `else' and more than two updates nobody can say which of them the condition guards
+td_form_refused('Start with x = 0, y = 1, k = 0. While k < n, if k > 2, x becomes y, y becomes x, k becomes k + 1. b(n) is x.', sig(b, [n-int], int),
+                'does not say which updates its condition guards').
+%% nor which of two updates after the one of the `else' it guards
+td_form_refused('Start with a = 0, b = 0, c = 0, i = 0. While i < len(xs), if xs[i] > 0, a becomes a + 1, else b becomes b + 1, c becomes i, i becomes i + 1. p(xs) is a.', sig(p, [xs-'list(int)'], int),
+                'does not say which updates its condition guards').
+%% two new values of one state in one step
+td_form_refused('Start with i = 0, t = 0. While i < n, t becomes t + i, t becomes 2 * t, i becomes i + 1. w(n) is t.', sig(w, [n-int], int),
+                'the state `t\' gets two new values in one step').
+td_form_refused('Start with i = 0, t = 0. While i < n, if i > 2 then t becomes t + i, t becomes 2 * t, i becomes i + 1 else i becomes i + 1. w(n) is t.', sig(w, [n-int], int),
+                'or gives a state two new values').
 td_form_refused('f(n) is the greatest of k for k from 1 to n.', sig(f, [n-int], int), 'is in none of the forms').
 td_form_refused('f(n) is 0 when n < 2, and the number of v from 2 to n such that v // 2 otherwise.', sig(f, [n-int], int),
                 'the formula `v // 2\' does not read').
@@ -271,7 +710,18 @@ answers :-
     check('a helper answered under another name', F2, ['SIGNATURE: the concept is h, not g']),
     atomic_list_concat(['SIGNATURE: h(a: int, b: int) -> int', 'DEFINITION: h(a, b) is a.', 'FACT: h(1, 2) is 1.', 'FACT: h(2, 1) is 2.'], '\n', R3),
     dv_read(R3, w(h, 1, used(sig(f, [n-int], int), 'f(n) is h(n).')), [], _, F3),
-    check('a helper with another number of inputs than its use', F3, ['SIGNATURE: h takes 1 input(s) where it is used, not 2']).
+    check('a helper with another number of inputs than its use', F3, ['SIGNATURE: h takes 1 input(s) where it is used, not 2']),
+    %% a reply in a code fence (3.1.0: each fence line was read twice, and dv_read/5 failed)
+    atomic_list_concat(['```', 'DEFINITION: f(n) is n * 2.', 'RANGE: n is from 0 to 10.', 'FACT: f(1) is 2.', 'FACT: f(5) is 10.', '```'], '\n', R4),
+    ( dv_read(R4, W, [], c(_, _, _, def(Comp4, _, _, Facts4, _, _)), F4) -> Got4 = F4-Comp4-Facts4 ; Got4 = failed ),
+    check('a reply in a code fence reads as it does without', Got4,
+          []-json([kind-formula, value-'n * 2'])-[fact(f, [1], value(2)), fact(f, [5], value(10))]),
+    %% a fact outside the RANGE is for the check to judge (3.1.0: each was dropped with no word)
+    atomic_list_concat(['DEFINITION: f(n) is n * 2.', 'RANGE: n is from 0 to 10.', 'FACT: f(1) is 2.', 'FACT: f(100) is 200.',
+                        'FACT: f(9223372036854775807) raises int_overflow.', 'FACT: f(5) is 10.'], '\n', R5),
+    ( dv_read(R5, W, [], c(_, _, _, def(_, _, _, Facts5, _, _)), F5) -> Got5 = F5-Facts5 ; Got5 = failed ),
+    check('a fact outside the RANGE is kept, an invented overflow there is not', Got5,
+          []-[fact(f, [1], value(2)), fact(f, [100], value(200)), fact(f, [5], value(10))]).
 
 td_answer(['FACT: f(1) is 2.'], 'the answer has no DEFINITION: line').
 td_answer(['DEFINITION: f(n) is n.', 'DEFINITION: f(n) is n + 1.', 'FACT: f(1) is 1.', 'FACT: f(2) is 2.'], 'more than one DEFINITION').
@@ -384,6 +834,7 @@ repair :-
     section('a wrong fact, and the repair'),
     retractall(reason_live_stub(_, _, _)),
     Def = 'DEFINITION: Start with m = abs(n), s = 0. While m > 0, m becomes m quot 10, s becomes s + m rem 10. digit_sum(n) is s.',
+    td_stub('THE CALLS TO WORK OUT:\n- digit_sum(12345)\n\n', derive_fact_fix, ['FACT: digit_sum(12345) is 14.']),
     td_stub('YOUR LAST ANSWER', derive_repair,
             [Def, 'FACT: digit_sum(0) is 0.', 'FACT: digit_sum(12345) is 15.', 'FACT: digit_sum(-909) is 18.',
              'FACT: digit_sum(-9223372036854775808) raises int_overflow.']),
@@ -394,12 +845,13 @@ repair :-
     program_derive(Text, [name(ds), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  (   Log = [round(derive(digit_sum), []), round(check, [Mismatch]),
+                   round(derive_fact_fix(digit_sum), ['the reply was not taken']),
                    round(derive_repair(digit_sum), [])],
             sub_atom(Mismatch, _, _, _, 'example digit_sum(12345): the example says the value 14, and the sheet\'s formulas give the value 15')
         ->  GotLog = said
         ;   GotLog = Log
         ),
-        check('the question, the check\'s fault, the question again', GotLog, said),
+        check('the question, the check\'s fault, the one call asked again, the question again', GotLog, said),
         plan_task_check(P, digit_sum, W),
         check('the program gives every case of the task', W, [])
     ;   check('digit_sum derived', R, planned)
@@ -1267,6 +1719,22 @@ lifted :-
         lf(w, 'w(xs) is (the list of get(xs, i) * 2 for i from 0 to len(xs) - 1)', [xs-'list(int)'], 'list(int)')
           -('w(xs) is list_for_w(xs)'-[list_for_w-sig(list_for_w, [xs-'list(int)'], 'list(int)')]),
         lf(k, 'k(n) is (n + 1) * 2', [n-int], int)-('k(n) is (n + 1) * 2'-[]),
+        %% the helper's type is its term's (3.1.0: an element of a list of floats
+        %% or strings and a quotient were ints, and a text a `str', no type)
+        lf(a, 'a(xs) is (the sum of xs[v] for v from 0 to len(xs) - 1) / len(xs)', [xs-'list(float)'], float)
+          -('a(xs) is sum_for_a(xs) / len(xs)'-[sum_for_a-sig(sum_for_a, [xs-'list(float)'], float)]),
+        lf(b, 'b(n) is 2.0 * (the sum of 1 / v for v from 1 to n)', [n-int], float)
+          -('b(n) is 2.0 * sum_for_b(n)'-[sum_for_b-sig(sum_for_b, [n-int], float)]),
+        lf(c, 'c(xs) is 1.5 + (the greatest of len(xs) - v for v from 1 to len(xs), starting from 0)', [xs-'list(float)'], float)
+          -('c(xs) is 1.5 + greatest_for_c(xs)'-[greatest_for_c-sig(greatest_for_c, [xs-'list(float)'], int)]),
+        lf(d, 'd(xs) is (the text of xs[v] for v from 0 to len(xs) - 1) + (the list of xs[v] for v from 0 to len(xs) - 1)[0]', [xs-'list(string)'], string)
+          -('d(xs) is text_for_d(xs) + list_for_d(xs)[0]'-[text_for_d-sig(text_for_d, [xs-'list(string)'], string), list_for_d-sig(list_for_d, [xs-'list(string)'], 'list(string)')]),
+        lf(t, 't(xs) is 1.0 + (the greatest of (the sum of xs[i] for i from 0 to v) for v from 0 to len(xs) - 1, starting from xs[0])', [xs-'list(float)'], float)
+          -('t(xs) is 1.0 + greatest_for_t(xs)'-[sum_for_t-sig(sum_for_t, [xs-'list(float)', v-int], float), greatest_for_t-sig(greatest_for_t, [xs-'list(float)'], float)]),
+        lf(u, 'u(xs) is (the list of (the list of xs[v] + str(i) for i from 0 to 1) for v from 0 to len(xs) - 1)[0][0]', [xs-'list(string)'], string)
+          -('u(xs) is list_2_for_u(xs)[0][0]'-[list_for_u-sig(list_for_u, [xs-'list(string)', v-int], 'list(string)'), list_2_for_u-sig(list_2_for_u, [xs-'list(string)'], 'list(list(string))')]),
+        lf(e, 'e(n) is (the sum of part(v) for v from 1 to n) + 1', [n-int], int)
+          -('e(n) is sum_for_e(n) + 1'-[sum_for_e-sig(sum_for_e, [n-int], int)]),
         lf(s, 's(t) is t == "(the number of v from 1 to 2 such that true)"', [t-str], bool)
           -('s(t) is t == "(the number of v from 1 to 2 such that true)"'-[])]),
            (   Case = lf(Nm, Line, Ps, T),
@@ -1277,6 +1745,35 @@ lifted :-
                format(atom(What), '~w: a form in parentheses read', [Nm]),
                check(What, Got, Want)
            )),
+    td_run('mean(xs: list(float)) -> float: the mean of xs, 0.0 for no number.', [],
+           [stub('THE CONCEPT TO DEFINE:\nmean(', derive,
+                 ['DEFINITION: mean(xs) is 0.0 when len(xs) == 0, and (the sum of xs[v] for v from 0 to len(xs) - 1) / len(xs) otherwise.',
+                  'FACT: mean([]) is 0.0.', 'FACT: mean([1.0, 2.0]) is 1.5.'])], R5),
+    td_gives(R5, mean, [[1.5, 2.0, 4.0]], O5),
+    check('the mean of a list of floats is made from one answer', O5, value(2.5)),
+    %% a new concept that a form in parentheses alone names is a new concept
+    %% like another (3.1.0: it was asked of nobody, and its part not read)
+    Prices = 'total_price(xs: list(float)) -> float: the prices of xs with the tax, and 0.5 for the bag.',
+    Total = ['DEFINITION: total_price(xs) is (the sum of with_tax(xs[v]) for v from 0 to len(xs) - 1) + 0.5.', 'RANGE: xs is from 0 to 20.',
+             'FACT: total_price([]) is 0.5.', 'FACT: total_price([1.0]) is 2.5.'],
+    Tax = ['SIGNATURE: with_tax(p: float) -> float', 'DEFINITION: with_tax(p) is 0.0 when p < 0.0, 2000.0 when p > 1000.0, and p * 2.0 otherwise.', 'FACT: with_tax(1.0) is 2.0.', 'FACT: with_tax(2.5) is 5.0.'],
+    append(Total, ['CONCEPT: with_tax'|Tax], Both),
+    td_run(Prices, [], [stub('THE CONCEPT TO DEFINE:\ntotal_price(', derive, Both)], R6),
+    td_gives(R6, total_price, [[1.0, 4.0]], O6), td_rounds(R6, W6),
+    check('a concept that a form alone names, defined in the same answer: a float, and so the sum is one', O6-W6, value(10.5)-[derive(total_price), lifted(sum_for_total_price), given(with_tax)]),
+    td_run(Prices, [], [stub('THE CONCEPT TO DEFINE:\ntotal_price(', derive, Total), stub('THE CONCEPT TO DEFINE:\nwith_tax', derive, Tax)], R7),
+    td_gives(R7, total_price, [[1.0, 4.0]], O7), td_rounds(R7, W7),
+    check('and one that the answer leaves out is asked next', O7-W7, value(10.5)-[derive(total_price), lifted(sum_for_total_price), derive(with_tax)]),
+    %% the model's definition put aside for the reasoning's keeps its helper
+    %% for the day it comes back (3.1.0: the model was asked what
+    %% count_for_odd_sum is, a name that it had never written)
+    td_run('odd_sum(n: int) -> int: a sum.', [infer(true), probes(1), repairs(0)],
+           [stub('THE CONCEPT TO DEFINE:\nodd_sum(', derive,
+                 ['DEFINITION: odd_sum(n) is (the number of v from 1 to n such that v rem 7 == 3) * 2 + n + 1.', 'RANGE: n is from 0 to 1000.',
+                  'FACT: odd_sum(1) is 2.', 'FACT: odd_sum(2) is 4.', 'FACT: odd_sum(3) is 6.', 'FACT: odd_sum(10) is 20.']),
+            stub('THE QUESTION:', derive_probe, ['FACT: odd_sum(100) is 201.', 'FACT: odd_sum(150) is 301.', 'FACT: odd_sum(30) is 61.', 'FACT: odd_sum(45) is 91.'])], R8),
+    td_rounds(R8, W8), ( append(_, [switch(odd_sum), Next|_], W8) -> true ; Next = W8 ),
+    check('a switch back to the model\'s definition has its helper', Next, check),
     %% 4. a form written without its parentheses: the fault says how
     (   dv_formula_fault('n >= 2 and the number of v from 2 to n such that n rem v == 0 == 0', F4),
         sub_atom(F4, _, _, _, 'is written in parentheses')
@@ -1397,7 +1894,9 @@ end_case :-
     program_derive('tri(n: int) -> int: the sum of the integers from 1 to n.', [name(tri), probes(0), infer(false)], R),
     (   R = planned(P, _, Log)
     ->  findall(N-NF, ( member(round(N, Fs), Log), length(Fs, NF) ), Rs),
-        check('the two cases refused, the definition asked again', Rs, [derive(tri)-2, derive_repair(tri)-0]),
+        %% the DEFINITION line alone is asked for first; nothing replies to
+        %% it here, and the log says so (3.1.0: that question was in no log)
+        check('the two cases refused, the definition asked again', Rs, [derive(tri)-2, derive_definition_fix(tri)-1, derive_repair(tri)-0]),
         (   Log = [round(_, [F1|_])|_], sub_atom(F1, 0, _, _, 'DEFINITION: the case `2305843008139952128 when n >= 2147483647\' holds at no fact\'s input but at an end of the range')
         ->  G1 = said
         ;   G1 = Log
@@ -1633,7 +2132,11 @@ tool :-
         check('with no model: the exit', Exit, 1),
         check('with no model: what it says', Text, 'not made: no model'),
         cocolog_run('-s tools/plan/code.pl -- --method guess the factorial of n 2>&1', Text2, Exit2),
-        check('a method that is none', Exit2-Text2, 1-'--method: plan or derive')
+        check('a method that is none', Exit2-Text2, 1-'--method: plan or derive'),
+        cocolog_run('-s tools/plan/bench.pl -- --method guess factorial 2>&1', Text4, Exit4),
+        cocolog_run('-s tools/plan/bench.pl -- factorial gdc 2>&1', Text5, Exit5),
+        findall(L, ( member(T, [Text4, Text5]), atomic_list_concat([L|_], '\n', T) ), Said),
+        check('and bench.pl says a word that is no task (3.1.0: it was passed over, and the run made by the default method)', [Exit4, Exit5|Said], [1, 1, '--method: no task', 'gdc: no task'])
     ),
     %% tools/plan/compose.pl reads no key and asks no model
     section('tools/plan/compose.pl: a program from facts and a library, no model'),

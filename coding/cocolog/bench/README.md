@@ -28,8 +28,12 @@ the expected output is the one the namespaced version produces.
 | mode | calls | effort | what happens |
 |---|---|---|---|
 | `high` | one | `high` | one call with SKILL.md in the system prompt; no repair |
-| `checked` | up to three | `none` | each failed run sends the output mismatch and the previous program back |
+| `checked` | up to three | `low` | each failed run sends the output mismatch and the previous program back |
 | `no_skill` | one | `high` | the `high` control with the guide omitted; a short generic cocolog prompt |
+
+The efforts are `coding/bench/config.pl`'s, as a run takes them today. The
+sample run below asked `checked` with no effort (`none`), the setting before
+2026-12-27.
 
 The `no_skill` mode is the control for SKILL.md: same task and effort, no
 guide. The system prompt is only a sentence naming cocolog and `main/0`.

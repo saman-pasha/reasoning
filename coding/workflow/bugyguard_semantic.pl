@@ -6,7 +6,8 @@
 %% Reads a completed run directory and exercises new deterministic inputs
 %% against generated targets (or checks configured external tests/acceptance
 %% for repository runs). Writes semantic_review.json (or --out FILE) and exits
-%% 0 only when the semantic probe pass succeeded with no disagreement.
+%% 0 only for the statuses adversarially_reviewed, externally_verified and
+%% consistent_only.
 
 :- use_module('coding/workflow/semantic_review.pl').
 :- use_module(library(json)).
@@ -23,7 +24,7 @@ sem_cli_error(E) :-
 
 sem_cli_main(Args) :-
     sem_cli_parse(Args, sem_cli_opts(Run, OutFile, Limit)),
-    Run \== '',
+    ( Run \== '' -> true ; wp_is_program(['bugyguard_semantic.pl']), throw(sem_usage('--run RUN_DIR is required')) ),
     workflow_semantic_review_run(Run, [out_file(OutFile), probe_limit(Limit)], Report),
     Report = wp_report(Pass, Quality, _, _, _, _),
     wp_json_get(Quality, status, rejected, Status),

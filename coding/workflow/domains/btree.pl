@@ -162,13 +162,15 @@ operation(btree, Name, _, _, _, _) :-
 
 %% ---- reference operations (sorted list, independent) ------------------
 
+%% library(ordsets)' own clauses: bt_insert_sorted/3 and bt_delete_sorted/3
+%% work on the tree's leaves, so a fault in them would be in both.
 reference_operation(btree, insert, Ref, Args, _K, Ref1) :- !,
     bt_k(Args, key, 0, Key),
-    bt_insert_sorted(Ref, Key, Ref1).
+    ord_union(Ref, [Key], Ref1).
 
 reference_operation(btree, delete, Ref, Args, _K, Ref1) :- !,
     bt_k(Args, key, 0, Key),
-    bt_delete_sorted(Ref, Key, Ref1).
+    ord_subtract(Ref, [Key], Ref1).
 
 reference_operation(btree, Name, _, _, _, _) :-
     format(atom(M), 'unknown reference operation ~w', [Name]),
@@ -176,28 +178,42 @@ reference_operation(btree, Name, _, _, _, _) :-
 
 %% ---- traces ------------------------------------------------------------
 
-generate_trace(btree, Seed, Steps, _K, Ops) :-
+%% How many keys a trace has grows with the degree T: a node splits at 2T - 1
+%% keys, and a tree that never splits tests no split, borrow, merge or root
+%% contraction.
+generate_trace(btree, Seed, Steps, K, Ops) :-
+    bt_expected_t(K, T),
+    Range is 12 * T,
+    Below is 2 * T,
     set_random(seed(Seed)),
     findall(op(Name, json([key-Key])),
             ( between(1, Steps, _),
-              Key is random(24) - 4,
+              Key is random(Range) - Below,
               R is random(100),
               ( R < 55 -> Name = insert ; Name = delete )
             ),
             Ops).
 
 scripted_traces(btree, K, [Trace1, Trace2, Trace3, Trace4]) :-
-    bt_expected_t(K, _),
-    bt_ops_ins([1,2,3,4,5,6,7,8,9,10], Ops1),
+    bt_expected_t(K, T),
+    N is 5 * T,
+    numlist(1, N, Up),
+    reverse(Up, Down),
+    bt_ops_ins(Up, Ops1),
     Trace1 = trace('ascending-splits', Ops1),
-    bt_ops_ins([10,9,8,7,6,5,4,3,2,1], Ops2),
+    bt_ops_ins(Down, Ops2),
     Trace2 = trace('descending-splits', Ops2),
-    bt_ops_ins([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], Ops3a),
-    bt_ops_del([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], Ops3b),
+    N3 is 15 * T // 2,
+    numlist(1, N3, All),
+    bt_ops_ins(All, Ops3a),
+    bt_ops_del(All, Ops3b),
     append(Ops3a, Ops3b, Ops3),
     Trace3 = trace('delete-all-merges', Ops3),
-    bt_ops_ins([5,3,8,1,4,7,9,2,6,10,11,12], Ops4a),
-    bt_ops_del([5,8,3,12,1,10,4,6,11,7,2,9], Ops4b),
+    J is T - 2,
+    findall(X, ( between(0, J, B), member(K0, [5,3,8,1,4,7,9,2,6,10,11,12]), X is K0 + 12 * B ), In4),
+    findall(X, ( member(K0, [5,8,3,12,1,10,4,6,11,7,2,9]), between(0, J, B), X is K0 + 12 * B ), Out4),
+    bt_ops_ins(In4, Ops4a),
+    bt_ops_del(Out4, Ops4b),
     append(Ops4a, Ops4b, Ops4c),
     bt_ops_ins([4,4,5], Ops4d),
     append(Ops4c, Ops4d, Ops4),
@@ -609,6 +625,6 @@ bt_borrow_right(n(Keys, Children), Idx, n(Keys1, Children1)) :-
     bt_replace_nth(Children, Idx, n(CKeys1, CCh1), ChA),
     bt_replace_nth(ChA, RI, n(RKeys1, RCh1), Children1).
 
-%% Repair hook (the B-Tree domain has no injected faults; reachable is
-%% absent, so a failing B-Tree trace is reported unresolved).
+%% Repair hook: the B-Tree domain has no injected fault and no repair, so a
+%% failing B-Tree trace is reported unresolved.
 repair(btree, _, _, _) :- fail.

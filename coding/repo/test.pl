@@ -350,8 +350,11 @@ p_mend_step(Rp, W) :-
     check('a line for other files: the step''s own names have the next number, no other word', St/L1, [g2]/'check "the title" "$(g3_r "$N" a1.cpp a2.cpp)" "$(g3_r clang a1.cpp a2.cpp)"'),
     step_renumber('f 1.0.2 g2_r $HERE/g2 2>&1 md2 1.0.24 g22', [1, 0, 2], [1, 0, 3], [g2], Rn), check('... in any text', Rn, 'f 1.0.3 g3_r $HERE/g3 2>&1 md2 1.0.24 g22'),
     review_gates_named(Rp, Gs), check('a gate says a verdict and is no chain of the others', Gs, ['test/old.sh', 'test/quick.sh', 'test/run.sh']),
-    %% the step itself
-    ( catch(mend_step(Rp, W, [jobs(2), review(0)], St1), step_stopped, fail) -> true ; St1 = none ), ( St1 = step(Va, Cm, Vs, Ns) -> findall(N-C, member(v(N, C, _), Vs), NCs) ; NCs = none ),
+    %% the step itself. Somebody works in the checkout meanwhile: a gate writes there, into a file that git ignores
+    format(atom(Uf), '~w/user.toy.txt', [Rp]), write_file_from_codes(Uf, "before\n"), setenv('TOY_USER', Uf),
+    ( catch(mend_step(Rp, W, [jobs(2), review(0)], St1), step_stopped, fail) -> true ; St1 = none ), unsetenv('TOY_USER'),
+    ( catch(read_file_to_codes(Uf, Uc), _, fail) -> atom_codes(Ua, Uc) ; Ua = none ), check('a file that git ignores and that somebody wrote while the step was made stays as he left it', Ua, 'later\n'),
+    ( St1 = step(Va, Cm, Vs, Ns) -> findall(N-C, member(v(N, C, _), Vs), NCs) ; NCs = none ),
     check('the repair is the next step, each of its proofs green', Va/NCs, '1.0.3'/[checks-green, old-green, broken-green, gate('test/quick.sh')-green, gate('test/run.sh')-green]),
     %% a change of one rule has a broken copy too: the compiler without it
     ( ms_fact(place, Pl1), ms_fact(programs, Pg1), ms_fact(base, Ba1), nb_getval('$md', Md1), Md1 = md(Wm, _, Tm, Jm), nb_setval('$md', md(Wm, Ba1, Tm, Jm)), ms_needed([apart_first:1], Pl1, Pg1, Rs1, Br1, _), nb_setval('$md', Md1), ( Br1 = [apart_first-Ba1] -> Bw1 = base ; Bw1 = Br1 ) -> true ; Rs1 = none, Bw1 = none ), check('a change of one rule is needed as a whole', Rs1/Bw1, [apart_first:1]/base),

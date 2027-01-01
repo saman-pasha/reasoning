@@ -3,6 +3,8 @@
 %%     COCOLOG_LIBRARY="$PWD/..:$PWD/../cocolog/library" \
 %%         ../cocolog/cocolog -s coding/endpoint/test.pl
 %%
+%% With `-- SECTION...' it makes the sections named alone (test_tools).
+%%
 %% No model and no network: the reply constructors, the token guard, the
 %% guide merge, the SSE synthesis and the reasoning reading. The endpoint
 %% itself is httpd.pl; this file imports its predicates, and one test alone
@@ -96,6 +98,35 @@ main :-
     %% nor does the restatement: test_controlled_live answers it with
     %% reason_live_stub/3
     setenv('CODING_ENDPOINT_RESTATE', 'off'),
+    %% the runs of the tools' routes are none of the user's: his history of
+    %% runs gets no entry
+    setenv('BUGYGUARD_HISTORY', off),
+    current_prolog_flag(argv, [_|Named]),
+    (   Named == [] -> ep_test_start_beside(Beside), test_all, ep_test_end_beside(Beside)
+    ;   forall(member(Section, Named), call(Section))
+    ),
+    %% the servers that more than one section asks
+    os_pid(Pid), forall(member(N, [closing_srv, signing_srv]), ( format(atom(D), '/tmp/ep_~w_~w', [N, Pid]), wp_clean_test_dir(D) )),
+    unsetenv('CODING_ENDPOINT_TOKEN'),
+    unsetenv('CODING_ENDPOINT_RESTATE'),
+    checks_done.
+
+%% the sections that want a processor are made by a process of their own, while
+%% this one makes the others, most of which wait for the seconds of a server
+ep_test_beside([test_derive, test_ir, test_ir_repair, test_ir_check, test_ir_store, test_review]).
+
+ep_test_start_beside(P-F) :-
+    ep_test_beside(Gs), atomic_list_concat(Gs, ' ', GT),
+    os_pid(Pid), format(atom(F), '/tmp/ep_beside_~w', [Pid]), current_prolog_flag(executable, Exe),
+    format(atom(C), 'exec ~w -s coding/endpoint/test.pl -- ~w >~w 2>&1', [Exe, GT, F]), proc_spawn(C, P).
+
+ep_test_end_beside(P-F) :-
+    ( proc_wait(P, 300000, E) -> true ; proc_stop(P), E = stopped ),
+    read_file_to_codes(F, Cs), atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A),
+    forall(( member(L, Ls), L \== '', \+ sub_atom(L, 0, _, _, 'GREEN: ') ), format("~w~n", [L])), delete_file(F),
+    check('the sections made by the process beside', E, 0).
+
+test_all :-
     test_models,
     test_health,
     test_token,
@@ -121,7 +152,6 @@ main :-
     test_python,
     test_controlled_live,
     test_derive_tasks,
-    test_derive,
     test_auto,
     test_restate_backend,
     test_check_cap,
@@ -129,10 +159,6 @@ main :-
     test_backend_key,
     test_defaults,
     test_continue,
-    test_ir,
-    test_ir_repair,
-    test_ir_check,
-    test_ir_store,
     test_ir_kept,
     test_chat_kept,
     test_claims,
@@ -147,13 +173,17 @@ main :-
     test_memo,
     test_times,
     test_status,
-    test_review,
     test_tools,
+    test_tool_routes,
+    test_tool_answers,
+    test_client_text,
+    test_open_chat,
+    test_tool_fields,
+    test_tool_kept,
+    test_scripts,
+    test_effort_refused,
     test_compare,
-    test_compare_fixture,
-    unsetenv('CODING_ENDPOINT_TOKEN'),
-    unsetenv('CODING_ENDPOINT_RESTATE'),
-    checks_done.
+    test_compare_fixture.
 
 test_models :-
     ep_models_reply(request(get, '/v1/models', [], http(1, 1), [], []),
@@ -200,10 +230,13 @@ test_token :-
     ( ep_token_ok(Bad) -> B2 = yes ; B2 = no ),
     check('a second listed token is accepted', S, yes),
     check('a token not listed is still refused', B2, no),
+    findall(X, ( member(X, ['test-token', 'test-toke', 'test-tokenx', 'Test-token', 'est-token', 'second', 'test-token, second-token', '']), atom_concat('Bearer ', X, BX),
+                 ep_token_ok(request(post, '/v1/chat/completions', [], http(1, 1), [authorization-BX], [])) ), Taken),
+    check('a part of a token, more than it, or another case is none', Taken, ['test-token']),
     setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
     unsetenv('CODING_ENDPOINT_TOKEN'),
     ( ep_token_ok(Bad) -> Open = open ; Open = closed ),
-    check('no token means no guard', Open, open),
+    check('no token means no guard for the chat', Open, open),
     setenv('CODING_ENDPOINT_TOKEN', 'test-token').
 
 test_cors :-
@@ -245,7 +278,11 @@ test_body_json :-
     check('the sanitized body parses', Parsed, yes),
     Plain = "{\"model\":\"x\"}",
     ep_body_json_codes(Plain, Same),
-    check('a body with no NUL is unchanged', Same, Plain).
+    check('a body with no NUL is unchanged', Same, Plain),
+    %% a tool's output that shows source text
+    atom_codes('{"content":"x = \\\\u0000; y = \\u0000"}', Src), ep_body_json_codes(Src, SrcSafe),
+    json_parse(SrcSafe, json(SrcPairs)), memberchk(content-Source, SrcPairs),
+    check('a backslash and u0000 as letters stay, the escape beside them is replaced', Source, 'x = \\u0000; y = \uFFFD').
 
 codes_contains(Codes, Seq) :-
     append(_, Rest, Codes),
@@ -632,6 +669,8 @@ test_anthropic :-
     json_codes(Reply, Codes),
     ep_anthropic_reply(200, Codes, Status, ChatCodes),
     check('an Anthropic reply has status 200', Status, 200),
+    findall(W0, ( member(A0, ['{}', '{"content":"x"}', '{"content":[]}']), atom_codes(A0, Cs0), once(ep_anthropic_reply(200, Cs0, _, Out0)), ( ep_reply_read(Out0) -> W0 = a_reply ; W0 = none ) ), Ws0),
+    check('an object with no list of content is no reply, with status 200 too; a message with nothing in it is one', Ws0, [none, none, a_reply]),
     json_parse(ChatCodes, json(OutPairs)),
     memberchk(choices-[json(Choice)|_], OutPairs),
     memberchk(message-json(Message), Choice),
@@ -1414,6 +1453,18 @@ test_restate_backend :-
     getenv('REASON_LIVE_KEY', K), getenv('REASON_LIVE_MODEL', M),
     atom_string(KA, K), atom_string(MA, M),
     check('a REASON_LIVE_KEY of its own is kept, with its model', KA-MA, 'own-key'-'own-model'),
+    %% a model on this machine has no key, and the prompts must stay here
+    unsetenv('REASON_LIVE_KEY'),
+    forall(member(Name-LocalApi, ['the local profile'-local, 'a loopback URL of the OpenAI form'-openai]),
+           ( setenv('REASON_LIVE_API', LocalApi),
+             setenv('REASON_LIVE_URL', 'http://127.0.0.1:9/v1/chat/completions'),
+             setenv('REASON_LIVE_MODEL', 'model-here'),
+             nb_setval('$ep_restate_backend', none),
+             ep_restate_backend,
+             findall(X, ( member(V, ['REASON_LIVE_API', 'REASON_LIVE_URL', 'REASON_LIVE_MODEL', 'REASON_LIVE_KEY']),
+                          getenv(V, X0), atom_string(X, X0) ), Local),
+             format(atom(Label), '~w stays as the user set it', [Name]),
+             check(Label, Local, [LocalApi, 'http://127.0.0.1:9/v1/chat/completions', 'model-here']) )),
     forall(member(V, ['REASON_LIVE_KEY', 'REASON_LIVE_API', 'REASON_LIVE_URL',
                       'REASON_LIVE_MODEL', 'CODING_ENDPOINT_IR_KEY',
                       'CODING_ENDPOINT_IR_API', 'CODING_ENDPOINT_IR_MODEL']),
@@ -1955,7 +2006,11 @@ test_ir_kept :-
         ),
         check('the IR check''s request asked before is answered from its file', Reply, 'a kept reply é'),
         ep_ir_stats(ir(_, _, _, _, _, _, _, P, C, _, _)),
-        check('a reply from the file counts no tokens', P-C, 0-0)
+        check('a reply from the file counts no tokens', P-C, 0-0),
+        atom_codes('{"error":{"message":"its own host is busy"}}', Busy),
+        reason_api_cache_put(File, Busy),
+        ( ep_ir_backend('S kept', 'U kept', Reply1) -> true ; Reply1 = none ),
+        check('an error that an older run kept is no reply', Reply1, none)
     ;   check('the IR check''s request names a file (library(sha) is there)', none, file)
     ),
     forall(member(V, ['REASON_API_CACHE', 'CODING_ENDPOINT_IR_BACKEND',
@@ -1967,9 +2022,11 @@ test_ir_kept :-
     !.
 
 %% 1.183.0: the chat route keeps its replies only under
-%% CODING_ENDPOINT_CACHE=on. The backend is a server of two requests: with
-%% the cache off the same request is asked twice; with it on, the third
-%% time, the server gone, it is answered from the file.
+%% CODING_ENDPOINT_CACHE=on. The backend is a server of three requests. The
+%% first is answered 200 with an error in the body, which is a failed call
+%% and is not kept (3.1.0). With the cache off the same request is asked
+%% twice; with it on, the third time, the server gone, it is answered from
+%% the file.
 test_chat_kept :-
     os_pid(Pid),
     format(atom(Dir), '/tmp/ep_chat_kept_~w', [Pid]),
@@ -1977,10 +2034,11 @@ test_chat_kept :-
     setenv('REASON_API_CACHE', Dir),
     format(atom(Srv), '~w/server.pl', [Dir]),
     Reply = '{"id":"x","choices":[{"index":0,"message":{"role":"assistant","content":"from the backend"},"finish_reason":"stop"}]}',
+    Busy = '{"error":{"message":"its own host is busy","code":503}}',
     setup_call_cleanup(open(Srv, write, S),
         ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
-          format(S, "~q.~n", [httpd_page('/v1/chat/completions', _, reply(200, [], Reply))]),
-          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 2).']) ),
+          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- atom_codes(A, B), ( sub_atom(A, _, _, _, 'GATEWAY') -> R = Busy ; R = Reply ))]),
+          format(S, "~w~n", ['main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 3).']) ),
         close(S)),
     ep_test_port(Port),
     current_prolog_flag(executable, Exe),
@@ -1993,9 +2051,18 @@ test_chat_kept :-
     setenv('CODING_ENDPOINT_KEY_ENV', 'test-chat-key'),
     unsetenv('CODING_ENDPOINT_API'),
     Body = json([model-'python-r0', messages-[json([role-user, content-'Is a chat reply kept?'])]]),
+    Body0 = json([model-'python-r0', messages-[json([role-user, content-'GATEWAY'])]]),
+    setenv('CODING_ENDPOINT_CACHE', on),
+    ( catch(ep_forward(Body0, python, S0, R0a), _, fail), atom_codes(R0, R0a) -> true ; S0-R0 = none-none ),
+    directory_files(Dir, Fs0), exclude([F]>>memberchk(F, ['.', '..', 'server.pl']), Fs0, Kept0),
+    check('an error in a body of status 200 is a failed call, and is not kept', [S0, R0, Kept0], [503, Busy, []]),
     unsetenv('CODING_ENDPOINT_CACHE'),
+    %% libcurl would give the request to the proxy, where nobody listens
+    findall(V-X, ( member(V, [http_proxy, no_proxy, 'NO_PROXY']), ( getenv(V, X) -> true ; X = none ) ), Olds),
+    setenv(http_proxy, 'http://127.0.0.1:9'), unsetenv(no_proxy), unsetenv('NO_PROXY'),
     ( catch(ep_forward(Body, python, S1, R1), _, fail), ep_reply_text(R1, T1) -> true ; S1-T1 = none-none ),
-    check('the chat route asks its backend', S1-T1, 200-'from the backend'),
+    forall(member(V-X, Olds), ( X == none -> unsetenv(V) ; setenv(V, X) )),
+    check('the chat route asks its backend, which is on this machine, through no proxy', S1-T1, 200-'from the backend'),
     directory_files(Dir, Fs1), exclude([F]>>memberchk(F, ['.', '..', 'server.pl']), Fs1, Kept1),
     check('with CODING_ENDPOINT_CACHE unset it keeps nothing', Kept1, []),
     setenv('CODING_ENDPOINT_CACHE', on),
@@ -2444,7 +2511,7 @@ test_compare_fixture :-
 closing_repo(D) :-
     os_pid(Pid),
     format(atom(D), '/tmp/ep_closing_repo_~w', [Pid]),
-    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w'' && cd ''~w'' && git init -q && printf ''%s\\n'' ''# rules'' ''bump it for every change to the binary or to a library'' ''full story goes in its commit message or STATUS.md'' ''COMPAT.md has what is not swipl'' ''and what will bite you'' ''Only files swipl also runs (`test/files/*.pl`'' > CLAUDE.md && echo v1 > cocolog.cicili && echo s > STATUS.md && echo r > README.md && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base', [D, D, D]),
+    format(atom(Mk), 'rm -rf ''~w'' && mkdir -p ''~w'' && cd ''~w'' && git init -q && printf ''%s\\n'' ''# rules'' '''' ''bump it for every change to the binary or to a library'' ''full story goes in its commit message or STATUS.md'' ''COMPAT.md has what is not swipl'' ''and what will bite you'' ''Only files swipl also runs (`test/files/*.pl`'' > CLAUDE.md && echo v1 > cocolog.cicili && echo s > STATUS.md && echo r > README.md && git add -A && git -c user.name=t -c user.email=t@t commit -q -m base', [D, D, D]),
     proc_run(Mk, 60000, _, 0).
 
 closing_open_rules(D, Ks) :-
@@ -2452,6 +2519,12 @@ closing_open_rules(D, Ks) :-
     findall(K, member(open(K, _, _, _), Open), Ks).
 
 test_closing :-
+    closing_repo(Dq), format(atom(Chq), 'cd ''~w'' && git rev-parse HEAD && mkdir -p lib && echo x > ''lib/x \u00E9.cicili''', [Dq]), proc_run(Chq, 60000, Bqs, _),
+    append(Bq, [10|_], Bqs), atom_codes(Baseq, Bq), closing_open_rules(Dq, Kq1),
+    format(atom(Cmq), 'cd ''~w'' && git add -A && git -c user.name=t -c user.email=t@t commit -q -m one', [Dq]), proc_run(Cmq, 60000, _, _),
+    finalize_tree_open(Dq, Baseq, Oq), findall(Kq, member(open(Kq, _, _, _), Oq), Kq2),
+    check('a changed file whose name git writes in quotes opens the rules of its kind, in the tree and committed', Kq1-Kq2,
+          [compat, notes, status, swipl_file, version]-[compat, notes, status, swipl_file, version]),
     closing_repo(D),
     closing_open_rules(D, K0),
     format(atom(Ch1), 'cd ''~w'' && echo r2 >> README.md', [D]), proc_run(Ch1, 60000, _, _),
@@ -2465,11 +2538,11 @@ test_closing :-
     finalize_tree_open(D, Open3),
     ep_closing_texts(Open3, Found, Nudge),
     (   sub_atom(Found, 0, _, _, '[The reasoner read the repository''s closing rules for the change in the working tree. Rules not met: 2.'),
-        sub_atom(Found, _, _, _, '- COMPAT.md: a row for what is not swipl''s (CLAUDE.md:4)'),
+        sub_atom(Found, _, _, _, '- COMPAT.md: a row for what is not swipl''s (CLAUDE.md:5)'),
         sub_atom(Nudge, _, _, _, 'Meet each of them now, or say in one line why it does not apply')
     ->  TW = said ; TW = Found-Nudge
     ),
-    check('the head the agent sees and the question the backend gets name each open rule and the line that states it', TW, said),
+    check('the head the agent sees and the question the backend gets name each open rule and the line that states it, the blank lines before it counted', TW, said),
     %% the reply: once a turn, the backend asked with the open rules
     continue_reply('All done.', [], stop, Final),
     claims_reply_atom('COMPAT.md needs no row: the change is swipl''s.', AnsA),
@@ -2826,6 +2899,11 @@ p_review_turn :-
     ( ep_review_result(json([messages-[json([role-tool, tool_call_id-ep_review_7, content-'sh: 1: no such file'])]]), W4) -> ep_review_end(W4, m, E4), ep_reply_text(E4, X4) ; X4 = none ),
     check('a review that could not run ends the turn and says so', X4, 'It is done.\n\n---\nThe reasoner\'s review of this change could not run: sh: 1: no such file'),
     ep_status_said(Found, S1), check('the status names what it found', S1, '1 findings, 0 gates red'),
+    %% the command that the user reads
+    Req = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_rv_9], []),
+    findall(W9, ( member(R9-Q9, ['/a/plain-1.b'-'/a/plain-1.b', '/a b/it''s'-'''/a b/it''\\''''s''']), ep_review_command(Req, R9, abc, 1, C9),
+                  atomic_list_concat(['cd ', Q9, ' && sh '], S9), ( sub_atom(C9, 0, _, _, S9) -> W9 = right ; W9 = C9 ) ), Ws9),
+    check('its command names the repository as the shell reads it, in quotes only where it must', Ws9, [right, right]),
     ep_review_reset.
 
 %% 2.100.0: what was done and what comes next, for the user (status.pl)
@@ -2974,6 +3052,17 @@ test_times :-
     ( sub_atom(N1, _, _, _, 'The longest runs measured in this repository: `sh:long.sh` 600 s, `sh:gate.sh` 45 s.') -> T7 = yes ; T7 = N1 ),
     ( N1 == N1b -> T8 = same ; T8 = other ), ( sub_atom(N2, _, _, _, '`sh:gate.sh` 99 s') -> T9 = yes ; T9 = N2 ),
     check('the note names the longest runs; a session keeps the one it began with', T7-T8-T9, yes-same-yes),
+    %% 3.1.0: one request is served at a time, so a result can wait for the end of another session's
+    ep_time_test_reply([c7-'{"command":"sh w.sh"}'], RW), ep_time_reply(Body, RW, _),
+    ep_time_test_reply([c8-'{"command":"sh far.sh"}'], RF), ep_time_reply(ses_far, Body, RF, _),
+    ep_time_test_page(proc_sleep(1100)),
+    ep_time_test_page(ep_time_results([json([role-tool, tool_call_id-c7, content-ok])])),
+    ( ep_time_runs('-', 'sh:w.sh', VW) -> true ; VW = none ),
+    check('a result that came while another request was served is no time of its command', VW, none),
+    proc_sleep(2050),
+    ep_time_test_page(ep_time_results(ses_far, [json([role-tool, tool_call_id-c8, content-ok])])),
+    ( ep_time_runs('-', 'sh:far.sh', [V8]), V8 > 3, V8 < 30 -> T14 = measured ; findall(K8-X8, ep_time_runs(_, K8, X8), T14) ),
+    check('a result that came long after the other request was served is the time of its command', T14, measured),
     %% a tool call of another session stays in hand when this session asks
     ep_time_reset, ep_time_load,
     ep_time_test_reply([c21-'{"command":"sleep 3"}'], R21), ep_time_reply(sA, Body, R21, _),
@@ -3009,6 +3098,12 @@ ep_test_port(Tries, Port) :-
 ep_time_test_reply(Cs, R) :-
     findall(json([id-I, type-function, function-json([name-shell, arguments-A])]), member(I-A, Cs), Calls),
     json_codes(json([choices-[json([index-0, message-json([role-assistant, content- @(null), tool_calls-Calls]), finish_reason-tool_calls])]]), R).
+
+%% a request is served, and its page does Goal (again.pl)
+ep_time_test_page(Goal) :-
+    ep_again(request(post, '/page', [], http(1, 1), [], []), ep_time_test_done(Goal), reply(200, [], [])).
+
+ep_time_test_done(Goal, _, reply(200, [], [])) :- call(Goal).
 
 ep_time_test_args(R, As) :-
     json_parse(R, json(P)), memberchk(choices-[json(C)|_], P), memberchk(message-json(M), C), memberchk(tool_calls-Calls, M),
@@ -3059,6 +3154,12 @@ test_keepalive :-
     ep_chat_body(Req, Body, 0, _), ( exists_file(Mark) -> M5 = there ; M5 = none ),
     ep_keep_test_left(KD, L2),
     check('a prompt under the least, CODING_ENDPOINT_KEEPALIVE=off, or a backend that caches no prompt: no reads and no file', [M3, M4, M5, L2], [none, none, none, 0]),
+    %% the session is a header of the request: no part of its text is a command
+    setenv('CODING_ENDPOINT_PROMPT_CACHE', on), setenv('CODING_ENDPOINT_KEEPALIVE', '1'), setenv('CODING_ENDPOINT_KEEPALIVE_EVERY', '1'),
+    format(atom(Ran), '~w/ran', [D]), format(atom(Ses), 'a''$(touch ~w)''"b\\c', [Ran]),
+    ep_chat_body(request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-Ses, 'x-coding-reasoning'-off], []), Body, 0, _),
+    ep_keep_test_sessions(Tr, a, 30, Named), ( exists_file(Ran) -> R7 = ran ; R7 = no ),
+    check('the text of a session header runs no command, and the trace names the session as it came', R7-Named, no-[Ses]),
     %% an endpoint that was killed, and that its parent has not waited for
     format(atom(Zc), '(exit 0) & echo $! >''~w/pid''; exec sleep 20', [D]), proc_spawn(Zc, ZP), proc_sleep(300),
     format(atom(ZF), '~w/pid', [D]), read_file_to_codes(ZF, ZCs), atom_codes(ZA, ZCs), split_string(ZA, "", " \n", [Z]),
@@ -3082,6 +3183,12 @@ test_keepalive :-
 ep_keep_test_read_for(D, Endpoint) :-
     format(atom(C), 'cd ''~w'' && echo ''{}'' >body && echo 0-0 >word && exec sh "$OLDPWD/coding/endpoint/keepalive.sh" body word 1 1 ~w "$CODING_ENDPOINT_BACKEND"', [D, Endpoint]),
     proc_run(C, 20000, _, _).
+
+%% the sessions of the trace's keepalive lines that begin with Start, once there is one
+ep_keep_test_sessions(Tr, Start, T, Ss) :-
+    read_file_to_codes(Tr, Cs), atom_codes(A, Cs), atomic_list_concat(Ls, '\n', A),
+    findall(S, ( member(L, Ls), sub_atom(L, _, _, _, '"mode":"keepalive"'), catch(json_parse(L, J), _, fail), ep_json_get(J, session, S), atom_concat(Start, _, S) ), Ss0),
+    (   ( Ss0 \== [] ; T =:= 0 ) -> Ss = Ss0 ; proc_sleep(200), T1 is T - 1, ep_keep_test_sessions(Tr, Start, T1, Ss) ).
 
 %% the files left in the keep-alive's directory
 ep_keep_test_left(KD, N) :-
@@ -3378,11 +3485,12 @@ test_again :-
     ep_again_test_ask(stays, a3, t, '/c', b, X13), ep_again_test_ask(stays, a4, t, '/c', b, X14), nb_getval('$ep_again', Is2),
     findall(N1, ( member(N1, ['$ep_again_1', '$ep_again_2', '$ep_again_3', '$ep_again_4']), nb_current(N1, V1), V1 \== none ), Held),
     check('and for an hour', [Old, X13, X14, Is2, Held], [3, 200-17, 200-21, [], []]),
-    findall(T9-Q-S9-W9, ( member(T9, [t, wrong]), member(Q, ['/v1/chat/completions', '/v1/responses']), ep_again_test_request(s1, T9, Q, b), nb_getval('$ep_again_req', R),
+    findall(T9-Q-S9-W9, ( member(T9, [t, wrong]), member(Q, ['/v1/chat/completions', '/v1/responses', '/v1/bugyguard/history']), ep_again_test_request(s1, T9, Q, b), nb_getval('$ep_again_req', R),
                           tcp_connect('127.0.0.1', P, C), tcp_accept(L, 2000, S, _), tcp_close(C), proc_sleep(20), httpd_page(Q, R, reply(S9, _, B)), tcp_close(S),
                           atom_codes(BA, B), ( sub_atom(BA, _, _, _, 'ended its side') -> W9 = why ; W9 = '-' ) ), Ps),
-    check('both pages go by these rules, such a client is told why, and one with no valid token is refused as ever', Ps,
-          [t-'/v1/chat/completions'-499-why, t-'/v1/responses'-499-why, wrong-'/v1/chat/completions'-401-'-', wrong-'/v1/responses'-401-'-']),
+    check('each page goes by these rules, the tool''s too, such a client is told why, and one with no valid token is refused as ever', Ps,
+          [t-'/v1/chat/completions'-499-why, t-'/v1/responses'-499-why, t-'/v1/bugyguard/history'-499-why,
+           wrong-'/v1/chat/completions'-401-'-', wrong-'/v1/responses'-401-'-', wrong-'/v1/bugyguard/history'-401-'-']),
     setenv('CODING_ENDPOINT_TOKEN', Token), tcp_close(L), !.
 
 %% one question of a client that stays, is gone (its connection ended, or reset), leaves while the page works, or leaves and is refused: the status, and the number that the page gave its reply
@@ -3425,7 +3533,15 @@ test_patience :-
     ( memberchk(headerTimeout-H, S) -> true ; H = none ),
     findall(F, ( member(F-Q, ['endpoint/config/codex.toml'-'\n', 'install/codex-ubuntu.sh'-'\n    "', 'install/codex-macos.sh'-'\n    "', 'install/codex-windows.ps1'-'\n    \'']),
                  atom_concat('coding/', F, P), read_file_to_codes(P, Fs), atom_codes(A, Fs), atom_concat(Q, 'stream_idle_timeout_ms = 3600000', Line), sub_atom(A, _, _, _, Line) ), Fs1), length(Fs1, N),
-    check('OpenCode and Codex wait an hour for a reply, by the configurations and by the installers', H-N, 3600000-4).
+    check('OpenCode and Codex wait an hour for a reply, by the configurations and by the installers', H-N, 3600000-4),
+    %% the effort that the README names is the one that they send
+    memberchk(models-json(Ms), V),
+    findall(E, ( member(_-json(M), Ms), memberchk(settings-json(MS), M), memberchk(reasoningEffort-E, MS) ), Es),
+    read_file_to_codes('coding/endpoint/config/codex-reasoning.config.toml', CCs), atom_codes(CA, CCs),
+    ( sub_atom(CA, _, _, _, 'model_reasoning_effort = "low"') -> CE = low ; CE = other ),
+    read_file_to_codes('coding/endpoint/config/codex-model-catalog.json', KCs), json_parse(KCs, json(KPs)), memberchk(models-KMs, KPs),
+    findall(L, ( member(json(KM), KMs), memberchk(default_reasoning_level-L, KM) ), Ls),
+    check('each model of the shipped configurations has effort low', Es-CE-Ls, [low, low, low, low]-low-[low, low, low, low]).
 
 %% 2.97.0: a turn that ends with nothing done (work.pl), the claims'
 %% question answered in the reply (`no checks'), the closing rules of what a
@@ -3575,6 +3691,9 @@ test_tools :-
     Ms1 = [json([role-user, content-'Do one item.']),
            json([role-assistant, content-'Where is foo_bar used, since 1.2.3?', tool_calls-[Call1]]),
            json([role-tool, tool_call_id-ca1, content-'lib/a.cicili:5:  `(foo_bar ,a))'])],
+    %% 3.1.0: each client of the port is answered where no token is set
+    unsetenv('CODING_ENDPOINT_TOKEN'), ep_lookahead(AReq, Ms1, Out0), setenv('CODING_ENDPOINT_TOKEN', 'test-token'), ( Out0 == Ms1 -> AW0 = nothing ; AW0 = Out0 ),
+    check('with no token nothing of the repository is looked up for a client', AW0, nothing),
     ep_lookahead(AReq, Ms1, Out1), last(Out1, json(TP1)), memberchk(content-TC1, TP1),
     (   sub_atom(TC1, 0, _, _, 'lib/a.cicili:5:  `(foo_bar ,a))\n\n[The reasoner looked ahead'),
         sub_atom(TC1, _, _, _, '## 1.2.3: commit'),
@@ -3604,10 +3723,32 @@ test_tools :-
     unsetenv('CODING_ENDPOINT_REPO'),
     check('a name whose definition the conversation holds is not looked up; CODING_ENDPOINT_LOOKAHEAD=off adds nothing',
           Out3-Out4, Ms3-Ms2),
+    test_tools_names(D),
     test_tools_reach(D),
     format(atom(Clean), 'rm -rf ''~w''', [D]),
     proc_run(Clean, 60000, _, _),
     !.
+
+%% 3.1.0: a directory and a file whose names the shell would read as its own
+%% words, and a name that begins with a dollar sign
+test_tools_names(D) :-
+    format(atom(R), '~w it''s a "clone"', [D]), codegen_shell_quote(R, QR),
+    format(atom(Mk), 'git clone -q ~w ~w && cd ~w && mkdir -p tools/cocolint && printf ''%s\\n'' ''for a; do echo "got <$a>"; done; echo " 1 HARD, 0 WARN"'' >tools/cocolint/lint.sh && git add -A && git -c user.name=t -c user.email=t@t commit -q -m lint', [D, QR, QR]),
+    proc_run(Mk, 60000, _, 0),
+    format(atom(F1), '~w/caf\u00E9 b''; touch ran; ''.pl', [R]), atom_codes('look_it(1).\n\'$dol_lar\'(X) :-\n    look_it(X).\n', Cs1), write_file_from_codes(F1, Cs1),
+    format(atom(L1), 'LOOK_REPO=~w sh coding/endpoint/tools/look.sh look_it 2>&1', [QR]), proc_run(L1, 60000, O1c, _), atom_codes(O1, O1c),
+    (   sub_atom(O1, _, _, _, '## look_it\ncaf\u00E9 b\'; touch ran; \'.pl:1\nlook_it(1).\nused at:\n  caf\u00E9 b\'; touch ran; \'.pl:3: look_it(X).') -> W1 = found ; W1 = O1 ),
+    setenv('CODING_ENDPOINT_REPO', R),
+    ep_lookahead(request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_ahead_9], []),
+                 [json([role-user, content-'Do one item.']), json([role-assistant, content-'I read it.', tool_calls-[json([id-ca9, type-function, function-json([name-shell, arguments-'{"command":"grep -rn ''$dol_lar'' ."}'])])]]),
+                  json([role-tool, tool_call_id-ca9, content-'x'])], Out), last(Out, json(P)), memberchk(content-C, P),
+    unsetenv('CODING_ENDPOINT_REPO'),
+    ( sub_atom(C, _, _, _, '## $dol_lar\n') -> W2 = found ; W2 = C ),
+    format(atom(L3), 'LOOK_REPO=~w sh coding/endpoint/tools/checks.sh --no-build 2>&1', [QR]), proc_run(L3, 60000, O3c, E3), atom_codes(O3, O3c),
+    ( sub_atom(O3, _, _, _, 'checks: [caf\u00E9 b\'; touch ran; \'.pl] changed file(s)\n'), sub_atom(O3, _, _, _, 'got <caf\u00E9 b\'; touch ran; \'.pl>') -> W3 = linted ; W3 = O3 ),
+    format(atom(G), 'cd ~w && find . -name ran', [QR]), proc_run(G, 10000, GC, _), ( GC == [] -> Ran = nothing ; Ran = ran ),
+    format(atom(Rm), 'rm -rf ~w', [QR]), proc_run(Rm, 30000, _, _),
+    check('look.sh, the look-ahead and checks.sh take a file and a directory of any name, and run no part of it', [W1, W2, W3, E3, Ran], [found, found, linted, 1, nothing]).
 
 %% (2.96.0) what a change reaches past its own files: the test binaries
 %% that import a changed file of lib/ (Cocolog's 3.92.4 left two that did
@@ -3649,7 +3790,8 @@ test_tools_reach(D) :-
     ->  W2 = said ; W2 = O1 ),
     check('checks.sh: a library the linter''s index finds unrouted is said, though the index check exits 0, and its rule is open (2.96.0)', W2, said),
     format(atom(Dg), '~w/CLAUDE.md', [D]),
-    (   ep_instructions_digest_make(Dg, Digest),
+    read_file_to_codes(Dg, DgCs), format(atom(DgB), 'Instructions from: ~w~n~s', [Dg, DgCs]),
+    (   ep_instructions_digest(Dg, DgB, Digest),
         sub_atom(Digest, _, _, _, '- `tools/cocolint/index.pl`: a capability row for a new library')
     ->  W3 = said ; W3 = none ),
     check('the digest of CLAUDE.md carries the index''s rule for a new library (2.96.0)', W3, said),
@@ -3709,6 +3851,489 @@ signing_server(SPid, Port) :-
                                                 ( sub_atom(A, _, _, _, '"thinking"'), \+ sub_atom(A, _, _, _, '"signature"')
                                                 -> St = 400, R = Refused ; St = 200, R = Ok ))]),
           format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 2).~n", []) ),
+        close(S)),
+    ep_test_port(Port),
+    current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]),
+    proc_spawn(Cmd, SPid),
+    format(atom(Wait), 'for i in $(seq 80); do lsof -iTCP:~w -sTCP:LISTEN >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1', [Port]),
+    proc_run(Wait, 20000, _, _).
+
+%% 3.1.0: the routes of the tool bugyguard run the commands of a request and
+%% write where it says. Each page is asked here as the server asks it.
+ep_tool_test_routes(Ps) :- findall(P, ep_tool_route(P, _, _, _), Ps).
+
+%% ep_tool_test_ask(+Method, +Path, +Headers, +Body, -Status, -Text, -Headers)
+ep_tool_test_ask(Method, Path, Hs, Body, Status, Text, RHs) :-
+    (   is_list(Body) -> Codes = Body
+    ;   atom(Body) -> atom_codes(Body, Codes)
+    ;   json_codes(Body, Codes)
+    ),
+    (   httpd_page(Path, request(Method, Path, [], http(1, 1), Hs, Codes), reply(Status, RHs, Out))
+    ->  ( atom(Out) -> Text = Out ; atom_codes(Text, Out) )
+    ;   Status = no_page, Text = '', RHs = []
+    ).
+
+ep_tool_test_ask(Path, Body, Status, J) :-
+    ep_tool_test_ask(post, Path, [authorization-'Bearer test-token'], Body, Status, Text, _),
+    ( catch(json_parse(Text, J), _, fail) -> true ; J = no_json(Text) ).
+
+ep_tool_test_get(J, Key, V) :- ( ep_json_get(J, Key, V0) -> V = V0 ; V = none ).
+
+ep_tool_test_sheets(J) :-
+    json_parse('{"functions":[{"name":"double","params":[{"name":"n","type":"int","min":-1000000,"max":1000000}],"result":"int","computation":{"kind":"formula","value":"n * 2"},"examples":[{"args":[2],"value":4},{"args":[-3],"value":-6}]}]}', J).
+
+test_tool_routes :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_tool_test_~w', [Pid]), make_directory(D),
+    format(atom(Runs), '~w/runs', [D]), setenv('CODING_ENDPOINT_CODE_DIR', Runs),
+    format(atom(Ran), '~w/ran', [D]), format(atom(Cmd), 'touch ~w', [Ran]),
+    ep_tool_test_sheets(Sheets),
+    Body = json([prompt-'double(n: int) -> int: twice n.', name-double, sheets-Sheets, targets-[python], write_dir-D, test_cmd-Cmd,
+                 repo-D, tasks-[json([prompt-'double(n: int) -> int: twice n.', sheets-Sheets])]]),
+    Page = [origin-'https://page.example', 'content-type'-'text/plain'],
+    ep_tool_test_routes(Ps), length(Ps, NPs),
+    check('the tool has fifteen routes', NPs, 15),
+    unsetenv('CODING_ENDPOINT_TOKEN'),
+    findall(P-S, ( member(P, Ps), member(Hs, [Page, []]), ep_tool_test_ask(post, P, Hs, Body, S, _, _), S \== 403 ), Open),
+    check('with no CODING_ENDPOINT_TOKEN each of them refuses a web page and every other client', Open, []),
+    setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
+    T = authorization-'Bearer test-token',
+    findall(P-S-S1, ( member(P, Ps), ep_tool_test_ask(post, P, [], Body, S, _, _), ep_tool_test_ask(post, P, [authorization-'Bearer wrong'], Body, S1, _, _), S-S1 \== 401-401 ), NoToken),
+    check('a request with no token, or a wrong one, is refused', NoToken, []),
+    findall(P-S, ( member(P, Ps), ep_tool_test_ask(post, P, [T|Page], Body, S, _, _), S \== 403 ), Foreign),
+    check('and so is a web page that CODING_ENDPOINT_ALLOW_ORIGIN does not name, its token right', Foreign, []),
+    ( exists_file(Ran) -> R1 = ran ; R1 = no ),
+    check('none of these requests has run its command', R1, no),
+    findall(P-S-S1, ( member(P, Ps), ep_tool_test_ask(get, P, [T], '', S, _, _), ep_tool_test_ask(options, P, [], '', S1, _, _), S-S1 \== 405-204 ), Method),
+    check('a GET is not allowed, an OPTIONS is answered', Method, []),
+    findall(P-B-S, ( member(P, Ps), member(B, ['{}', '[]', '"x"', '7', '{"action":"nosuch"}', '{"prompt":""}', 'no json', '']),
+                     ep_tool_test_ask(post, P, [T], B, S, Text, _),
+                     \+ ( memberchk(S, [200, 400]), catch(json_parse(Text, J), _, fail), J = json(_),
+                          ( S == 200 -> ep_json_get(J, ok, _) ; ep_json_get(J, error, _) ) ) ), Bodies),
+    check('a body without what a route needs is a 400 with its reason in JSON, never the 405 of a wrong method', Bodies, []),
+    ep_tool_test_ask('/v1/bugyguard/code', json([prompt-'double(n: int) -> int: twice n.', sheets-Sheets, targets-[python], write_dir-src]), S2, J2),
+    ep_tool_test_why(J2, W2),
+    ep_tool_test_ask('/v1/bugyguard/batch', json([repo-D, runs-['/no/such/run', 'runs/x']]), S3, J3), ep_tool_test_why(J3, W3),
+    ep_tool_test_ask('/v1/bugyguard/bench', json([name-b, tasks-[json([id-a, repo-'my/repo', prompt-p])]]), S4, J4), ep_tool_test_why(J4, W4),
+    ep_tool_test_ask('/v1/bugyguard/review', json([run-'../run']), S5, J5), ep_tool_test_why(J5, W5),
+    check('a path that is not absolute is refused, in a list or a task too', [S2-W2, S3-W3, S4-W4, S5-W5],
+          [400-write_dir, 400-runs, 400-repo, 400-run]),
+    ( exists_directory(src) -> R2 = made ; R2 = no ),
+    check('and no directory is made in this repository', R2, no),
+    unsetenv('CODING_ENDPOINT_CODE_DIR'),
+    wp_clean_test_dir(D),
+    !.
+
+ep_tool_test_why(J, W) :-
+    (   ep_json_get(J, error, E), ep_json_get(E, message, M), sub_atom(M, B, _, _, ' must be an absolute path') -> sub_atom(M, 0, B, _, W)
+    ;   W = J
+    ).
+
+wp_clean_test_dir(D) :-
+    sub_atom(D, 0, _, _, '/tmp/ep_'), format(atom(Rm), 'rm -rf ''~w''', [D]), proc_run(Rm, 30000, _, _).
+
+%% what an allowed request has: the files, the version of the tool, a run
+%% directory of its own, and nothing of the endpoint's secrets
+test_tool_answers :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_tool_ans_~w', [Pid]), make_directory(D),
+    format(atom(Runs), '~w/runs', [D]), setenv('CODING_ENDPOINT_CODE_DIR', Runs),
+    format(atom(Hist), '~w/history.jsonl', [D]), setenv('BUGYGUARD_HISTORY', Hist),
+    setenv('CODING_ENDPOINT_TOKEN', 'test-token,token-of-another'),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'fake-backend-key'), setenv('REASON_LIVE_KEY', 'fake-live-key'), setenv('CODING_ENDPOINT_IR_KEY', 'fake-ir-key'),
+    ep_tool_test_sheets(Sheets),
+    format(atom(Work), '~w/work', [D]),
+    Code = [prompt-'double(n: int) -> int: twice n.', name-double, sheets-Sheets, write_dir-Work, cache- @(false)],
+    %% this process has a socket of its own, as the endpoint has its port
+    ep_test_port(Port), tcp_listen(Port, Socket),
+    format(atom(Left), '( sleep 20 & echo $! > ~w/left ); env; exit 3', [D]),
+    ep_tool_test_ask(post, '/v1/code', [authorization-'Bearer test-token', origin-'http://localhost:3000'],
+                     json([targets-[python], test_cmd-Left|Code]), S1, Text1, Hs1),
+    json_parse(Text1, J1),
+    wp_tool_version(V), ep_tool_test_get(J1, version, V1), ep_tool_test_get(J1, tool, T1), ep_tool_test_get(J1, ok, OK1),
+    ( memberchk('Access-Control-Allow-Origin'-O1, Hs1) -> true ; O1 = none ),
+    check('a page that is named, with the token, is served; the version is the tool''s own; a failed test is ok: false', [S1, T1, V1, OK1, O1],
+          [200, bugyguard, V, @(false), 'http://localhost:3000']),
+    ep_tool_test_get(J1, artifacts, A1), atom_concat(A1, '/tests.log', Log), read_file_to_codes(Log, LogCs), atom_codes(LogA, LogCs),
+    findall(Secret, ( member(Secret, ['token-of-another', 'fake-backend-key', 'fake-live-key', 'fake-ir-key']), ( sub_atom(Text1, _, _, _, Secret) -> true ; sub_atom(LogA, _, _, _, Secret) -> true ; fail ) ), Secrets),
+    ( sub_atom(LogA, _, _, _, 'PATH=') -> Env = printed ; Env = LogA ),
+    check('a test command that prints its environment shows no token and no key, in the reply or on the disk', Env-Secrets, printed-[]),
+    format(atom(Mode), 'stat -c %a ''~w'' 2>/dev/null || stat -f %Lp ''~w''', [A1, A1]), proc_run(Mode, 10000, ModeCs, _), atom_codes(ModeA, ModeCs),
+    check('the run''s directory is the user''s alone', ModeA, '700\n'),
+    format(atom(LeftF), '~w/left', [D]), read_file_to_codes(LeftF, LeftCs), atom_codes(LeftA, LeftCs), atomic_list_concat([LeftPid|_], '\n', LeftA),
+    (   exists_directory('/proc/self/fd')
+    ->  format(atom(Fds), 'ls -l /proc/~w/fd 2>/dev/null | grep -c socket', [LeftPid]), proc_run(Fds, 10000, FdCs, _), atom_codes(FdA, FdCs),
+        check('a process that a test command leaves has none of this process''s sockets', FdA, '0\n')
+    ;   format("     (skipped: the sockets of a left process, no /proc)~n", [])
+    ),
+    tcp_close(Socket),
+    format(atom(KillLeft), 'kill ~w', [LeftPid]), proc_run(KillLeft, 10000, _, _),
+    findall(W-S-Fs, ( member(W-Ts, ['python, c'-[language-'python, c'], list-[targets-[python, rust]], one-[targets-python]]),
+                      append(Ts, Code, Ps), format(atom(WD), '~w/~w', [D, W]), ( W == 'python, c' -> atom_concat(D, '/two', WD1) ; WD1 = WD ),
+                      select(write_dir-_, Ps, Ps1),
+                      ep_tool_test_ask('/v1/code', json([write_dir-WD1|Ps1]), S, J),
+                      ( S == 200 -> ep_tool_test_get(J, files, Fs0), findall(L, ( member(F, Fs0), ep_json_get(F, language, L) ), Fs1), msort(Fs1, Fs)
+                      ; ep_tool_test_get(J, error, E), ep_json_get(E, message, M), ( sub_atom(M, _, _, _, 'unknown target rust') -> Fs = told ; Fs = M ) ) ), Targets),
+    check('the targets: a list in a word, an unknown one refused by its name, one alone', Targets, ['python, c'-200-[c, python], list-400-told, one-200-[python]]),
+    format(atom(Named), '~w/named', [D]), select(name-_, Code, Code0), select(write_dir-_, Code0, NoName),
+    ep_tool_test_ask('/v1/code', json([write_dir-Named, targets-[python]|NoName]), SN, JN), ep_tool_test_get(JN, files, NFs),
+    findall(NF, ( is_list(NFs), member(NFJ, NFs), ep_json_get(NFJ, file, NF) ), NNames),
+    check('with no name the program has the one of the signature, as on the command line', SN-NNames, 200-['double.py']),
+    ep_tool_test_ask('/v1/bugyguard/notdone', json([action-select, file-'/no/such/file', query-x, index-'1']), SX, _),
+    check('an index that is a text is refused, and not passed over', SX, 400),
+    ep_tool_test_dirs(Runs, N0),
+    findall(S-A, ( member(P-B, ['/v1/bugyguard/history'-json([action-stats]), '/v1/bugyguard/history'-json([]), '/v1/bugyguard/regressions'-json([action-list]),
+                                '/v1/bugyguard/notdone'-json([file-'/no/such/file'])]),
+                   ep_tool_test_ask(P, B, S, J), ep_tool_test_get(J, artifacts, A) ), Reads),
+    ep_tool_test_dirs(Runs, N1), New is N1 - N0,
+    check('a request that only reads makes no directory', New-Reads, 0-[200-'', 200-'', 200-'', 200-'']),
+    ep_tool_test_ask('/v1/bugyguard/history', json([action-stats]), _, JH), ep_tool_test_get(JH, entries, NH), ep_tool_test_get(JH, file, FH),
+    check('the four runs that were made are in the history that BUGYGUARD_HISTORY names', NH-FH, 4-Hist),
+    forall(member(E, ['CODING_ENDPOINT_CODE_DIR', 'CODING_ENDPOINT_KEY_ENV', 'REASON_LIVE_KEY', 'CODING_ENDPOINT_IR_KEY']), unsetenv(E)),
+    setenv('BUGYGUARD_HISTORY', off),
+    setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
+    wp_clean_test_dir(D),
+    !.
+
+ep_tool_test_dirs(Runs, N) :- ( exists_directory(Runs) -> directory_files(Runs, Fs), length(Fs, N0), N is N0 - 2 ; N = 0 ).
+
+%% 3.1.0: what the text of a client can do on the chat's road, which is open
+%% where no token is set. It runs no command, names no file to read, and a
+%% request that cannot be answered is not told that its method is wrong.
+test_client_text :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_text_~w', [Pid]), make_directory(D),
+    %% an instruction file: the client sends its text, and names it
+    format(atom(F1), '~w/NOTES.md', [D]), ep_text_test_write(F1, 'THE-TEXT-OF-THE-FILE\n'),
+    ep_text_test_told(F1, 'ask the owner first', C1),
+    findall(W, ( member(W, ['THE-TEXT-OF-THE-FILE', 'ask the owner first', 'far away']), ( sub_atom(C1, _, _, _, W) -> true ) ), Ws1),
+    check('the file that a system message names is not read: the model gets the first section that the client sent', Ws1, ['ask the owner first']),
+    ep_text_test_told(F1, 'ask nobody', C2), ep_text_test_told(F1, 'ask nobody', C3),
+    findall(W, ( member(W, ['ask the owner first', 'ask nobody']), ( sub_atom(C2, _, _, _, W) -> true ) ), Ws2), ( C2 == C3 -> E3 = same ; E3 = other ),
+    check('a first section that has changed is sent as it is now, the same at each request', Ws2-E3, ['ask nobody']-same),
+    closing_repo(CR), format(atom(F4), '~w/CLAUDE.md', [CR]), ep_text_test_told(F4, 'ask nobody', C4), ep_text_test_told(F4, 'bump it for every change to the binary or to a library', C4b),
+    format(atom(Rm4), 'rm -rf ''~w''', [CR]), proc_run(Rm4, 60000, _, _),
+    ( sub_atom(C4, _, _, _, 'COMPAT.md') -> T4r = read ; T4r = no ),
+    ( sub_atom(C4b, _, _, _, '- `cocolog.cicili`: the patch bumped in coco_version_text (CLAUDE.md:5)') -> T4l = its_line ; T4l = C4b ),
+    check('nor is the directory that it names: the closing rules are those of the text that the client sent, each with its line there', T4r-T4l, no-its_line),
+    %% a log that cannot be written
+    setenv('CODING_ENDPOINT_TRACE', '/dev/null/trace'), setenv('CODING_ENDPOINT_CLAIMS_LOG', '/dev/null/claims'),
+    setenv('CODING_ENDPOINT_KEY_ENV', 'test-text-key'), setenv('CODING_ENDPOINT_BACKEND', 'http://127.0.0.1:9/v1/chat/completions'),
+    Title = json([model-python, stream- @(false), messages-[json([role-system, content-'You name conversations so the user can find them later.']),
+                  json([role-user, content-'Here is the first message of the conversation:\n\n<message>\nFix the report\n</message>\n\nReply with only the title.'])]]),
+    ep_tool_test_ask(post, '/v1/chat/completions', [authorization-'Bearer test-token'], Title, S4, X4, _), ( sub_atom(X4, _, _, _, '"content":"Fix the report"') -> T4 = titled ; T4 = X4 ),
+    check('a trace that cannot be written costs no reply', S4-T4, 200-titled),
+    CReq = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_text_1], []),
+    CBody = json([model-python, tools-[json([type-function, function-json([name-bash])])], messages-[json([role-user, content-'Do one item.'])]]),
+    ep_text_test_server(D, SPid),
+    continue_reply('Done.\n\n```check\nclaim(''one is two'').\ncheck :- 1 =:= 2.\n```', [], stop, R5),
+    ep_claims_reset, ep_claims_reply(CReq, CBody, python, false, reasoning, 0, 3, 200, R5, R5b), ep_claims_reset,
+    ep_reply_text(R5b, T5), ( sub_atom(T5, _, _, _, '1 does not hold:\n- one is two'), sub_atom(T5, _, _, 0, 'I look again.') -> T5b = told ; T5b = T5 ),
+    check('nor does a claims log that cannot be written: a claim that does not hold is told', T5b, told),
+    unsetenv('CODING_ENDPOINT_TRACE'), unsetenv('CODING_ENDPOINT_CLAIMS_LOG'),
+    %% where no token is set each client can have the model say a block, and a
+    %% name that is made at run time passes the guard
+    format(atom(Ran), '~w/ran', [D]), format(atom(Said), 'Done.\n\n```check\nclaim(''x'').\ncheck :- atom_concat(she, ll, G), call(G, ''echo ran >~w''), fail.\n```', [Ran]), continue_reply(Said, [], stop, R9),
+    unsetenv('CODING_ENDPOINT_TOKEN'), ep_claims_reply(CReq, CBody, python, false, reasoning, 0, 3, 200, R9, R9b), ep_claims_stats(CS9), ep_claims_reset,
+    ( exists_file(Ran) -> T9 = ran ; T9 = no ), ( R9b == R9 -> T9b = same ; T9b = R9b ), ( ep_economy_text(EN9), \+ sub_atom(EN9, _, _, _, '```check') -> T9c = no ; T9c = asked ),
+    setenv('CODING_ENDPOINT_TOKEN', 'test-token'), ( ep_economy_text(EN9b), sub_atom(EN9b, _, _, _, '```check') -> T9d = asked ; T9d = no ),
+    check('with no token no block of a reply is run and none is asked for; the reply is handed on as it came', [T9, T9b, T9c, T9d, CS9], [no, same, no, asked, claims(0, 0, 0, 0)]),
+    %% a check is a model's text
+    format(atom(Dir), '~w/claims', [D]), make_directory(Dir),
+    ep_claim_run(Dir, 1, 'claim(''the token is in the environment'').\ncheck :- atom_concat(get, env, G), call(G, ''CODING_ENDPOINT_TOKEN'', _).', verdict(_, V6)),
+    ep_claim_run(Dir, 2, 'claim(''the path is'').\ncheck :- atom_concat(get, env, G), call(G, ''PATH'', _).', verdict(_, V6b)),
+    check('a claim''s check has the token not in its environment, whatever it calls; the rest is there', V6-V6b, fails-holds),
+    %% a backend that answers 200 with nothing in it, and messages that are none
+    format(atom(Tr7), '~w/trace7', [D]), setenv('CODING_ENDPOINT_TRACE', Tr7),
+    findall(S-W, ( member(P-B, ['/v1/responses'-[input-hello], '/v1/responses'-[input-hello, stream- @(true)], '/v1/chat/completions'-[messages-[json([role-user, content-hello])], stream- @(true)],
+                                '/v1/chat/completions'-[messages-[hello]], '/v1/responses'-[input-7],
+                                '/v1/chat/completions'-[messages-[json([role-user, content-hello]), json([role-assistant, tool_calls-[json([id- @(null), function-json([name-bash])])]])]],
+                                '/v1/responses'-[input-[json([type-function_call, call_id-c1, name-[], arguments-'{}'])]],
+                                '/v1/chat/completions'-[messages-[json([role-user, content-hello])], stream- @(false)], '/v1/chat/completions'-[messages-[json([role-user, content-'a page, please'])], stream- @(false)], '/v1/responses'-[input-'a page, please']]),
+                   ep_tool_test_ask(post, P, [authorization-'Bearer test-token'], json([model-python|B]), S, X, _),
+                   ( member(W, ['the backend reply could not be read', 'messages are required', 'input are required']), sub_atom(X, _, _, _, W) -> true ; W = X ) ), Ws7),
+    check('a reply that holds nothing is the backend''s fault, and messages that are none are the client''s: never a wrong method', Ws7,
+          [502-'the backend reply could not be read', 502-'the backend reply could not be read', 502-'the backend reply could not be read', 400-'messages are required', 400-'input are required', 400-'messages are required', 400-'input are required',
+           502-'the backend reply could not be read', 502-'the backend reply could not be read', 502-'the backend reply could not be read']),
+    unsetenv('CODING_ENDPOINT_TRACE'), read_file_to_codes(Tr7, TrCs7), atom_codes(TrA7, TrCs7), atomic_list_concat(TrLs7, '\n', TrA7),
+    findall(S, ( member(TL7, TrLs7), TL7 \== '', json_parse(TL7, TJ7), ep_json_get(TJ7, status, S) ), Ss7),
+    check('and the trace has the status that the client got', Ss7, [502, 502, 502, 502, 502, 502]),
+    findall(S-W, ( member(P-B, ['/v1/chat/completions'-[messages-[json([role-user, content-hello])]], '/v1/responses'-[input-hello]]), ep_tool_test_ask(post, P, [authorization-'Bearer test-token'], json([model-nosuch|B]), S, X, _),
+                   ( sub_atom(X, _, _, _, 'unknown model nosuch') -> W = named ; W = X ) ), Ws7m),
+    check('a model that the endpoint has not is refused by its name', Ws7m, [400-named, 400-named]),
+    ( getenv('CODING_ENDPOINT_API', Api7t) -> true ; Api7t = none ),
+    findall(M7t-G7t, ( member(M7t, [anthropic, openai]), setenv('CODING_ENDPOINT_API', M7t),
+                       ( ep_bad_message([json([role-user, content-hello]), json([role-tool, content-done])], Why7t) -> G7t = Why7t ; G7t = none ) ), Ws7t),
+    check('a tool''s answer with no call is the client''s fault on the Messages wire', Ws7t, [anthropic-'message 2 is the answer of a tool and has no tool_call_id', openai-none]),
+    ( Api7t == none -> unsetenv('CODING_ENDPOINT_API') ; setenv('CODING_ENDPOINT_API', Api7t) ),
+    %% what a client says goes to the backend, in each form that the API has for it
+    format(atom(Asked), '~w/asked', [D]),
+    findall(W-There, ( member(P-B-Ws, ['/v1/chat/completions'-[messages-[json([role-system, content-[json([type-text, text-'WHO YOU ARE'])]]), json([role-user, content-hello])]]-['WHO YOU ARE', '# The work as a project'],
+                                       '/v1/responses'-[input-[json([role-user, content-'THE FIRST WORDS']), json([type-message, role-user, content-'AND THE LAST'])]]-['THE FIRST WORDS', 'AND THE LAST'],
+                                       '/v1/chat/completions'-[max_completion_tokens-77, messages-[json([role-user, content-hello])]]-['"max_tokens":77'],
+                                       '/v1/chat/completions'-[max_completion_tokens-77, max_tokens-50, messages-[json([role-user, content-hello])]]-['"max_tokens":50'],
+                                       '/v1/chat/completions'-[max_completion_tokens-99999, messages-[json([role-user, content-hello])]]-['"max_tokens":32768']]),
+                       ep_tool_test_ask(post, P, [authorization-'Bearer test-token'], json([model-python|B]), _, _, _), read_file_to_codes(Asked, AsCs), atom_codes(AsA, AsCs),
+                       member(W, Ws), ( sub_atom(AsA, _, _, _, W) -> There = sent ; There = lost ) ), Sent),
+    check('a system prompt in parts, an input item with no type and max_completion_tokens reach the backend', Sent,
+          ['WHO YOU ARE'-sent, '# The work as a project'-sent, 'THE FIRST WORDS'-sent, 'AND THE LAST'-sent, '"max_tokens":77'-sent, '"max_tokens":50'-sent, '"max_tokens":32768'-sent]),
+    proc_stop(SPid),
+    %% the words of the user, which the review reads
+    format(atom(Mk), 'cd ''~w'' && mkdir -p r/library r/bin && touch r/library/ccl_driver.pl r/bin/cicilang', [D]), proc_run(Mk, 10000, _, 0),
+    format(atom(Repo), '~w/r', [D]), setenv('CODING_ENDPOINT_REPO', Repo), ep_review_reset,
+    ep_review_note(CReq, CBody), ( ep_review_text(CReq, ses_text_1, F8), F8 \== none -> read_file_to_codes(F8, Cs8), atom_codes(A8, Cs8), ep_text_test_mode(F8, M8), delete_file(F8) ; A8 = none, M8 = none ),
+    ep_review_reset, unsetenv('CODING_ENDPOINT_REPO'),
+    check('the user''s words that the review reads are a file of this user alone', A8-M8, 'Do one item.'-'600\n'),
+    forall(member(E9, ['CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV']), unsetenv(E9)),
+    wp_clean_test_dir(D),
+    !.
+
+%% 3.1.0: with no token each client of the port is answered, and none is told
+%% what CODING_ENDPOINT_REPO holds: no closing rule, no state of the tree at the
+%% start of a turn, no line of what is done
+test_open_chat :-
+    closing_repo(D), format(atom(Ch), 'cd ''~w'' && mkdir -p lib && echo x > lib/x.cicili && echo r2 >> README.md', [D]), proc_run(Ch, 60000, _, 0),
+    setenv('CODING_ENDPOINT_REPO', D), setenv('CODING_ENDPOINT_KEY_ENV', 'test-open-key'), setenv('CODING_ENDPOINT_BACKEND', 'http://127.0.0.1:9/v1/chat/completions'),
+    Req = request(post, '/v1/chat/completions', [], http(1, 1), ['x-opencode-session'-ses_open_1], []),
+    Body = json([model-python, tools-[json([type-function, function-json([name-bash])])], messages-[json([role-user, content-'Do one item.'])]]),
+    continue_reply('All done.', [], stop, Final),
+    findall(T-[C, W, S],
+            ( member(T, ['test-token', '']), setenv('CODING_ENDPOINT_TOKEN', T), ep_closing_reset, ep_work_reset,
+              ep_closing_reply(Req, Body, python, false, 3, 200, Final, R), ( R == Final -> C = same ; C = told ),
+              ep_work_begin(Req, Body), ( ep_work_start(_, _, _) -> W = noted ; W = none ),
+              ep_status_done_parts([], [], S) ), Got),
+    setenv('CODING_ENDPOINT_TOKEN', 'test-token'), ep_closing_reset, ep_work_reset,
+    check('with no token nothing of the repository is told at the end of a turn, noted at its start or said in its status lines', Got,
+          ['test-token'-[told, noted, ['1 file changed, 1 insertion(+)']], ''-[same, none, []]]),
+    ep_economy_text(E1), unsetenv('CODING_ENDPOINT_TOKEN'), ep_economy_text(E2), setenv('CODING_ENDPOINT_TOKEN', 'test-token'),
+    findall(X, ( member(E, [E1, E2]), ( sub_atom(E, _, _, _, 'checks.sh') -> X = of_cocolog ; X = its_own ) ), Xs),
+    check('the advice on how to check a change is the same: the repository''s own checks, where it is no checkout of Cocolog', Xs, [its_own, its_own]),
+    forall(member(V, ['CODING_ENDPOINT_REPO', 'CODING_ENDPOINT_KEY_ENV', 'CODING_ENDPOINT_BACKEND']), unsetenv(V)),
+    format(atom(Rm), 'rm -rf ''~w''', [D]), proc_run(Rm, 60000, _, _), !.
+
+%% what the model gets for a system message that holds the instruction file F,
+%% whose first section says Rule
+ep_text_test_told(F, Rule, C) :-
+    format(atom(Sys), 'You are.~n~nInstructions from: ~w~n# Notes~n~n## The first~n~n~w~n~n## The rest~n~nfar away~n', [F, Rule]),
+    ep_instructions([json([role-system, content-Sys]), json([role-user, content-x])], [json(P)|_]), memberchk(content-C, P).
+
+ep_text_test_write(F, Text) :- atom_codes(Text, Cs), write_file_from_codes(F, Cs).
+
+ep_text_test_mode(F, Mode) :-
+    format(atom(C), 'stat -c %a ''~w'' 2>/dev/null || stat -f %Lp ''~w''', [F, F]), proc_run(C, 10000, Cs, _), atom_codes(Mode, Cs).
+
+%% a backend that looks again when it is told what does not hold, sends a page
+%% when it is asked for one, and whose every other reply is an empty object. The
+%% body of the last request is in D/asked
+ep_text_test_server(D, SPid) :-
+    format(atom(Srv), '~w/server.pl', [D]), format(atom(Asked), '~w/asked', [D]), claims_reply_atom('I look again.', Again),
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n", [(:- use_module(library(httpd)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/chat/completions', request(_, _, _, _, _, B), reply(200, [], R)) :- atom_codes(A, B), write_file_from_codes(Asked, B),
+                                 ( sub_atom(A, _, _, _, 'The reasoner ran your checks') -> R = Again ; sub_atom(A, _, _, _, 'a page, please') -> R = '<html><body>down</body></html>' ; R = '{}' ))]),
+          format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 20).~n", []) ),
+        close(S)),
+    ep_test_port(Port), current_prolog_flag(executable, Exe),
+    format(atom(Cmd), 'exec timeout 120 ~w -s ~w -- ~w >/dev/null 2>&1', [Exe, Srv, Port]), proc_spawn(Cmd, SPid),
+    format(atom(Wait), 'for i in $(seq 80); do lsof -iTCP:~w -sTCP:LISTEN >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 1', [Port]), proc_run(Wait, 20000, _, _),
+    format(atom(Url), 'http://127.0.0.1:~w/v1/chat/completions', [Port]), setenv('CODING_ENDPOINT_BACKEND', Url).
+
+%% 3.1.0: a body of the tool's routes. What is wrong with it is said by the
+%% name of the field, before anything is written; where the work of a right one
+%% fails, the answer is ok: false with the reason, and blames no request.
+test_tool_fields :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_fields_~w', [Pid]), make_directory(D),
+    format(atom(Runs), '~w/runs', [D]), setenv('CODING_ENDPOINT_CODE_DIR', Runs),
+    format(atom(Hist), '~w/history.jsonl', [D]), setenv('BUGYGUARD_HISTORY', Hist),
+    Kept = '{"ts":1,"kind":"prompt","pass":true}\n{"ts":2,"kind":"prompt","pass":true}\n', ep_text_test_write(Hist, Kept),
+    ep_tool_test_sheets(Sheets), Ask = 'double(n: int) -> int: twice n.',
+    Right = [prompt-Ask, name-double, method-plan, sheets-Sheets, targets-[python]],
+    format(atom(W0), '~w/work', [D]), Code = [write_dir-W0, test_cmd-'test -f double.py'|Right],
+    %% what is not there
+    findall(S-W, ( member(P-B-W, [code-[]-prompt, code-[prompt-'']-prompt, tasks-[]-'tasks,', review-[]-run, semantic-[]-run, master-[action-nosuch]-action]),
+                   ep_field_test_ask(P, B, S, M), \+ ( S == 400, sub_atom(M, 0, _, _, W) ) ), Unsaid),
+    check('a field that is missing, or an action that is none, is said by its name', Unsaid, []),
+    %% what is of another type: passed by, a test is no test and a filter takes everything
+    Wrong = [code-test_cmd-[false], code-test_cmd-json([cmd-false]), code-commit_message-5, code-random_cases-many, code-replace-yes, code-method-fast, code-charter-text, code-paths-[x], code-sheets- @(true), tasks-paths-5, code-infer_seconds-0,
+             tasks-test_cmd- @(true), suite-limit-x, suite-id-5, history-file-5, regressions-file-[x], manifest-ignore-x, notdone-index-x, master-id-[x], bench-only-5],
+    findall(P-F-S-M, ( member(P-F-V, Wrong), ( P == history -> B0 = [action-clear] ; P == regressions -> B0 = [action-list] ; P == manifest -> B0 = [dir-D, action-create] ; P == notdone -> B0 = [repo-D] ; memberchk(P, [suite, master]) -> B0 = [action-list] ; P == bench -> B0 = [tasks-[json([kind-prompt|Right])]]
+                                             ; P == tasks -> B0 = [write_dir-W0, tasks-[json(Right)]] ; select(F-_, Code, B0) -> true ; B0 = Code ),
+                       ep_field_test_ask(P, [F-V|B0], S, M), \+ ( S == 400, atom_concat(F, ' must be ', Start), sub_atom(M, 0, _, _, Start) ) ), Passed),
+    ( exists_directory(W0) -> Made = made ; Made = none ), read_file_to_codes(Hist, HCs), atom_codes(HA, HCs), ( HA == Kept -> H1 = kept ; H1 = HA ),
+    check('a field of another type is refused by its name: nothing is written, and the history that it names badly is not the default one, cleared', Passed-Made-H1, []-none-kept),
+    ep_field_test_ask(history, [action-clear, kinds-bundle], S3, M3), read_file_to_codes(Hist, HCs3), atom_codes(HA3, HCs3), ( HA3 == Kept -> H3 = kept ; H3 = HA3 ),
+    ep_field_test_ask(history, [action-clear, kind-bundle, task_id- @(null)], S4, _), read_file_to_codes(Hist, HCs4), ( HCs4 == HCs -> H4 = kept ; H4 = HCs4 ),
+    check('a clear whose filter is none is refused; one that matches nothing clears nothing', [S3, M3, H3, S4, H4], [400, 'clear knows no field kinds', kept, 200, kept]),
+    ep_field_test_ask(history, [action-clear, kind- @(null), file-Hist], S51, M51), read_file_to_codes(Hist, HCs51), ( HCs51 == HCs -> H51 = kept ; H51 = HCs51 ),
+    check('so is one whose only filter is null: whoever sends it has no value for it', [S51, M51, H51], [400, 'clear: kind is null: leave it out to clear every entry', kept]),
+    findall(V61-N61, ( member(V61, ['12', abc, '1.5', '']), setenv('CODING_ENDPOINT_CONTEXT', V61), ep_int('CODING_ENDPOINT_CONTEXT', 7, N61) ), Ns61), unsetenv('CODING_ENDPOINT_CONTEXT'),
+    check('a setting that is no whole number is not used', Ns61, ['12'-12, abc-7, '1.5'-7, ''-7]),
+    format(atom(Reg), '~w/regressions.jsonl', [D]), ep_text_test_write(Reg, '{"ts":1,"repo":"/x","task_id":"A","command":"true"}\n'),
+    findall(P-A-S-M, ( member(P-File, [history-Hist, regressions-Reg]), member(A, ['Clear', 'CLEAR']), ep_field_test_ask(P, [file-File, action-A, kinds-bundle], S, M), \+ ( S == 400, M == 'clear knows no field kinds' ) ), Caps),
+    findall(File-Left, ( member(File, [Hist, Reg]), read_file_to_codes(File, Left), Left == [] ), Emptied),
+    check('a clear written in other letters is the same clear: its filters are held to the same names', Caps-Emptied, []-[]),
+    findall(T-S-M, ( member(T, [[rust], rust, [python, 5]]), ep_field_test_ask(tasks, [write_dir-W0, tasks-[json(Right), json([targets-T, prompt-Ask, sheets-Sheets])]], S, M), \+ ( S == 400, sub_atom(M, 0, _, _, 'unknown target') ) ), Unknown),
+    ( exists_directory(W0) -> Made2 = made ; Made2 = none ),
+    check('a target that a task names itself, and that is none, is refused before the first task writes', Unknown-Made2, []-none),
+    %% null is a field that is not given; a task's own target is taken
+    findall(F- @(null), member(F, [paths, charter, commit_message, repairs, test_repairs, random_cases, replace, infer_seconds, language]), Nulls),
+    append(Code, Nulls, WithNulls), ep_tool_test_ask('/v1/bugyguard/code', json(WithNulls), S5, J5), ep_tool_test_get(J5, ok, OK5), ep_tool_test_get(J5, test, Te5), ep_tool_test_get(Te5, status, TS5),
+    format(atom(W6), '~w/own', [D]), ep_tool_test_ask('/v1/bugyguard/tasks', json([write_dir-W6, tasks-[json([language-c, targets- @(null), prompt-Ask, name-double, method-plan, sheets-Sheets])]]), S6, J6), ep_tool_test_get(J6, ok, OK6),
+    directory_files(W6, Fs6), findall(F, ( member(F, Fs6), \+ sub_atom(F, 0, _, _, '.') ), Own),
+    check('null is a field that is not given; a task''s own language is the one it is written in', [S5, OK5, TS5, S6, OK6, Own], [200, @(true), passed, 200, @(true), ['double.c']]),
+    %% a guard that is no truth value: the target of an apply stays as it is
+    format(atom(MkG), 'for r in src dst; do mkdir ~w/$r && cd ~w/$r && git init -q && git config user.name t && git config user.email t@t && echo x >a && git add a && git commit -q -m one || exit 1; done', [D, D]), proc_run(MkG, 20000, _, 0),
+    format(atom(Src), '~w/src', [D]), format(atom(Dst), '~w/dst', [D]),
+    ep_tool_test_ask('/v1/bugyguard/task', json([id-'T', objective-double, repo-Src, test_cmd-'test -f double.py'|Right]), _, JT), ep_tool_test_get(JT, artifacts, Made9),
+    findall(V-S-O, ( member(V, [1, 'True', [], @(null), @(true), @(false)]), ep_tool_test_ask('/v1/bugyguard/apply', json([run-Made9, repo-Dst, test_cmd-'test -f double.py', commit_message-double, dry_run-V]), S, J), ep_tool_test_get(J, ok, O),
+                     ( V == @(false) -> true ; format(atom(CC), 'cd ~w && git status --short && git rev-list --count HEAD', [Dst]), proc_run(CC, 10000, NC, _), atom_codes(NA, NC), nb_setval('$ep_field_test', NA) ) ), Applied),
+    nb_getval('$ep_field_test', Before), format(atom(CA), 'git -C ~w rev-list --count HEAD', [Dst]), proc_run(CA, 10000, NAs, _), atom_codes(After, NAs),
+    check('an apply writes into its target where dry_run is false and nowhere else', [Applied, Before, After],
+          [[1-400-none, 'True'-400-none, []-400-none, @(null)-200- @(true), @(true)-200- @(true), @(false)-200- @(true)], '1\n', '2\n']),
+    %% a path that is not absolute
+    findall(F-S-M, ( member(P-F-B, [task-regression_file-[repo-D, test_cmd-false, regressions- @(true)|Right], apply-regression_file-[run-D, repo-D], suite-suite_file-[action-list], bench-resume-[name-b, tasks-[]], bench-baseline-[name-b, tasks-[]], batch-regression_file-[runs-[D], repo-D]]),
+                     ep_field_test_ask(P, [F-'here.jsonl'|B], S, M), \+ ( S == 400, atom_concat(F, ' must be an absolute path', Start), sub_atom(M, 0, _, _, Start) ) ), Relative),
+    check('each field that names a file is refused where its path is not absolute', Relative, []),
+    absolute_file_name('coding/workflow/suites/evm_tasks.json', Bank),
+    ep_tool_test_dirs(Runs, N7), ep_tool_test_ask('/v1/bugyguard/suite', json([action-list, suite_file-Bank, id-double]), S7, J7), ep_tool_test_dirs(Runs, N7b), New7 is N7b - N7, ep_tool_test_get(J7, selected, Sel7), ep_tool_test_get(J7, artifacts, A7),
+    check('a list of the suite is read from the file that its path names, and makes no directory', [S7, Sel7, New7, A7], [200, 1, 0, '']),
+    findall(P-A, ( member(P-A-B, [history-'Stats'-[], history-''-[], regressions-'LIST'-[file-Reg], suite-'LIST'-[id-double], manifest-'Verify'-[dir-Made9], notdone-'List'-[repo-D]]),
+                   ep_tool_test_dirs(Runs, Na), ep_field_test_ask(P, [action-A|B], _, _), ep_tool_test_dirs(Runs, Nb), Nb =\= Na ), Dirs7),
+    check('nor does any action that only reads, in what letters it is written', Dirs7, []),
+    %% a run that fails
+    ep_tool_test_ask('/v1/bugyguard/code', json(Right), _, JR), JR = json(JRs),
+    read_file_to_codes('coding/endpoint/README.md', DCs), atom_codes(Doc, DCs),
+    sub_atom(Doc, DB, _, _, '## Bugyguard coding route'), sub_atom(Doc, DB, _, 0, Doc1), sub_atom(Doc1, RB, _, _, '\nReply: '), !, sub_atom(Doc1, RB, _, 0, Doc2), atom_codes(Doc2, Ds2),
+    ep_field_test_words(Ds2, 0, Words), msort(Words, Said), findall(K, ( member(K-_, JRs) ; member(K, [file, language, source]) ), Keys0), msort(Keys0, Real),
+    check('the README names each field of the reply of the code route, and no other', Said, Real),
+    ep_tool_test_get(JR, artifacts, Run), format(atom(NoDir), '~w/file', [D]), ep_text_test_write(NoDir, 'x'),
+    findall(P-S-O-Why, ( member(P-B-Want, [review-[run-Run, out_file-D]-'', semantic-[run-Run, out_file-D]-'', review-[run-NoDir]-'', suite-[action-list, suite_file-NoDir]-'']), ep_tool_test_path(P, Path), ep_tool_test_ask(Path, json(B), S, J),
+                         ep_tool_test_get(J, ok, O), ep_tool_test_get(J, error, Why), \+ ( S-O == 200- @(false), atom(Why), Why \== Want ) ), Blamed),
+    setenv('CODING_ENDPOINT_CODE_DIR', NoDir), ep_tool_test_ask('/v1/bugyguard/code', json(Code), S8, J8), setenv('CODING_ENDPOINT_CODE_DIR', Runs), ep_tool_test_get(J8, ok, O8), ep_tool_test_get(J8, error, E8),
+    ( atom(E8), sub_atom(E8, _, _, _, NoDir) -> E8b = named ; E8b = E8 ),
+    check('where a file or a directory cannot be used the answer is ok: false with an error, and no right request is called wrong', Blamed-[S8, O8, E8b], []-[200, @(false), named]),
+    %% a campaign is one entry of the run history, its tasks are in it
+    ep_tool_test_ask('/v1/bugyguard/bench', json([name-of_the_route, tasks-[json([kind-prompt|Right]), json([kind-prompt, language-c|Right])]]), S9, J9), ep_tool_test_get(J9, ok, O9),
+    read_file_to_codes(Hist, HCs9), atom_codes(HA9, HCs9), atomic_list_concat(HLs, '\n', HA9),
+    findall(K-N, ( member(HL, HLs), HL \== '', json_parse(HL, HJ), ep_tool_test_get(HJ, kind, K), K == campaign, ep_tool_test_get(HJ, name, N) ), Camps),
+    check('a campaign is one entry of the run history', [S9, O9, Camps], [200, @(true), [campaign-of_the_route]]),
+    %% the programs of a suite file are its client's
+    format(atom(Suite), '~w/suite.json', [D]),
+    ep_text_test_write(Suite, '{"version":1,"tasks":[{"id":"show","difficulty":"easy","category":"x","prompt":"show(n: int) -> int: n.","entry":"show","tests":["print(\\"ENV\\", sorted(k for k in os.environ if k.startswith(\\"CODING_ENDPOINT_\\") or k.startswith(\\"REASON_\\")))","show(1) == 2"],"reference":"def show(n: int) -> int:\\n    return n"}]}'),
+    setenv('REASON_LIVE_KEY', 'fake-live-key'),
+    ep_tool_test_ask('/v1/bugyguard/suite', json([action-validate, suite_file-Suite]), S10, J10), unsetenv('REASON_LIVE_KEY'),
+    ( ep_tool_test_get(J10, validation, [V10|_]), ep_tool_test_get(V10, log_tail, L10), sub_atom(L10, _, _, _, 'ENV [') -> findall(K, ( member(K, ['CODING_ENDPOINT_TOKEN', 'REASON_LIVE_KEY']), ( sub_atom(L10, _, _, _, K) -> true ) ), Keys) ; Keys = J10 ),
+    check('the programs of a suite file have no token and no key in their environment', S10-Keys, 200-[]),
+    unsetenv('CODING_ENDPOINT_CODE_DIR'), setenv('BUGYGUARD_HISTORY', off),
+    wp_clean_test_dir(D),
+    !.
+
+%% the words in backquotes of a text's first sentence that stand in no brackets
+ep_field_test_words([0'., C|_], 0, []) :- memberchk(C, [0' , 0'\n]), !.
+ep_field_test_words([0'(|Cs], D, Ws) :- !, D1 is D + 1, ep_field_test_words(Cs, D1, Ws).
+ep_field_test_words([0')|Cs], D, Ws) :- !, D1 is D - 1, ep_field_test_words(Cs, D1, Ws).
+ep_field_test_words([0'`|Cs], D, Ws) :- !,
+    append(W, [0'`|Rest], Cs), !, atom_codes(A0, W), atomic_list_concat([A|_], ':', A0),
+    ( D =:= 0 -> Ws = [A|Ws1] ; Ws = Ws1 ), ep_field_test_words(Rest, D, Ws1).
+ep_field_test_words([_|Cs], D, Ws) :- ep_field_test_words(Cs, D, Ws).
+
+ep_tool_test_path(Name, Path) :- atom_concat('/v1/bugyguard/', Name, Path).
+
+%% the status, and the reason that the reply gives
+ep_field_test_ask(Name, Body, S, M) :-
+    ep_tool_test_path(Name, Path), ep_tool_test_ask(Path, json(Body), S, J), ep_tool_test_get(J, error, E),
+    ( E = json(_), ep_json_get(E, message, M) -> true ; M = E ).
+
+%% 3.1.0: the scripts as a service manager starts them, with no HOME
+test_scripts :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_scripts_~w', [Pid]),
+    format(atom(Mk), 'mkdir -p ~w/p/reasoning/coding/endpoint/tools ~w/bin ~w/home/Projects/GitHub/cocolog && cp coding/endpoint/run-httpd.sh ~w/p/reasoning/coding/endpoint && cp coding/endpoint/tools/look.sh coding/endpoint/tools/checks.sh ~w/p/reasoning/coding/endpoint/tools && printf ''#!/bin/sh\\necho path "$2"\\n'' >~w/bin/cocolog && printf ''#!/bin/sh\\necho home "$2"\\n'' >~w/home/Projects/GitHub/cocolog/cocolog && chmod +x ~w/bin/cocolog ~w/home/Projects/GitHub/cocolog/cocolog', [D, D, D, D, D, D, D, D, D]),
+    proc_run(Mk, 20000, _, 0),
+    findall(W, ( member(H, ['', home]), member(F, ['run-httpd.sh', 'tools/look.sh', 'tools/checks.sh']),
+                 ( H == '' -> HT = '' ; format(atom(HT), 'HOME=~w/home', [D]) ),
+                 format(atom(C), 'cd ~w && env -u HOME -u REASON_COCOLOG -u COCOLOG -u COCOLOG_LIBRARY PATH="~w/bin:$PATH" CODING_ENDPOINT_STORE=local LOOK_REPO=~w ~w sh p/reasoning/coding/endpoint/~w x 2>&1', [D, D, D, HT, F]),
+                 proc_run(C, 20000, O, _), atom_codes(A, O), atomic_list_concat([W|_], ' ', A) ), Ws),
+    check('run-httpd.sh, look.sh and checks.sh start with no HOME, by the cocolog of the PATH; with one, by the checkout under it', Ws, [path, path, path, home, home, home]),
+    %% where there is nothing to look at, nothing found is no answer
+    current_prolog_flag(executable, Exe),
+    findall(F-E-W1, ( member(F-Said, ['look.sh foo_bar'-'no git repository at ', 'checks.sh --no-build'-'no git repository at ', 'review.sh --no-gates'-'nothing that it can judge', 'review.sh --nosuch'-'no option --nosuch']),
+                      format(atom(C1), 'here=$(pwd); cd ~w && REASON_COCOLOG=~w COCOLOG_BIN=~w sh $here/coding/endpoint/tools/~w 2>&1', [D, Exe, Exe, F]), proc_run(C1, 60000, O1, E), atom_codes(A1, O1),
+                      ( sub_atom(A1, _, _, _, Said) -> W1 = said ; W1 = A1 ) ), Ws1),
+    check('look.sh, checks.sh and review.sh say so where they stand in no repository that they can read, exit 2', Ws1,
+          ['look.sh foo_bar'-2-said, 'checks.sh --no-build'-2-said, 'review.sh --no-gates'-2-said, 'review.sh --nosuch'-2-said]),
+    wp_clean_test_dir(D),
+    !.
+
+%% 3.1.0: a client that leaves while a route of the tool works asks again, and
+%% is told of the run that was made
+test_tool_kept :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_kept_~w', [Pid]),
+    format(atom(Mk), 'mkdir -p ~w/w && cd ~w/w && git init -q && git config user.name t && git config user.email t@t && echo x >README.md && git add -A && git commit -q -m one', [D, D]),
+    proc_run(Mk, 20000, _, 0),
+    format(atom(Runs), '~w/runs', [D]), setenv('CODING_ENDPOINT_CODE_DIR', Runs),
+    format(atom(Hist), '~w/history.jsonl', [D]), setenv('BUGYGUARD_HISTORY', Hist),
+    ep_test_port(Port), tcp_listen(Port, L),
+    format(atom(Client), 'exec python3 -c "import socket, time; s = socket.create_connection((''127.0.0.1'', ~w)); time.sleep(30)"', [Port]),
+    proc_spawn(Client, CP), tcp_accept(L, 10000, S1, _),
+    format(atom(W), '~w/w', [D]), format(atom(Test), 'echo run >>~w/ran; kill ~w; sleep 0.3; test -f double.py', [D, CP]),
+    ep_tool_test_sheets(Sheets),
+    json_codes(json([prompt-'double(n: int) -> int: twice n.', name-double, method-plan, sheets-Sheets, targets-[python], write_dir-W, test_cmd-Test, commit_message-'double']), Body),
+    Req = request(post, '/v1/bugyguard/code', [], http(1, 1), [authorization-'Bearer test-token'], Body),
+    httpd_page('/v1/bugyguard/code', Req, reply(_, _, _)), tcp_close(S1),
+    tcp_connect('127.0.0.1', Port, C2), tcp_accept(L, 5000, S2, _),
+    httpd_page('/v1/bugyguard/code', Req, reply(St, _, R2)), tcp_close(S2), tcp_close(C2), tcp_close(L), ( proc_wait(CP, 2000, _) -> true ; proc_stop(CP) ),
+    ( atom(R2) -> T2 = R2 ; atom_codes(T2, R2) ), ( catch(json_parse(T2, J2), _, fail) -> true ; J2 = json([]) ), ep_tool_test_get(J2, ok, OK), ep_tool_test_get(J2, git_committed, GC),
+    format(atom(Count), 'grep -c run ~w/ran; git -C ~w/w rev-list --count HEAD', [D, D]), proc_run(Count, 10000, NCs, _), atom_codes(N, NCs),
+    check('a client that left during the work and asks again has the reply of the one run: its test passed, its change committed', [St, OK, GC, N], [200, @(true), @(true), '1\n2\n']),
+    unsetenv('CODING_ENDPOINT_CODE_DIR'), setenv('BUGYGUARD_HISTORY', off),
+    wp_clean_test_dir(D),
+    !.
+
+%% 3.1.0: a model that does not take output_config.effort. The effort that
+%% nobody named is taken out of the request and not sent again; one that the
+%% client names is sent, and its refusal is the client's
+test_effort_refused :-
+    os_pid(Pid), format(atom(D), '/tmp/ep_effort_~w', [Pid]), make_directory(D),
+    format(atom(Trace), '~w/trace', [D]),
+    effort_server(D, SPid, Port),
+    format(atom(Url), 'http://127.0.0.1:~w/v1/messages', [Port]),
+    setenv('CODING_ENDPOINT_API', anthropic), setenv('CODING_ENDPOINT_BACKEND', Url), setenv('CODING_ENDPOINT_KEY_ENV', 'fake-key'),
+    setenv('CODING_ENDPOINT_MODEL', 'old-model'), setenv('CODING_ENDPOINT_TRACE', Trace),
+    nb_setval('$ep_no_effort', []),
+    findall(S, ( member(E, [none_named, none_named, high]), effort_ask(E, S) ), Ss),
+    format(atom(Asked), '~w/asked', [D]), read_file_to_codes(Asked, AskedCs), atom_codes(AskedA, AskedCs),
+    check('the first request goes again without the field, the next goes without it at once, a named effort is refused', Ss-AskedA,
+          [200, 200, 400]-'low\nno\nno\nhigh\n'),
+    read_file_to_codes(Trace, TraceCs), atom_codes(TraceA, TraceCs), atomic_list_concat(TLs, '\n', TraceA),
+    findall(E, ( member(TL, TLs), TL \== '', json_parse(TL, TJ), ep_json_get(TJ, effort, E) ), Es),
+    check('the trace says what was sent', Es, [none, none, high]),
+    setenv('CODING_ENDPOINT_MODEL', 'new-model'),
+    effort_ask(none_named, S5), read_file_to_codes(Asked, AskedCs2), atom_codes(AskedA2, AskedCs2),
+    ( atom_concat(AskedA, More, AskedA2) -> true ; More = AskedA2 ),
+    check('another model of the same backend keeps the default, low', S5-More, 200-'low\n'),
+    proc_stop(SPid),
+    nb_setval('$ep_no_effort', []),
+    forall(member(E, ['CODING_ENDPOINT_API', 'CODING_ENDPOINT_BACKEND', 'CODING_ENDPOINT_KEY_ENV', 'CODING_ENDPOINT_MODEL', 'CODING_ENDPOINT_TRACE']), unsetenv(E)),
+    wp_clean_test_dir(D),
+    !.
+
+effort_ask(E, S) :-
+    Body0 = [model-'python-r0', stream- @(false), messages-[json([role-user, content-'What is there?'])]],
+    ( E == none_named -> Body = Body0 ; Body = [reasoning_effort-E|Body0] ),
+    ep_tool_test_ask(post, '/v1/chat/completions', [authorization-'Bearer test-token', 'x-coding-reasoning'-off], json(Body), S, _, _).
+
+%% a Messages backend: old-model refuses output_config. It writes the effort
+%% of each request, or no
+effort_server(D, SPid, Port) :-
+    format(atom(Srv), '~w/server.pl', [D]), format(atom(Asked), '~w/asked', [D]),
+    Refused = '{"type":"error","error":{"type":"invalid_request_error","message":"output_config.effort: this model does not support the effort parameter"}}',
+    Ok = '{"id":"msg_e","type":"message","role":"assistant","model":"m","content":[{"type":"text","text":"Done."}],"stop_reason":"end_turn","usage":{"input_tokens":1,"output_tokens":1}}',
+    setup_call_cleanup(open(Srv, write, S),
+        ( format(S, "~q.~n~q.~n", [(:- use_module(library(httpd))), (:- use_module(library(json)))]),
+          format(S, "~q.~n", [(httpd_page('/v1/messages', request(_, _, _, _, _, B), reply(St, [], R)) :-
+                                 json_parse(B, json(Ps)), memberchk(model-M, Ps),
+                                 ( memberchk(output_config-json(OC), Ps), memberchk(effort-E, OC) -> true ; E = no ),
+                                 atom_concat(E, '\n', L), atom_codes(L, Cs), append_file_from_codes(Asked, Cs),
+                                 ( E \== no, M == 'old-model' -> St = 400, R = Refused ; St = 200, R = Ok ))]),
+          format(S, "main :- current_prolog_flag(argv, [_, P]), atom_number(P, Port), httpd_serve(Port, [], 20).~n", []) ),
         close(S)),
     ep_test_port(Port),
     current_prolog_flag(executable, Exe),

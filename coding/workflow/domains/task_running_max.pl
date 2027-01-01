@@ -155,7 +155,7 @@ rm_nondecreasing([A, B|Rest]) :-
     rm_nondecreasing([B|Rest]).
 
 rm_prefix_ok([], [], _) :- !.
-rm_prefix_ok([X|Xs], [R|Rs], none) :-
+rm_prefix_ok([X|Xs], [R|Rs], none) :- !,
     R =:= X,
     rm_prefix_ok(Xs, Rs, R).
 rm_prefix_ok([X|Xs], [R|Rs], Prev) :-

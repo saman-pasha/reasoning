@@ -2,11 +2,11 @@
 %%
 %% Persistent-process adapter for the Cocolog MVCCStore backend.  Reads one
 %% JSON request per input line and writes one JSON response per output line.
-%% Keys and values in the wire protocol are hex-encoded pickle strings chosen
-%% by the Python adapter; Cocolog stores and compares them as opaque atoms.
+%% Keys and values in the wire protocol are strings chosen by the Python
+%% adapter; Cocolog stores and compares them as opaque atoms. A store and a
+%% transaction stay until the operations free and tx_free name them.
 %%
-%%   COCOLOG_LIBRARY=/root/work:/root/work/cocolog/library \
-%%       /root/work/cocolog/cocolog -s mvcc_server.pl
+%%   cocolog -s mvcc_server.pl      in the directory that holds mvcc.pl
 
 :- set_prolog_flag(double_quotes, string).
 :- use_module(library(json)).
@@ -34,9 +34,8 @@ mv_process_line(Line) :-
     ).
 
 mv_handle_line(Line) :-
-    string_codes(Line, Codes),
-    atom_codes(LineAtom, Codes),
-    json_parse(LineAtom, json(Pairs)),
+    string_codes(Line, Codes),              % no atom of the line: an atom is never freed
+    json_parse(Codes, json(Pairs)),
     mv_dispatch(json(Pairs), Response),
     mv_send(Response).
 
@@ -106,6 +105,14 @@ mv_dispatch(Req, Response) :-
     ; Op == tx_rollback ->
         mv_get(Req, tx, none, TxId),
         mv_tx_rollback(TxId),
+        Response = json([ok- @(true)])
+    ; Op == tx_free ->
+        mv_get(Req, tx, none, TxId),
+        mv_tx_free(TxId),
+        Response = json([ok- @(true)])
+    ; Op == free ->
+        mv_get(Req, id, none, Id),
+        mv_free(Id),
         Response = json([ok- @(true)])
     ; throw(error(unknown_operation(Op), mv_dispatch/2))
     ).

@@ -11,6 +11,7 @@
 #   MEND_CACHE     a directory: what the unchanged compiler makes of its own programs is kept there by its commit
 # The check of a change is the repository's own programs, forms beside the faults, these with a word taken out, and the test
 # script that its last steps have their checks in, once in full
+unset CDPATH
 R=$(cd "$(dirname "$0")/../../.." && pwd); W=; J=2; RULES=; HERE=$(pwd)
 while [ $# -gt 0 ]; do case $1 in
   (--work) W=$2; shift 2 ;;

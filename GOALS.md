@@ -3,7 +3,8 @@
 Program plan, WBS, risks, scorecard and milestones for the **bugyguard** tool: [PROGRAM.md](PROGRAM.md).
 
 Written 2026-12-22, at reasoning 2.101.0, from the owner's words; the evidence
-through 2.107.0, and the benchmark's second round (2026-12-24):
+through 2.107.0, the benchmark's second round (2026-12-24), and for Goal A
+bugyguard's runs of 2026-12-31:
 
 > The way you guide agent to correct these four points should be the part of
 > loop itself. Goal A -- Make coding agents more efficient. [...] Goal B --
@@ -59,6 +60,14 @@ limit of the engine, and the endpoint's removed it. Fewer defects: 5 serious and
 ones against 15. One run is no proof. It is reached when three runs an arm, on two
 tasks, show the same. The time is none of the three points, and it is open: 1.8 times as
 long, without the waits.
+
+**The same question for bugyguard** (2026-12-31), where the model gives facts alone and
+rules write the code: three runs an arm on two small repositories
+(`coding/workflow/goals-amd/goal_a/evidence/full3x2/`). Both arms passed every test in
+each of their 6 runs, and the reviews found nothing (those of bugyguard's arm were not
+blind). Bugyguard's arm used 32,185 tokens and 579.6 s, the model alone 4,898 tokens and
+92.7 s. So this run does not speak for Goal A: on tasks as small as these the facts cost
+more than the code.
 
 ## Goal B: the reasoning engineers the software itself
 

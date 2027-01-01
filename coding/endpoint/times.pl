@@ -64,7 +64,7 @@ ep_time_file(File) :-
 
 ep_time_on :- ep_time_file(F), \+ memberchk(F, [off, no, false, '0']).
 
-ep_time_repo(Repo) :- ( ep_closing_repo(Repo) -> true ; Repo = '-' ).
+ep_time_repo(Repo) :- ep_env('CODING_ENDPOINT_REPO', '-', Repo).
 
 ep_time_reset :-
     retractall(ep_time_runs(_, _, _)), retractall(ep_time_call(_, _, _, _, _, _, _)),
@@ -368,7 +368,7 @@ ep_time_results(Session, Messages) :-
         reverse(Messages, Rs), ep_time_tail(Rs, Tail),
         forall(( member(json(P), Tail), memberchk(tool_call_id-Id, P),
                  retract(ep_time_call(Id, Keys, Sleep, T0, Ms, Alone, Session)) ),
-               ( Alone == true, Keys \== []
+               ( Alone == true, Keys \== [], ep_time_waited(T0, W), W < 1
                ->  ( ep_time_message_text(P, Text) -> true ; Text = '' ),
                    atomic_list_concat(Keys, ' + ', K),
                    (   ep_time_passed(Text) -> V is Ms / 1000, ignore(catch(ep_time_keep(Repo, K, over(V)), _, true))
@@ -376,6 +376,35 @@ ep_time_results(Session, Messages) :-
                ;   true )),
         retractall(ep_time_call(_, _, _, _, _, _, Session))
     ;   true
+    ).
+
+%% ONE REQUEST IS SERVED AT A TIME, so a result that comes while another
+%% request is served (another session's, a bugyguard route's) waits, and the
+%% wait is no time of its command's. Such a request is served right after
+%% the others: one that begins two seconds or more after them has not
+%% waited, and its command's time is kept, whatever was served meanwhile.
+%% again.pl says when a page begins and when it ends. Pages that follow one
+%% another are one stretch: busy(First, Last, End), when its first page
+%% began, when its last one began and when that ended
+ep_time_page_begins :-
+    get_time(B),
+    (   catch(nb_getval('$ep_time_busy', busy(F0, L0, E0)), _, fail), B - E0 < 2
+    ->  nb_setval('$ep_time_queue', wait(F0, L0)), F = F0
+    ;   nb_setval('$ep_time_queue', none), F = B
+    ),
+    nb_setval('$ep_time_page', F-B).
+
+ep_time_page_ends :-
+    get_time(E), nb_getval('$ep_time_page', F-B),
+    nb_setval('$ep_time_busy', busy(F, B, E)).
+
+%% ep_time_waited(+T0, -S): the longest that the result of a call which went
+%% out at T0 can have waited for this page. A call for which this is a
+%% second or more is not measured
+ep_time_waited(T0, S) :-
+    (   catch(nb_getval('$ep_time_queue', wait(F, L)), _, fail), L > T0
+    ->  get_time(N), S is N - max(F, T0)
+    ;   S = 0
     ).
 
 ep_time_tail([json(P)|Ms], [json(P)|Ts]) :- memberchk(role-tool, P), !, ep_time_tail(Ms, Ts).

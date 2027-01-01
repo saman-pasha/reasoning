@@ -1,5 +1,7 @@
 # mvcc.py -- reasoning-owned Python class library for MVCC/ACID contracts.
 # Carried by bugyguard's class-kernel path; the model is not asked for code.
+# A value is any Python object, and the store keeps the object that the caller
+# gave: it makes no copy, which a lock or an open file does not have.
 
 
 class MVCCStore:
@@ -46,6 +48,8 @@ class MVCCStore:
         for key in tx._writes:
             hist = self._history.get(key)
             if hist and hist[-1][0] > tx._version:
+                tx._writes = {}
+                tx._closed = True
                 return False
         self._version += 1
         ver = self._version
@@ -70,8 +74,8 @@ class _Transaction:
     def get(self, key, default=None):
         if key in self._writes:
             present, value = self._writes[key]
-            return value if present else default
-        present, value = self._store._latest(key, self._version)
+        else:
+            present, value = self._store._latest(key, self._version)
         return value if present else default
 
     def put(self, key, value):

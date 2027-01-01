@@ -3,17 +3,18 @@
 %%     cocolog -s coding/workflow/bugyguard_manifest.pl -- [OPTION ...]
 %%
 %% Creates manifest.json with SHA-256 hashes for every file under an artifact
-%% directory (excluding the manifest itself), lists current file hashes,
-%% verifies a directory against its manifest, or diffs current files against
-%% a base manifest. Writes <out>/summary.json.
+%% directory (excluding the manifest itself and git's index), lists current file
+%% hashes, verifies a directory against its manifest, or diffs current files
+%% against a base manifest. Writes <out>/summary.json.
 %%
 %% Options:
 %%   --run DIR           artifact directory (alias --dir)
 %%   --dir DIR           artifact directory
 %%   --manifest FILE     manifest path (default <run>/manifest.json)
-%%   --ignore PATH       relative path to ignore (repeatable)
+%%   --ignore PATH       relative path to ignore, with all below it (repeatable)
 %%   --base FILE         base manifest for diff (file or directory)
-%%   --create            create manifest.json
+%%   --create            create manifest.json; the file of another program is not
+%%                       written over
 %%   --verify            verify directory against manifest (default)
 %%   --list              list current files and SHA-256 hashes
 %%   --diff              diff current files against --base manifest
@@ -37,9 +38,7 @@ bmf_error(E) :-
 bmf_main(Args) :-
     bmf_parse(Args, bmf_opts(Run, Manifest, Action, Ignore, Out0, Base)),
     (   Out0 == ''
-    ->  bmf_ensure_dir('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/manifest-~d', [Ti])
+    ->  wp_runs_dir(manifest, Out)
     ;   Out = Out0
     ),
     bmf_ensure_dir(Out),

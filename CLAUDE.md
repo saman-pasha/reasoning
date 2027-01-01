@@ -49,6 +49,94 @@ the network that read typed prose for `reason.pl` since 1.17.0, with
   `test/typology.pl` holds to the committed word tables byte for byte.
 * The paragraphs below about the tagger are the record of how it was made.
 
+## bugyguard, the coding tool of coding/workflow/ (3.1.0)
+
+`coding/workflow/` came in 149 commits of 2026-12-27 to 2027-01-01 that moved no
+version. 3.1.0 is its first one, with the repairs of a review of all of it
+(STATUS.md's entry; the owner, 2027-01-01: "review changes and bugyguard, fix any
+bug"). `coding/workflow/README.md` says what each part does,
+`coding/endpoint/README.md` its routes, and `PROGRAM.md` and `AUTONOMOUS.md` are its
+plans and logs. The case `workflow` and the programs of `test/bugyguard/` (the case
+`bugyguard`, or one of them: `sh run-tests.sh bugyguard/review`) hold it with no model
+and no network. What a session must keep:
+
+* **A word that praises has one rule.** `pass`, `verified`, `independent`,
+  `accepted` and a rate say only what the run measured:
+  - a test is an **independent oracle** only where it gives another result without
+    the run's change (`sem_oracle/9`: the commands are run again in a copy with the
+    change taken out). `true`, `echo ok` and a test that never calls the function
+    are none;
+  - a run where nothing was tested has no `pass`, and a repair that no test judged
+    did not pass; a test that was given and did not run is `skipped`, and a command
+    of blanks is none (`wp_test_cmd/2`);
+  - a file of the workspace is verified as the test command left it. A bundle whose
+    test changes a verified file does not pass;
+  - a call that got no reply is no wrong program: its row has the verdict `error`,
+    and the rates are of the answered rows.
+* **Two ints are one value only when they are equal** (`pls_same_value/2`,
+  `wp_outcome_same/2`): the tolerance is for floats. Before, a program that was off by
+  one from a million on passed its examples.
+* **A fact that contradicts the formula is said, never dropped or changed**
+  (`coding/plan/derive.pl`), and no operator is read as another one: `a mod b` and
+  `a % b` have the sign of b, `rem` has the sign of a, and `/` between ints is no `quot`.
+* **A model's text is data.** It never becomes a command, a path or a verdict: of
+  a reply, `knowledge_loop.pl` takes the claim and the name of its source alone.
+* **What a spec says is read strictly** (`pa_spec_bool/4`, `pa_spec_guard/5`,
+  `pa_spec_text/3`, `pa_spec_timeout/2`, `pa_spec_id/3`; `rt_field/3`; `wp_switch/4`;
+  `wp_bundle_bad_setting/2`): a switch is true or false, or the texts true, on, yes,
+  false, off, no; null is not given; anything else is refused by the field's name. The
+  safe value is the default: a task and an apply make a dry run, behind a review gate,
+  and roll back (a batch writes: the owner's to decide, NOTDONE.md). **A test of a
+  default gives no value for it**: the older tests switched the guards off, and did not
+  see that they were gone. A stored check needs its task's id.
+* **A rollback gives back what this run wrote, and nothing else.** A snapshot goes with
+  the digest of what the run put there, and the files of an earlier run in the same
+  directory are never read as this one's (`wp_forget_last_run/1`, `wp_forget_closures/1`,
+  `wp_forget_reviews/1`). Whoever begins in a directory asks `wp_keep_backups/1` before
+  it takes anything away: a run that was killed has the only copy of what it replaced.
+  A text that somebody changed since is kept: a prompt run and a bundle put it into
+  `OUT/backup/FILE.changed-N` and give the file back; an apply and a batch leave the file
+  as it is and name it (`changed_since`).
+* **A commit holds the run's texts alone** (`wp_same_for_commit/3`): a file that was
+  changed after the run wrote it refuses the commit. Where a hook puts another text into
+  it, the commit stays and the run does not pass, with or without a review gate
+  (`pa_commit_verdict/7`). A git that is stopped leaves no lock of the tool's own.
+* **A run that cannot write its evidence does not pass** while nothing is committed, and
+  is taken back where that is asked for (`wp_artifact/3`). After a commit it is a warning
+  (`wp_artifact_tried/3`), but for a repository task, which fails and names the commit.
+* **A path is resolved with every link before it is compared** (`wp_real_path/2`,
+  `wp_same_dir/2`). A target outside the repository, through a link or in a `.git`
+  directory is refused. `--out` is never the workspace (`wp_run_dirs/2`), a directory with
+  files of somebody else is refused (`wp_out_is_free/4`; `wp_own_out/3` for the engines over
+  a repository, the classes and the benches of the model alone; `cb_out_is_free/2` for
+  campaigns and suites), and a run with none named makes a new one
+  (`wp_fresh_dir/3`, `wp_runs_dir/2`: a name made of the second alone is shared).
+* **One helper for one thing**, all in `prompt_workflow.pl`: a digest
+  (`wp_file_sha256/2`, `wp_codes_sha256/2`: `sha_hash/3` ends at a NUL byte and refuses
+  64 KB), a line of a store (`wp_store_append/2`, `wp_history_put/2`), git's word on the
+  tree (`wp_git_status/3,4`, `wp_git_rev/3`).
+* **The routes of the tool need a token, always**: they run the commands of the request.
+  A new route of the tool goes through the same gate, and the commands it starts see none
+  of the endpoint's keys (`codegen_env_prefix/2`; so do the programs under test, a claim's
+  check and the loop's builds, `loop_sh/4`). **With no `CODING_ENDPOINT_TOKEN` the chat
+  runs nothing either**: it asks for no claims, runs no check block and reads no
+  repository, as every client of the port can have the model say a block.
+* **A call that failed is not kept.** A body that holds an error is a failed call, with
+  any status (`lv_error_in/2`, `lv_is_reply/2` in live.pl, `ep_wire_error/2` in the
+  endpoint), and a backend on this machine is asked through no proxy (`lv_no_proxy/1`).
+* **A benchmark is fair or it is no benchmark.** No definition of a task of the bank
+  stands in a prompt (`test/bugyguard/campaign.pl` reads the prompts and the bank), both
+  arms get one text and one number of tries, a repeat asks the model again, and a row
+  says how many tries it took. The runs of 2026-12-28 to 2027-01-01 were not so: each
+  document that gives their numbers says what was unequal.
+* **A recorded result is never changed**; what it does not show is said beside it. A
+  number in a document comes from a recorded file (`rows.jsonl`, `run.log`,
+  `summary.json`), and `test/bugyguard/claims.pl` holds the two together: a new document
+  with results goes into its `cm_documents/1`.
+* **A test leaves the user's own stores alone**: it sets `BUGYGUARD_HISTORY`,
+  `BUGYGUARD_REGRESSIONS` and `BUGYGUARD_CACHE_DIR`, and puts `off` back, never nothing.
+  The endpoint's own test wrote a dozen lines a run into the user's history.
+
 ## One translator, through the IR (the owner, 2026-12-12)
 
 The owner: "The reason module uses used to way to translate but i want only
@@ -221,17 +309,19 @@ lesson 15). What a session must keep:
   overflow guard `x and (if a > max - c then ...)` overflows there for a
   negative c) and in a range's end. The edges moved count_divisors from a
   count up through 1 to n to a factorization, whose updates want an if
-  inside a product; the prompt still says `a whole value', so the replies
-  in cache/ stay valid, as with `rem(x, y)`.
+  inside a product; the prompt said `a whole value' through 3.0.0, and says
+  `as a whole value or in brackets' since 3.1.0. The prompts of both methods
+  changed in that version, so a reply kept before it is not found again, and a
+  replay of `tools/plan/bench.pl` asks the model.
 * **A range is kept** (2.5.0, `pls_ranges_ir/3`): an argument outside the
   sheet's min and max raises `out_of_range`, after the sheet's own
   refusals. The model gives ranges the task never stated (count_primes'
   `"max": 2000`, its count up through 1999), and the edges are run inside
   them alone: unkept, such a program passes every check and answers wrong
   past its max.
-* **The live run uses `REASON_LIVE_EFFORT`**: with no effort sent (the
-  default where the URL is not api.anthropic.com), the first call ended its
-  turn after a thinking block with no text; `medium` gave sheets (every
+* **The live run uses `REASON_LIVE_EFFORT`** (`low` where it is unset, for
+  every host; since 3.1.0 a model that refuses this default is asked
+  without it): with no effort sent, the first call ended its turn after a thinking block with no text; `medium` gave sheets (every
   task in one round in the last run, and once more a thinking block alone
   in the runs before it). **A reply with no text and no tool call is
   not kept in the cache where a try of the same request is left**
@@ -273,8 +363,11 @@ section 9). What a session must keep:
 * **A string a construct makes costs the reference a step a code point**
   (`pgi_made/1`): without it a loop that doubles a string ran 10 000 steps
   and made a string past the memory, and the kernel killed the process
-  (the arm that took it out). A string edge of a max length is made at a
-  million code points at most for the same reason.
+  (the arm that took it out). A string edge is made at 500 code points at
+  most, and a list edge at 10 000 elements (`pls_edge_length/4`, 3.1.0; a
+  million code points before): a right count over a million characters takes
+  more steps than an edge is given, and the reference walks a string to each
+  character that it reads, so its time grows with the square of the length.
 * **A `"..."` is a string where a file says so**: `coding/programs/
   texts.pl`, `coding/plan/tasks.pl`, `test/plan.pl` and lesson 15 set
   `double_quotes` to `string` after their `use_module`s (a module's load
@@ -400,8 +493,9 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
   B-Tree's node indexes ranges of constants (`"min": 1, "max": 1`), and
   every example then raised out_of_range; the function the task names
   keeps the rule, and any other error a helper raises at an edge is still
-  a fault. `test/plan.pl` holds both sides (`at` alone, `at` under
-  `last_of`).
+  a fault, but out_of_range (3.1.0): inside its own ranges only a function
+  that it calls can raise it, and the edges of its callers still run it.
+  `test/plan.pl` holds both sides (`at` alone, `at` under `last_of`).
 * **A reply is kept under its request, and `max_tokens` is part of it**:
   the B-Tree task's reply was asked with `REASON_LIVE_MAX_TOKENS=64000` (at
   20 000 the model's thinking took the whole limit, twice), and only a run
@@ -456,7 +550,10 @@ session must keep:
   the helper a concept of its own with the parameters its form reads, its
   type the form's, its range the parameter's (or the loop's that binds
   it), no facts, and the round `lifted(Name)`. The inner group first, so
-  a fold in a fold is two helpers. **A new form of `dv_form/3` gets its
+  a fold in a fold is two helpers. What a helper calls is on the agenda as
+  what the definition itself calls (`dv_wants/6`), and its type is found
+  again when a concept that it calls is known (`dv_helpers_typed/2`).
+  **A new form of `dv_form/3` gets its
   prefix in `dv_lift_prefix/2`**, or it is refused inside a formula.
   Since 2.24.3 an iteration's start, update or result that is a form is
   put in parentheses first (`dv_iter_wrap/3`), where it reads only the
@@ -3431,9 +3528,10 @@ names the file, cache/XX/HASH.json beside reason.pl (HASH the SHA-256 of
 the URL, a newline and the body's JSON text; never the key, a header),
 reason_api_cache_get/2 and reason_api_cache_put/2 read and write the
 reply as it came (written beside and renamed, so no reader sees half of
-one). live.pl's lv_post/5 asks it before each call, counts a hit as
-cache_hits and no tokens, and keeps a 2xx reply that parses;
-coding/endpoint/ir_repair.pl's ep_ir_wire/5 does the same for the IR
+one). live.pl's lv_post/6 asks it before each call, counts a hit as
+cache_hits and no tokens, and keeps a 2xx reply in the API's own form
+(since 3.1.0 a body that holds an error is a failed call, and is not
+kept); coding/endpoint/ir_repair.pl's ep_ir_wire/5 does the same for the IR
 check, a hit counting no tokens ('$ep_ir_kept'). REASON_API_CACHE names
 another directory, `off' none; library(sha) is loaded at reason.pl's
 load (catch: without it every request is a call). A TEST THAT POSTS sets
@@ -4649,8 +4747,11 @@ STATIC AND LIVE, and live.pl's). What a session must keep:
   count them, and `CODING_ENDPOINT_CLAIMS_LOG=FILE` (2.25.1) appends
   each pass's `claims_pass/5` and each check's `claim_check/6` (its
   claim, verdict and code) to FILE. The guard is against a mistake, not a
-  hostile writer: the model that writes a check already runs commands in
-  the agent.
+  hostile writer: a name that is made at run time passes it. So since 3.1.0
+  no claim is asked for, no block is run and the look-ahead reads no
+  repository where CODING_ENDPOINT_TOKEN is not set, as each client of the
+  port can have the model say a block. A check, and each system of the
+  oracle, runs without the endpoint's keys and tokens.
   REPOSITORY-PLAN.md (2026-12-14) is the plan of what comes after it: the
   reasoning owns the loop of a repository task, and its truth comes from
   swipl run on the same goal (the oracle), not from the model.

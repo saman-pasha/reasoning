@@ -128,7 +128,7 @@ the_examples :-
     plan_examples(P, [sheet(F, Ps, R, Rq, C, [example([5], value(100))], Rs)], [M]),
     plan_mismatch_said(M, Text),
     must('a wrong example, said', Text,
-         'example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120').
+         'example factorial(5): the example says the value 100, and the sheet\'s formulas give the value 120 [candidate formula nodes in this computation: fold (from) `1` at characters 1-1, line 1, column 1; fold (to) `n` at characters 1-1, line 1, column 1; fold (start) `1` at characters 1-1, line 1, column 1; fold (term) `i` at characters 1-1, line 1, column 1]').
 
 %% ---- 5. the rounds with a model -----------------------------------------------
 

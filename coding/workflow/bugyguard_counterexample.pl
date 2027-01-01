@@ -1,8 +1,8 @@
 %% coding/workflow/bugyguard_counterexample.pl -- counterexample diagnosis CLI.
 %%
 %%     cocolog -s coding/workflow/bugyguard_counterexample.pl -- --file SPEC.json [--out DIR]
-%% Exit 0 when failure reproduces, reduction is minimal, invariants map and
-%% configured repairs pass.
+%% Exit 0 when failure reproduces, reduction is minimal, invariants map and,
+%% where repairs are configured, one of them passes its tests.
 
 :- use_module('coding/workflow/counterexample.pl').
 :- use_module(library(json)).
@@ -14,13 +14,12 @@ main :-
 
 ce_cli_main(Args) :-
     ce_cli_parse(Args, ce_cli_opts(File, Out0)),
-    File \== '',
+    ( File == '' -> throw('--file SPEC.json is required') ; true ),
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes), json_parse(A, Spec) ), _, fail)
     ->  true ; throw('cannot read counterexample spec JSON') ),
-    ( Out0 == '' -> get_time(T), Ti is round(T), format(atom(Out), 'coding/workflow/runs/counterexample-~d', [Ti])
-    ; Out = Out0 ),
-    workflow_counterexample_run(Spec, [out(Out)], Report),
-    Report = wp_report(Pass, Q, Usage, _, Sec, _),
+    ( Out0 == '' -> Opts = [] ; Opts = [out(Out0)] ),
+    workflow_counterexample_run(Spec, Opts, Report),
+    Report = wp_report(Pass, Q, Usage, _, Sec, Out),
     wp_json_get(Q, minimal_length, 0, MinLen),
     wp_json_get(Q, trials, 0, Trials),
     wp_json_get(Q, mapped_invariants, 0, Mapped),

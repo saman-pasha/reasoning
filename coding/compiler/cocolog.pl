@@ -189,15 +189,20 @@ pgk_file(Program, Name, Defs, Names) :-
     ),
     forall(member(D, Defs), ( nl, pgk_function(Program, Names, D) )),
     (   program_has_strings(Program)
-    ->  pgk_string_helpers(Hs),
-        forall(member(H, Hs), format("~w~n", [H]))
+    ->  pgk_string_helpers(Hs), pgk_once_a_file('code_at__/3', Hs)
     ;   true
     ),
     (   program_has_lists(Program)
-    ->  pgk_list_helpers(Ls),
-        forall(member(L, Ls), format("~w~n", [L]))
+    ->  pgk_list_helpers(Ls), pgk_once_a_file('get__/3', Ls)
     ;   true
     ).
+
+%% The helpers once a file, however many programs stand in it: clauses
+%% written twice would give each answer twice.
+pgk_once_a_file(PI, Lines) :-
+    format("~n:- if(\\+ current_predicate(~w)).~n", [PI]),
+    forall(member(L, Lines), format("~w~n", [L])),
+    format("~n:- endif.~n", []).
 
 %% The list helpers, for a program with a list in it.
 pgk_list_helpers(
@@ -1296,19 +1301,26 @@ pgk_driver(Program, Names, File, Calls) :-
     ;   true
     ),
     format(":- ensure_loaded(~q).~n~n", [File]),
-    format("main :-~n    forall(case__(Id, Goal, Out), run__(Id, Goal, Out)).~n~n", []),
+    format(":- initialization(cases__, main).~n~n", []),
+    format("cases__ :-~n    forall(case__(Id, Goal, Out), run__(Id, Goal, Out)).~n~n", []),
     format("run__(Id, Goal, Out) :-~n", []),
-    format("    catch(( once(Goal) -> O = value(Out) ; O = failed ), Ball, kind__(Ball, O)),~n", []),
+    % a second answer is asked for: once/1 would hide that the clauses of a
+    % predicate stand twice, in this file and in one that it loads
+    format("    catch(( once(findnsols(2, Out, Goal, Os)),~n", []),
+    format("            ( Os = [V] -> O = value(V) ; Os == [] -> O = failed ; O = error(more_than_one_answer) ) ),~n", []),
+    format("          Ball, kind__(Ball, O)),~n", []),
     format("    writeq(case(Id, O)),~n    nl.~n~n", []),
     format("kind__(program_error(K), raised(K)) :- !.~n", []),
     format("kind__(error(evaluation_error(int_overflow), _), raised(int_overflow)) :- !.~n", []),
     format("kind__(error(evaluation_error(float_overflow), _), raised(float_overflow)) :- !.~n", []),
     format("kind__(Ball, error(Ball)).~n~n", []),
-    forall(member(Id-call(F, Args), Calls),
-           (   once(program_signature(Program, F, PTs, _)),
-               memberchk(F-Target, Names),
-               maplist(pgk_arg_as, PTs, Args, Args1),
-               append(Args1, [Out], All),
+    format(":- dynamic(case__/3).~n~n", []),
+    %% a call that the program has no function for is not written
+    forall(( member(Id-call(F, Args), Calls),
+             once(program_signature(Program, F, PTs, _)),
+             memberchk(F-Target, Names),
+             once(maplist(pgk_arg_as, PTs, Args, Args1)) ),
+           (   append(Args1, [Out], All),
                Goal =.. [Target|All],
                write_term(case__(Id, Goal, Out), [quoted(true), variable_names(['Out'=Out])]),
                write('.'), nl

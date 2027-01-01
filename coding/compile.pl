@@ -260,18 +260,7 @@ c_run_cases(Exe, Cases, Timeout, Failures) :-
 c_run_cases([], _, _, _, []).
 c_run_cases([Case|Rest], Exe, Timeout, Index, Failures) :-
     c_case_parts(Case, Input, Expected, ExpectedExit),
-    tmp_file(codegen_case, InFile),
-    atom_codes(Input, InCodes),
-    c_write_file(InFile, InCodes, c_run_cases/5),
-    codegen_shell_quote(Exe, QExe),
-    codegen_shell_quote(InFile, QIn),
-    codegen_env_prefix('CODING_ENDPOINT_KEY_ENV', EnvPrefix),
-    format(atom(Cmd), '~sASAN_OPTIONS=detect_leaks=0 ~w < ~w 2>&1',
-           [EnvPrefix, QExe, QIn]),
-    c_run_command(Cmd, Timeout, OutCodes, Exit, Error),
-    catch(delete_file(InFile), _, true),
-    atom_codes(Actual0, OutCodes),
-    c_norm(Actual0, Actual),
+    c_run_program(Exe, Input, Timeout, c_run_cases/5, Actual, Exit, Error),
     c_norm(Expected, ExpNorm),
     (   Error == none,
         Exit \== 124,
@@ -286,11 +275,46 @@ c_run_cases([Case|Rest], Exe, Timeout, Index, Failures) :-
     c_run_cases(Rest, Exe, Timeout, Next, Tail),
     append(Here, Tail, Failures).
 
+%% One run of a built program on Input. What it writes, on both of its
+%% streams, goes into a file that `ulimit -f' stops at 4 MB (8192 blocks of
+%% 512 bytes), and a program that writes more is stopped there, its Error
+%% too_much_output: one that prints with no end filled this process's
+%% memory in the time of one case.
+c_run_program(Exe, Input, Timeout, Context, Text, Exit, Error) :-
+    tmp_file(codegen_case, InFile),
+    atom_concat(InFile, '.out', OutFile),
+    atom_codes(Input, InCodes),
+    c_write_file(InFile, InCodes, Context),
+    codegen_shell_quote(Exe, QExe),
+    codegen_shell_quote(InFile, QIn),
+    codegen_shell_quote(OutFile, QOut),
+    codegen_env_prefix('CODING_ENDPOINT_KEY_ENV', EnvPrefix),
+    format(atom(Cmd), 'ulimit -f 8192; ~sASAN_OPTIONS=detect_leaks=0 ~w < ~w > ~w 2>&1',
+           [EnvPrefix, QExe, QIn, QOut]),
+    c_run_command(Cmd, Timeout, _, Exit, Error0),
+    (   catch(size_file(OutFile, Size), _, fail),
+        Size >= 4194304
+    ->  Error = too_much_output
+    ;   Error = Error0
+    ),
+    (   catch(read_file_to_codes(OutFile, OutCodes), _, fail)
+    ->  true
+    ;   OutCodes = []
+    ),
+    catch(delete_file(InFile), _, true),
+    catch(delete_file(OutFile), _, true),
+    atom_codes(Text0, OutCodes),
+    c_norm(Text0, Text).
+
 c_case_parts(case(Input, Expected), Input, Expected, 0).
 c_case_parts(case(Input, Expected, Exit), Input, Expected, Exit).
 
 c_case_failure(Index, Input, Expected, ExpectedExit, Exit, Actual, Error, Failure) :-
-    (   Error \== none
+    (   Error == too_much_output
+    ->  format(atom(Failure),
+               'CASE ~w WROTE MORE THAN 4 MB~ninput: ~w~nexpected: ~w~nactual: ~w',
+               [Index, Input, Expected, Actual])
+    ;   Error \== none
     ->  format(atom(Failure),
                'CASE ~w COULD NOT RUN (expected exit ~w)~ninput: ~w~nexpected: ~w~nerror: ~w',
                [Index, ExpectedExit, Input, Expected, Error])
@@ -334,18 +358,7 @@ c_run_output_judge(Exe, Compile, Inputs, Timeout, Outputs, Verdict) :-
 c_run_output_list([], _, _, []).
 c_run_output_list([Input|Rest], Exe, Timeout,
                   [output(Output, Exit, Error)|Outputs]) :-
-    tmp_file(codegen_case, InFile),
-    atom_codes(Input, InCodes),
-    c_write_file(InFile, InCodes, c_run_output_list/4),
-    codegen_shell_quote(Exe, QExe),
-    codegen_shell_quote(InFile, QIn),
-    codegen_env_prefix('CODING_ENDPOINT_KEY_ENV', EnvPrefix),
-    format(atom(Cmd), '~sASAN_OPTIONS=detect_leaks=0 ~w < ~w 2>&1',
-           [EnvPrefix, QExe, QIn]),
-    c_run_command(Cmd, Timeout, OutCodes, Exit, Error),
-    catch(delete_file(InFile), _, true),
-    atom_codes(Actual0, OutCodes),
-    c_norm(Actual0, Output),
+    c_run_program(Exe, Input, Timeout, c_run_output_list/4, Output, Exit, Error),
     c_run_output_list(Rest, Exe, Timeout, Outputs).
 
 %% ---- reading a cases file ---------------------------------------------

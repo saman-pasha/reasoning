@@ -10,8 +10,8 @@
 %%   mv_tx(TxId, StoreId, SnapshotVersion, Writes, Closed)
 %%     Writes is a list of w(Key, Present, Value), latest staged value per key.
 %% Keys and values are uninterpreted Cocolog terms; the persistent-process
-%% adapter encodes Python objects as hex pickle strings, while native tests
-%% may pass ordinary atoms/integers.
+%% adapter gives a number for a key and a hex pickle string for a value,
+%% while native tests may pass ordinary atoms/integers.
 %%
 %% Public predicates:
 %%   mv_reset
@@ -25,6 +25,9 @@
 %%   mv_tx_delete(+TxId, +Key)
 %%   mv_tx_commit(+TxId, -Bool)
 %%   mv_tx_rollback(+TxId)
+%%   mv_tx_free(+TxId), mv_free(+Id)
+%%     the transaction's or the store's fact is gone; free a store after
+%%     its transactions
 
 :- dynamic mv_store/3.
 :- dynamic mv_tx/5.
@@ -207,3 +210,6 @@ mv_tx_rollback(TxId) :-
         true
     ; mv_update_tx(TxId, StoreId, Snap, [], true)
     ).
+
+mv_tx_free(TxId) :- retractall(mv_tx(TxId, _, _, _, _)).
+mv_free(Id) :- retractall(mv_store(Id, _, _)).

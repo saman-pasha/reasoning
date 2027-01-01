@@ -46,12 +46,22 @@ to `kind-'task-failed'`, so pre-report failures are recorded as failed rows.
 | master | mvcc_acid E/M | 0/2 | **0/2** | 0/2 | E `true if ...` prose/fact definitions; M MVCC code `Transaction` NameError |
 
 Totals across the 30 E-vs-M EVM tasks, preserving earlier passes and replacing
-the rerun rows: **49/60 passed, E 21/30, M 28/30** (easy 12/12, medium 15/16,
-hard 14/16, expert 8/12, master 0/4). Fixed E tasks: `count_vowels`,
-`is_palindrome`, `collatz_steps` (hard E 3/8 -> 6/8, hard total 11/16 -> 14/16,
-overall 46/60 -> 49/60). M still passes all 28 non-master tasks and fails both
-master classes; master class tasks remain carried by class-kernel libraries
-(`master-all`, 2/2, 0 model calls).
+the rerun rows: 49/60 passed, E 21/30, M 28/30, **a merge and not the score of
+a run**: the tasks that had passed were not run again with the changed code
+(easy 12/12, medium 15/16, hard 14/16, expert 8/12, master 0/4). Fixed E tasks:
+`count_vowels`, `is_palindrome`, `collatz_steps` (hard E 3/8 -> 6/8, hard total
+11/16 -> 14/16, overall 46/60 -> 49/60). M still passes all 28 non-master tasks
+and fails both master classes; master class tasks remain carried by the stored
+libraries of the class kernel (`master-all`, 2/2, 0 model calls), which are
+adapted from the bank's reference solutions. Two fields of the recorded rows
+are constants of the tool of that day: `acceptance_pass` is true also where the
+test failed, and `repairs_used` is always 0.
+
+NO FAIR COMPARISON of the arms: only the tasks that arm E had failed, and the
+master tasks, were asked again, after the reader had been changed for the answers
+that arm E had given. Arm E was also allowed two more tries with the output of its
+failed hidden test, and its prompt held answers of the bank
+(`../ALL_LEVELS.md`).
 
 Master rerun completed without timeout stop: 4 tasks, 0/4 pass, 11 calls,
 155,517 prompt + 206,040 completion tokens, 1391.9 s (btree E 5 calls 1081.2 s;
@@ -68,7 +78,9 @@ mvcc M 259.1 s).
 
 Each subdirectory is copied from the corresponding `run_evm_level.sh` output:
 `campaign.out`, `campaign.err`, and `campaign/{campaign.json,manifest.json,
-campaign.md,rows.jsonl}`.
+campaign.md,rows.jsonl}` (`master-all/` has no manifest). The programs and logs
+that the manifests list are not in this repository, so the manifest check of
+these directories fails.
 
 - `medium-is_prime/`
 - `hard-count_vowels/`

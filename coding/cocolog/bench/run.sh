@@ -7,6 +7,7 @@
 #
 # COCOLOG_LIBRARY is a colon-separated list like PATH.
 set -e
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 PARENT=$(dirname "$ROOT")

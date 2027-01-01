@@ -27,14 +27,17 @@ subset used context 32768 or 65536 as noted.
 Bonsai reference model (retired): `Ternary-Bonsai-2-9B-Q2_0.gguf`,
 2,556,640,128 bytes, SHA-256 `1f884aa5…138a384d`; full-VRAM EVM after formula
 parser fixes **49/60** (E21/30, M28/30), easy 12/12 medium 15/16 hard 14/16
-expert 8/12 master 0/4. Failed E tasks after Bonsai fixes: `count_vowels`,
-`is_palindrome`, `collatz_steps` passed; `is_prime`, `triangle_kind`,
-`word_count`, `caesar`, `to_binary`, `second_largest`, `merge_sorted`, master
-E/M failed. See `../real-bonsai-gpu/evm-suite/formula-fix/SUMMARY.md`.
+expert 8/12 master 0/4. That total is a merge of runs of different code and not
+the score of a run, and no fair comparison of the arms
+(`../real-bonsai-gpu/evm-suite/ALL_LEVELS.md`). Failed E
+tasks after Bonsai fixes: `count_vowels`, `is_palindrome`, `collatz_steps`
+passed; `is_prime`, `triangle_kind`, `word_count`, `caesar`, `to_binary`,
+`second_largest`, `merge_sorted`, master E/M failed. See
+`../real-bonsai-gpu/evm-suite/formula-fix/SUMMARY.md`.
 
 On the fixed seven-task E-vs-M suite, the archived Bonsai formula-fix EVM
 subset is **E 2/7 (`count_vowels`, `is_palindrome`), M 7/7**, 28 calls,
-~1027.8 model seconds under the Bonsai raised reference profile (ctx 262144,
+~1027.8 seconds under the Bonsai raised reference profile (ctx 262144,
 reasoning on/low/budget 1024, max tokens 16384, temp 0, q4_0 KV, `-ngl 999`,
 loopback cost 0). Fresh strict-candidate-profile Bonsai run was invalid
 (context overflow/rested); fresh raised run was stopped partial after ~18 min.
@@ -50,6 +53,17 @@ sheet syntax only, NOT algorithm correctness or external tests.
 Task columns: ip=`is_prime`, tri=`triangle_kind`, cv=`count_vowels`,
 pal=`is_palindrome`, 2nd=`second_largest`, merge=`merge_sorted`,
 bin=`to_binary`. ✓ = `dv_read` valid; ✗ = rejected.
+
+The examples of prompt v3 have other names than the tasks, but five of them are
+the definitions of tasks of this table: `count_matches` is `count_vowels`,
+`mirror` is `is_palindrome`, `second_max` is `second_largest`, `join_sorted` is
+`merge_sorted` and `bits_text` is `to_binary`. `is_prime` stood in the prompt
+with its own name. So the prompt held the definition of 6 of these 7 tasks (`git
+show e9ba5f9a:coding/plan/derive.pl`), and the v3 rows do not show how well a
+model writes a definition by itself: a valid answer may be a copy. The examples
+were taken out in 3.1.0. `triangle_kind`, the one task with no
+example, is rejected in 9 of the 10 v3 rows. The replies and the validator logs
+of this table are not in this repository.
 
 | model / prompt | ip | tri | cv | pal | 2nd | merge | bin | valid |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|---:|
@@ -101,9 +115,10 @@ Raw failures observed:
   `triangle_kind` failed (`DEFINITION: it must begin with ...`); valid on
   `is_prime`, `count_vowels`, `is_palindrome`, `second_largest`,
   `merge_sorted`, `to_binary`. Actual EVM subset run in progress.
-Generic prompt v3 added string/list syntax rules and renamed generic examples
-(no benchmark task names); it was the best prompt for Qwen3-8B (6/7) and is
-the basis for the production prompt update.
+Prompt v3 is called generic, but only its names are: it added string/list syntax
+rules and examples that are the definitions of five benchmark tasks under other
+names (see above). It was the best prompt for Qwen3-8B with v2 (6/7 each) and is
+the basis for the production prompt update (e9ba5f9a).
 
 ## Actual EVM failed-task screen (E arm; 5-task subset)
 
@@ -141,7 +156,10 @@ current container session; EVM candidate logs are in
 `/tmp/opencode/eval-qwen3-4b-ins`, `eval-gemma3-4b`, `eval-qwen3-8b`,
 `eval-qwen35-9b`, `eval-qwen35-4b-think`, and `eval-qwen-medium-fails`.
 This file is the persistent comparison table; selected-model results will be
-appended after the actual EVM rerun and production service switch.
+appended after the actual EVM rerun and production service switch. None of these
+logs is in this repository, so the two tables above cannot be checked from it.
+Only the Bonsai reference has its rows here
+(`../real-bonsai-gpu/evm-suite/formula-fix/`).
 
 ## Additional candidate batch (downloaded / queued raw v3 screen)
 

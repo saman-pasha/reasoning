@@ -10,6 +10,21 @@ GGUF file size, local loopback only, zero provider cost, low-effort profile
 q4_0 K/V cache, `-ngl 999`, context 32768, max tokens 4096, model timeout
 100 s, wall 600 s unless noted).
 
+NO FAIR COMPARISON of the arms, AND NO MEASURE OF THE MODELS. Three limits of these
+scores:
+
+- Arm E was allowed two more tries after it had seen the output of its failed
+  hidden test (`test_repairs: 2`); arm M had one call.
+- From e9ba5f9a (2027-01-01) to 3.1.0 the prompt of arm E held the definitions of
+  6 of these 7 tasks, five of them under other names (`RESULTS.md`, "Raw
+  strict-formula screen"); only `triangle_kind` had none. The revision that each
+  model ran with is not recorded.
+- The runs of the candidate models have no record in this repository. Only the
+  Bonsai reference has its rows here.
+
+The scores have to be measured again under the rules of 3.1.0
+(`coding/workflow/README.md`).
+
 ## Scores with the pre-targeted-repair Bugyguard (batches A/B/C)
 
 These runs predate the focused correction / local formula repair commits
@@ -36,7 +51,10 @@ longer wall if still a contender.
 Bonsai 9B remains retired; no persistent service is running and its weights
 are kept for reference/evidence only. The archived formula-fix EVM rerun
 contains campaigns for every task in this seven-task suite with the same
-prompts and external tests. Selecting the seven tasks gives the reference
+task texts and external tests. Its prompt for arm E was an earlier one (that of
+ea475a7b), which held the definition of one of these seven tasks, `is_prime`; so
+its score is not comparable with the score of a run with the later prompt.
+Selecting the seven tasks gives the reference
 score below (Bonsai profile: `Ternary-Bonsai-2-9B-Q2_0.gguf`, context 262144,
 `--reasoning on --reasoning-effort low --reasoning-budget 1024`, temp 0,
 q4_0 KV, `-ngl 999`, raised max tokens 16384 / model timeout 7200 s / wall
@@ -53,8 +71,10 @@ q4_0 KV, `-ngl 999`, raised max tokens 16384 / model timeout 7200 s / wall
 | to_binary | fail | pass | 3 / 61.0 | 1 / 5.4 |
 | **total** | **2/7** | **7/7** | **21 / 989.1** | **7 / 38.6** |
 
-`count_vowels` and `is_palindrome` are the Bonsai E passes; all 28 pairs
-calls and ~1027.8 model seconds are from `real-bonsai-gpu/evm-suite/formula-fix`.
+`count_vowels` and `is_palindrome` are the Bonsai E passes; the 28 calls and
+~1027.8 seconds (the rows' `total_seconds`; `model_seconds` is 1,027.2, and for arm
+E it is the time of its whole first stage) are from
+`../real-bonsai-gpu/evm-suite/formula-fix/`.
 
 Fresh strict-candidate-profile rerun (`ctx 32768`, `--reasoning off`, max
 tokens 4096, model timeout 100 s, wall 600 s) was invalid: Bonsai ignored the

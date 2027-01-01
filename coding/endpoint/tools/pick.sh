@@ -12,6 +12,7 @@
 # that it can do. Nothing is pushed.
 # Exit: 0 there is a task, and with --do its first step is made; 1 there is none, or it is not made; 2 it cannot run.
 #   COCOLOG_BIN    cocolog's binary (the checkout beside this one)       LLVM    clang's prefix (clang on the path)
+unset CDPATH
 R=$(cd "$(dirname "$0")/../../.." && pwd); W=; J=4; D=say; N=1; C=yes; G=; V=120; HERE=$(pwd)
 while [ $# -gt 0 ]; do case $1 in
   (--work) W=$2; shift 2 ;;

@@ -20,7 +20,8 @@
 %%   --random-cases N    deterministic random differential cases (0)
 %%   --random-seed S     random seed for differential cases (20261228)
 %%   --targets A,B,C     cocolog,python,c,cicilang (default the first three)
-%%   --name N            program name for the written sources (task)
+%%   --name N            program name for the written sources (the function
+%%                       that the prompt's signature names, else task)
 %%   --write-dir DIR     also write the generated sources into DIR
 %%   --charter-file FILE supply a JSON task charter instead of extracting one
 %%   --sheet-file FILE   supply the plan sheets JSON (runs method A offline)
@@ -28,7 +29,8 @@
 %%   --c-path PATH       write C source to this relative path
 %%   --cocolog-path PATH write Cocolog source to this relative path
 %%   --replace           overwrite conflicting workspace files (diff saved)
-%%   --embed             insert/update a marked block in existing files
+%%   --embed             insert/update a marked block in existing files,
+%%                       which keep their other text with --replace too
 %%   --rollback-on-fail  restore workspace files when the run fails
 %%   --commit-message MSG  commit applied workspace files after a passing run
 %%   --history-file FILE append run records to FILE
@@ -40,7 +42,8 @@
 %%   --test-timeout MS   timeout for --test-cmd in milliseconds (120000)
 %%
 %% Exit 0 when the prompt was planned, proof obligations held, the chosen
-%% targets ran with the reference outcome, and any test command passed.
+%% targets ran with the reference outcome, and any test command passed. Of a
+%% run that did not pass, a line `reason:' says why, where the run knows it.
 
 :- use_module('coding/workflow/prompt_workflow.pl').
 :- use_module(library(os)).
@@ -51,24 +54,44 @@ main :-
 
 wpr_error(wpr_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+wpr_error(wp_bad_paths(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 wpr_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 wpr_main(Args) :-
-    wpr_parse(Args, wpr_opts(Text0, File, Out0, Method, Repairs, Targets, Name, WriteDir, CharterFile, Replace, HistoryFile, CacheMode, CacheDir, Refresh, TestCmd, TestTimeout, SheetFile, Embed, Rollback, PyPath, CPath, CgPath, CommitMsg, Questions, Probes, Infer, InferSeconds, EdgesCheck, EdgeLimit, TestRepairs, RandomCases, RandomSeed)),
+    wpr_parse(Args, wpr_opts(Text0, File, Out0, Method, Repairs, Targets, Name0, WriteDir, CharterFile, Replace, HistoryFile, CacheMode, CacheDir, Refresh, TestCmd, TestTimeout, SheetFile, Embed, Rollback, PyPath, CPath, CgPath, CommitMsg, Questions, Probes, Infer, InferSeconds, EdgesCheck, EdgeLimit, TestRepairs, RandomCases, RandomSeed)),
     (   File \== ''
-    ->  (   catch(read_file_to_codes(File, Codes), _, fail)
-        ->  atom_codes(Text, Codes)
+    ->  (   catch(read_file_to_codes(File, Codes0), _, fail)
+        ->  true
         ;   format(atom(Why), 'cannot read --prompt-file ~w', [File]),
             throw(wpr_usage(Why))
         )
-    ;   Text = Text0
+    ;   atom_codes(Text0, Codes0)
     ),
-    Text \== '',
+    (   wp_text_codes(Codes0, Codes0)     % it goes into JSON files and requests
+    ->  true
+    ;   throw(wpr_usage('the prompt is no UTF-8 text'))
+    ),
+    ( Codes0 = [0xFEFF|Codes] -> true ; Codes = Codes0 ),   % a byte order mark
+    atom_codes(Text, Codes),
+    (   \+ wp_blank(Text)
+    ->  true
+    ;   % not an exception: a program that loads this file has its own main/0
+        % run only when this one fails
+        ( Args \== [] -> true ; wp_is_program(['bugyguard.pl', 'run_prompt.pl']) ),
+        wpr_error(wpr_usage('no task: give --prompt TEXT or --prompt-file FILE')), fail
+    ),
+    (   \+ memberchk('--name', Args),
+        catch(dv_task_signature(Text, sig(F, _, _)), _, fail)
+    ->  Name = F
+    ;   Name = Name0
+    ),
     (   Out0 == ''
     ->  wpr_ensure_dir('coding/workflow/runs'),
         get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/prompt-~d', [Ti])
+        format(atom(Base), 'coding/workflow/runs/prompt-~d', [Ti]),
+        wp_fresh_dir(Base, 0, Out)
     ;   Out = Out0
     ),
     wpr_ensure_dir(Out),
@@ -106,6 +129,12 @@ wpr_main(Args) :-
     format("tool: bugyguard~nprompt: ~w~n", [Text]),
     format("quality: pass=~w proof=~w execution=~w examples=~w test=~w rolled_back=~w git_committed=~w~n",
            [PassS, ProofS, ExecS, Examples, TestS, RolledBackS, GitCommittedS]),
+    (   Pass == false, wp_task_why(Quality, Whys), Whys \== []
+    ->  maplist(wp_text_of, Whys, WhyTexts),
+        atomic_list_concat(WhyTexts, '; ', WhyText),
+        format("reason: ~w~n", [WhyText])
+    ;   true
+    ),
     format("knowledge: source=~w cache=~w tokens=~w~n",
            [Source, CacheStatus, Usage]),
     format("time: ~ws~nartifacts: ~w~npatch: ~w~n", [TotalSec, Out, PatchPath]),
@@ -183,7 +212,7 @@ wpr_loop(['--random-cases', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, 
     ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--random-cases: a non-negative integer')) ),
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, X, RS), O).
 wpr_loop(['--random-seed', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, _), O) :- !,
-    ( atom_number(X0, X), integer(X), X >= 0 -> true ; throw(wpr_usage('--random-seed: an integer')) ),
+    ( atom_number(X0, X), integer(X) -> true ; throw(wpr_usage('--random-seed: an integer')) ),
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, X), O).
 wpr_loop(['--infer-seconds', X0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, _, EC, EL, TR, RC, RS), O) :- !,
     ( atom_number(X0, X), number(X), X > 0 -> true ; throw(wpr_usage('--infer-seconds: a positive number')) ),
@@ -195,15 +224,21 @@ wpr_loop(['--repairs', R0|As], wpr_opts(T, F, Out, M, _, Ts, N, W, C, Rep, H, CM
     ( atom_number(R0, R), integer(R), R >= 0 -> true ; throw(wpr_usage('--repairs: a non-negative integer')) ),
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
 wpr_loop(['--targets', L0|As], wpr_opts(T, F, Out, M, R, _, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
-    split_string(L0, ",", "", Parts),
-    findall(A, ( member(S, Parts), atom_string(A, S), memberchk(A, [cocolog, python, c, cicilang]) ), Ts),
-    Ts \== [],
+    split_string(L0, ",", " ", Parts),
+    findall(A, ( member(S, Parts), atom_string(A, S) ), Ts),
+    (   Ts \== [], forall(member(A, Ts), memberchk(A, [cocolog, python, c, cicilang]))
+    ->  true
+    ;   throw(wpr_usage('--targets: a list of cocolog, python, c and cicilang'))
+    ),
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
 wpr_loop(['--test-timeout', T0|As], wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, _, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O) :- !,
     ( atom_number(T0, TT), integer(TT), TT > 0 -> true ; throw(wpr_usage('--test-timeout: a positive integer of milliseconds')) ),
     wpr_loop(As, wpr_opts(T, F, Out, M, R, Ts, N, W, C, Rep, H, CM, CD, Ref, TC, TT, SF, Emb, Roll, Py, CP, Cg, Msg, Qs, Ps, Inf, IS, EC, EL, TR, RC, RS), O).
 wpr_loop([X|_], _, _) :-
-    format(atom(Why), 'unknown argument ~w', [X]),
+    (   clause(wpr_loop([X|As], _, _), _), nonvar(As)
+    ->  format(atom(Why), '~w needs a value', [X])
+    ;   format(atom(Why), 'unknown argument ~w', [X])
+    ),
     throw(wpr_usage(Why)).
 
 wpr_ensure_dir(Dir) :-

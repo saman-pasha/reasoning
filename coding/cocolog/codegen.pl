@@ -297,7 +297,8 @@ cocolog_check(Code, Goal, Timeout, Expect, KeyVar, Verdict) :-
 %% child's standard ERROR on that pipe and its standard OUTPUT in OutFile
 %% (`2>&1 >OUT'), so a load diagnostic is on a stream the program cannot
 %% truncate, and --expect compares what the program printed and nothing
-%% else.
+%% else. `head' ends the pipe after 4 MB, and the child's exit status goes
+%% into OutFile.exit.
 cocolog_check_file(Code, Goal, Timeout, Expect, KeyVar, File, OutFile,
                    Verdict) :-
     atom_codes(Code, Codes),
@@ -309,7 +310,8 @@ cocolog_check_file(Code, Goal, Timeout, Expect, KeyVar, File, OutFile,
     ),
     current_prolog_flag(executable, Exe),
     cocolog_run_command(Exe, File, Goal, OutFile, KeyVar, Command),
-    cocolog_proc_run(Command, Timeout, ErrCodes, Exit),
+    cocolog_proc_run(Command, Timeout, ErrCodes, Exit0),
+    cocolog_run_exit(Exit0, OutFile, Exit),
     (   catch(read_file_to_codes(OutFile, OutCodes), _, fail)
     ->  true
     ;   OutCodes = []
@@ -329,9 +331,22 @@ cocolog_check_file(Code, Goal, Timeout, Expect, KeyVar, File, OutFile,
                [Timeout, Errors]),
         cocolog_limit(4000, Diag0, Diag),
         Verdict = fail(Diag)
-    ;   format(atom(Diag0), 'cocolog run exit ~w~n~s', [Exit, Errors]),
+    ;   %% 141: the pipe was at its end; 153: the file was
+        ( memberchk(Exit, [141, 153]) -> What = ': it wrote more than 4 MB' ; What = '' ),
+        format(atom(Diag0), 'cocolog run exit ~w~w~n~s', [Exit, What, Errors]),
         cocolog_limit(4000, Diag0, Diag),
         Verdict = fail(Diag)
+    ).
+
+%% A status that is not in its file is no success.
+cocolog_run_exit(Exit0, OutFile, Exit) :-
+    (   Exit0 =\= 0
+    ->  Exit = Exit0
+    ;   atom_concat(OutFile, '.exit', ExitFile),
+        catch(read_file_to_codes(ExitFile, Codes0), _, fail),
+        append(Codes, [10], Codes0)
+    ->  number_codes(Exit, Codes)
+    ;   Exit = -1
     ).
 
 %% tmp_file/2 only names a path. A killed run can leave a directory under a
@@ -371,12 +386,12 @@ cocolog_run_command(Exe, File, Goal, OutFile, KeyVar, Command) :-
     codegen_shell_quote(OutFile, QOut),
     codegen_env_prefix(KeyVar, Prefix),
     (   Goal == main
-    ->  format(atom(Command), 'ulimit -f 8192; ~w~w run ~w 2>&1 >~w',
-               [Prefix, QExe, QFile, QOut])
-    ;   codegen_shell_quote(Goal, QGoal),
-        format(atom(Command), 'ulimit -f 8192; ~w~w run ~w ~w 2>&1 >~w',
-               [Prefix, QExe, QFile, QGoal, QOut])
-    ).
+    ->  QGoal = ''
+    ;   codegen_shell_quote(Goal, QGoal)
+    ),
+    format(atom(Command),
+           '{ ulimit -f 8192; ~w~w run ~w ~w 2>&1 >~w; echo $? >~w.exit; } | head -c 4194304',
+           [Prefix, QExe, QFile, QGoal, QOut, QOut]).
 
 %% The selected key and the known provider keys are removed from the
 %% child's environment by codegen_env_prefix/2: a generated program has no
@@ -384,9 +399,9 @@ cocolog_run_command(Exe, File, Goal, OutFile, KeyVar, Command) :-
 %% process holds.
 %%
 %% `ulimit -f 8192' (4 MB in 512-byte blocks) caps the file standard output
-%% goes to; a program that floods it dies on the write and fails the check
-%% instead of filling the disk. The deadline bounds standard error, which
-%% proc_run/4 reads through a pipe.
+%% goes to, and `head' the pipe that standard error goes through; a program
+%% that floods one of them dies on the write and fails the check instead of
+%% filling the disk or this process's memory.
 cocolog_proc_run(Command, Timeout, Codes, Exit) :-
     catch(proc_run(Command, Timeout, Codes, Exit), Ball,
           throw(error(codegen_error(process, Ball), cocolog_proc_run/4))).
@@ -409,6 +424,8 @@ cocolog_line_begins(Line, Word) :-
 cocolog_cleanup(Dir, File, OutFile) :-
     catch(delete_file(File), _, true),
     catch(delete_file(OutFile), _, true),
+    atom_concat(OutFile, '.exit', ExitFile),
+    catch(delete_file(ExitFile), _, true),
     catch(delete_directory(Dir), _, true).
 
 cocolog_limit(Max, Text, Limited) :-
@@ -437,12 +454,13 @@ cocolog_llm(System, Prompt, Overrides, Reply) :-
     codegen_base_url(Overrides, Provider, BaseUrl),
     cocolog_use_endpoint(Provider, BaseUrl, KeyVar),
     get_time(Start),
-    llm_chat([msg(system, System), msg(user, Prompt)], Options, Reply),
+    codegen_chat([msg(system, System), msg(user, Prompt)], Overrides, Options, Reply),
     get_time(End),
     Seconds is End - Start,
     codegen_report_add(Seconds).
 
 cocolog_use_endpoint(Provider, BaseUrl, KeyVar) :-
+    codegen_env_key_used(KeyVar),
     (   memberchk(Provider, [anthropic, openai])
     ->  retractall(llm_provider(Provider, _, _)),
         assertz(llm_provider(Provider, BaseUrl, KeyVar))
@@ -515,7 +533,8 @@ cocolog_write_output(OutFile, Code) :-
     atom_codes(Text, TextCodes),
     (   catch(write_file_from_codes(OutFile, TextCodes), _, fail)
     ->  true
-    ;   format(atom(Msg), 'cannot write ~s', [OutFile]),
+    ;   format("~s~n", [Code]),                 % paid for: it is not lost
+        format(atom(Msg), 'cannot write ~s', [OutFile]),
         throw(error(codegen_error(output_file, Msg), cocolog_write_output/2))
     ).
 

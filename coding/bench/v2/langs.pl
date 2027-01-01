@@ -298,7 +298,9 @@ v2_lang_run_cases(Lang, Source, [Case|Cases], Policy, Timeout, Index,
     tmp_file(v2_lang_err, ErrFile),
     atom_codes(Input, InCodes),
     write_file_from_codes(InFile, InCodes),
-    v2_lang_command(Lang, Source, InFile, OutFile, ErrFile, Cmd),
+    v2_lang_command(Lang, Source, InFile, OutFile, ErrFile, Cmd0),
+    codegen_env_prefix('', EnvPrefix),          % no key for the program
+    atomic_list_concat(['ulimit -f 8192; ', EnvPrefix, Cmd0], Cmd),     % and 4 MB for what it writes
     catch(proc_run(Cmd, Timeout, _Codes, Exit0),
           Ball,
           ( Exit0 = -1,
@@ -565,8 +567,9 @@ v2_lang_trace_command(Source, In, TraceFile, Cmd) :-
     codegen_shell_quote(Source, QSource),
     codegen_shell_quote(In, QIn),
     codegen_shell_quote(TraceFile, QTrace),
-    format(atom(Cmd), '~w --trace run ~w < ~w > /dev/null 2> ~w',
-           [QExe, QSource, QIn, QTrace]).
+    codegen_env_prefix('', EnvPrefix),          % its goals are in the trace: no key
+    format(atom(Cmd), '~w~w --trace run ~w < ~w > /dev/null 2> ~w',
+           [EnvPrefix, QExe, QSource, QIn, QTrace]).
 
 v2_lang_fail_lines([], []).
 v2_lang_fail_lines([Text|Texts], Kept) :-

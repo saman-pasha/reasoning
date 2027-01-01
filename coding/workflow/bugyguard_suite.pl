@@ -7,19 +7,23 @@
 %% exported suite with coding/workflow/bugyguard_bench.pl -- --file suite.json.
 %%
 %% Options:
-%%   --action ACTION      list (default), export, validate or report
+%%   --action ACTION      list (default), export, validate, report or run
 %%   --campaign FILE      campaign.json to analyze for report
-%%   --resume FILE        resume campaign file for run
+%%   --resume FILE        campaign.json, or the rows.jsonl of a campaign that
+%%                        was ended before its last task, for run
 %%   --fail-fast          stop campaign on first rejected row (run)
-%%   --difficulty D       all (default), easy, medium, hard or expert
+%%   --difficulty D       all (default), easy, medium, hard, expert or master
 %%   --category CAT       exact category filter
 %%   --id TASK            exact task id filter
 %%   --limit N            limit selected tasks (0 = no limit)
 %%   --name NAME          exported campaign name
 %%   --repeat N           exported campaign repeat (1)
 %%   --repairs N          E-arm fact repair budget (2)
+%%   --test-repairs N     E-arm tries after a failed hidden test (0); M has
+%%                        none, and report.md says so where N is above 0
 %%   --suite-file FILE    task bank JSON (default coding/workflow/suites/evm_tasks.json)
-%%   --out DIR            output directory
+%%   --out DIR            output directory; else each action but list makes a new
+%%                        one below coding/workflow/runs/
 %%
 %% Exit 0 when the action succeeds (including all validated references).
 
@@ -36,29 +40,25 @@ bs_cli_error(bs_usage(Why)) :- !,
 bs_cli_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
-bs_cli_main(Args) :-
+bs_cli_main(Args0) :-
+    bs_cli_test_repairs(Args0, TestRepairs, Args),
     bs_cli_parse(Args, bs_opts(Action, Difficulty, Category, Id, Limit,
                               Name, Repeat, Repairs, SuiteFile, Out0,
                               Campaign, Resume, FailFast)),
-    (   Out0 == ''
-    ->  wp_mkdir_p('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/suite-~d', [Ti])
-    ;   Out = Out0
-    ),
-    wp_ensure_dir(Out),
+    %% where none is named, the action makes its own once nothing is refused; a list has none
+    ( Out0 == '' -> OOpt = [] ; OOpt = [out(Out0)] ),
     ( Campaign == '' -> COpt = [] ; COpt = [campaign(Campaign)] ),
     ( Resume == '' -> ROpt = [] ; ROpt = [resume(Resume)] ),
     ( FailFast == true -> FOpt = [fail_fast(true)] ; FOpt = [] ),
     append([action(Action), difficulty(Difficulty),
             category(Category), id(Id), limit(Limit),
             name(Name), repeat(Repeat), repairs(Repairs),
-            suite_file(SuiteFile), out(Out)], COpt, O1),
-    append(O1, ROpt, O2),
-    append(O2, FOpt, Options),
+            test_repairs(TestRepairs),
+            suite_file(SuiteFile)], COpt, O1),
+    append([O1, OOpt, ROpt, FOpt], Options),
     catch(workflow_bench_suite_run(Options, Report), bs_error(Msg),
           throw(bs_usage(Msg))),
-    Report = wp_report(Pass, Q, _, _, TotalSec, _Out),
+    Report = wp_report(Pass, Q, _, _, TotalSec, Out),
     wp_json_get(Q, action, '', ActOut),
     wp_json_get(Q, bank_file, '', Bank),
     wp_json_get(Q, total, 0, Total),
@@ -74,12 +74,14 @@ bs_cli_main(Args) :-
     wp_json_get(Q, campaign_name, '', CampName),
     wp_json_get(Q, campaign_pass, @(false), CampPassJ),
     wp_json_get(Q, report_rows, 0, ReportRows),
-    wp_json_get(Q, e_rows, 0, RepERows),
-    wp_json_get(Q, e_passed, 0, RepEPassed),
-    wp_json_get(Q, m_rows, 0, RepMRows),
-    wp_json_get(Q, m_passed, 0, RepMPassed),
-    wp_json_get(Q, e_pass_rate, 0, RepERate),
-    wp_json_get(Q, m_pass_rate, 0, RepMRate),
+    bs_md_get(Q, [e_answered, e_accepted, m_answered, m_accepted,
+                  e_pass_rate, m_pass_rate, e_first_try, m_first_try,
+                  e_no_reply, m_no_reply, test_repairs, model, effort_refused,
+                  bank_version],
+              [RepERows, RepEPassed, RepMRows, RepMPassed,
+               RepERate, RepMRate, RepEFirst, RepMFirst,
+               RepENoReply, RepMNoReply, RepTestRepairs, ModelJ, RefusedJ,
+               RepBank]),
     wp_json_get(Q, report_file, '', ReportFile),
     wp_json_get(Q, markdown_file, '', MarkdownFile),
     wp_json_get(Q, difficulties, [], DiffRows),
@@ -103,23 +105,28 @@ bs_cli_main(Args) :-
         format("campaign: ~w pass=~w rows=~w E=~w/~w (~w) M=~w/~w (~w)~n",
                [CampName, CPS, ReportRows, RepEPassed, RepERows,
                 RepERate, RepMPassed, RepMRows, RepMRate]),
+        cb_model_text(ModelJ, RefusedJ, ModelText),
+        format("model: ~w  bank_version: ~w~n", [ModelText, RepBank]),
+        format("first program accepted: E=~w M=~w  no reply: E=~w M=~w  test repairs: E=~w M=0~n",
+               [RepEFirst, RepMFirst, RepENoReply, RepMNoReply,
+                RepTestRepairs]),
         format("report: file=~w markdown=~w~n", [ReportFile, MarkdownFile]),
         forall(member(DR, DiffRows),
                ( wp_json_get(DR, difficulty, '', DD),
-                 wp_json_get(DR, e_passed, 0, DEP),
-                 wp_json_get(DR, e_runs, 0, DER),
-                 wp_json_get(DR, m_passed, 0, DMP),
-                 wp_json_get(DR, m_runs, 0, DMR),
+                 wp_json_get(DR, e_accepted, 0, DEP),
+                 wp_json_get(DR, e_answered, 0, DER),
+                 wp_json_get(DR, m_accepted, 0, DMP),
+                 wp_json_get(DR, m_answered, 0, DMR),
                  wp_json_get(DR, pass_rate_delta, 0, DPD),
                  format("difficulty: ~w E=~w/~w M=~w/~w rate_delta=~w~n",
                         [DD, DEP, DER, DMP, DMR, DPD])
                )),
         forall(member(CR, CatRows),
                ( wp_json_get(CR, category, '', CC),
-                 wp_json_get(CR, e_passed, 0, CEP),
-                 wp_json_get(CR, e_runs, 0, CER),
-                 wp_json_get(CR, m_passed, 0, CMP),
-                 wp_json_get(CR, m_runs, 0, CMR),
+                 wp_json_get(CR, e_accepted, 0, CEP),
+                 wp_json_get(CR, e_answered, 0, CER),
+                 wp_json_get(CR, m_accepted, 0, CMP),
+                 wp_json_get(CR, m_answered, 0, CMR),
                  format("category: ~w E=~w/~w M=~w/~w~n",
                         [CC, CEP, CER, CMP, CMR])
                )),
@@ -151,19 +158,30 @@ bs_cli_main(Args) :-
     forall(member(Row, ReportTasks),
            ( wp_json_get(Row, name, '', RTName),
              wp_json_get(Row, difficulty, '', RTDiff),
-             wp_json_get(Row, e_passed, 0, RTEP),
-             wp_json_get(Row, e_runs, 0, RTER),
-             wp_json_get(Row, m_passed, 0, RTMP),
-             wp_json_get(Row, m_runs, 0, RTMR),
+             wp_json_get(Row, e_accepted, 0, RTEP),
+             wp_json_get(Row, e_answered, 0, RTER),
+             wp_json_get(Row, m_accepted, 0, RTMP),
+             wp_json_get(Row, m_answered, 0, RTMR),
              format("report_task: ~w (~w) E=~w/~w M=~w/~w~n",
                     [RTName, RTDiff, RTEP, RTER, RTMP, RTMR])
            )),
-    format("time: ~ws~nartifacts: ~w~n", [TotalSec, Out]),
+    ( Out == '' -> OutS = none ; OutS = Out ),
+    format("time: ~ws~nartifacts: ~w~n", [TotalSec, OutS]),
     ( Pass == true -> halt(0) ; halt(1) ).
 
 bs_cli_bool(@(true), true) :- !.
 bs_cli_bool(@(false), false) :- !.
 bs_cli_bool(X, X).
+
+%% --test-repairs N, taken out of the arguments (0 where it is not there)
+bs_cli_test_repairs(Args0, N, Args) :-
+    (   append(Before, ['--test-repairs', N0|After], Args0)
+    ->  ( atom_number(N0, N), integer(N), N >= 0 -> true
+        ; throw(bs_usage('--test-repairs: a non-negative integer'))
+        ),
+        append(Before, After, Args)
+    ;   N = 0, Args = Args0
+    ).
 
 bs_cli_parse(Args, Opts) :-
     bs_cli_loop(Args,

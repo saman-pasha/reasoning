@@ -1,9 +1,13 @@
 # macOS
 .DS_Store
 
+# the artifacts of bugyguard's commands that are given no --out
+coding/workflow/runs/
+
 # python bytecode, from tools/corpus/fetch.sh's converter
 __pycache__/
 *.pyc
+
 
 # the endpoint's embedded store (coding/endpoint/run-httpd.sh) is
 # committed, so what the model taught the translator is the next

@@ -1,10 +1,10 @@
 %% coding/workflow/class_libraries_cocolog/btree_server.pl
 %%
 %% Persistent-process adapter for the Cocolog BTree backend.  Reads one JSON
-%% request per input line and writes one JSON response per output line.
+%% request per input line and writes one JSON response per output line. A
+%% tree stays until the operation free names it.
 %% Run from the directory containing btree.pl:
-%%   COCOLOG_LIBRARY=/root/work:/root/work/cocolog/library \
-%%       /root/work/cocolog/cocolog -s btree_server.pl
+%%   cocolog -s btree_server.pl
 
 :- set_prolog_flag(double_quotes, string).
 :- use_module(library(json)).
@@ -32,9 +32,8 @@ bt_process_line(Line) :-
     ).
 
 bt_handle_line(Line) :-
-    string_codes(Line, Codes),
-    atom_codes(LineAtom, Codes),
-    json_parse(LineAtom, json(Pairs)),
+    string_codes(Line, Codes),              % no atom of the line: an atom is never freed
+    json_parse(Codes, json(Pairs)),
     bt_dispatch(json(Pairs), Response),
     bt_send(Response).
 
@@ -93,5 +92,9 @@ bt_dispatch(Req, Response) :-
         bt_validate(Id, Bool),
         bt_jbool(Bool, JBool),
         Response = json([ok- @(true), value-JBool])
+    ; Op == free ->
+        bt_get(Req, id, none, Id),
+        bt_free(Id),
+        Response = json([ok- @(true)])
     ; throw(error(unknown_operation(Op), bt_dispatch/2))
     ).

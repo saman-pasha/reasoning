@@ -12,6 +12,7 @@
 :- use_module('coding/contract.pl').
 :- use_module('coding/bench/contract.pl').
 :- use_module('coding/compile.pl').
+:- use_module('coding/python/names.pl').
 
 main :-
     clang_required,
@@ -35,8 +36,19 @@ main :-
     check_tool,
     cocolog,
     entries,
+    no_clang,
+    effort_refused,
+    no_answer,
+    key_hidden,
+    output_lost,
     python_tool,
+    python_guarded,
+    python_runs,
+    python_checker,
+    python_names,
     bench_references,
+    bench_efforts,
+    bench_bound,
     checks_done.
 
 clang_required :-
@@ -314,6 +326,11 @@ runner :-
              sub_atom(Diag4, _, _, _, 'TIMEOUT')
            ), Y7),
     check('a timeout is a failure even if expected', Y7, yes),
+    Flood = '#include <stdio.h>\nint main(void) { for (int i = 0; i < 100000; i++) puts("sixty characters a line, a hundred thousand lines: six million"); return 0; }\n',
+    yes_no(( c_test_check(Flood, [case('', 'x')], fail(test, Diag16)),
+             sub_atom(Diag16, _, _, _, 'CASE 1 WROTE MORE THAN 4 MB')
+           ), Y16),
+    check('a program that writes more than 4 MB is stopped there, and the report says so', Y16, yes),
     Macro = '#include <stdio.h>\nint main(void) {\n#ifdef ANSWER_YES\n    printf("yes\\n");\n#else\n    printf("no\\n");\n#endif\n    return 0;\n}\n',
     yes_no(c_test_check(Macro, [case('', 'no')], 3000, '', ok), Y8),
     check('a program without the flag runs its branch', Y8, yes),
@@ -881,7 +898,7 @@ auto_cases :-
               ['PROV-anthropic-deepseek-reasoner-ok']),
     cli_query("codegen_verify_settings([], high, verify(auto,custom,none,none), _, _, M), write(M)",
               ['custom']),
-    cli_query("asserta((llm_chat(_, Options, '# input\\n1\\n# expected\\n1\\n') :- member(effort(high), Options), !)), codegen_cases('a spec', _), write('CASE-EFFORT-'), write(731)",
+    cli_query("asserta((llm_chat(_, Options, '# input\\n1\\n# expected\\n1\\n') :- member(effort(low), Options), !)), codegen_cases('a spec', _), write('CASE-EFFORT-'), write(731)",
               ['CASE-EFFORT-731']),
     cli_query("asserta((llm_chat(_, Options, '# input\\n1\\n# expected\\n1\\n') :- member(effort(none), Options), !)), codegen_cases('a spec', [effort(high)], none, _), write('CASE-EFFORT-NONE-'), write(731)",
               ['CASE-EFFORT-NONE-731']).
@@ -922,7 +939,7 @@ cocolog :-
                       "cocolog_args(['s','--no-skill','o'], args(s,_,_,_,_,Run,_)), memberchk(skill(no), Run), cocolog_no_skill_prompt(P), sub_atom(P, _, _, _, 'cocolog programmer'), write('COCO-NOSKILL-'), write(731)",
                       ['COCO-NOSKILL-731']),
     cocolog_cli_query('a matching expect is accepted',
-                      "tmp_file(coco_expect, F), atom_codes('ok\\n', Cs), write_file_from_codes(F, Cs), asserta((llm_chat(_,_, 'main :- writeln(ok).') :- !)), codegen_cocolog_from('Print ok.', main, [], [expect(F)], _), write('COCO-EXPECT-'), write(731)",
+                      "tmp_file(coco_expect, F), atom_codes('ok\\n', Cs), write_file_from_codes(F, Cs), asserta((llm_chat(_,_, 'main :- writeln(ok).') :- !)), codegen_cocolog_from('Print ok.', main, [], [expect(F)], _), delete_file(F), write('COCO-EXPECT-'), write(731)",
                       ['COCO-EXPECT-731']),
     cocolog_cli_query('a missing guide is refused',
                       "( catch(cocolog_skill_text('/no/such/guide', _), error(codegen_error(skill_file,_),_), true) -> write('COCO-NOGUIDE-'), write(731) ; write('COCO-NOGUIDE-NO-'), write(731) )",
@@ -942,6 +959,7 @@ cocolog :-
     cocolog_mismatch,
     cocolog_warning,
     cocolog_stdout_warning,
+    cocolog_flood,
     cocolog_usage,
     cocolog_missing_key.
 
@@ -968,9 +986,11 @@ cocolog_goal :-
         'COCO-GOAL-731').
 
 cocolog_keep :-
-    cocolog_check_query('--keep writes the attempt it kept',
-        "tmp_file(coco_keep, Dir), make_directory(Dir), asserta((llm_chat(_,_, 'main :- writeln(kept).') :- !)), codegen_cocolog_from('Print kept.', main, [], [keep(dir(Dir)), attempts(1)], _), atom_concat(Dir, '/attempt-1.pl', F), ( exists_file(F) -> read_file_to_codes(F, Cs), atom_codes(T, Cs), sub_atom(T, _, _, _, 'writeln(kept)'), write('COCO-KEEP-'), write(731) ; write('COCO-KEEP-NO') )",
-        'COCO-KEEP-731').
+    scratch(Dir0),
+    format(atom(Goal),
+        "Dir = '~w/keep', asserta((llm_chat(_,_, 'main :- writeln(kept).') :- !)), codegen_cocolog_from('Print kept.', main, [], [keep(dir(Dir)), attempts(1)], _), atom_concat(Dir, '/attempt-1.pl', F), ( exists_file(F) -> read_file_to_codes(F, Cs), atom_codes(T, Cs), sub_atom(T, _, _, _, 'writeln(kept)'), write('COCO-KEEP-'), write(731) ; write('COCO-KEEP-NO') )",
+        [Dir0]),
+    cocolog_check_query('--keep writes the attempt it kept', Goal, 'COCO-KEEP-731').
 
 cocolog_budget :-
     cocolog_check_query('the budget stops before a repair',
@@ -979,17 +999,22 @@ cocolog_budget :-
 
 cocolog_mismatch :-
     cocolog_check_query('an output mismatch is repaired',
-        "tmp_file(coco_expect, F), atom_codes('ok\\n', Cs), write_file_from_codes(F, Cs), nb_setval(coco_calls,0), asserta((llm_chat(_,_,C) :- nb_getval(coco_calls,N), ( N =:= 0 -> C = 'main :- writeln(no).' ; C = 'main :- writeln(ok).' ), N1 is N+1, nb_setval(coco_calls,N1), !)), codegen_cocolog_from('Print ok.', main, [], [expect(F)], _), nb_getval(coco_calls,C), write('COCO-MISMATCH-'), write(C), write(731)",
+        "tmp_file(coco_expect, F), atom_codes('ok\\n', Cs), write_file_from_codes(F, Cs), nb_setval(coco_calls,0), asserta((llm_chat(_,_,C) :- nb_getval(coco_calls,N), ( N =:= 0 -> C = 'main :- writeln(no).' ; C = 'main :- writeln(ok).' ), N1 is N+1, nb_setval(coco_calls,N1), !)), codegen_cocolog_from('Print ok.', main, [], [expect(F)], _), delete_file(F), nb_getval(coco_calls,C), write('COCO-MISMATCH-'), write(C), write(731)",
         'COCO-MISMATCH-2').
+
+cocolog_flood :-
+    cocolog_check_query('a program that floods its standard error is stopped at 4 MB (3.1.0: each byte of it was read)',
+        "cocolog_check('main :- numlist(1, 900000, L), write(user_error, L).', main, 20000, none, 'CODING_ENDPOINT_KEY_ENV', V), ( V = fail(D), sub_atom(D, _, _, _, 'wrote more than 4 MB') -> write('COCO-FLOOD-'), write(731) ; write('COCO-FLOOD-NO') )",
+        'COCO-FLOOD-731').
 
 cocolog_warning :-
     cocolog_check_query('a load warning is refused',
-        "tmp_file(coco_warn, F), atom_codes('main :- writeln(ok).\\np(X) :- true.\\n', Cs), write_file_from_codes(F, Cs), read_file_to_codes(F, Cs2), atom_codes(Code, Cs2), cocolog_check(Code, main, 3000, none, 'CODING_ENDPOINT_KEY_ENV', V), ( V = fail(D), sub_atom(D, _, _, _, 'printed a load diagnostic') -> write('COCO-WARN-'), write(731) ; write('COCO-WARN-NO') )",
+        "atom_codes('main :- writeln(ok).\\np(X) :- true.\\n', Cs), atom_codes(Code, Cs), cocolog_check(Code, main, 3000, none, 'CODING_ENDPOINT_KEY_ENV', V), ( V = fail(D), sub_atom(D, _, _, _, 'printed a load diagnostic') -> write('COCO-WARN-'), write(731) ; write('COCO-WARN-NO') )",
         'COCO-WARN-731').
 
 cocolog_stdout_warning :-
     cocolog_check_query('a Warning: line on standard output is accepted',
-        "tmp_file(coco_warn, F), atom_codes('main :- atom_codes(A, [87,97,114,110,105,110,103,58,32,100,97,116,97]), write(A), nl.\\n', Cs), write_file_from_codes(F, Cs), read_file_to_codes(F, Cs2), atom_codes(Code, Cs2), cocolog_check(Code, main, 3000, none, 'CODING_ENDPOINT_KEY_ENV', ok), write('COCO-STDOUT-WARN-'), write(731)",
+        "atom_codes('main :- atom_codes(A, [87,97,114,110,105,110,103,58,32,100,97,116,97]), write(A), nl.\\n', Cs), atom_codes(Code, Cs), cocolog_check(Code, main, 3000, none, 'CODING_ENDPOINT_KEY_ENV', ok), write('COCO-STDOUT-WARN-'), write(731)",
         'COCO-STDOUT-WARN-731').
 
 cocolog_usage :-
@@ -1075,6 +1100,259 @@ python_tool :-
     has('an unreadable Python expect is refused before a call',
         'codegen: expect_file', Text2).
 
+%% The mode `guarded', for a request that names tests: a reply that shows a
+%% test and runs none is refused, and one that runs its tests, in any of the
+%% ways a Python file does, is taken (3.1.0: no request was read as one that
+%% names tests, so each reply was taken). `tested' leaves the tests to the
+%% caller's command. The model is a stub that gives the reply.
+python_guarded :-
+    section('python guarded mode'),
+    (   shell('command -v python3', _, 0)
+    ->  py_guarded
+    ;   format("     (skipped: no python3 on the path)~n", [])
+    ).
+
+py_guarded :-
+    Tests = 'Write is_even(n) in Python and add tests.',
+    findall(Name-[Tests, guarded, none, Text]-Want, ( py_reply(Name, Want, Lines), py_source(0, Lines, Text) ), Guarded),
+    py_reply('a unittest class that nobody runs', _, Class),
+    py_source(0, Class, Right), py_source(1, Class, Wrong),
+    Command = 'python3 -m unittest -q program',
+    Own = 'python3 -c "import program; program.T(\'test_two\').debug()"',
+    append(Guarded, ['the class nobody runs, for a request that names no tests'-['Write is_even(n) in Python.', guarded, none, Right]-ok,
+                     'the class nobody runs, run by the --tests command'-[Tests, tested, Command, Right]-ok,
+                     'and a function that its tests find wrong'-[Tests, tested, Command, Wrong]-run,
+                     'run by a command that is no test runner (3.1.0: refused, as not run)'-[Tests, tested, Own, Right]-ok,
+                     'and the function found wrong by it'-[Tests, tested, Own, Wrong]-run,
+                     'a --tests command in the mode plain (3.1.0: it was not run)'-[Tests, plain, Own, Wrong]-run,
+                     'and one in the mode guarded'-[Tests, guarded, Own, Wrong]-run,
+                     'the right function there'-[Tests, plain, Own, Right]-ok], Asked),
+    findall(L, ( member(_-Ask0-_, Asked), format(atom(L), 'reply(~q).', [Ask0]) ), Facts),
+    append([':- use_module(\'coding/python/codegen.pl\').',
+            ':- dynamic now/1.',
+            'main :- asserta((llm_chat(_, _, Code) :- now(Code), !)),',
+            '    forall(reply([Spec, M, T, Code]),',
+            '           ( retractall(now(_)), assertz(now(Code)),',
+            '             (   catch(codegen_python_from(Spec, [], [goal(is_even), attempts(1), verified(M), tests(T)], _), error(codegen_error(K, _), _), true)',
+            '             ->  ( var(K) -> V = ok ; V = K ) ; V = failed ),',
+            '             writeq(verdict(V)), nl )),',
+            '    forall(member(S, [\'Write is_even(n) and add tests.\', \'tests\', \'Write a pytest test.\', \'Write a contest ranking with the latest entry.\']),',
+            '           ( ( codegen_request_tests_cue(S) -> C = yes ; C = no ), writeq(cue(C)), nl )).'], Facts, Program),
+    scratch(Dir),
+    atom_concat(Dir, '/ask.pl', Ask),
+    fixture(Ask, Program),
+    atom_concat(Dir, '/tmp', Tmp), make_directory(Tmp),
+    format(atom(Args), '-s ~w 2>&1', [Ask]),
+    ( getenv('TMPDIR', Old) -> true ; Old = '' ),
+    setenv('TMPDIR', Tmp),
+    cocolog_run(Args, Said, _),
+    ( Old == '' -> unsetenv('TMPDIR') ; setenv('TMPDIR', Old) ),
+    atomic_list_concat(SaidLines, '\n', Said),
+    findall(T, ( member(SL, SaidLines), catch(term_to_atom(T, SL), _, fail), compound(T) ), Terms),
+    findall(C, member(cue(C), Terms), Cues),
+    check('a request that names tests is read so, and a contest is no test', Cues, [yes, yes, yes, no]),
+    findall(V, member(verdict(V), Terms), Vs),
+    forall(nth1(I, Asked, Name-_-Want),
+           ( ( nth1(I, Vs, Got) -> true ; Got = Said ), check(Name, Got, Want) )),
+    directory_files(Tmp, Left0),
+    findall(F, ( member(F, Left0), F \== '.', F \== '..' ), Left), length(Left, NL),
+    check('no reply leaves a directory behind (3.1.0: one each)', NL, 0).
+
+%% A module that defines is_even/1 (the remainder 1 makes it wrong), and
+%% what the reply has after it.
+py_source(Rest, Lines, Text) :-
+    format(atom(Return), '    return n % 2 == ~w', [Rest]),
+    atomic_list_concat(['def is_even(n):', Return, ''|Lines], '\n', Text0),
+    atom_concat(Text0, '\n', Text).
+
+py_reply('no test at all', ok, []).
+py_reply('a unittest class that nobody runs', tests,
+         ['import unittest', 'class T(unittest.TestCase):', '    def test_two(self):', '        self.assertTrue(is_even(2))']).
+py_reply('a unittest class, and unittest.main()', ok,
+         ['import unittest', 'class T(unittest.TestCase):', '    def test_two(self):', '        self.assertTrue(is_even(2))',
+          '', 'if __name__ == "__main__":', '    unittest.main()']).
+py_reply('a pytest function that nobody runs', tests,
+         ['import pytest', 'def test_two():', '    assert is_even(2)']).
+py_reply('a pytest function, and pytest.main()', ok,
+         ['import pytest', 'def test_two():', '    assert is_even(2)', '', 'if __name__ == "__main__":', '    pytest.main([__file__])']).
+py_reply('a test function the file calls', ok,
+         ['def test_two():', '    assert is_even(2)', '', 'if __name__ == "__main__":', '    test_two()']).
+py_reply('test functions the file finds by their names', ok,
+         ['def test_two():', '    assert is_even(2)', '', 'for name, f in list(globals().items()):', '    if name.startswith("test_"):', '        f()']).
+py_reply('a test function that a comment names, and a text', tests,
+         ['# test_two is to be run by hand', '"""', 'test_two()', '"""', 'def test_two():', '    assert is_even(2)']).
+py_reply('asserts the file makes as it runs', ok,
+         ['if __name__ == "__main__":', '    assert is_even(2)', '    print("ok")']).
+py_reply('asserts in a function the file calls', ok,
+         ['def check():', '    for n in (0, 2):', '        assert is_even(n)', '', 'check()']).
+py_reply('asserts in a function that nobody calls', tests,
+         ['def check():', '    for n in (0, 2): assert is_even(n)']).
+py_reply('an assert after a for on its line', ok,
+         ['for n in (0, 2): assert is_even(n)']).
+py_reply('a check of the arguments, and the word in a comment: no test', ok,
+         ['    assert isinstance(n, int)', '# the callers assert that n is an int', '"""', 'assert is_even(2)', '"""']).
+
+%% How a reply of the Python generator is run: by an interpreter that is
+%% there, under the caller's command as a whole, its output compared. The
+%% model is a stub that counts its calls.
+python_runs :-
+    section('python: the interpreter, the command, the output'),
+    (   shell('command -v python3', _, 0)
+    ->  py_runs
+    ;   format("     (skipped: no python3 on the path)~n", [])
+    ).
+
+py_runs :-
+    scratch(Dir),
+    atom_concat(Dir, '/ask.pl', Ask),
+    fixture(Ask, [':- use_module(\'coding/python/codegen.pl\').',
+                  ':- dynamic code/1.',
+                  'asked(Code, Overrides, Run) :-',
+                  '    retractall(code(_)), assertz(code(Code)), nb_setval(asked, 0),',
+                  '    ( catch(codegen_python_from(a_spec, Overrides, Run, _), error(E0, _), true) -> true ; E0 = failed ),',
+                  '    nb_getval(asked, N), ( var(E0) -> E = ok ; E0 = codegen_error(K, D) -> E = K-D ; E = E0 ),',
+                  '    writeq(got(N, E)), nl.',
+                  'expected(Code) :-',
+                  '    ( catch(python_expect(expect(f, \'ok\\n\'), Code, [timeout(2000)]), error(codegen_error(K, _), _), true) -> true ; K = failed ),',
+                  '    ( var(K) -> K = ok ; true ), writeq(got(0, K)), nl.',
+                  'main :- asserta((llm_chat(_, _, Code) :- nb_getval(asked, N0), N is N0 + 1, nb_setval(asked, N), code(Code), !)),',
+                  '    Show = \'import os\\ndef main():\\n    print(os.environ.get("MY_KEY"), os.environ.get("CODING_ENDPOINT_KEY_ENV"))\\nmain()\\n\',',
+                  '    asked(Show, [], [python(\'/no-such-python\')]),',
+                  '    asked(Show, [key_env(\'MY_KEY\')], [attempts(1), verified(tested), tests(\'true; python3 program.py; exit 3\')]),',
+                  '    asked(\'def main():\\n    for i in range(100000): print("sixty characters a line, a hundred thousand lines: six million")\\nmain()\\n\', [], [attempts(1), verified(tested), tests(\'python3 program.py\')]),',
+                  '    expected(\'import sys\\nprint("ok")\\nprint("a note", file=sys.stderr)\\n\'),',
+                  '    expected(\'print("ok")\\nraise ValueError(1)\\n\'),',
+                  '    expected(\'print("ok", flush=True)\\nwhile True: pass\\n\').']),
+    format(atom(Cmd), 'env MY_KEY=a-secret-word CODING_ENDPOINT_KEY_ENV=a-secret-word COCOLOG_LIBRARY="$COCOLOG_LIBRARY" ', []),
+    cocolog(C),
+    format(atom(Full), '~w"~s" -s ~w 2>&1', [Cmd, C, Ask]),
+    shell(Full, Said, _),
+    atomic_list_concat(Lines, '\n', Said),
+    findall(N-E, ( member(L, Lines), catch(term_to_atom(got(N, E), L), _, fail) ), Gots),
+    (   Gots = [G1, G2, G3, G4, G5, G6] -> true ; G1 = Said, G2 = Said, G3 = Said, G4 = Said, G5 = Said, G6 = Said ),
+    ( G1 = N1-(K1-_) -> true ; N1-K1 = G1 ),
+    check('an interpreter that is not there ends the run before a call (3.1.0: three calls, for a syntax error)', N1-K1, 0-python),
+    ( G2 = _-(run-D2) -> true ; D2 = G2 ),
+    format(atom(T2), '~w', [D2]),
+    has('each part of the --tests command is run', 'exit 3', T2),
+    has('and the reply sees no key, nor the one that --key-env names', 'None None', T2),
+    ( G3 = _-(K3-_) -> true ; G3 = _-K3 ),
+    check('a reply that writes more than 4 MB fails', K3, run),
+    check('--expect compares the standard output alone', G4, 0-ok),
+    check('and refuses a program that raises after it', G5, 0-expect_failed),
+    check('or that has no end (3.1.0: it was taken)', G6, 0-expect_failed).
+
+%% The checker with no model: a file's name is a name, and its names are read
+%% as Python binds them.
+python_checker :-
+    section('python checker'),
+    (   shell('command -v python3', _, 0)
+    ->  scratch(Dir),
+        atom_concat(Dir, '/a$(touch made)b.py', Odd),
+        fixture(Odd, ['import os, sys', 'from math import (sqrt, pi)', '', 'def f(xs):', '    """The sum (of all), g(x) too.', '    and h[1]"""',
+                      '    for i, x in enumerate(xs):', '        print(x * pi, i + 1, sys.argv[0], "a \\" b(c)")', '    return [k * v for k, v in xs], lambda a, b: a + b']),
+        py_checked(Odd, '--strict', Text1, Exit1),
+        check('a file is read whatever its name is, and names bound two at a time are bound', Exit1, 0),
+        has('it says so', 'OK:', Text1),
+        findall(F, ( member(D, ['.', Dir]), atom_concat(D, '/made', F), exists_file(F) ), Made),
+        check('and no part of the name was a command (3.1.0: it was run)', Made, []),
+        forall(member(F, Made), delete_file(F)),
+        atom_concat(Dir, '/a"b.py', Quote), fixture(Quote, ['x = 1']),
+        py_checked(Quote, '', _, Exit4),
+        check('nor is a quote in it the end of the name', Exit4, 0),
+        atom_concat(Dir, '/unbound.py', Bad),
+        fixture(Bad, ['def f(x):', '    """One line.', '    Two."""', '    return g(x)']),
+        py_checked(Bad, '--strict', Text2, Exit2),
+        check('a name that is bound nowhere is a finding', Exit2, 1),
+        has('with its line', 'possibly unbound g at line 4', Text2),
+        py_checked(Bad, '--python /no-such-python', Text3, Exit3),
+        check('a missing interpreter is no finding of the file (3.1.0: a syntax error)', Exit3, 2),
+        has('and is named', '/no-such-python', Text3)
+    ;   format("     (skipped: no python3 on the path)~n", [])
+    ).
+
+py_checked(File, Flags, Text, Exit) :-
+    codegen_shell_quote(File, QFile),
+    format(atom(Args), '-s coding/python/check.pl -- ~w ~w 2>&1', [QFile, Flags]),
+    cocolog_run(Args, Text, Exit).
+
+%% What binds a name over several lines, and a pattern; a name that nothing
+%% binds stands beside them.
+python_names :-
+    section('the names of a Python text'),
+    atomic_list_concat(['from m import (', '    alpha,', '    beta as gamma,', ')', 'def f(', '    first,', '    second=2,', '):',
+                        '    match (first):', '        case Point(x=0, y=down) if down > 0:', '            return down + second',
+                        '        case {"k": value, **rest}:', '            return value + rest["a"]',
+                        'print(', '    alpha(1) + gamma(2) + nobody(3)', ')'], '\n', Code),
+    python_names_findings(Code, Fs),
+    check('names bound over several lines and by a pattern are bound, and no other is', Fs,
+          ['possibly unbound nobody at line 15: the file defines it nowhere']).
+
+%% Each reply is compiled: a machine with no clang is said before a call.
+no_clang :-
+    section('no clang'),
+    c_said("setenv('PATH', '/no-such-directory'), nb_setval(asked, 0), asserta((llm_chat(_,_,'int main(void) { return 0; }') :- nb_getval(asked, N0), N is N0 + 1, nb_setval(asked, N), !)), ( catch(codegen_c_compiled('a spec', _), error(codegen_error(K, _), _), true) -> true ; K = failed ), nb_getval(asked, Calls), write(ended(K, Calls))", Text),
+    has('a run ends before its first call (3.1.0: three calls, each to repair a failed compile)', 'ended(clang,0)', Text).
+
+c_said(Goal, Text) :-
+    format(atom(Args), "query \"use_module('coding/c/codegen.pl'), ~s\"", [Goal]),
+    cocolog_out(Args, Codes),
+    atom_codes(Text, Codes).
+
+%% A model that takes no effort refuses each request that has one.
+effort_refused :-
+    section('a model that refuses the effort'),
+    Stub = "nb_setval(asked, []), asserta((llm_chat(_, Os, 'int main(void) { return 0; }') :- !, ( memberchk(effort(E), Os) -> true ; E = none ), nb_getval(asked, L), nb_setval(asked, [E|L]), ( E == none -> true ; throw(error(llm_error(http_status, 400), llm_chat/3)) )))",
+    format(atom(G1), "~s, codegen_c_compiled('a spec', _), codegen_c_compiled('a spec', _), ( catch(codegen_c_compiled('a spec', [effort(high)], _), error(llm_error(http_status, S), _), true) -> true ; S = failed ), nb_getval(asked, L2), reverse(L2, L3), write(asked(L3, S))", [Stub]),
+    c_said(G1, Text1),
+    has('is asked once more without it, and sent none again; an effort with a name is obeyed (3.1.0: the run ended)', 'asked([low,none,none,high],400)', Text1),
+    format(atom(G2), "use_module('coding/python/codegen.pl'), use_module('coding/cocolog/codegen.pl'), ~s, python_llm(p, [model(a)], _), cocolog_llm(s, p, [model(b)], _), codegen_llm(s, p, [model(c), effort(low)], _)", [Stub]),
+    format(atom(G3), "( catch((~s), error(llm_error(http_status, _), _), true) -> true ; true ), nb_getval(asked, L2), reverse(L2, L3), write(asked(L3))", [G2]),
+    c_said(G3, Text3),
+    has('the generators of Python and Cocolog do the same', 'asked([low,none,low,none,low])', Text3).
+
+%% A host that is not there, and one whose answer is no JSON: library(llm)
+%% fails at the first, and throws a syntax error with no name at the second.
+no_answer :-
+    section('a model that gives no answer'),
+    forall(member(Lang-Call, [c-'codegen_main(Spec, none, none, none, no, no, [], [base_url(U)])', python-'python_main(Spec, none, no, no, [], [base_url(U)])',
+                              cocolog-'cocolog_main(Spec, main, none, no, no, [], [base_url(U)])']),
+           ( unanswered(Lang, Call, fail, Text),
+             format(atom(L1), '~w: a host that is not there is named (3.1.0: `false\', and no reason)', [Lang]),
+             has(L1, 'http://127.0.0.1:9/v1/messages gave no answer', Text) )),
+    unanswered(c, 'codegen_main(Spec, none, none, none, no, no, [], [base_url(U)])', 'throw(error(syntax_error(a), _))', Text2),
+    has('an answer that is no JSON is said as one (3.1.0: a syntax error)', 'http://127.0.0.1:9/v1/messages gave an answer that is no JSON', Text2),
+    c_said("setenv(no_proxy, 'example.com'), asserta((llm_chat(_,_,'int main(void) { return 0; }') :- !, getenv(no_proxy, P), nb_setval(seen, P))), codegen_c_compiled('a spec', _), codegen_c_compiled('a spec', _), nb_getval(seen, Q), write(proxy(Q))", Text3),
+    has('a model on this machine is asked through no proxy (3.1.0: through http_proxy\'s)', 'proxy(127.0.0.1,localhost,::1,example.com)', Text3).
+
+unanswered(Lang, Call, Chat, Text) :-
+    scratch(Dir), atom_concat(Dir, '/spec.txt', Spec), fixture(Spec, ['print 1']),
+    format(atom(Args), "query \"use_module('coding/~w/codegen.pl'), retractall(llm_chat(_,_,_)), assertz((llm_chat(_,_,_) :- ~w)), U = 'http://127.0.0.1:9/v1/messages', Spec = '~w', catch(~w, B, codegen_cli_failure(no, B))\" 2>&1", [Lang, Chat, Spec, Call]),
+    cocolog_run(Args, Text, _).
+
+%% A program that a generator runs does not see the variable that --key-env
+%% names: this one asks for MY_KEY, its name written as codes.
+key_hidden :-
+    section('the key of a run'),
+    c_said("setenv('MY_KEY', 'a-secret-word'), asserta((llm_chat(_,_,'#include <stdlib.h>\nint main(void) { char k[] = {77, 89, 95, 75, 69, 89, 0}; return getenv(k) != 0; }') :- !)), ( catch(codegen_c_from('a spec', [], [case('', '')], [key_env('MY_KEY')], [attempts(1)], _), error(codegen_error(K, _), _), true) -> true ; K = failed ), ( var(K) -> K = ok ; true ), write(ended(K))", Text),
+    has('a C program that is tested does not see it (3.1.0: it did)', 'ended(ok)', Text).
+
+%% A program that was paid for is printed where OUT cannot be written.
+output_lost :-
+    section('an output file that cannot be written'),
+    scratch(Dir), atom_concat(Dir, '/spec.txt', Spec), fixture(Spec, ['print 1']),
+    forall(member(Lang-Code, [c-'int main(void) { return 731; }', python-'PAID_FOR = 731', cocolog-'main :- paid_for(731) ; true.']),
+           ( lost_goal(Lang, Spec, Code, Goal),
+             format(atom(Args), "query \"use_module('coding/~w/codegen.pl'), asserta((llm_chat(_,_,'~w') :- !)), ( catch(~w, error(codegen_error(K, _), _), true) -> true ; K = failed ), write(ended(K))\" 2>&1", [Lang, Code, Goal]),
+             cocolog_run(Args, Text, _),
+             format(atom(L1), '~w: the error is said', [Lang]), has(L1, 'ended(output_file)', Text),
+             atomic_list_concat(Lines, '\n', Text), yes_no(memberchk(Code, Lines), Printed),
+             format(atom(L2), '~w: and the program is printed (3.1.0: it was lost)', [Lang]), check(L2, Printed, yes) )).
+
+lost_goal(c, Spec, _, G) :- format(atom(G), "codegen_main('~w', none, none, '/no-such-directory/out.c', no, no, [], [])", [Spec]).
+lost_goal(python, Spec, _, G) :- format(atom(G), "python_main('~w', '/no-such-directory/out.py', no, no, [], [])", [Spec]).
+lost_goal(cocolog, _, Code, G) :- format(atom(G), "cocolog_write_output('/no-such-directory/out.pl', '~w')", [Code]).
+
 bench_references :-
     section('cocolog bench references'),
     forall(member(Task, [html_template, json, dcg, store, codes, file,
@@ -1092,6 +1370,34 @@ bench_reference(Task) :-
     format(atom(Label), 'the ~w reference matches its expected output',
            [Task]),
     check(Label, Exit-Text, 0-Expected).
+
+%% The mode `high' asks with the effort high and every other mode with low, in
+%% both benchmarks (3.1.0: `high' asked with low too, and its rows said high).
+bench_efforts :-
+    section('bench efforts'),
+    catch(unsetenv('CODING_BENCH_EFFORT'), _, true),
+    bench_effort_query("use_module('coding/bench/bench.pl'), use_module('coding/bench/gen.pl'), findall(E, ( member(M, [high, loop, contract, extract, derive, escalate, escalate2]), bench_effort_atom(M, A), bench_gen_spec(A, s, '-', '-', _, O), memberchk(reasoning_effort(E), O) ), Es)", V1),
+    check('the modes of the first benchmark', V1, 'efforts [high,low,low,low,low,low,low]'),
+    bench_effort_query("use_module('coding/bench/v2/runner.pl'), use_module('coding/bench/v2/gen.pl'), findall(E, ( member(M, [high, plain, full]), v2_mode_effort(M, A), v2_gen_spec(A, s, '-', '-', _, O), memberchk(reasoning_effort(E), O) ), Es)", V2),
+    check('the modes of the second', V2, 'efforts [high,low,low]'),
+    bench_effort_query("use_module('coding/bench/v2/lang_gen.pl'), findall(E, ( member(A, [high, low]), v2_lang_gen_spec(A, s, '-', '-', _, O), memberchk(reasoning_effort(E), O) ), Es)", V3),
+    check('and its generator for a language', V3, 'efforts [high,low]').
+
+%% The program is a shell's: the right answer, and 6 MB of blanks after it.
+bench_bound :-
+    section('a program of the first benchmark that writes too much'),
+    scratch(Dir), atom_concat(Dir, '/long.sh', Exe),
+    fixture(Exe, ['#!/bin/sh', 'printf hidden', 'if read x; then head -c 6000000 /dev/zero | tr \'\\000\' \' \'; fi']),
+    format(atom(Chmod), 'chmod +x "~w"', [Exe]), shell(Chmod, _, _),
+    format(atom(Goal), "use_module('coding/bench/bench.pl'), findall(N, ( member(In, ['', 'long\\n']), bench_run_cases([case(In, hidden)], '~w', t, m, '~w', 1, 1, Fs), length(Fs, N) ), Es)", [Exe, Dir]),
+    bench_effort_query(Goal, V),
+    check('it is stopped at 4 MB, and the right one passes (3.1.0: both passed)', V, 'efforts [0,1]').
+
+bench_effort_query(Goal, Said) :-
+    format(atom(Args), "query \"~s, format('efforts ~~w~~n', [Es])\" 2>/dev/null", [Goal]),
+    cocolog_run(Args, Text, _),
+    atomic_list_concat(Lines, '\n', Text),
+    ( member(Said, Lines), sub_atom(Said, 0, _, _, 'efforts ') -> true ; Said = Text ).
 
 bench_without_final_newline(Atom, Trimmed) :-
     (   atom_concat(Trimmed, '\n', Atom)

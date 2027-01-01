@@ -39,10 +39,14 @@
 :- use_module(library(lists)).
 :- use_module(library(reasoning/coding/repo/loop)).
 :- use_module(library(reasoning/coding/repo/finalize)).
+:- use_module(library(reasoning/coding/shell)).
 
 main :-
     current_prolog_flag(argv, [_|Args]),
-    (   Args = [Repo|Rest]
+    (   Args = [Repo|_], \+ catch(repo_git(Repo, 'rev-parse --git-dir', _), _, fail)
+    ->  format(user_error, "checks.sh: no git repository at ~w~n", [Repo]),
+        halt(2)
+    ;   Args = [Repo|Rest]
     ->  checks(Repo, Rest, Ok),
         ( Ok == true -> halt(0) ; halt(1) )
     ;   format(user_error, "usage: checks.pl REPO [--no-build] [CASE...]~n", []),
@@ -72,15 +76,15 @@ checks(Repo, Args, Ok) :-
     checks_rules(Repo).
 
 %% the changed files of the working tree: git status, untracked too, less
-%% the deleted
+%% the deleted. -z: without it git puts a name that holds a space or a
+%% letter outside ASCII between quotes, and no check would know it
 checks_changed(Repo, Changed) :-
-    format(atom(Cmd), 'cd ''~w'' && git status --porcelain --untracked-files=all', [Repo]),
+    checks_cd(Repo, 'git status --porcelain -z --no-renames --untracked-files=all | tr ''\\000'' ''\\n''', Cmd),
     checks_sh(Cmd, 60, Out, _),
     atomic_list_concat(Ls, '\n', Out),
     findall(P, ( member(L, Ls), atom_length(L, N), N > 3,
                  sub_atom(L, 0, 2, _, XY), \+ sub_atom(XY, _, _, _, 'D'),
-                 sub_atom(L, 3, _, 0, P0),
-                 ( sub_atom(P0, B, _, _, ' -> ') -> B1 is B + 4, sub_atom(P0, B1, _, 0, P) ; P = P0 ) ),
+                 sub_atom(L, 3, _, 0, P) ),
             Changed).
 
 %% the loop's options: the work tree is the repository; Cicili and
@@ -105,8 +109,9 @@ checks_env(Options, Env) :-
     memberchk(work(W), Options),
     memberchk(cicili(Ci), Options),
     memberchk(ziguratip(Z), Options),
-    format(atom(Env), 'CICILI=''~w'' ZIGURATIP=''~w'' ZIGURATIP_HOME=''~w/home'' CL_SOURCE_REGISTRY=''~w/:'' COCOLOG_LIBRARY=''~w/library''',
-           [Ci, Z, Z, Ci, W]).
+    atom_concat(Z, '/home', ZH), atom_concat(Ci, '/:', Reg), atom_concat(W, '/library', L),
+    maplist(codegen_shell_quote, [Ci, Z, ZH, Reg, L], Qs),
+    format(atom(Env), 'CICILI=~w ZIGURATIP=~w ZIGURATIP_HOME=~w CL_SOURCE_REGISTRY=~w COCOLOG_LIBRARY=~w', Qs).
 
 %% ---- 1. the builds ----------------------------------------------------------
 
@@ -132,7 +137,7 @@ checks_test_binaries(Repo, Changed, Names) :-
     (   member(F, Changed),
         ( sub_atom(F, 0, _, _, 'lib/') ; sub_atom(F, 0, _, _, 'test/') ),
         file_name_extension(_, cicili, F)
-    ->  format(atom(Cmd), 'cd ''~w'' && grep -l "cocolog_[a-z]*_test" test/*.cicili 2>/dev/null', [Repo]),
+    ->  checks_cd(Repo, 'grep -l "cocolog_[a-z]*_test" test/*.cicili 2>/dev/null', Cmd),
         checks_sh(Cmd, 60, Out, _),
         atomic_list_concat(Fs, '\n', Out),
         findall(N, ( member(T, Fs), T \== '', atom_concat('test/', B, T),
@@ -200,8 +205,9 @@ checks_pool(Options, Bins, N, Pid) :-
     checks_env(Options, Env),
     checks_tool('testbin.sh', Tool),
     atomic_list_concat(Bins, ' ', BT),
-    format(atom(Cmd), 'mkdir -p ''~w'' && for n in ~w; do rm -f ''~w''/$n.res; echo $n; done | env ~w xargs -P ~w -n 1 sh ''~w'' ''~w'' ''~w''',
-           [K, BT, K, Env, N, Tool, W, K]),
+    maplist(codegen_shell_quote, [K, Tool, W], [QK, QTool, QW]),
+    format(atom(Cmd), 'mkdir -p ~w && for n in ~w; do rm -f ~w/$n.res; echo $n; done | env ~w xargs -P ~w -n 1 sh ~w ~w ~w',
+           [QK, BT, QK, Env, N, QTool, QW, QK]),
     proc_spawn(Cmd, Pid).
 
 checks_tool(Name, Path) :-
@@ -264,8 +270,10 @@ checks_lint(Repo, Changed, Ok) :-
     ->  Ok = true
     ;   \+ exists_file(Tool)
     ->  Ok = true
-    ;   atomic_list_concat(Fs, ''' ''', FT),
-        format(atom(Cmd), 'cd ''~w'' && sh tools/cocolint/lint.sh ''~w'' 2>&1 | tail -15', [Repo, FT]),
+    ;   maplist(codegen_shell_quote, Fs, QFs),
+        atomic_list_concat(QFs, ' ', FT),
+        format(atom(C), 'sh tools/cocolint/lint.sh ~w 2>&1 | tail -15', [FT]),
+        checks_cd(Repo, C, Cmd),
         checks_sh(Cmd, 600, Out, _),
         (   checks_lint_clean(Out)
         ->  format("lint ~w: clean~n", [Fs]), Ok = true
@@ -283,7 +291,7 @@ checks_card(Repo, Changed, Ok) :-
     format(atom(Tool), '~w/tools/cocolint/tool.sh', [Repo]),
     (   exists_file(Tool),
         ( member(F, Changed), ( sub_atom(F, 0, _, _, 'lib/') ; F == 'cocolog.cicili' ) )
-    ->  format(atom(Cmd), 'cd ''~w'' && sh tools/cocolint/tool.sh card --check 2>&1 | tail -4', [Repo]),
+    ->  checks_cd(Repo, 'sh tools/cocolint/tool.sh card --check 2>&1 | tail -4', Cmd),
         checks_sh(Cmd, 600, Out, Exit),
         (   checks_card_clean(Exit, Out)
         ->  format("card: clean~n", []), Ok = true
@@ -310,7 +318,7 @@ checks_index(Repo, Changed, Ok) :-
     (   exists_file(Tool),
         member(F, Changed), member(D, ['library/', 'modules/', 'tools/cocolint/']),
         sub_atom(F, 0, _, _, D)
-    ->  format(atom(Cmd), 'cd ''~w'' && sh tools/cocolint/tool.sh index --check 2>&1', [Repo]),
+    ->  checks_cd(Repo, 'sh tools/cocolint/tool.sh index --check 2>&1', Cmd),
         checks_sh(Cmd, 600, Out, Exit),
         checks_index_notes(Out, Notes),
         (   Exit =:= 0, Notes == []
@@ -354,10 +362,11 @@ checks_case(Options, Case, Ok) :-
     memberchk(work(W), Options),
     checks_env(Options, Env),
     (   atom_concat('files:', F, Case)
-    ->  format(atom(Run), './cocolog -s test/files.pl -- ~w', [F])
-    ;   format(atom(Run), './cocolog -s test/run.pl -- ~w', [Case])
+    ->  codegen_shell_quote(F, QF), format(atom(Run), './cocolog -s test/files.pl -- ~w', [QF])
+    ;   codegen_shell_quote(Case, QC), format(atom(Run), './cocolog -s test/run.pl -- ~w', [QC])
     ),
-    format(atom(Cmd), 'cd ''~w'' && env ~w ~w 2>&1', [W, Env, Run]),
+    format(atom(C), 'env ~w ~w 2>&1', [Env, Run]),
+    checks_cd(W, C, Cmd),
     get_time(T0),
     checks_sh(Cmd, 1800, Out, Exit),
     get_time(T1), S is round(T1 - T0),
@@ -404,7 +413,7 @@ checks_rules(Repo) :-
 checks_version(Repo) :-
     format(atom(File), '~w/cocolog.cicili', [Repo]),
     (   exists_file(File)
-    ->  format(atom(Cmd), 'cd ''~w'' && (timeout 20 git fetch -q 2>/dev/null; git show origin/master:cocolog.cicili 2>/dev/null | grep -m1 -o ''coco_version_text () (out const char \\*) (return "[^"]*"''; grep -m1 -o ''coco_version_text () (out const char \\*) (return "[^"]*"'' cocolog.cicili)', [Repo]),
+    ->  checks_cd(Repo, '(timeout 20 git fetch -q 2>/dev/null; git show origin/master:cocolog.cicili 2>/dev/null | grep -m1 -o ''coco_version_text () (out const char \\*) (return "[^"]*"''; grep -m1 -o ''coco_version_text () (out const char \\*) (return "[^"]*"'' cocolog.cicili)', Cmd),
         checks_sh(Cmd, 60, Out, _),
         atomic_list_concat(Ls, '\n', Out),
         findall(V, ( member(L, Ls), sub_atom(L, B, 9, _, '(return "'), S is B + 9, sub_atom(L, S, _, 1, V) ), Vs),
@@ -416,6 +425,11 @@ checks_version(Repo) :-
         )
     ;   true
     ).
+
+%% a command in the repository; a directory's name may hold any character
+checks_cd(Repo, C, Cmd) :-
+    codegen_shell_quote(Repo, Q),
+    format(atom(Cmd), 'cd ~w && ~w', [Q, C]).
 
 checks_sh(Cmd, Seconds, Out, Exit) :-
     Ms is Seconds * 1000,

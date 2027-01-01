@@ -1,7 +1,7 @@
 # Goal A context probes
 
-These are six independent Python probe programs per benchmark task, used as
-repository acceptance/review checks in addition to public and hidden tests:
+These are six independent Python probe programs per benchmark task, run on each
+arm's final repository in addition to the public and hidden tests:
 
 | context | file |
 |---|---|
@@ -18,10 +18,10 @@ failure exits 1. The scripts are test fixtures only; orchestration and scoring
 stay in Cocolog (`runner.pl`).
 
 `task_bank.json` names the probe list per task. `ga_context_tests/2` rejects a
-task with no probes or missing files (no vacuous pass). The E arm receives the
-probes as `acceptance` items inside `repo_task`, so its own repair loop sees
-failures; both E and M rows also run them after the repository tests and now
-require public, hidden and context passes for `pass`.
+task with no probes or missing files (no vacuous pass). The probes run after the
+arm has ended, for E and M alike, and `pass` needs public, hidden and context
+passes. They are not shown to an arm: E's repair loop sees the repository's
+public tests, which M has in its prompt.
 
 Evidence:
 

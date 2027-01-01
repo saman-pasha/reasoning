@@ -27,7 +27,7 @@ workflow_review_run(Dir0, Options, Report) :-
     ( OutFileOpt == '' -> Explicit = false ; Explicit = true ),
     wp_opt(Options, manifest, false, ManOpt),
     wrv_bool_any(ManOpt, ManifestMode),
-    wrv_review_dir(Dir, Mode, RawChecks0, ClaimedB),
+    wrv_review_safe(Dir, Mode, RawChecks0, ClaimedB),
     wrv_manifest_check(Dir, RawChecks0, RawChecks),
     reverse(RawChecks, Ordered),
     findall(1, ( member(rv(_, true, _), Ordered) ), PassL),
@@ -56,16 +56,18 @@ workflow_review_run(Dir0, Options, Report) :-
     Sec is round(Sec0 * 1000) / 1000,
     (   OutFile == ''
     ->  true
-    ;   wp_ensure_parent_dir(OutFile),
-        json_codes(json([tool-bugyguard, kind-review, run_dir-Dir, mode-Mode,
+    ;   json_codes(json([tool-bugyguard, kind-review, run_dir-Dir, mode-Mode,
                          verdict-Verdict, pass-PassJ, claimed_pass-ClaimedJ,
                          checks-CheckJs, passed-Passed, failed-Failed,
                          total_checks-Total, findings-Findings]), Codes),
         append(Codes, [10], Cs),
-        write_file_from_codes(OutFile, Cs)
+        wrv_write_review(OutFile, Cs)
     ),
-    (   ManifestMode == true, exists_directory(Dir)
-    ->  (   catch(( workflow_manifest_run([dir(Dir), action(create)], MR),
+    % never over a change that the manifest shows, nor in place of a manifest
+    % that is gone; a run that is refused for another reason can be sealed too
+    (   ManifestMode == true, Mode \== unknown,
+        \+ memberchk(rv('manifest_artifact', false, _), RawChecks)
+    ->  (   catch(( workflow_manifest_seal(Dir, MR),
                     MR = wp_report(MPass, MQ, _, _, _, _) ), _, fail),
             MPass == true
         ->  wp_json_get(MQ, manifest, '', ManFile),
@@ -86,6 +88,13 @@ workflow_review_run(Dir0, Options, Report) :-
                        json([calls-0, prompt_tokens-0,
                              completion_tokens-0, seconds-Sec]),
                        review, Sec, Dir).
+
+%% A review that cannot be written is an error, and never silence.
+wrv_write_review(File, Codes) :-
+    (   catch(( wp_ensure_parent_dir(File), write_file_from_codes(File, Codes) ), _, fail)
+    ->  true
+    ;   format(atom(Msg), 'the review cannot be written to ~w', [File]), throw(Msg)
+    ).
 
 wrv_checks_json([], []).
 wrv_checks_json([rv(N, Bool, D)|Rest], [json([name-N, pass-PJ, detail-D])|Js]) :-
@@ -111,18 +120,130 @@ wrv_bool_any('true', true) :- !.
 wrv_bool_any('false', false) :- !.
 wrv_bool_any(_, false).
 
+%% The review a gate acted on is kept apart: review.json is the last review,
+%% which every later one writes again. A run made before it was kept has the
+%% gate's summary in its closure J alone, and Note says so.
+wrv_keep_gate_review(Dir) :-
+    wrv_run_file(Dir, 'review.json', A), wrv_run_file(Dir, 'gate_review.json', B),
+    read_file_to_codes(A, Codes), write_file_from_codes(B, Codes).
+wrv_gate_agrees(Dir, J, Summary, Note) :-
+    wrv_run_file(Dir, 'gate_review.json', File),
+    (   exists_file(File)
+    ->  wrv_read_json(File, GJ), GJ = json(_),
+        wp_json_get(GJ, pass, none, P), wp_json_get(Summary, accepted, missing, P),
+        forall(member(K, [verdict, passed, failed, findings]),
+               ( wp_json_get(GJ, K, none, V), wp_json_get(Summary, K, missing, V1), V == V1 )),
+        Note = ''
+    ;   \+ wrv_keeps_digests(J),
+        Note = '; the run kept no review of its gate'
+    ).
+
+%% J is the closure of a run that records the digest of its patch or of its
+%% files. Such a run keeps its inputs and its gate's review too: where one is
+%% not there, it is gone.
+wrv_keeps_digests(J) :-
+    (   wp_json_get(J, patch, none, P)
+    ;   wp_json_get(J, files, [], Files), is_list(Files), member(P, Files)
+    ),
+    P = json(_), wp_json_get(P, sha256, none, H), H \== none, !.
+
 wrv_run_file(Dir, Name, File) :-
     atom_concat(Dir, '/', D1),
     atom_concat(D1, Name, File).
 
 wrv_read_json(File, Json) :-
+    wrv_raw_json(File, Json0), wrv_evidence_here(File, Json0, Json).
+
+wrv_raw_json(File, Json) :-
     catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
             json_parse(A, Json) ), _, fail).
+
+%% The JSON of File, a file of a run directory. A run records whole paths:
+%% one that lies inside the directory where the run was made is read inside
+%% the directory where it stands now. So a run that was moved has its files,
+%% and a copy is not judged by the files of the original. Other paths (the
+%% workspace, the repository, a source run) stay as they are.
+wrv_evidence_here(File, Json0, Json) :-
+    file_directory_name(File, Dir0),
+    wrv_run_base(Dir0, Dir),
+    findall(Made, ( wrv_made_in(Dir, Made), Made \== '', Made \== Dir ), Places0),
+    sort(Places0, Places),
+    ( Places == [] -> Json = Json0 ; wrv_json_here(Json0, Places, Dir, Json) ).
+
+%% A task of a bundle is a part of the bundle's directory, which holds the
+%% clone of a dry run too.
+wrv_run_base(Dir0, Dir) :-
+    (   file_directory_name(Dir0, Tasks), atom_concat(Dir1, '/tasks', Tasks),
+        atom_concat(Tasks, '/task-', TaskN), sub_atom(Dir0, 0, _, _, TaskN),
+        wrv_run_file(Dir1, 'report.json', F), exists_file(F)
+    ->  Dir = Dir1
+    ;   Dir = Dir0
+    ).
+
+%% Where the run was made, as its own artifacts' paths say it (one run may
+%% say it as a relative path and as a whole one).
+wrv_made_in(Dir, Made) :-
+    wrv_run_file(Dir, 'apply.json', AF),
+    (   exists_file(AF)
+    ->  wrv_raw_json(AF, AJ), AJ = json(_),
+        (   wp_json_get(AJ, work_repo, '', W), atom(W), atom_concat(Made, '/work/repo', W)
+        ;   wp_json_get(AJ, test, none, T), T = json(_),
+            wp_json_get(T, log, '', L), atom(L), atom_concat(Made, '/tests.log', L)
+        )
+    ;   % an apply's own patch.json is its source run's
+        wrv_run_file(Dir, 'patch.json', PF), wrv_raw_json(PF, PJ), PJ = json(_),
+        wp_json_get(PJ, path, '', P), atom(P), atom_concat(Made, '/changes.patch', P)
+    ).
+wrv_made_in(Dir, Made) :-
+    wrv_run_file(Dir, 'acceptance.json', F), wrv_raw_json(F, J), J = json(_),
+    wp_json_get(J, checks, [], Checks), is_list(Checks),
+    member(C, Checks), C = json(_), wp_json_get(C, log, '', L), atom(L),
+    file_directory_name(L, D), atom_concat(Made, '/acceptance', D).
+wrv_made_in(Dir, Made) :-
+    wrv_run_file(Dir, 'campaign.json', F), wrv_raw_json(F, J), J = json(_),
+    wp_json_get(J, rows, [], Rows), is_list(Rows),
+    member(Row, Rows), Row = json(_), wp_json_get(Row, resumed_from, none, none),
+    wp_json_get(Row, artifacts, '', A), atom(A),
+    file_directory_name(A, RunDir), file_directory_name(RunDir, Runs),
+    atom_concat(Made, '/runs', Runs).
+
+wrv_json_here(json(Ps0), Places, Dir, json(Ps)) :- !,
+    wrv_pairs_here(Ps0, Places, Dir, Ps).
+wrv_json_here([X0|Xs0], Places, Dir, [X|Xs]) :- !,
+    wrv_json_here(X0, Places, Dir, X),
+    wrv_json_here(Xs0, Places, Dir, Xs).
+wrv_json_here(X, _, _, X).
+
+wrv_pairs_here([], _, _, []).
+wrv_pairs_here([K-V0|Ps0], Places, Dir, [K-V|Ps]) :-
+    (   atom(V0), wrv_path_key(K), member(Made, Places),
+        ( V0 == Made -> Rest = ''
+        ; atom_concat(Made, Rest, V0), sub_atom(Rest, 0, 1, _, '/') )
+    ->  atom_concat(Dir, Rest, V)
+    ;   wrv_json_here(V0, Places, Dir, V)
+    ),
+    wrv_pairs_here(Ps0, Places, Dir, Ps).
+
+%% The keys that hold a path. A command and the end of a log are texts.
+wrv_path_key(K) :-
+    memberchk(K, [path, written, log, dir, artifacts, work_repo, workspace,
+                  write_dir, target, source, repo_root]).
 
 wrv_bool_term(@(true), true) :- !.
 wrv_bool_term(_, false).
 
 wrv_same_num(A, B) :- number(A), number(B), A =:= B.
+
+%% A review ends with a verdict, whatever a malformed artifact does to it.
+wrv_review_safe(Dir, Mode, Checks, Claimed) :-
+    (   catch(wrv_review_dir(Dir, Mode, Checks, Claimed), E, true)
+    ->  (   var(E) -> true
+        ;   format(atom(D), 'the evidence could not be checked: ~w', [E]),
+            Mode = unknown, Claimed = false, Checks = [rv('review_error', false, D)]
+        )
+    ;   Mode = unknown, Claimed = false,
+        Checks = [rv('review_error', false, 'the evidence has not the shape of a run')]
+    ).
 
 wrv_read_int(File, N) :-
     catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes), wrv_trim(A, T),
@@ -134,10 +255,8 @@ wrv_trim(A, T) :-
 
 wrv_manifest_check(Dir, Checks0, Checks) :-
     wrv_run_file(Dir, 'manifest.json', ManFile),
-    (   exists_file(ManFile)
-    ->  (   catch(( workflow_manifest_run(
-                        [dir(Dir), manifest(ManFile), action(verify),
-                         ignore(['review.json'])], MR),
+    (   exists_file(ManFile), \+ wp_other_manifest(ManFile)
+    ->  (   catch(( workflow_manifest_verify(Dir, ManFile, ['review.json'], MR),
                     MR = wp_report(MPass, MQ, _, _, _, _) ), E,
               ( MPass = false,
                 format(atom(ME), 'manifest check raised ~w', [E]),
@@ -153,6 +272,9 @@ wrv_manifest_check(Dir, Checks0, Checks) :-
         ;   wrv_add(Checks0, 'manifest_artifact', false,
                    'manifest verification could not run', Checks)
         )
+    ;   workflow_manifest_gone(Dir)
+    ->  wrv_add(Checks0, 'manifest_artifact', false,
+               'the run was sealed and its manifest.json is gone', Checks)
     ;   Checks = Checks0
     ).
 
@@ -184,6 +306,10 @@ wrv_review_dir(Dir, Mode, Checks, ClaimedB) :-
             ;   wrv_add([], 'task_json', false, 'task.json unreadable', Checks),
                 ClaimedB = false
             )
+        ;   wrv_closure_gone(Dir, Mode, Gone)
+        ->  ClaimedB = false,
+            ( Mode == 'repo-task' -> Name = 'task_json' ; Name = 'apply_json' ),
+            wrv_add([], Name, false, Gone, Checks)
         ;   wrv_run_file(Dir, 'campaign.json', CampFile),
             exists_file(CampFile)
         ->  Mode = campaign,
@@ -223,6 +349,19 @@ wrv_review_dir(Dir, Mode, Checks, ClaimedB) :-
         ClaimedB = false
     ).
 
+%% The file that says what the run is has gone, and its other files show it:
+%% what is left reads as a bundle that nobody asked for.
+wrv_closure_gone(Dir, Mode, Why) :-
+    \+ wrv_has_file(Dir, ['apply.json', 'task.json']),
+    (   wrv_has_file(Dir, ['source-review.json'])
+    ->  Mode = 'patch-apply', Why = 'apply.json is missing from a patch apply run'
+    ;   wrv_has_file(Dir, ['acceptance.json', 'discovery.json', 'selection.json', 'context.json'])
+    ->  Mode = 'repo-task', Why = 'task.json is missing from a repository task run'
+    ).
+
+wrv_has_file(Dir, Names) :-
+    member(N, Names), wrv_run_file(Dir, N, F), exists_file(F), !.
+
 %% ---- patch apply checks --------------------------------------------------
 
 wrv_apply_checks(Dir, AJ, C0, C1) :-
@@ -243,7 +382,7 @@ wrv_apply_checks(Dir, AJ, C0, C1) :-
     wrv_check_apply_acceptance(Dir, AJ, C10, C11),
     wrv_check_apply_git(Dir, AJ, C11, C12),
     wrv_check_apply_rollback(Dir, AJ, C12, C13),
-    wrv_check_apply_artifacts(Dir, C13, C1).
+    wrv_check_apply_artifacts(Dir, AJ, C13, C1).
 
 wrv_check_apply_consistency(AJ, C0, C1) :-
     wp_json_get(AJ, pass, @(false), PassJ),
@@ -306,7 +445,7 @@ wrv_check_apply_batch(Dir, AJ, C0, C1) :-
                  integer(I), I > 0,
                  wp_json_get(SRow, run, '', Run0),
                  wrv_atom_or_empty(Run0, Run),
-                 atom(Run), Run \== '', exists_directory(Run),
+                 atom(Run), Run \== '',           % it may be tidied away since
                  wp_json_get(SRow, apply_dir, none, AD0),
                  AD0 \== none,
                  wrv_atom_or_empty(AD0, AD), atom(AD),
@@ -354,17 +493,13 @@ wrv_check_apply_review_gate(Dir, AJ, C0, C1) :-
             wp_json_get(ReviewField, gate, @(false), @(true)),
             wp_json_get(ReviewField, accepted, @(false), AccJ),
             wp_json_get(ReviewField, verdict, '', V),
-            wrv_run_file(Dir, 'review.json', RF),
-            wrv_read_json(RF, RJ), RJ = json(_),
-            wp_json_get(RJ, verdict, '', RV),
-            wp_json_get(RJ, pass, @(false), RPass),
-            RV == V, RPass == AccJ,
+            wrv_gate_agrees(Dir, AJ, ReviewField, Note),
             (   wp_json_get(AJ, pass, @(false), @(true))
             ->  AccJ == @(true), V == accepted
             ;   true
             )
         ->  B = true,
-            D = 'apply review gate summary agrees with final review artifact'
+            atom_concat('apply review gate summary agrees with the gate\'s review artifact', Note, D)
         ;   B = false,
             D = 'apply review gate summary missing or disagrees with review artifact'
         )
@@ -396,18 +531,30 @@ wrv_check_apply_dry_run(_Dir, AJ, C0, C1) :-
             atom(TW), TW \== '', wrv_under_dir(Repo, TW),
             exists_directory(TW),
             atom(RB), RB \== '', RB == RA,
-            wrv_git_head(Repo, RB), wrv_git_head(WR, RB),
+            wrv_git_commit_object(Repo, RB), wrv_git_head(WR, RB),
             wp_json_get(GitJ, requested, @(false), @(false)),
             wp_json_get(GitJ, committed, @(false), @(false)),
             wp_json_get(GitJ, status, '', observed)
         ->  B = true,
-            D = 'dry-run left target repository at its revision in a clone'
+            D = 'dry-run worked in a clone at the revision of the target'
         ;   B = false,
             D = 'dry-run closure disagrees with target or work repository evidence'
         )
-    ;   B = true, D = 'not a dry run'
+    ;   wp_json_get(AJ, workspace, '', WS), wp_json_get(AJ, target_workspace, WS, WS)
+    ->  wrv_no_dry_run(AJ, B, D)
+    ;   B = false, D = 'not said to be a dry run, and the workspace is not the target'
     ),
     wrv_add(C0, 'dry_run_evidence', B, D, C1).
+
+%% A run that wrote into its target says that it left it unchanged only where the
+%% revision, the branch and the state of it are as they were.
+wrv_no_dry_run(J, B, D) :-
+    (   wp_json_get(J, target_unchanged, @(false), @(true)),
+        member(Before-After, [revision_before-revision_after, branch_before-branch_after, status_before-status_after]),
+        wp_json_get(J, Before, none, V0), wp_json_get(J, After, none, V), V \== V0
+    ->  B = false, D = 'not a dry run, and the target is not unchanged'
+    ;   B = true, D = 'not a dry run'
+    ).
 
 wrv_under_dir(Base, Path) :-
     ( Path == Base
@@ -429,9 +576,11 @@ wrv_check_apply_regressions(Dir, AJ, C0, C1) :-
         forall(member(C, Checks),
                ( wp_json_get(C, command, '', Cmd), atom(Cmd), Cmd \== '',
                  wp_json_get(C, expect_exit, -1, Ex), integer(Ex),
-                 wp_json_get(C, exit, -1, Ac), integer(Ac),
+                 wp_json_get(C, exit, -1, Ac),
                  wp_json_get(C, pass, @(false), PJ),
-                 ( PJ == @(true) ; PJ == @(false) )
+                 ( PJ == @(true) -> integer(Ac)
+                 ; PJ == @(false), ( integer(Ac) ; Ac == not_run )
+                 )
                )),
         wp_json_get(RJ, recorded_commands, [], RCmds), is_list(RCmds),
         length(RCmds, Recorded),
@@ -457,13 +606,17 @@ wrv_check_apply_files(Dir, AJ, C0, C1) :-
     (   wrv_read_json(PF, PJ), PJ == APatch, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
-        length(PC, NB),
-        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
+        wrv_patch_bytes_ok(PJ, PC, Note),
         wp_json_get(PJ, enabled, @(false), @(true)),
         wp_json_get(PJ, skipped, [], []),
         wp_json_get(PJ, files, [], PFiles),
         wrv_apply_files_ok(AJ, PFiles, AFiles)
-    ->  B = true, D = 'applied files and patch artifact agree'
+    ->  B = true,
+        (   member(AF, AFiles), wp_json_get(AF, sha256, none, none)
+        ->  FilesNote = '; the run recorded no digest of its files'
+        ;   FilesNote = ''
+        ),
+        atomic_list_concat(['applied files and patch artifact agree', Note, FilesNote], D)
     ;   B = false, D = 'applied files missing, mismatched with patch, or unverified'
     ),
     wrv_add(C0, 'files_artifact', B, D, C1).
@@ -497,13 +650,18 @@ wrv_apply_files_ok(AJ, PFiles, AFiles) :-
 wrv_apply_expected_action(added, added) :- !.
 wrv_apply_expected_action(_, modified).
 
+%% The target still holds what was applied: the digest that the apply recorded,
+%% or, for an apply made before that field, the source run's file where that is
+%% still there. That file is the user's too, who may have gone on with it.
 wrv_apply_source_ok(AF, Target) :-
     wp_json_get(AF, match_source, unknown, Match),
     Match \== @(false),
+    catch(read_file_to_codes(Target, TC), _, fail),
+    wp_json_get(AF, sha256, none, Sha),
+    ( Sha == none -> true ; wp_codes_sha256(TC, Sha1), Sha == Sha1 ),
     wp_json_get(AF, source, '', Source),
-    (   atom(Source), Source \== '', exists_file(Source), Source \== Target
-    ->  catch(( read_file_to_codes(Source, SC),
-                read_file_to_codes(Target, TC), SC == TC ), _, fail)
+    (   Sha == none, atom(Source), Source \== '', exists_file(Source), Source \== Target
+    ->  catch(read_file_to_codes(Source, SC), _, fail), SC == TC
     ;   true
     ).
 
@@ -515,7 +673,7 @@ wrv_check_apply_tests(Dir, AJ, C0, C1) :-
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
         TPJ == ATP,
-        wrv_test_configured_ok(ConfJ, TJ),
+        wrv_test_configured_ok(Dir, ConfJ, TJ),
         wrv_test_outcome_ok(ConfJ, TPJ, TJ)
     ->  B = true, D = 'apply tests.json agrees and test log exists'
     ;   B = false, D = 'apply tests.json missing, failed, or disagrees'
@@ -538,14 +696,17 @@ wrv_check_apply_acceptance(Dir, AJ, C0, C1) :-
 wrv_check_apply_git(Dir, AJ, C0, C1) :-
     wrv_run_file(Dir, 'git.json', GF),
     wp_json_get(AJ, git, json([]), G),
-    (   wrv_read_json(GF, GJ), GJ == G, GJ = json(_)
+    (   wrv_read_json(GF, GJ), GJ == G, GJ = json(_), wrv_committed_agrees(AJ, GJ)
     ->  B = true, D = 'apply git.json agrees with closure'
     ;   B = false, D = 'apply git.json missing or disagrees'
     ),
     wrv_add(C0, 'git_artifact', B, D, C2),
     wp_json_get(AJ, workspace, '', WS0),
     wrv_atom_or_empty(WS0, WS),
-    wrv_check_git_claim(G, WS, C2, C1).
+    wrv_check_git_claim(Dir, G, WS, C2, C1).
+
+wrv_committed_agrees(J, GitJ) :-
+    wp_json_get(GitJ, committed, @(false), C), wp_json_get(J, git_committed, C, C).
 
 wrv_check_apply_rollback(Dir, AJ, C0, C1) :-
     wrv_run_file(Dir, 'rollback.json', RF),
@@ -561,7 +722,7 @@ wrv_check_apply_rollback(Dir, AJ, C0, C1) :-
     ),
     wrv_add(C0, 'rollback_artifact', B, D, C1).
 
-wrv_check_apply_artifacts(Dir, C0, C1) :-
+wrv_check_apply_artifacts(Dir, AJ, C0, C1) :-
     findall(Problem,
             ( member(N, ['apply.json', 'report.json', 'tests.json',
                          'acceptance.json', 'git.json', 'rollback.json',
@@ -572,9 +733,14 @@ wrv_check_apply_artifacts(Dir, C0, C1) :-
               ; format(atom(Problem), 'missing ~w', [N]) ),
               Problem \== none
             ),
-            Problems),
+            Problems0),
+    wrv_run_file(Dir, 'report.json', RF),
+    (   wrv_read_json(RF, RJ), RJ == AJ
+    ->  Problems = Problems0
+    ;   append(Problems0, ['report.json is not the copy of apply.json'], Problems)
+    ),
     (   Problems == []
-    ->  B = true, D = 'apply artifact files present'
+    ->  B = true, D = 'apply artifact files present, report.json is the copy of apply.json'
     ;   B = false, atomic_list_concat(Problems, '; ', D)
     ),
     wrv_add(C0, 'apply_artifacts', B, D, C1).
@@ -588,7 +754,7 @@ wrv_campaign_checks(Dir, CJ, C0, C1) :-
     wrv_check_campaign_summaries(CJ, C4, C5),
     wrv_check_campaign_totals(CJ, C5, C6),
     wrv_check_campaign_pairs(CJ, C6, C7),
-    wrv_check_campaign_resume(CJ, C7, C8),
+    wrv_check_campaign_resume(Dir, CJ, C7, C8),
     wrv_check_campaign_artifacts(Dir, C8, C1).
 
 wrv_check_campaign_pass(CJ, C0, C1) :-
@@ -679,8 +845,14 @@ wrv_check_campaign_reviews(CJ, C0, C1) :-
     wp_json_get(CJ, rows, [], Rows),
     is_list(Rows), Rows \== [],
     (   forall(member(Row, Rows), wrv_camp_row_review_ok(Row))
-    ->  B = true, D = 'campaign reviews agree with per-run review.json artifacts'
-    ;   B = false, D = 'campaign review rows missing or disagree with review.json'
+    ->  B = true,
+        findall(1, ( member(R, Rows), wp_json_get(R, review_verdict, '', skipped) ), Skipped),
+        length(Skipped, NSkipped),
+        (   NSkipped =:= 0
+        ->  D = 'campaign reviews agree with per-run review.json artifacts'
+        ;   format(atom(D), 'campaign rows agree with their runs; ~w of them had no review', [NSkipped])
+        )
+    ;   B = false, D = 'campaign rows disagree with their runs or with their review.json'
     ),
     wrv_add(C0, 'campaign_reviews', B, D, C1).
 
@@ -722,7 +894,7 @@ wrv_check_campaign_pairs(CJ, C0, C1) :-
     ),
     wrv_add(C0, 'campaign_pairs', B, D, C1).
 
-wrv_check_campaign_resume(CJ, C0, C1) :-
+wrv_check_campaign_resume(Dir, CJ, C0, C1) :-
     wp_json_get(CJ, resume, @(null), ResJ),
     wp_json_get(CJ, rows, [], Rows),
     is_list(Rows),
@@ -750,13 +922,17 @@ wrv_check_campaign_resume(CJ, C0, C1) :-
         Reused =:= NResumed,
         Rerun =:= NRows - NResumed,
         Prev >= NResumed,
-        wrv_camp_resume_manifest_ok(ResJ, F, Reused)
+        file_directory_name(F, FDir),
+        ( wp_same_dir(FDir, Dir) -> Same = true ; Same = false ),
+        wrv_camp_resume_manifest_ok(ResJ, F, Reused, Same)
     ->  B = true, D = 'campaign resume summary and manifest evidence agree'
     ;   B = false, D = 'campaign resume summary or manifest evidence disagrees'
     ),
     wrv_add(C0, 'campaign_resume', B, D, C1).
 
-wrv_camp_resume_manifest_ok(ResJ, File, Reused) :-
+%% Same: the campaign was resumed in its own directory. The manifest that it verified
+%% then is gone: the run made the files anew, and a manifest of its own if it was asked.
+wrv_camp_resume_manifest_ok(ResJ, File, Reused, Same) :-
     (   wrv_json_has(ResJ, manifest_status)
     ->  wp_json_get(ResJ, manifest_status, '', MS0),
         wrv_atom_or_empty(MS0, MS),
@@ -767,10 +943,11 @@ wrv_camp_resume_manifest_ok(ResJ, File, Reused) :-
         wrv_atom_or_empty(ME0, ME),
         wp_json_get(ResJ, manifest_file_count, -1, MFC),
         integer(MFC), MFC >= 0,
-        (   MS == verified
+        (   MS == verified, Same == true
+        ->  ME == ''
+        ;   MS == verified
         ->  atom(MF), MF \== '', exists_file(MF),
-            wrv_camp_resume_manifest_verify(File, MF, CurCount),
-            CurCount =:= MFC,
+            wrv_camp_resume_manifest_verify(File, MF, MFC),
             ME == ''
         ;   MS == missing
         ->  MFC =:= 0,
@@ -781,17 +958,22 @@ wrv_camp_resume_manifest_ok(ResJ, File, Reused) :-
     ;   true
     ).
 
+%% What can be written beside a campaign after its manifest, and is made from it: the
+%% review and the suite's report. The campaign leaves them out where it verifies what it
+%% resumes; one made before 3.1.0 left out the review alone.
+wrv_camp_later_files(['review.json', 'report.json', 'report.md', 'summary.json']).
+wrv_camp_later_files(['review.json']).
+
 wrv_camp_resume_manifest_verify(File, ManFile, Count) :-
     (   catch(file_directory_name(File, Dir0), _, fail)
     ->  wrv_atom_or_empty(Dir0, Dir)
     ;   Dir = '.'
     ),
-    catch(( workflow_manifest_run(
-                [dir(Dir), manifest(ManFile), action(verify),
-                 ignore(['review.json'])], MR),
+    wrv_camp_later_files(Later),
+    catch(( workflow_manifest_verify(Dir, ManFile, Later, MR),
             MR = wp_report(MPass, MQ, _, _, _, _) ), _, fail),
     MPass == true,
-    wp_json_get(MQ, file_count, 0, Count).
+    wp_json_get(MQ, file_count, 0, Now), Count =< Now, !.    % sealed again with a review, it has more
 
 wrv_check_campaign_artifacts(Dir, C0, C1) :-
     findall(Problem,
@@ -812,11 +994,12 @@ wrv_camp_read_jsonl(File, Rows) :-
     catch(read_file_to_codes(File, Codes), _, fail),
     atom_codes(A, Codes), atom_string(A, S),
     split_string(S, "\n", "\r", Raw),
-    wrv_camp_parse_jsonl(Raw, Rows).
+    wrv_camp_parse_jsonl(Raw, Rows0),
+    wrv_evidence_here(File, Rows0, Rows).
 
 wrv_camp_parse_jsonl([], []).
 wrv_camp_parse_jsonl([Line|Lines], Rows) :-
-    ( string(Line) -> atom_string(LA, Line) ; atom(LA, Line) ),
+    ( string(Line) -> atom_string(LA, Line) ; LA = Line ),
     (   LA == ''
     ->  Rows = Rest,
         wrv_camp_parse_jsonl(Lines, Rest)
@@ -855,6 +1038,9 @@ wrv_camp_row_shape(Row) :-
     ;   Verdict == skipped
     ->  RevPassB == true, RF =:= 0, RP =:= 0, Findings == [],
         AccB == PassB
+    ;   Verdict == error        % the task raised: there was nothing to review
+    ->  RevPassB == false, PassB == false, AccB == false,
+        RF =:= 0, RP =:= 0, Findings == []
     ;   Verdict == accepted
     ->  RevPassB == true, AccB == PassB
     ;   Verdict == rejected
@@ -862,11 +1048,29 @@ wrv_camp_row_shape(Row) :-
     ;   fail
     ).
 
+%% The run's own closure is still there and says what the row says. Arm M has
+%% no closure of its own: the result of its hidden test says what the row says.
+%% One that failed before its test has the report of a failed task.
+wrv_camp_row_run_ok(Row, Art) :-
+    wp_json_get(Row, arm, e, m),
+    wrv_run_file(Art, 'tests.json', F), exists_file(F), !,
+    wrv_read_json(F, J), J = json(_), wp_json_get(J, pass, none, P),
+    wp_json_get(Row, test_pass, @(false), P),
+    ( wp_json_get(Row, pass, @(false), @(true)) -> P == @(true) ; true ).
+wrv_camp_row_run_ok(Row, Art) :-
+    member(Name, ['task.json', 'apply.json', 'report.json']),
+    wrv_run_file(Art, Name, F), exists_file(F), !,
+    wrv_read_json(F, J), J = json(_),
+    ( wp_json_get(J, quality, none, Q), Q = json(_) -> true ; Q = J ),
+    wp_json_get(Q, pass, @(false), P), wp_json_get(Row, pass, @(false), P),
+    forall(( member(K, [test_pass, proof_pass, execution_pass, workspace_pass]), wp_json_get(Q, K, none, V), V \== none ),
+           wp_json_get(Row, K, V, V)).
+
 wrv_camp_row_review_ok(Row) :-
-    wp_json_get(Row, arm, '', Arm0), wrv_atom_or_empty(Arm0, Arm),
     wp_json_get(Row, review_verdict, '', V0), wrv_atom_or_empty(V0, Verdict),
     wp_json_get(Row, artifacts, '', A0), wrv_atom_or_empty(A0, Art),
-    (   Arm == m ; memberchk(Verdict, [skipped, not_applicable])
+    wrv_camp_row_run_ok(Row, Art),
+    (   memberchk(Verdict, [skipped, not_applicable, error])    % no review was made
     ->  true
     ;   wrv_run_file(Art, 'review.json', RF),
         exists_file(RF),
@@ -914,9 +1118,27 @@ wrv_camp_summary_ok(S, Rows, AllowEmpty) :-
         wp_json_get(S, review_passed_total, -1, 0),
         wp_json_get(S, review_failed_total, -1, 0),
         wp_json_get(S, review_total, -1, 0),
-        wp_json_get(S, review_findings, [], [])
+        wp_json_get(S, review_findings, [], []),
+        forall(member(K, [repairs_used, attempts, no_reply]), wp_json_get(S, K, 0, 0))
     ;   Sub \== [],
         wrv_camp_summary_nonempty_ok(S, Sub)
+    ).
+
+%% pass@1: the first program was accepted -- no repair after a test's output
+%% was seen, and no earlier campaign in which the same row was refused.
+wrv_camp_first_try(Row, J) :-
+    (   wp_json_get(Row, accepted, @(false), @(true)),
+        wp_json_get(Row, repairs_used, 0, 0),
+        wp_json_get(Row, attempts, 1, 1)
+    ->  J = @(true)
+    ;   J = @(false)
+    ).
+
+%% pass@1 of a task's runs is that of the first one that the model answered.
+wrv_camp_pass_at_1(Rows, J) :-
+    (   member(R, Rows), \+ wp_json_get(R, no_reply, @(false), @(true))
+    ->  wrv_camp_first_try(R, J)
+    ;   J = @(false)
     ).
 
 wrv_camp_summary_nonempty_ok(S, Sub) :-
@@ -936,7 +1158,7 @@ wrv_camp_summary_nonempty_ok(S, Sub) :-
                  wp_json_get(R, accepted, @(false), @(true)) ), PL),
     length(PL, PassedRuns),
     wp_json_get(S, passed_runs, -1, SPassed), SPassed =:= PassedRuns,
-    wp_json_get(First, accepted, @(false), FirstAcc),
+    wrv_camp_pass_at_1(Sub, FirstAcc),
     wp_json_get(S, pass_at_1, @(false), SPass1J), SPass1J == FirstAcc,
     wrv_camp_check_sum_field(Sub, S, calls, exact),
     wrv_camp_check_sum_field(Sub, S, prompt_tokens, exact),
@@ -949,6 +1171,11 @@ wrv_camp_summary_nonempty_ok(S, Sub) :-
     wrv_camp_findings(Sub, Findings),
     wp_json_get(S, review_findings, [], SFindings),
     SFindings == Findings,
+    % a campaign of an earlier version has none of these
+    wrv_camp_sum(Sub, repairs_used, Repairs), wp_json_get(S, repairs_used, Repairs, Repairs),
+    wrv_camp_no_reply(Sub, NoReply), wp_json_get(S, no_reply, NoReply, NoReply),
+    findall(A, ( member(R, Sub), wp_json_get(R, attempts, 1, A) ), As), max_list(As, Attempts),
+    wp_json_get(S, attempts, Attempts, Attempts),
     wp_json_get(S, total_seconds, 0, STotal),
     wp_json_get(S, avg_seconds, 0, SAvg),
     ExpectedAvg is round((STotal / Runs) * 1000) / 1000,
@@ -990,7 +1217,12 @@ wrv_camp_totals_ok(Totals, Rows) :-
     wrv_camp_check_totals_field(Rows, Totals, review_total, exact),
     wrv_camp_findings(Rows, Findings),
     wp_json_get(Totals, review_findings, [], TFindings),
-    TFindings == Findings.
+    TFindings == Findings,
+    wrv_camp_no_reply(Rows, NoReply), wp_json_get(Totals, no_reply, NoReply, NoReply),
+    forall(member(K, [requests, replayed]), ( wrv_camp_sum(Rows, K, Sum), wp_json_get(Totals, K, Sum, Sum) )).
+
+wrv_camp_no_reply(Rows, N) :-
+    findall(1, ( member(R, Rows), wp_json_get(R, no_reply, @(false), @(true)) ), L), length(L, N).
 
 wrv_camp_check_totals_field(Rows, Totals, Key, Kind) :-
     wrv_camp_sum(Rows, Key, Expected),
@@ -1021,7 +1253,7 @@ wrv_camp_pair_ok(Pair, Summaries) :-
               EN == Name
             ),
             Es),
-    Es = [E|_],
+    member(E, Es),
     findall(M,
             ( member(M, Summaries),
               wp_json_get(M, arm, e, m),
@@ -1029,7 +1261,7 @@ wrv_camp_pair_ok(Pair, Summaries) :-
               MN == Name
             ),
             Ms),
-    Ms = [M|_],
+    member(M, Ms),                  % two pairs can have one name
     wp_json_get(E, pass_at_1, @(false), EP1),
     wp_json_get(Pair, e_pass_at_1, @(false), PP1), PP1 == EP1,
     wp_json_get(M, pass_at_1, @(false), MP1),
@@ -1040,6 +1272,8 @@ wrv_camp_pair_ok(Pair, Summaries) :-
     wp_json_get(Pair, m_passed_runs, -1, PMP), PMP =:= MPassed,
     wp_json_get(Pair, passed_runs_delta, 0, PPassD),
     PPassD =:= MPassed - EPassed,
+    forall(member(Key-S-SKey, [e_runs-E-runs, m_runs-M-runs, e_no_reply-E-no_reply, m_no_reply-M-no_reply]),
+           ( wp_json_get(S, SKey, 0, N), wp_json_get(Pair, Key, N, N) )),
     wrv_camp_check_pair_metric(E, M, Pair, calls, exact),
     wrv_camp_check_pair_metric(E, M, Pair, prompt_tokens, exact),
     wrv_camp_check_pair_metric(E, M, Pair, completion_tokens, exact),
@@ -1132,14 +1366,20 @@ wrv_check_quality_consistency(Q, C0, C1) :-
     wp_json_get(GitJ, committed, @(false), GitComJ),
     wrv_git_pass_flag(GitJ, GitOk),
     (   PlannedJ == @(true), PPJ == @(true), EPJ == @(true),
-        WPJ == @(true), TestOkJ == @(true), Conflicts == [], GitOk == true
+        WPJ == @(true), TestOkJ == @(true), Conflicts == [], GitOk == true,
+        wp_json_get(Q, rolled_back, @(false), @(false))
     ->  Expected = @(true)
     ;   Expected = @(false)
     ),
     wrv_verification_agrees(Q, PlannedJ, PPJ, EPJ, WPJ, TPJ, TestConfJ,
                             Conflicts, PassJ, VerOk),
     (   PassJ == Expected, GCJ == GitComJ, VerOk == true
-    ->  B = true, D = 'pass flag agrees with component, verification, conflict and git flags'
+    ->  B = true,
+        (   wp_json_get(Q, verification, json([]), V), wp_json_get(V, independently_verified, @(false), @(true))
+        ->  Note = '; an earlier version said independently_verified of each test that passed'
+        ;   Note = ''
+        ),
+        atom_concat('pass flag agrees with component, verification, conflict and git flags', Note, D)
     ;   B = false,
         format(atom(D), 'pass/git/verification flags ~w/~w/~w disagree with evidence (expected pass ~w)',
                [PassJ, GCJ, VerOk, Expected])
@@ -1161,17 +1401,29 @@ wrv_verification_agrees(Q, PlannedJ, PPJ, EPJ, WPJ, TPJ, TestConfJ,
         ( PlannedJ == @(true), PPJ == @(true) -> ExpGen = @(true) ; ExpGen = @(false) ),
         ( PPJ == @(true), EPJ == @(true), WPJ == @(true), Conflicts == []
         ->  ExpInt = @(true) ; ExpInt = @(false) ),
+        wp_json_get(Q, test, json([]), TestJ),
         ( TestConfJ == @(false) -> ExpStatus = not_configured
         ; TPJ == @(true) -> ExpStatus = passed
+        ; wp_json_get(TestJ, skipped, @(false), @(true)) -> ExpStatus = skipped
         ; ExpStatus = failed
         ),
-        ( ExpStatus == passed -> ExpIndep = @(true) ; ExpIndep = @(false) ),
         ( ExpStatus == not_configured -> ExpectedExtPass = @(false)
         ; ExpectedExtPass = TPJ
         ),
+        wp_json_get(Q, write_dir, '', WriteDir),
+        ( WriteDir == '' -> ExpWork = not_configured ; WPJ == @(true) -> ExpWork = passed ; ExpWork = failed ),
         GenJ == ExpGen, IntJ == ExpInt, ExtStatus == ExpStatus,
-        ExtPassJ == ExpectedExtPass, IndepJ == ExpIndep,
-        AccJ == PassJ
+        ExtPassJ == ExpectedExtPass,
+        % a run never says it of itself; one of an earlier version, which kept no digest of
+        % its patch, said it of each test that passed
+        wp_json_get(Q, patch, json([]), Patch),
+        ( IndepJ == @(false) -> true ; ExpStatus == passed, wp_json_get(Patch, sha256, none, none) ),
+        wp_json_get(V, semantic_review_status, not_run, not_run),
+        AccJ == PassJ,
+        % the report says some of it a second time
+        forall(member(K-E, [generation_pass-ExpGen, internal_consistency_pass-ExpInt, acceptance_pass-PassJ,
+                            external_test_status-ExpStatus, workspace_status-ExpWork]),
+               wp_json_get(Q, K, E, E))
     ->  Ok = true
     ;   Ok = false
     ).
@@ -1222,19 +1474,32 @@ wrv_check_execution(Dir, Q, C0, C1) :-
         ETargets \== [],
         wrv_same_num(ECalls, QCalls), wrv_same_num(EEx, QEx),
         wrv_same_num(EEd, QEd), wrv_same_num(ERand, QRand),
-        wrv_all_exec_rows_ok(ETargets)
+        Sum is EEx + EEd + ERand, wrv_same_num(Sum, ECalls),
+        % a run made before its inputs were recorded has none
+        wp_json_get(EJ, inputs, none, Inputs),
+        (   Inputs == none -> \+ wrv_keeps_digests(Q)
+        ;   is_list(Inputs), length(Inputs, NInputs), wrv_same_num(NInputs, ECalls)
+        ),
+        wrv_all_exec_rows_ok(ETargets, ECalls),
+        wp_json_get(Q, transformations, [], QTrans),
+        wrv_same_targets(QTrans, ETargets)
     ->  B = true, D = 'execution.json passes and agrees with report'
     ;   B = false, D = 'execution.json missing, failed, or disagrees with report'
     ),
     wrv_add(C0, 'execution_artifact', B, D, C1).
 
-wrv_all_exec_rows_ok([]).
-wrv_all_exec_rows_ok([Row|Rows]) :-
+%% The targets of two lists of rows, each once, whatever their order.
+wrv_same_targets(As, Bs) :-
+    findall(T, ( member(A, As), wp_json_get(A, target, '', T) ), Ts0), msort(Ts0, Ts),
+    findall(T, ( member(B, Bs), wp_json_get(B, target, '', T) ), Us0), msort(Us0, Ts).
+
+wrv_all_exec_rows_ok([], _).
+wrv_all_exec_rows_ok([Row|Rows], Calls) :-
     wp_json_get(Row, pass, @(false), @(true)),
     wp_json_get(Row, cases_right, -1, R),
     wp_json_get(Row, cases_total, -1, T),
-    wrv_same_num(R, T), number(T), T > 0,
-    wrv_all_exec_rows_ok(Rows).
+    wrv_same_num(R, T), wrv_same_num(T, Calls), T > 0,
+    wrv_all_exec_rows_ok(Rows, Calls).
 
 wrv_check_workspace(Dir, Q, C0, C1) :-
     wrv_run_file(Dir, 'workspace_verification.json', F),
@@ -1249,7 +1514,9 @@ wrv_check_workspace(Dir, Q, C0, C1) :-
         wp_json_get(Q, calls, -1, QCalls),
         WPJ == @(true), WPJ == QWP, WWrongs == [],
         WTargets == QTargets,
-        wrv_workspace_targets_ok(WriteDir, WTargets, QCalls)
+        wrv_workspace_targets_ok(WriteDir, WTargets, QCalls),
+        wp_json_get(Q, transformations, [], QTrans),
+        ( WriteDir == '' -> true ; wrv_same_targets(QTrans, WTargets) )
     ->  B = true, D = 'workspace verification artifact is consistent'
     ;   B = false, D = 'workspace verification artifact missing or inconsistent'
     ),
@@ -1281,8 +1548,27 @@ wrv_check_transformations(Dir, Q, C0, C1) :-
         TTargets == QTargets, Conflicts == [],
         TTargets \== [],
         wrv_transformation_rows_ok(TTargets, WriteDir),
-        wrv_applied_rows_ok(TTargets, Applied)
-    ->  B = true, D = 'transformations, artifacts and workspace files agree'
+        wrv_formal_program(Dir, TJ, Program, Formal),
+        wrv_applied_rows_ok(TTargets, Applied),
+        wp_written_rows(TTargets, Written), wp_json_get(Q, written, Written, Written)
+    ->  findall(F1-By,
+                ( member(TRow, TTargets), wp_json_get(TRow, file, '', F1),
+                  ( wrv_source_ok(Dir, Program, Formal, TRow, By0) -> By = By0 ; By = nobody ) ),
+                Sources),
+        findall(F2, member(F2-nobody, Sources), Others),
+        findall(F3, member(F3-earlier, Sources), Earlier),
+        (   Formal == changed
+        ->  B = false, D = 'formal_representation.json is not the formal program that the run recorded'
+        ;   Others \== []
+        ->  B = false, atomic_list_concat(Others, ', ', OthersText),
+            format(atom(D), 'not what the writer makes of the formal program, in the run or in the workspace; changed since the run, or written by an earlier version of the writer: ~w',
+                   [OthersText])
+        ;   Earlier \== []
+        ->  B = true, atomic_list_concat(Earlier, ', ', EarlierText),
+            format(atom(D), 'transformations, artifacts and workspace files agree; held to its recorded digest, as the writer has changed since: ~w',
+                   [EarlierText])
+        ;   B = true, D = 'transformations, artifacts and workspace files agree'
+        )
     ;   B = false, D = 'transformations artifact missing, conflicting or stale'
     ),
     wrv_add(C0, 'transformations_artifact', B, D, C1).
@@ -1293,15 +1579,13 @@ wrv_transformation_rows_ok([Row|Rows], WriteDir) :-
     wp_json_get(Row, ok, @(false), @(true)),
     wp_json_get(Row, file, '', File), atom(File), File \== '',
     wp_json_get(Row, path, '', Path), atom(Path), Path \== '',
-    exists_file(Path),
     wp_json_get(Row, chars, 0, Chars), integer(Chars), Chars > 0,
     wp_json_get(Row, status, '', Status),
     wp_json_get(Row, written, '', Written),
     wrv_transformation_status_ok(Status, WriteDir, Path, Written),
     wrv_transformation_rows_ok(Rows, WriteDir).
 
-wrv_transformation_status_ok(not_written, '', Path, '') :-
-    exists_file(Path).
+wrv_transformation_status_ok(not_written, '', _Path, '').
 wrv_transformation_status_ok(Status, WriteDir, Path, Written) :-
     WriteDir \== '',
     memberchk(Status, [written, replaced, same, embedded, embedded_updated]),
@@ -1309,28 +1593,66 @@ wrv_transformation_status_ok(Status, WriteDir, Path, Written) :-
     exists_file(Written),
     wrv_written_file_matches(Status, Path, Written).
 
-wrv_written_file_matches(Status, Path, Written) :-
-    memberchk(Status, [written, replaced, same]),
-    !,
-    catch(( read_file_to_codes(Path, A), read_file_to_codes(Written, B),
-            A == B ), _, fail).
-wrv_written_file_matches(Status, _Path, Written) :-
-    memberchk(Status, [embedded, embedded_updated]),
-    catch(( read_file_to_codes(Written, Codes), atom_codes(Atom, Codes),
-            sub_atom(Atom, _, _, _, 'bugyguard:begin'),
-            sub_atom(Atom, _, _, _, 'bugyguard:end') ), _, fail).
+%% The content is wrv_source_ok/5's question.
+wrv_written_file_matches(_Status, _Path, Written) :- exists_file(Written).
 
+%% Formal says whether the formal program is the one of the run: recorded (its
+%% digest is transformations.json's), changed, or unrecorded (a run made
+%% before the digest was kept).
+wrv_formal_program(Dir, TJ, Program, Formal) :-
+    wrv_run_file(Dir, 'formal_representation.json', F),
+    wrv_read_json(F, J), J = json(_), wp_json_get(J, program, '', Text), atom(Text),
+    wp_json_get(TJ, program_sha256, none, H),
+    atom_codes(Text, TextCodes), wp_codes_sha256(TextCodes, H1),
+    ( H == none -> Formal = unrecorded ; H == H1 -> Formal = recorded ; Formal = changed ),
+    current_prolog_flag(double_quotes, Old),
+    setup_call_cleanup(set_prolog_flag(double_quotes, string),
+                       catch(term_to_atom(Program, Text), _, fail),
+                       set_prolog_flag(double_quotes, Old)),
+    Program = program(_, _).
+
+%% The file in the run directory is the source of the formal program: what the
+%% writer makes of it (By is now), or, where the writer has changed since, the
+%% text whose digest the run recorded beside the program's (By is earlier).
+%% The workspace holds that text, whole or as its marked block.
+wrv_source_ok(Dir, Program, Formal, Row, By) :-
+    Formal \== changed,
+    wp_json_get(Row, target, '', T), wp_json_get(Row, file, '', File),
+    wrv_run_file(Dir, File, Art),
+    catch(read_file_to_codes(Art, Got), _, fail), atom_codes(Src, Got),
+    wp_json_get(Row, sha256, none, H),
+    ( H == none -> true ; wp_codes_sha256(Got, H1), H == H1 ),
+    (   catch(program_source(T, Program, Src1), _, fail), Src1 == Src
+    ->  By = now
+    ;   H \== none, Formal == recorded, By = earlier
+    ),
+    wp_json_get(Row, written, '', Written),
+    (   Written == '' -> true
+    ;   catch(read_file_to_codes(Written, WCodes), _, fail),
+        (   WCodes == Got -> true
+        ;   Program = program(Name0, _),
+            % a block named `task' was named so by an earlier version
+            ( wp_block_name(Name0, Program, Name) ; Name = Name0 ),
+            wp_embed_block(T, Name, Src, Block),
+            atom_codes(WAtom, WCodes), sub_atom(WAtom, _, _, _, Block)
+        ) -> true
+    ).
+
+%% What the report says was applied are the files that the run wrote.
 wrv_applied_rows_ok(QTargets, Applied) :-
-    findall(Row,
+    findall([T, F, P, St],
             ( member(Row, QTargets),
               wp_json_get(Row, status, '', St),
-              memberchk(St, [written, replaced, embedded, embedded_updated])
+              memberchk(St, [written, replaced, embedded, embedded_updated]),
+              wp_json_get(Row, target, '', T), wp_json_get(Row, file, '', F),
+              wp_json_get(Row, written, '', P)
             ),
-            WriteRows),
-    length(WriteRows, N),
-    length(Applied, N),
-    forall(member(A, Applied),
-           ( wp_json_get(A, path, '', P), atom(P), P \== '', exists_file(P) )).
+            Rows),
+    findall([T, F, P, St],
+            ( member(A, Applied), wp_json_get(A, target, '', T), wp_json_get(A, file, '', F),
+              wp_json_get(A, path, '', P), wp_json_get(A, status, '', St) ),
+            Rows),
+    forall(member([_, _, P, _], Rows), ( atom(P), P \== '', exists_file(P) )).
 
 wrv_check_patch(Dir, Q, C0, C1) :-
     wp_json_get(Q, patch, json([]), QP),
@@ -1341,8 +1663,7 @@ wrv_check_patch(Dir, Q, C0, C1) :-
     (   wrv_read_json(PF, PJ), PJ == QP, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
-        length(PC, NB),
-        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
+        wrv_patch_bytes_ok(PJ, PC, Note),
         wp_json_get(PJ, enabled, @(false), EnJ),
         wrv_patch_enabled_matches(WriteDir, EnJ),
         wp_json_get(PJ, path, '', PP), wrv_patch_path_ok(PP),
@@ -1350,7 +1671,7 @@ wrv_check_patch(Dir, Q, C0, C1) :-
         wp_json_get(PJ, skipped, [], PSkipped), PSkipped == [],
         wrv_patch_files_match(Trans, PFiles, WriteDir),
         wrv_patch_headers(PFiles, PC)
-    ->  B = true, D = 'patch artifact agrees with transformations'
+    ->  B = true, atom_concat('patch artifact agrees with transformations', Note, D)
     ;   B = false, D = 'patch artifact missing or disagrees with transformations'
     ),
     wrv_add(C0, 'patch_artifact', B, D, C1).
@@ -1400,9 +1721,21 @@ wrv_patch_headers(PFiles, PC) :-
 wrv_patch_headers_atom([], _).
 wrv_patch_headers_atom([PF|PFs], PatchAtom) :-
     wp_json_get(PF, file, '', File),
-    format(atom(Needle), '+++ b/~w', [File]),
-    sub_atom(PatchAtom, _, _, _, Needle),
+    (   wp_json_get(PF, diff_chars, -1, 0) -> true
+    ;   format(atom(Needle), '+++ b/~w', [File]),
+        sub_atom(PatchAtom, _, _, _, Needle) -> true
+    ),
     wrv_patch_headers_atom(PFs, PatchAtom).
+
+%% The patch is the one the run wrote, not one of the same length. A run made
+%% before patch.json had a digest is held to the length alone; Note says so.
+wrv_patch_bytes_ok(PJ, PC, Note) :-
+    wp_patch_bytes_ok(PJ, PC),
+    wp_json_get(PJ, sha256, none, H),
+    (   H == none
+    ->  Note = '; the run recorded no digest of its patch'
+    ;   wp_codes_sha256(PC, H1), H == H1, Note = ''
+    ).
 
 wrv_check_formal(Dir, RJ, C0, C1) :-
     wrv_run_file(Dir, 'formal_representation.json', FF),
@@ -1430,7 +1763,7 @@ wrv_check_evidence(Dir, Q, C0, C1) :-
     wp_json_get(Q, evidence, json([]), QE),
     (   wrv_read_json(F, EJ), EJ == QE, EJ = json(_),
         wrv_read_json(TF, TJ), TJ = json(_),
-        wp_json_get(EJ, provenance, '', model),
+        wp_json_get(EJ, provenance, '', Prov0), memberchk(Prov0, [model, caller]),
         wp_json_get(EJ, independent, @(false), IndJ),
         wp_json_get(EJ, rejected_errors, [], RE),
         wp_json_get(EJ, counts, json([]), Counts),
@@ -1446,17 +1779,25 @@ wrv_check_evidence(Dir, Q, C0, C1) :-
         wp_json_get(EJ, external_tests, json([]), Ext),
         wp_json_get(EJ, semantic_review, json([]), Sem),
         IndJ == @(false), RE == [], Rej =:= 0,
-        Cons >= 1, Prop >= 0, Targ >= 0, ExtV >= 0, Adv >= 0,
+        Cons >= 1, Prop >= 0, Targ >= 0,
         wrv_evidence_rows_ok(Defs, [consistent, proposed]),
-        wrv_evidence_rows_ok(Facts, [consistent, rejected]),
+        wrv_evidence_rows_ok(Facts, [consistent]),
         wrv_no_false_independence(Facts),
-        wrv_evidence_rows_ok(Targs, [target_equivalent, rejected]),
+        wrv_evidence_rows_ok(Targs, [target_equivalent]),
+        append(Defs, Facts, DefFacts), wrv_status_count(DefFacts, consistent, Cons),
+        wrv_status_count(Defs, proposed, Prop), wrv_status_count(Targs, target_equivalent, Targ),
         wrv_external_status_ok(Ext, TJ),
+        ( wp_json_get(Ext, status, '', externally_verified) -> ExtV =:= 1 ; ExtV =:= 0 ),
+        % the semantic review writes a file of its own: a run never says it of itself
+        Adv =:= 0, wp_json_get(Sem, status, not_run, not_run),
         wp_json_get(Sem, independent, @(false), @(false))
     ->  B = true, D = 'evidence statuses are consistent and do not overclaim independence'
     ;   B = false, D = 'evidence artifact missing, disagrees with report, overclaims verification, or has rejects'
     ),
     wrv_add(C0, 'evidence_artifact', B, D, C1).
+
+wrv_status_count(Rows, St, N) :-
+    findall(1, ( member(R, Rows), wp_json_get(R, status, '', St) ), L), length(L, N).
 
 wrv_evidence_rows_ok([], _).
 wrv_evidence_rows_ok([Row|Rows], Allowed) :-
@@ -1476,6 +1817,7 @@ wrv_external_status_ok(Ext, TJ) :-
     wp_json_get(Ext, independent, @(false), IndJ),
     wp_json_get(TJ, configured, @(false), ConfJ),
     wp_json_get(TJ, pass, @(false), PassJ),
+    wp_json_get(Ext, configured, ConfJ, ConfJ), wp_json_get(Ext, pass, PassJ, PassJ),
     (   ConfJ == @(false)
     ->  Status == not_configured, IndJ == @(false), PassJ == @(false)
     ;   PassJ == @(true)
@@ -1491,22 +1833,33 @@ wrv_check_tests(Dir, Q, C0, C1) :-
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
         TPJ == QTP,
-        wrv_test_configured_ok(ConfJ, TJ),
+        wrv_test_configured_ok(Dir, ConfJ, TJ),
         wrv_test_outcome_ok(ConfJ, TPJ, TJ)
     ->  B = true, D = 'tests.json agrees with report and test log or not_configured status'
     ;   B = false, D = 'tests.json missing, failed, or disagrees with report'
     ),
     wrv_add(C0, 'tests_artifact', B, D, C1).
 
-wrv_test_configured_ok(@(true), TJ) :-
+wrv_test_configured_ok(Dir, @(true), TJ) :-
     wp_json_get(TJ, exit, '', 0),
-    wp_json_get(TJ, log, '', Log),
-    atom(Log), Log \== '', exists_file(Log).
-wrv_test_configured_ok(@(false), TJ) :-
+    wrv_log_matches(Dir, TJ, _).
+wrv_test_configured_ok(_, @(false), TJ) :-
     wp_json_get(TJ, log, '', ''),
     wp_json_get(TJ, status, '', not_configured),
     wp_json_get(TJ, pass, @(false), @(false)),
     wp_json_get(TJ, exit, '', not_run).
+
+%% The log is the one the run wrote: as long as it says, its end as it says.
+%% It is read in the directory under review, whatever path the run recorded: a
+%% copy is not judged by the log of the original.
+wrv_log_matches(Dir, J, Log) :-
+    wp_json_get(J, log, '', Log0), wrv_atom_or_empty(Log0, Made), Made \== '',
+    wp_file_base(Made, Base),
+    member(Sub, ['', 'acceptance/']), atom_concat(Sub, Base, Rel),
+    wrv_run_file(Dir, Rel, Log), exists_file(Log), !,
+    catch(wp_file_end(Log, 600, N, Tail), _, fail),
+    wp_json_get(J, log_chars, -1, N), atom_codes(A, Tail),
+    wp_json_get(J, log_tail, '', A).
 
 wrv_test_outcome_ok(@(false), @(false), _) :- !.
 wrv_test_outcome_ok(@(true), TPJ, TJ) :-
@@ -1534,9 +1887,9 @@ wrv_check_prompt_git(Dir, Q, C0, C1) :-
     ),
     wrv_add(C0, 'git_artifact', B, D, C2),
     wp_json_get(Q, write_dir, '', WriteDir),
-    wrv_check_git_claim(QG, WriteDir, C2, C1).
+    wrv_check_git_claim(Dir, QG, WriteDir, C2, C1).
 
-wrv_check_git_claim(GitJ, WriteDir, C0, C1) :-
+wrv_check_git_claim(Dir, GitJ, WriteDir, C0, C1) :-
     wp_json_get(GitJ, requested, @(false), ReqJ),
     wp_json_get(GitJ, committed, @(false), ComJ),
     wp_json_get(GitJ, inside, @(false), InsideJ),
@@ -1555,9 +1908,14 @@ wrv_check_git_claim(GitJ, WriteDir, C0, C1) :-
     wrv_bool_term(InsideJ, Inside),
     (   Com == true
     ->  (   Req == true, Inside == true
-        ->  wrv_git_commit_problems(Repo, HB, HA, Files, Msg, WriteDir, Problems),
+        ->  wrv_git_commit_problems(Dir, Repo, HB, HA, Files, Msg, WriteDir, Problems0),
+            % an error of a commit that is made: a hook put another text in it
+            wp_json_get(GitJ, error, '', Error0), wrv_atom_or_empty(Error0, Error),
+            ( Error == '' -> Problems = Problems0 ; Problems = [Error|Problems0] ),
             (   Problems == []
-            ->  B = true, D = 'claimed commit verified in repository'
+            ->  B = true,
+                findall(N, wrv_git_content(Dir, Repo, HA, Files, WriteDir, _, open(N)), Notes),
+                atomic_list_concat(['claimed commit verified in repository'|Notes], '; ', D)
             ;   wrv_problem_text(Problems, D), B = false
             )
         ;   B = false, D = 'commit claimed without request or inside repository'
@@ -1573,11 +1931,14 @@ wrv_check_git_claim(GitJ, WriteDir, C0, C1) :-
     ),
     wrv_add(C0, 'git_commit', B, D, C1).
 
-wrv_git_commit_problems(Repo, HB, HA, Files, Msg, WriteDir, Problems) :-
+wrv_git_commit_problems(Dir, Repo, HB, HA, Files, Msg, WriteDir, Problems) :-
     findall(Problem,
-            ( member(Check, [repo, hash, message, files, commit, tree]),
-              wrv_git_commit_problem(Check, Repo, HB, HA, Files, Msg,
-                                    WriteDir, Problem),
+            ( (   member(Check, [repo, hash, message, files, commit, tree]),
+                  wrv_git_commit_problem(Check, Repo, HB, HA, Files, Msg,
+                                        WriteDir, Problem)
+              ;   wrv_git_content_problem(Dir, Repo, HB, HA, Files, WriteDir,
+                                         Problem)
+              ),
               Problem \== none
             ),
             Problems).
@@ -1608,7 +1969,7 @@ wrv_git_commit_problem(commit, Repo, _HB, HA, _Files, _Msg, _WriteDir, P) :-
     ).
 wrv_git_commit_problem(tree, Repo, _HB, HA, Files, _Msg, WriteDir, P) :-
     (   wrv_git_tree_files(Repo, HA, TreeFiles)
-    ->  wrv_rel_prefix(WriteDir, Repo, Prefix),
+    ->  once(wrv_rel_prefix(WriteDir, Repo, Prefix)),
         findall(F,
                 ( member(F, Files), atom(F),
                   wrv_join_path(Prefix, F, Path),
@@ -1623,6 +1984,92 @@ wrv_git_commit_problem(tree, Repo, _HB, HA, Files, _Msg, WriteDir, P) :-
     ;   P = 'could not read commit tree'
     ).
 
+%% What the commit holds is what the run wrote, and not what the workspace
+%% holds today: the user may have gone on with the file.
+wrv_git_content_problem(Dir, Repo, HB, HA, Files, WriteDir, P) :-
+    findall(F, wrv_git_content(Dir, Repo, HA, Files, WriteDir, F, other), Other),
+    (   Other \== []
+    ->  atomic_list_concat(Other, ', ', OText),
+        format(atom(P), 'the commit holds another content of: ~w', [OText])
+    ;   HB \== '', \+ wrv_git_parent(Repo, HA, HB)
+    ->  P = 'head_before is not the parent of head_after'
+    ;   P = none
+    ).
+
+%% wrv_git_content(..., ?F, ?State): held; other; or open(Why), where the
+%% committed text of F cannot be compared. The text is read as it stands in
+%% the commit: no filter of the repository's configuration is run for it.
+wrv_git_content(Dir, Repo, HA, Files, WriteDir, F, State) :-
+    once(wrv_rel_prefix(WriteDir, Repo, Prefix)),
+    member(F, Files), atom(F), wrv_join_path(Prefix, F, Path),
+    format(atom(Spec), '~w:~w', [HA, Path]), codegen_shell_quote(Spec, QSpec),
+    format(atom(S), 'cat-file blob ~w', [QSpec]),
+    (   wrv_git_shell(Repo, S, 0, Codes), once(wrv_run_wrote(Dir, F, Codes, State0))
+    ->  true
+    ;   State0 = other
+    ),
+    (   State0 == other, wrv_git_filtered(Repo, Path)
+    ->  format(atom(Why), 'a filter of the repository makes the committed text of ~w, which was not compared', [F]),
+        State = open(Why)
+    ;   State = State0
+    ).
+
+wrv_git_filtered(Repo, Path) :-
+    codegen_shell_quote(Path, QPath),
+    format(atom(S), 'check-attr -z filter -- ~w', [QPath]),
+    wrv_git_shell(Repo, S, 0, Codes), wrv_nul_names(Codes, [_, _, Value|_]),
+    \+ memberchk(Value, [unspecified, unset]).
+
+%% Codes is the text of F that the run wrote: for an apply the text whose
+%% digest it recorded (an apply of an earlier version has none), else the
+%% run's own source, whole or as a marked block of it.
+wrv_run_wrote(Dir, F, Codes, State) :-
+    wrv_run_file(Dir, 'apply.json', AF), wrv_read_json(AF, AJ), AJ = json(_), !,
+    wp_json_get(AJ, files, [], Rows), is_list(Rows),
+    member(Row, Rows), wp_json_get(Row, file, '', F), !,
+    wp_json_get(Row, sha256, none, Sha), wp_json_get(Row, source, '', Source),
+    (   Sha \== none
+    ->  ( wp_codes_sha256(Codes, Sha) -> State = held ; State = other )
+    ;   catch(read_file_to_codes(Source, SourceCodes), _, fail)
+    ->  ( SourceCodes == Codes -> State = held ; State = other )
+    ;   format(atom(Why), 'the run recorded no digest of ~w', [F]), State = open(Why)
+    ).
+wrv_run_wrote(Dir, F, Codes, State) :-
+    findall(Src, wrv_run_source(Dir, F, Src), Srcs), Srcs \== [],
+    atom_codes(Text, Codes),
+    (   member(Src, Srcs), Src \== Text, \+ wrv_marked_text(Text, Src)
+    ->  State = other
+    ;   State = held
+    ).
+
+%% Src stands in Text right after the line that begins a marked block.
+wrv_marked_text(Text, Src) :-
+    sub_atom(Text, B, _, _, Src), sub_atom(Text, 0, B, _, Head),
+    atomic_list_concat(Lines, '\n', Head), append(_, [Line, ''], Lines),
+    sub_atom(Line, _, _, _, 'bugyguard:begin'), !.
+
+%% The source F of the run in Dir, or of each task of the bundle in Dir.
+wrv_run_source(Dir, F, Src) :-
+    wrv_own_place(Dir, Place), atom_concat(Place, F, Name),
+    wrv_run_file(Dir, Name, File), exists_file(File),
+    catch(read_file_to_codes(File, Codes), _, fail), atom_codes(Src, Codes).
+
+%% wrv_own_place(+Dir, -Place): where below Dir the run has its sources: '', or, for a
+%% bundle, the directory of each task that its report names. What stands in the other
+%% places was left by an earlier run and is none of this run's.
+wrv_own_place(Dir, Place) :-
+    wrv_run_file(Dir, 'report.json', RF),
+    (   wrv_read_json(RF, RJ), RJ = json(_), wp_json_get(RJ, kind, '', bundle)
+    ->  wp_json_get(RJ, tasks, [], Rows), is_list(Rows), nth1(I, Rows, _),
+        format(atom(Place), 'tasks/task-~d/', [I])
+    ;   Place = ''
+    ).
+
+wrv_git_parent(Repo, HA, HB) :-
+    format(atom(Spec), '~w^1', [HA]), codegen_shell_quote(Spec, QSpec),
+    format(atom(S), 'rev-parse --verify -q ~w', [QSpec]),
+    wrv_git_shell(Repo, S, 0, C), atom_codes(A, C), wrv_trim(A, HB).
+
 wrv_git_commit_object(Repo, Hash) :-
     codegen_shell_quote(Hash, QH),
     format(atom(Sub), 'cat-file -t ~w', [QH]),
@@ -1634,13 +2081,18 @@ wrv_git_commit_object(Repo, Hash) :-
 
 wrv_git_tree_files(Repo, Hash, Files) :-
     codegen_shell_quote(Hash, QH),
-    format(atom(Sub), 'ls-tree -r --name-only ~w', [QH]),
+    format(atom(Sub), 'ls-tree -r -z --name-only ~w', [QH]),
     wrv_git_shell(Repo, Sub, Exit, Codes),
     Exit =:= 0,
-    atom_codes(Text, Codes),
-    atom_string(Text, S),
-    split_string(S, "\n", "\r", Raw),
-    findall(A, ( member(X, Raw), atom_string(A, X), A \== '' ), Files).
+    wrv_nul_names(Codes, Files).
+
+%% What git lists with -z: each name as it is, a nul after it. Without -z a
+%% name with an accent or a quote comes in quotes.
+wrv_nul_names([], []) :- !.
+wrv_nul_names(Codes, [Name|Names]) :-
+    append(NameCodes, [0|Rest], Codes), !,
+    atom_codes(Name, NameCodes),
+    wrv_nul_names(Rest, Names).
 
 wrv_git_shell(Repo, Sub, Exit, Codes) :-
     atom(Repo),
@@ -1653,15 +2105,14 @@ wrv_join_path('', F, F) :- !.
 wrv_join_path(Prefix, F, Path) :-
     format(atom(Path), '~w/~w', [Prefix, F]).
 
-wrv_rel_prefix(WriteDir, RepoRoot, Prefix) :-
-    (   WriteDir == '', Prefix = ''
-    ;   WriteDir == RepoRoot, Prefix = ''
-    ;   atom(WriteDir), atom(RepoRoot),
-        atom_concat(RepoRoot, Suffix, WriteDir),
-        atom_concat('/', Rest, Suffix), Rest \== ''
-    ->  Prefix = Rest
-    ;   Prefix = ''
-    ).
+%% The write directory's place in its repository, as git says it: a relative
+%% path, one with a slash at its end and one through a link are that place too.
+wrv_rel_prefix('', _, '') :- !.
+wrv_rel_prefix(WriteDir, _RepoRoot, Prefix) :-
+    wrv_git_shell(WriteDir, 'rev-parse --show-prefix', 0, Codes),
+    atom_codes(A, Codes), wrv_trim(A, P0), !,
+    ( atom_concat(P1, '/', P0) -> Prefix = P1 ; Prefix = P0 ).
+wrv_rel_prefix(_, _, '').
 
 wrv_problem_text([], 'no problems').
 wrv_problem_text(Problems, Text) :-
@@ -1672,7 +2123,8 @@ wrv_git_pass_flag(GitJ, Ok) :-
     wp_json_get(GitJ, committed, @(false), ComJ),
     wp_json_get(GitJ, status, '', Status),
     (   ReqJ == @(true)
-    ->  (   ComJ == @(true), Status == committed
+    ->  (   ComJ == @(true), Status == committed,
+            wp_json_get(GitJ, error, '', '')        % no hook put another text into it
         ->  Ok = true
         ;   ComJ == @(false), Status == no_changes
         ->  Ok = true
@@ -1717,7 +2169,8 @@ wrv_check_bundle_consistency(RJ, C0, C1) :-
     length(OkL, NOk),
     wrv_git_pass_flag(GitJ, GitOk),
     (   integer(Req), Req >= 1, integer(Comp), Comp =:= Req,
-        N =:= Req, NOk =:= N, TestOkJ == @(true), GitOk == true, Err == ''
+        N =:= Req, NOk =:= N, TestOkJ == @(true), GitOk == true, Err == '',
+        wp_json_get(RJ, rolled_back, @(false), @(false))
     ->  Expected = @(true)
     ;   Expected = @(false)
     ),
@@ -1729,12 +2182,12 @@ wrv_check_bundle_consistency(RJ, C0, C1) :-
     ),
     wrv_add(C0, 'pass_consistency', B, D, C1).
 
-wrv_check_bundle_tasks(_Dir, RJ, C0, C1) :-
+wrv_check_bundle_tasks(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, tasks, [], Rows),
     (   Rows == []
     ->  wrv_add(C0, 'tasks_artifacts', false,
                'bundle report has no task rows', C1)
-    ;   wrv_bundle_task_checks(Rows, 1, C0, C2, Problems),
+    ;   wrv_bundle_task_checks(Rows, Dir, 1, C0, C2, Problems),
         (   Problems == []
         ->  B = true, D = 'task rows and artifacts are consistent'
         ;   B = false, atomic_list_concat(Problems, '; ', D)
@@ -1742,13 +2195,12 @@ wrv_check_bundle_tasks(_Dir, RJ, C0, C1) :-
         wrv_add(C2, 'tasks_artifacts', B, D, C1)
     ).
 
-wrv_bundle_task_checks([], _, C, C, []).
-wrv_bundle_task_checks([Row|Rows], I, C0, C, Problems) :-
+wrv_bundle_task_checks([], _, _, C, C, []).
+wrv_bundle_task_checks([Row|Rows], BundleDir, I, C0, C, Problems) :-
     format(atom(Prefix), 'task-~d:', [I]),
     wp_json_get(Row, index, -1, RowIndex),
     wp_json_get(Row, pass, @(false), RowPassJ),
-    wp_json_get(Row, artifacts, '', ArtDir0),
-    wrv_atom_or_empty(ArtDir0, ArtDir),
+    wrv_bundle_task_dir(BundleDir, I, ArtDir),
     wp_json_get(Row, quality, json([]), RowQ),
     findall(Problem,
             ( member(Check, [index, pass, dir, report, flags]),
@@ -1785,8 +2237,13 @@ wrv_bundle_task_checks([Row|Rows], I, C0, C, Problems) :-
         C2 = C1
     ),
     I1 is I + 1,
-    wrv_bundle_task_checks(Rows, I1, C2, C, RestProblems),
+    wrv_bundle_task_checks(Rows, BundleDir, I1, C2, C, RestProblems),
     append(CheckProblems, RestProblems, Problems).
+
+%% A task is read in the directory under review, and not where its row says
+%% that the run was made.
+wrv_bundle_task_dir(Dir, I, TaskDir) :-
+    format(atom(Rel), 'tasks/task-~d', [I]), wrv_run_file(Dir, Rel, TaskDir).
 
 wrv_bundle_task_problem(index, RowIndex, I, _, _, _, P) :-
     ( RowIndex =:= I -> P = none ; format(atom(P), 'row index ~w expected ~w', [RowIndex, I]) ).
@@ -1845,7 +2302,7 @@ wrv_check_bundle_tests(Dir, RJ, C0, C1) :-
         wp_json_get(TJ, pass, @(false), TPJ),
         wp_json_get(TJ, configured, @(false), ConfJ),
         TPJ == RTP,
-        wrv_test_configured_ok(ConfJ, TJ),
+        wrv_test_configured_ok(Dir, ConfJ, TJ),
         wrv_test_outcome_ok(ConfJ, TPJ, TJ)
     ->  B = true, D = 'bundle tests.json agrees with report and log exists'
     ;   B = false, D = 'bundle tests.json missing, failed, or disagrees with report'
@@ -1855,23 +2312,20 @@ wrv_check_bundle_tests(Dir, RJ, C0, C1) :-
 wrv_check_bundle_git(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, git, json([]), G),
     wrv_run_file(Dir, 'git.json', F),
-    (   wrv_read_json(F, GJ), GJ == G, GJ = json(_)
+    (   wrv_read_json(F, GJ), GJ == G, GJ = json(_), wrv_committed_agrees(RJ, GJ)
     ->  B = true, D = 'bundle git.json agrees with report'
     ;   B = false, D = 'bundle git.json missing or disagrees with report'
     ),
     wrv_add(C0, 'git_artifact', B, D, C2),
-    wrv_bundle_write_dir(RJ, WriteDir),
-    wrv_check_git_claim(G, WriteDir, C2, C1).
+    wrv_bundle_write_dir(Dir, RJ, WriteDir),
+    wrv_check_git_claim(Dir, G, WriteDir, C2, C1).
 
-wrv_bundle_write_dir(RJ, WriteDir) :-
+wrv_bundle_write_dir(Dir, RJ, WriteDir) :-
     wp_json_get(RJ, tasks, [], Rows),
-    (   member(Row, Rows),
-        wp_json_get(Row, artifacts, '', ArtDir0),
-        wrv_atom_or_empty(ArtDir0, ArtDir),
-        ArtDir \== '',
+    (   nth1(I, Rows, _), wrv_bundle_task_dir(Dir, I, ArtDir),
         wrv_run_file(ArtDir, 'report.json', RF),
-        wrv_read_json(RF, TRJ),
-        wp_json_get(TRJ, quality, json([]), TQ),
+        wrv_read_json(RF, TRJ), TRJ = json(_),
+        wp_json_get(TRJ, quality, json([]), TQ), TQ = json(_),
         wp_json_get(TQ, write_dir, '', WD)
     ->  WriteDir = WD
     ;   WriteDir = ''
@@ -1880,38 +2334,29 @@ wrv_bundle_write_dir(RJ, WriteDir) :-
 wrv_check_bundle_patch(Dir, RJ, C0, C1) :-
     wp_json_get(RJ, patch, json([]), QP),
     wp_json_get(RJ, tasks, [], Rows),
-    wrv_bundle_write_dir(RJ, WriteDir),
+    wrv_bundle_write_dir(Dir, RJ, WriteDir),
     wrv_run_file(Dir, 'patch.json', PF),
     wrv_run_file(Dir, 'changes.patch', CF),
     (   wrv_read_json(PF, PJ), PJ == QP, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
-        length(PC, NB),
-        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB,
+        wrv_patch_bytes_ok(PJ, PC, Note),
         wp_json_get(PJ, enabled, @(false), EnJ),
         wrv_patch_enabled_matches(WriteDir, EnJ),
         wp_json_get(PJ, path, '', PP), wrv_patch_path_ok(PP),
         wp_json_get(PJ, files, [], PFiles), is_list(PFiles),
         wp_json_get(PJ, skipped, [], PSkipped), PSkipped == [],
-        wrv_bundle_patch_matches(Rows, PFiles),
+        wrv_bundle_patch_expected(Rows, Dir, 1, PFiles, []),
         wrv_patch_headers(PFiles, PC)
-    ->  B = true, D = 'bundle patch artifact agrees with task patches'
+    ->  B = true, atom_concat('bundle patch artifact agrees with task patches', Note, D)
     ;   B = false, D = 'bundle patch artifact missing or disagrees with task patches'
     ),
     wrv_add(C0, 'patch_artifact', B, D, C1).
 
-wrv_bundle_patch_matches(Rows, PFiles) :-
-    wrv_bundle_patch_expected(Rows, Expected, Skipped),
-    Expected == PFiles,
-    Skipped == [].
-
-wrv_bundle_patch_expected([], [], []).
-wrv_bundle_patch_expected([Row|Rows], Files, Skipped) :-
-    wp_json_get(Row, artifacts, '', ArtDir0),
-    wrv_atom_or_empty(ArtDir0, ArtDir),
-    wp_json_get(Row, index, 1, I),
-    (   atom(ArtDir), ArtDir \== '',
-        wrv_run_file(ArtDir, 'patch.json', TPF),
+wrv_bundle_patch_expected([], _, _, [], []).
+wrv_bundle_patch_expected([_|Rows], Dir, I, Files, Skipped) :-
+    wrv_bundle_task_dir(Dir, I, ArtDir),
+    (   wrv_run_file(ArtDir, 'patch.json', TPF),
         wrv_read_json(TPF, TJ), TJ = json(_)
     ->  true
     ;   TJ = json([])
@@ -1922,7 +2367,8 @@ wrv_bundle_patch_expected([Row|Rows], Files, Skipped) :-
                   wp_json_replace(F, task, I, F2) ), TFiles),
     findall(S2, ( member(S, TSkipped0),
                   wp_json_replace(S, task, I, S2) ), TSkipped),
-    wrv_bundle_patch_expected(Rows, RFiles, RSkipped),
+    I1 is I + 1,
+    wrv_bundle_patch_expected(Rows, Dir, I1, RFiles, RSkipped),
     append(TFiles, RFiles, Files),
     append(TSkipped, RSkipped, Skipped).
 
@@ -1997,6 +2443,10 @@ wrv_check_repo_closure(Dir, TaskJ, C0, C1) :-
         wp_json_get(RJ, rolled_back, @(false), RRoll),
         wp_json_get(RJ, git_committed, @(false), RGit),
         wp_json_get(AccJ, pass, @(false), AccPass),
+        wp_json_get(TaskJ, acceptance, none, TAcc), TAcc == AccJ,
+        wp_json_get(TaskJ, git, none, TGitJ), wp_json_get(RJ, git, missing, TGitJ),
+        wp_json_get(TaskJ, review, none, TRev), wp_json_get(RJ, review, none, TRev),
+        wrv_context_agrees(Dir, TaskJ),
         TPass == TBPass, TPass == RPass, TPass == AccPass,
         TTest == RTest, TRoll == RRoll, TGit == RGit,
         ( TRoll == @(true) -> TPass == @(false) ; true ),
@@ -2006,6 +2456,20 @@ wrv_check_repo_closure(Dir, TaskJ, C0, C1) :-
     ;   B = false, D = 'task closure disagrees with bundle or acceptance evidence'
     ),
     wrv_add(C0, 'closure_consistency', B, D, C1).
+
+wrv_context_agrees(Dir, TaskJ) :-
+    wp_json_get(TaskJ, context, none, Ctx),
+    (   Ctx == none -> true                  % an earlier version kept none
+    ;   wrv_run_file(Dir, 'context.json', F), wrv_read_json(F, J), J == Ctx,
+        wp_json_get(Ctx, pass, none, P), wp_json_get(TaskJ, context_pass, P, P),
+        % they are checks of the acceptance matrix, by their name
+        wp_json_get(TaskJ, acceptance, json([]), Acc), wp_json_get(Acc, checks, [], Checks),
+        findall(CP, ( member(C, Checks), wp_json_get(C, name, '', N), atom(N), atom_concat(context_, _, N),
+                      wp_json_get(C, pass, @(false), CP) ), All),
+        findall(1, member(@(true), All), Passed), length(All, NAll), length(Passed, NPassed), NFailed is NAll - NPassed,
+        ( NAll > 0 -> Conf = @(true) ; Conf = @(false) ), ( NAll > 0, NFailed =:= 0 -> P = @(true) ; P = @(false) ),
+        forall(member(K-E, [configured-Conf, count-NAll, passed-NPassed, failed-NFailed]), wp_json_get(Ctx, K, E, E))
+    ).
 
 wrv_check_acceptance(Dir, C0, C1) :-
     wrv_run_file(Dir, 'acceptance.json', AF),
@@ -2023,29 +2487,26 @@ wrv_check_acceptance(Dir, C0, C1) :-
         length(OkL, NOk),
         Passed =:= NOk, Failed =:= NChecks - NOk,
         ( Failed =:= 0 -> PassJ == @(true) ; PassJ == @(false) ),
-        wrv_acceptance_rows_ok(Checks, ConfJ)
+        wrv_acceptance_rows_ok(Checks, Dir, ConfJ)
     ->  B = true, D = 'acceptance matrix, logs and return codes agree'
     ;   B = false, D = 'acceptance matrix missing, failed, or tampered'
     ),
     wrv_add(C0, 'acceptance_checks', B, D, C1).
 
-wrv_acceptance_rows_ok([], _).
-wrv_acceptance_rows_ok([C|Cs], ConfJ) :-
+wrv_acceptance_rows_ok([], _, _).
+wrv_acceptance_rows_ok([C|Cs], Dir, ConfJ) :-
     wp_json_get(C, expect_exit, -1, Expect),
     wp_json_get(C, exit, -1, Exit),
     wp_json_get(C, pass, @(false), PassJ),
-    ( Exit =:= Expect -> PassJ == @(true) ; PassJ == @(false) ),
-    wp_json_get(C, log, '', Log0),
-    wrv_atom_or_empty(Log0, Log),
-    wrv_acceptance_log_ok(ConfJ, Log, Exit),
-    wrv_acceptance_rows_ok(Cs, ConfJ).
+    ( wrv_same_num(Exit, Expect) -> PassJ == @(true) ; PassJ == @(false) ),
+    wrv_log_matches(Dir, C, Log),
+    wrv_acceptance_rc_ok(ConfJ, Log, Exit),
+    wrv_acceptance_rows_ok(Cs, Dir, ConfJ).
 
-wrv_acceptance_log_ok(@(true), Log, Exit) :-
-    atom(Log), Log \== '', exists_file(Log),
+wrv_acceptance_rc_ok(@(true), Log, Exit) :-
     wrv_log_rc(Log, Rc), exists_file(Rc),
     wrv_read_int(Rc, RcExit), RcExit =:= Exit.
-wrv_acceptance_log_ok(@(false), Log, _Exit) :-
-    atom(Log), Log \== '', exists_file(Log).
+wrv_acceptance_rc_ok(@(false), _, _).           % the bundle's test alone
 
 wrv_log_rc(Log, Rc) :-
     atom(Log),
@@ -2089,12 +2550,9 @@ wrv_check_charter(Dir, TaskJ, C0, C1) :-
     wrv_run_file(Dir, 'charter.json', CF),
     (   wrv_read_json(CF, CJ), CJ = json(_),
         wp_json_get(CJ, kind, '', 'repo-task'),
-        wp_json_get(CJ, task_id, '', CId),
-        wp_json_get(TaskJ, task_id, '', TId), CId == TId,
-        wp_json_get(CJ, repository, '', CRepo),
-        wp_json_get(TaskJ, repository, '', TRepo), CRepo == TRepo,
-        wp_json_get(CJ, revision_before, '', CRev),
-        wp_json_get(TaskJ, revision_before, '', TRev), CRev == TRev
+        forall(member(K, [task_id, objective, repository, revision_before, dry_run, work_repo,
+                          target_workspace, target_unchanged, commit_message, acceptance, context, review]),
+               ( wp_json_get(CJ, K, missing, V), wp_json_get(TaskJ, K, missing, V1), V == V1 ))
     ->  B = true, D = 'charter artifact agrees with closure'
     ;   B = false, D = 'charter artifact missing or disagrees with closure'
     ),
@@ -2135,9 +2593,8 @@ wrv_check_repo_patch(Dir, TaskJ, C0, C1) :-
     (   wrv_read_json(PF, PJ), PJ == TP, PJ = json(_),
         exists_file(CF),
         catch(read_file_to_codes(CF, PC), _, fail),
-        length(PC, NB),
-        wp_json_get(PJ, bytes, -1, Bytes), Bytes =:= NB
-    ->  B = true, D = 'task closure patch agrees with patch artifact'
+        wrv_patch_bytes_ok(PJ, PC, Note)
+    ->  B = true, atom_concat('task closure patch agrees with patch artifact', Note, D)
     ;   B = false, D = 'task closure patch missing or disagrees with artifact'
     ),
     wrv_add(C0, 'patch_closure', B, D, C1).
@@ -2157,9 +2614,11 @@ wrv_check_repo_regressions(Dir, TaskJ, C0, C1) :-
         forall(member(C, Checks),
                ( wp_json_get(C, command, '', Cmd), atom(Cmd), Cmd \== '',
                  wp_json_get(C, expect_exit, -1, Ex), integer(Ex),
-                 wp_json_get(C, exit, -1, Ac), integer(Ac),
+                 wp_json_get(C, exit, -1, Ac),
                  wp_json_get(C, pass, @(false), PJ),
-                 ( PJ == @(true) ; PJ == @(false) )
+                 ( PJ == @(true) -> integer(Ac)
+                 ; PJ == @(false), ( integer(Ac) ; Ac == not_run )
+                 )
                )),
         wp_json_get(RJ, recorded_commands, [], RCmds), is_list(RCmds),
         length(RCmds, Recorded),
@@ -2205,17 +2664,13 @@ wrv_check_repo_review_gate(Dir, TaskJ, C0, C1) :-
             wp_json_get(ReviewField, gate, @(false), @(true)),
             wp_json_get(ReviewField, accepted, @(false), AccJ),
             wp_json_get(ReviewField, verdict, '', V),
-            wrv_run_file(Dir, 'review.json', RF),
-            wrv_read_json(RF, RJ), RJ = json(_),
-            wp_json_get(RJ, verdict, '', RV),
-            wp_json_get(RJ, pass, @(false), RPass),
-            RV == V, RPass == AccJ,
+            wrv_gate_agrees(Dir, TaskJ, ReviewField, Note),
             (   wp_json_get(TaskJ, pass, @(false), @(true))
             ->  AccJ == @(true), V == accepted
             ;   true
             )
         ->  B = true,
-            D = 'review gate summary agrees with final review artifact'
+            atom_concat('review gate summary agrees with the gate\'s review artifact', Note, D)
         ;   B = false,
             D = 'review gate summary missing or disagrees with review artifact'
         )
@@ -2243,26 +2698,17 @@ wrv_check_repo_dry_run(_Dir, TaskJ, C0, C1) :-
             wp_json_get(TaskJ, repository, '', Repo0),
             wrv_atom_or_empty(Repo0, Repo),
             atom(Repo), Repo \== '', exists_directory(Repo),
-            wrv_git_ancestor_or_same(Repo, RevA),
+            wrv_git_commit_object(Repo, RevA),
             wrv_git_head(WR, WorkHead), WorkHead == RevA
-        ->  B = true, D = 'dry-run left target repository at its revision'
+        ->  B = true, D = 'dry-run worked in a clone at the revision of the target'
         ;   B = false,
             D = 'dry-run closure disagrees with target or work repository evidence'
         )
-    ;   B = true, D = 'not a dry run'
+    ;   wp_json_get(TaskJ, work_repo, '', '')
+    ->  wrv_no_dry_run(TaskJ, B, D)
+    ;   B = false, D = 'not said to be a dry run, and it worked in a clone'
     ),
     wrv_add(C0, 'dry_run_evidence', B, D, C1).
-
-wrv_git_ancestor_or_same(Repo, Rev) :-
-    wrv_git_head(Repo, Head),
-    (   Head == Rev
-    ->  true
-    ;   wrv_git_commit_object(Repo, Rev),
-        codegen_shell_quote(Rev, QRev),
-        format(atom(Sub), 'merge-base --is-ancestor ~w HEAD', [QRev]),
-        wrv_git_shell(Repo, Sub, Exit, _),
-        Exit =:= 0
-    ).
 
 wrv_git_head(Repo, Head) :-
     wrv_git_shell(Repo, 'rev-parse HEAD', Exit, Codes),

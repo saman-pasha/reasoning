@@ -25,7 +25,7 @@ cases = [
 failed = 0
 for i, (xs, expected) in enumerate(cases):
     original = list(xs)
-    got = running_max(list(xs))
+    got = running_max(xs)
     if got != expected:
         failed += 1
         print(f"FAIL case {i}: input={xs!r} expected={expected!r} got={got!r}")

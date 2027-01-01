@@ -1,5 +1,5 @@
-%% coding/bench/bench.pl -- DeepSeek codegen, high reasoning against a
-%% no-reasoning verification loop.
+%% coding/bench/bench.pl -- DeepSeek codegen, one call at high effort
+%% against a verification loop at low effort.
 %%
 %%     CODING_ENDPOINT_KEY_ENV=... \
 %%     COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
@@ -40,13 +40,14 @@
 :- use_module('coding/bench/tasks.pl').
 :- use_module('coding/bench/contract.pl').
 :- use_module('coding/options.pl').
+:- use_module('coding/shell.pl').
 
 :- dynamic bench_result/7.
 
 %% ---- the provider under test -------------------------------------------
 %%
 %% bench_config/2 is coding/bench/config.pl's: DeepSeek's OpenAI-compatible
-%% endpoint, one model, low effort in every mode
+%% endpoint, one model, high effort for the high mode and low for the
 %% others. The extract mode also calls it directly, so the parent points
 %% library(llm) at the same endpoint the children use.
 %%
@@ -199,7 +200,7 @@ bench_max_attempts(loop, N) :-
 
 %% The contract mode adds the checklist derived by contract.pl to the
 %% plain requirement. high and loop get the requirement alone. extract
-%% spends one no-reasoning call rewriting the requirement into controlled
+%% spends one low-effort call rewriting the requirement into controlled
 %% English; its usage is returned so the loop's total carries it.
 bench_mode_spec(high, Task, Spec, usage(0, 0, 0, 0, 0), 0) :-
     bench_task(Task, Spec, _).
@@ -424,7 +425,7 @@ bench_codegen(Mode, Spec, SpecFile, CodeFile, Prev, Code, Usage, Error) :-
 bench_prev_files(none, '-', '-') :- !.
 bench_prev_files(prev(CodeFile, DiagFile), CodeFile, DiagFile).
 
-bench_effort_atom(high, low) :- !.
+bench_effort_atom(high, high) :- !.
 bench_effort_atom(contract, low) :- !.
 bench_effort_atom(extract, low) :- !.
 bench_effort_atom(derive, low) :- !.
@@ -486,7 +487,8 @@ bench_number(String, N) :-
 %%
 %% The diagnostic is cut at 4000 characters before it goes back: a runaway
 %% program can print megabytes of output, and the prompt must stay inside
-%% the backend's context.
+%% the backend's context. What the program prints goes into a file beside
+%% its input, and `ulimit -f' stops it there at 4 MB.
 
 bench_verify(Task, Mode, Dir, Attempt, Verdict, Diag) :-
     bench_code_file(Task, Mode, Dir, Attempt, CodeFile),
@@ -521,8 +523,12 @@ bench_run_cases([case(Input, Expected)|Rest], Exe, Task, Mode, Dir, Attempt, Ind
                 Failures) :-
     bench_input_file(Task, Mode, Dir, Attempt, Index, InputFile),
     bench_write_text(InputFile, Input),
-    format(atom(Cmd), '~s < ~s 2>&1', [Exe, InputFile]),
-    bench_run_command(Cmd, 3000, OutCodes, Exit, RunError),
+    codegen_env_prefix('', EnvPrefix),          % no key for the program
+    atom_concat(InputFile, '.out', OutFile),
+    format(atom(Cmd), 'ulimit -f 8192; ~s~s < ~s > ~s 2>&1',
+           [EnvPrefix, Exe, InputFile, OutFile]),
+    bench_run_command(Cmd, 3000, _, Exit, RunError),
+    (   catch(read_file_to_codes(OutFile, OutCodes), _, fail) -> true ; OutCodes = [] ),
     atom_codes(Actual0, OutCodes),
     bench_norm(Actual0, Actual),
     bench_norm(Expected, ExpNorm),

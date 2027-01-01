@@ -4,10 +4,11 @@
 %%
 %% SPEC.json is read by workflow_patch_batch_run/3: runs (non-empty list of
 %% source artifact directories or {"run":...,"apply_dir":...} objects), repo
-%% (clean target git repository), and optional test_cmd, test_dir, acceptance,
-%% commit_message, rollback_on_failure, dry_run/preview, review_source,
-%% require_review, review_gate/review, timeout_ms, revision,
-%% regressions/regression and regression_file.
+%% (clean target git repository), test_cmd or acceptance, and optional
+%% test_dir, commit_message, rollback_on_failure and review_source or
+%% require_review (true by default), dry_run/preview and review_gate/review
+%% (false by default), timeout_ms, revision, regressions/regression and
+%% regression_file.
 %%
 %% Options:
 %%   --file FILE         batch apply spec JSON (required)
@@ -32,24 +33,25 @@ pbt_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 pbt_main(Args) :-
-    pbt_parse(Args, pbt_opts(File, Out0, HistFile)),
-    File \== '',
+    pbt_parse(Args, pbt_opts(File, Out, HistFile)),
+    (   File \== ''
+    ->  true
+    ;   wp_is_program(['bugyguard_batch.pl']),
+        throw(pbt_usage('--file SPEC.json is required'))
+    ),
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
                 json_parse(A, Spec) ), _, fail)
     ->  true
     ;   format(atom(Why), 'cannot read batch JSON ~w', [File]),
         throw(pbt_usage(Why))
     ),
-    (   Out0 == ''
-    ->  pbt_ensure_dir('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/batch-~d', [Ti])
-    ;   Out = Out0
-    ),
-    pbt_ensure_dir(Out),
     workflow_patch_batch_run(Spec, [out(Out), history_file(HistFile)],
                              Report),
-    Report = wp_report(Pass, Q, Usage, _Source, TotalSec, _Out),
+    Report = wp_report(Pass, Q, Usage, _Source, TotalSec, MadeOut),
+    (   Out == '' -> ShownOut = MadeOut
+    ;   MadeOut == '' -> format(atom(ShownOut), 'none, ~w stays as it was', [Out])
+    ;   ShownOut = Out
+    ),
     wp_json_get(Q, source_count, 0, SourceCount),
     wp_json_get(Q, repo, '', Repo),
     wp_json_get(Q, workspace, '', Workspace),
@@ -116,7 +118,7 @@ pbt_main(Args) :-
     ),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n",
-           [Usage, TotalSec, Out]),
+           [Usage, TotalSec, ShownOut]),
     ( Pass == true -> halt(0) ; halt(1) ).
 
 pbt_bool(@(true), true) :- !.
@@ -138,9 +140,3 @@ pbt_loop(['--no-history'|As], pbt_opts(F, Out, _), O) :- !,
 pbt_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(pbt_usage(Why)).
-
-pbt_ensure_dir(Dir) :-
-    (   exists_directory(Dir)
-    ->  true
-    ;   catch(make_directory(Dir), _, true)
-    ).

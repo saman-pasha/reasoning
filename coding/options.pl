@@ -46,7 +46,8 @@
 %%
 %% DeepSeek's Anthropic-compatible endpoint is
 %% 'https://api.deepseek.com/anthropic/v1/messages'; the defaults send
-%% low effort. Name `none' in a call to turn reasoning off.
+%% low effort. `none' in a call turns DeepSeek's reasoning off; a model of
+%% Anthropic's own has no such level and refuses the request.
 
 codegen_default(provider, anthropic).
 codegen_default(model, 'claude-sonnet-4-5').
@@ -130,6 +131,69 @@ codegen_effort_default(anthropic, Option) :-
 codegen_effort_default(_, Option) :-
     codegen_default(reasoning_effort, Level),
     Option = reasoning_effort(Level).
+
+%% codegen_chat(+Messages, +Overrides, +Options, -Reply)
+%%
+%% library(llm)'s call with codegen_options/2's Options. There are models
+%% that take no effort and refuse a request that has one; library(llm) hands
+%% over the status alone. Where nobody named the effort, a request refused
+%% with 400 or 422 is sent once more without it, and a model that answers
+%% then is sent none again by this process. An effort that the call names is
+%% obeyed. A host that gives no answer, or one that is no JSON, is the error
+%% codegen_error(no_answer, TEXT), TEXT with the URL (3.1.0: the first ended
+%% a command with `false' and no reason).
+:- dynamic codegen_no_effort/1.
+
+codegen_chat(Messages, Overrides, [Effort|Options], Reply) :-
+    memberchk(model(Model), Options),
+    codegen_no_proxy,
+    (   codegen_effort_override(Overrides, _)
+    ->  codegen_asked(Messages, [Effort|Options], Reply)
+    ;   codegen_no_effort(Model)
+    ->  codegen_asked(Messages, Options, Reply)
+    ;   catch(codegen_asked(Messages, [Effort|Options], Reply),
+              error(llm_error(http_status, Status), Context),
+              (   memberchk(Status, [400, 422])
+              ->  Refused = Status
+              ;   throw(error(llm_error(http_status, Status), Context))
+              )),
+        (   var(Refused)
+        ->  true
+        ;   format(user_error, "codegen: the request was refused (status ~w); it is sent once more without the effort~n", [Refused]),
+            codegen_asked(Messages, Options, Reply),
+            assertz(codegen_no_effort(Model))
+        )
+    ).
+
+codegen_asked(Messages, Options, Reply) :-
+    (   catch(llm_chat(Messages, Options, Reply),
+              error(syntax_error(_), _),
+              Said = 'an answer that is no JSON')
+    ->  true
+    ;   Said = 'no answer'
+    ),
+    (   var(Said)
+    ->  true
+    ;   memberchk(provider(Provider), Options),
+        llm_provider(Provider, Url, _),
+        format(atom(Msg), '~w gave ~w', [Url, Said]),
+        throw(error(codegen_error(no_answer, Msg), codegen_chat/4))
+    ).
+
+%% A model on this machine is asked through no proxy, as library(reasoning/
+%% live) asks one: the prompt and the key went to the host that http_proxy
+%% names (3.1.0).
+codegen_no_proxy :-
+    Here = '127.0.0.1,localhost,::1',
+    (   getenv(no_proxy, P0), P0 \== '' -> true
+    ;   getenv('NO_PROXY', P0) -> true
+    ;   P0 = ''
+    ),
+    (   ( P0 == '*' ; sub_atom(P0, 0, _, _, Here) )
+    ->  true
+    ;   ( P0 == '' -> P = Here ; atomic_list_concat([Here, ',', P0], P) ),
+        setenv(no_proxy, P)
+    ).
 
 %% codegen_key_env(+Overrides, -KeyVar)
 %%

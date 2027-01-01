@@ -42,7 +42,7 @@ main :-
     ep_int('CODING_ENDPOINT_PAGE_LIMIT', 10000000000, PageLimit),
     (   Token == ''
     ->  format(user_error,
-               "warning: CODING_ENDPOINT_TOKEN is empty; the port is open to every client~n", [])
+               "warning: CODING_ENDPOINT_TOKEN is empty: the chat is open to every client of the port, so no claim of a reply is run, nothing is looked up in CODING_ENDPOINT_REPO, and the routes of bugyguard are refused~n", [])
     ;   format(user_error, "every request needs Authorization: Bearer TOKEN~n", [])
     ),
     httpd_serve(Port, [ max_request(16777216),

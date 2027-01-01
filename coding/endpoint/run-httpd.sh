@@ -7,7 +7,10 @@
 #
 # This version asks the backend for one whole reply: no SSE pass-through.
 # It binds every interface (library(tcp) has no host argument), so the
-# bearer token is the guard. Set CODING_ENDPOINT_PORT to move it.
+# bearer token is the guard. Without one the chat is open to every client of
+# the port: so no claim of a reply is run, nothing is looked up in
+# CODING_ENDPOINT_REPO, and the routes of bugyguard are refused. Set
+# CODING_ENDPOINT_PORT to move it.
 #
 # The endpoint adds one note after the task: the programs method B
 # derived for the functions the task names by a signature line (README,
@@ -35,6 +38,7 @@
 # endpoint runs on it. CODING_ENDPOINT_STORE=local keeps everything in the
 # process alone.
 set -eu
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 PARENT=$(dirname "$ROOT")
@@ -42,11 +46,13 @@ PARENT=$(dirname "$ROOT")
 # a cocolog on PATH when no explicit binary is given.
 if [ -n "${REASON_COCOLOG:-}" ]; then
     COCOLOG=$REASON_COCOLOG
+elif [ -f "${COCOLOG:-}" ] && [ -x "${COCOLOG:-}" ]; then
+    :   # the caller's binary, as through 3.0.0 (a directory is cicilang's own COCOLOG)
 elif [ -x "$PARENT/cocolog/cocolog" ]; then
     COCOLOG=$PARENT/cocolog/cocolog
 elif [ -x "$PARENT/Projects/GitHub/cocolog/cocolog" ]; then
     COCOLOG=$PARENT/Projects/GitHub/cocolog/cocolog
-elif [ -x "$HOME/Projects/GitHub/cocolog/cocolog" ]; then
+elif [ -x "${HOME:-}/Projects/GitHub/cocolog/cocolog" ]; then
     COCOLOG=$HOME/Projects/GitHub/cocolog/cocolog
 elif command -v cocolog >/dev/null 2>&1; then
     COCOLOG=$(command -v cocolog)

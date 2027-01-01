@@ -7,13 +7,22 @@
 %%
 %% Writes DIR/<lang>/{reply.txt, model.<ext>, driver.*, result.json,
 %% run.err / compile.err} for lang in python, c, cocolog, and
-%% DIR/summary.json. Exit 0 only when every language passes every case.
+%% DIR/summary.json, and prints a line for each and the model with its
+%% settings. A language whose question got no answer has reply=no: it has no
+%% program, right or wrong. A reply that library(reasoning/live) has kept of the
+%% same question is counted under replayed (REASON_API_CACHE=off asks the model
+%% again). Without --out each run has a directory of its own,
+%% coding/workflow/runs/plan-m-TASK-TIME. A DIR where one of these files stands and no
+%% such run was (bench.json says it) is refused. The programs run without the keys of
+%% this process. Exit 0 only when every language passes every case.
 
 :- use_module(library(reasoning/live)).
 :- use_module(library(json)).
 :- use_module(library(process)).
 :- use_module(library(os)).
 :- use_module('coding/plan/tasks.pl').
+:- use_module('coding/workflow/prompt_workflow.pl').
+:- use_module('coding/workflow/reply_code.pl').
 
 main :-
     current_prolog_flag(argv, [_|Args0]),
@@ -21,21 +30,28 @@ main :-
 
 bpm_error(bpm_usage(Why)) :- !,
     format(user_error, "usage error: ~w~n", [Why]).
+bpm_error(wp_bad_paths(Why)) :- !,
+    format(user_error, "error: ~w~n", [Why]).
 bpm_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 bpm_main(Args) :-
     bpm_parse(Args, bpm_opts(Task, Out0)),
-    (   Out0 == ''
-    ->  format(atom(Out), 'coding/workflow/runs/plan-m-~w', [Task])
-    ;   Out = Out0
-    ),
-    bpm_ensure_dir(Out),
     (   bpm_contract(Task, _, _, _)
     ->  true
     ;   format(atom(Why), 'no contract for task ~w in this M harness', [Task]),
         throw(bpm_usage(Why))
     ),
+    (   Out0 == ''
+    ->  atom_concat('plan-m-', Task, Kind), wp_runs_dir(Kind, Out1)
+    ;   Out1 = Out0
+    ),
+    bpm_abs(Out1, Out),
+    findall(N, ( member(L-Ns, [python-['model.py', 'driver.py'], c-['model.c', 'driver.c', prog, 'compile.err'], cocolog-['model.pl', 'driver.pl']]),
+                 ( member(F0, Ns) ; member(F0, ['reply.txt', 'cases.json', 'run.err', 'result.json']) ), atomic_list_concat([L, '/', F0], N) ), Files),
+    wp_own_out(Out, '', ['bench.json', 'summary.json'|Files]),
+    bpm_ensure_dir(Out),
+    bpm_write_json(Out, 'bench.json', json([tool-bugyguard, kind-'bench-plan-m', task-Task])),     % first: a run that is ended has no summary
     plan_task(Task, F, Text, Cases),
     nb_setval('$bpm_rows', []),
     forall(member(Lang, [python, c, cocolog]),
@@ -43,7 +59,11 @@ bpm_main(Args) :-
     nb_getval('$bpm_rows', RowsRev),
     reverse(RowsRev, Rows),
     bpm_print_totals(Rows, Out),
-    bpm_write_summary(Out, Task, Rows),
+    cb_model(ModelJ),
+    ( cb_effort_refused -> RefusedJ = @(true) ; RefusedJ = @(false) ),
+    cb_model_text(ModelJ, RefusedJ, ModelText),
+    format("model: ~w~n", [ModelText]),
+    bpm_write_summary(Out, Task, ModelJ, RefusedJ, Rows),
     bpm_all_pass(Rows, Pass),
     (   Pass == yes -> halt(0) ; halt(1) ).
 
@@ -64,7 +84,17 @@ bpm_contract('triangle_kind', triangle_kind,
     'triangle_kind(A, B, C, Result)').
 
 bpm_ensure_dir(Dir) :-
-    (   catch(make_directory(Dir), _, fail) -> true ; true ).
+    ( exists_directory(Dir) -> true ; make_directory_path(Dir) ).
+
+%% Each language's command first goes to its directory: the paths after it are absolute.
+bpm_abs(P, P) :- sub_atom(P, 0, 1, _, '/'), !.
+bpm_abs(P, A) :-
+    working_directory(C, C),
+    ( sub_atom(C, _, 1, 0, '/') -> atom_concat(C, P, A) ; atomic_list_concat([C, '/', P], A) ).
+
+bpm_q(A, Q) :-
+    atomic_list_concat(Ps, '\'', A), atomic_list_concat(Ps, '\'\\\'\'', B),
+    atomic_list_concat(['\'', B, '\''], Q).
 
 bpm_file(Out, Name, File) :-
     atom_concat(Out, '/', O1),
@@ -90,14 +120,18 @@ bpm_run_lang(Lang, Task, F, Text, Cases, Out) :-
     ModelSec is round((T1 - T0) * 1000) / 1000,
     reason_live_stats(Stats),
     bpm_stat(Stats, calls, 0, Calls),
+    bpm_stat(Stats, cache_hits, 0, Replayed),     % the reply was kept: no question to the model
     bpm_stat(Stats, prompt_tokens, 0, Prompt),
     bpm_stat(Stats, completion_tokens, 0, Completion),
     bpm_file(Dir, 'reply.txt', ReplyFile),
     atom_codes(Reply, ReplyCodes),
     write_file_from_codes(ReplyFile, ReplyCodes),
-    bpm_extract_code(Reply, Code),
+    cb_extract_code(Lang, Reply, Code),
     bpm_write_source(Lang, Task, Dir, Code, SrcFile, DriverFile),
-    bpm_test_lang(Lang, Dir, SrcFile, DriverFile, Cases, F, HasRaised, Right, Outcome),
+    (   Have == yes
+    ->  bpm_test_lang(Lang, Dir, SrcFile, DriverFile, Cases, F, HasRaised, Right, Outcome)
+    ;   Right = 0, Outcome = no_reply
+    ),
     get_time(T2),
     TotalSec is round((T2 - T0) * 1000) / 1000,
     ( Have == yes -> HaveJ = @(true) ; HaveJ = @(false) ),
@@ -107,14 +141,14 @@ bpm_run_lang(Lang, Task, F, Text, Cases, Out) :-
     Row = json([task-Task, arm-m, lang-Lang, pass-PassJ,
                 have_reply-HaveJ, cases_right-Right, cases_total-Total,
                 outcome-OutcomeJ,
-                calls-Calls, prompt_tokens-Prompt,
+                calls-Calls, replayed-Replayed, prompt_tokens-Prompt,
                 completion_tokens-Completion,
                 model_seconds-ModelSec, total_seconds-TotalSec]),
     bpm_write_json(Dir, 'result.json', Row),
     ( Pass == true -> PassS = true ; PassS = false ),
-    format("m ~w/~w pass=~w cases=~d/~d calls=~w prompt=~d completion=~d model=~ws total=~ws~n",
-           [Task, Lang, PassS, Right, Total, Calls, Prompt, Completion,
-            ModelSec, TotalSec]),
+    format("m ~w/~w pass=~w reply=~w cases=~d/~d calls=~w replayed=~w prompt=~d completion=~d model=~ws total=~ws~n",
+           [Task, Lang, PassS, Have, Right, Total, Calls, Replayed, Prompt,
+            Completion, ModelSec, TotalSec]),
     nb_getval('$bpm_rows', Rows),
     nb_setval('$bpm_rows', [Row|Rows]).
 
@@ -198,14 +232,7 @@ bpm_param_name(3, c) :- !.
 bpm_param_name(N, A) :-
     format(atom(A), 'p~w', [N]).
 
-%% ---- code extraction ---------------------------------------------------
-
-bpm_extract_code(Reply, Code) :-
-    atom_codes(Reply, Codes),
-    bpm_split_lines(Codes, Lines),
-    include(bpm_code_line, Lines, Keep),
-    bpm_join_lines(Keep, CodeCodes),
-    atom_codes(Code, CodeCodes).
+%% ---- lines and files ---------------------------------------------------
 
 bpm_split_lines([], []) :- !.
 bpm_split_lines(Codes, [L|Ls]) :-
@@ -217,24 +244,6 @@ bpm_take_line([], [], []) :- !.
 bpm_take_line([10|Cs], [], Cs) :- !.
 bpm_take_line([C|Cs], [C|Ws], Rest) :-
     bpm_take_line(Cs, Ws, Rest).
-
-bpm_code_line(Line) :-
-    atom_codes(Line, Cs),
-    bpm_skip_ws(Cs, Rest),
-    ( Rest = [96, 96, 96|_] -> fail ; true ).
-
-bpm_skip_ws([C|Cs], Rest) :-
-    memberchk(C, [9, 13, 32]), !,
-    bpm_skip_ws(Cs, Rest).
-bpm_skip_ws(Cs, Cs).
-
-bpm_join_lines([], []) :- !.
-bpm_join_lines([L], LCs) :- !,
-    atom_codes(L, LCs).
-bpm_join_lines([L|Ls], Codes) :-
-    atom_codes(L, LCs),
-    bpm_join_lines(Ls, Rest),
-    append(LCs, [10|Rest], Codes).
 
 bpm_write_atom(File, Atom) :-
     atom_codes(Atom, Codes),
@@ -275,6 +284,7 @@ bpm_write_cases_json(Task, Dir) :-
 
 bpm_outcome_json(value(V), json([kind-value, value-V])) :- !.
 bpm_outcome_json(raised(K), json([kind-raised, error-K])) :- !.
+bpm_outcome_json(no_reply, json([kind-no_reply])) :- !.
 bpm_outcome_json(ok(R, T), json([kind-ok, right-R, total-T])) :- !.
 bpm_outcome_json(cases_failed(R, T), json([kind-cases_failed, right-R, total-T])) :- !.
 bpm_outcome_json(compile_failed(Exit, Out), json([kind-compile_failed, exit-Exit, output-Out])) :- !.
@@ -326,9 +336,11 @@ bpm_python_driver_lines([
 bpm_test_lang(python, Dir, SrcFile, DriverFile, Cases, F, _HasRaised, Right, Outcome) :-
     length(Cases, Total),
     bpm_file(Dir, 'cases.json', CasesFile),
+    bpm_q(Dir, QDir), bpm_q(DriverFile, QDriver), bpm_q(SrcFile, QSrc), bpm_q(CasesFile, QCases),
+    codegen_env_prefix('', Env),
     format(atom(Cmd),
-           'cd ~w && python3 -I -B ~w ~w ~w ~w 2>run.err',
-           [Dir, DriverFile, SrcFile, CasesFile, F]),
+           'cd ~w && ~wpython3 -I -B ~w ~w ~w ~w 2>run.err',
+           [QDir, Env, QDriver, QSrc, QCases, F]),
     bpm_run_cmd(Cmd, 30000, Out, Exit),
     bpm_parse_outcome(Exit, Out, Total, Right, Outcome).
 
@@ -336,11 +348,13 @@ bpm_test_lang(c, Dir, _SrcFile, DriverFile, Cases, F, HasRaised, Right, Outcome)
     length(Cases, Total),
     bpm_write_c_driver(Dir, DriverFile, Cases, F, HasRaised),
     bpm_file(Dir, 'prog', Prog),
+    bpm_q(Dir, QDir), bpm_q(Prog, QProg), bpm_q(DriverFile, QDriver),
     format(atom(Cmd), 'cd ~w && clang -std=c17 -O0 -o ~w ~w 2>compile.err',
-           [Dir, Prog, DriverFile]),
+           [QDir, QProg, QDriver]),
     bpm_run_cmd(Cmd, 120000, CompileOut, CompileExit),
     (   CompileExit =:= 0
-    ->  format(atom(RunCmd), 'cd ~w && ./prog 2>run.err', [Dir]),
+    ->  codegen_env_prefix('', Env),
+        format(atom(RunCmd), 'cd ~w && ~w./prog 2>run.err', [QDir, Env]),
         bpm_run_cmd(RunCmd, 30000, Out, Exit),
         bpm_parse_outcome(Exit, Out, Total, Right, Outcome)
     ;   Right = 0,
@@ -351,8 +365,10 @@ bpm_test_lang(cocolog, Dir, _SrcFile, DriverFile, Cases, F, _HasRaised, Right, O
     length(Cases, Total),
     bpm_write_cocolog_driver(Dir, DriverFile, Cases, F),
     bpm_cocolog_bin(Bin),
-    format(atom(Cmd), 'cd ~w && ~w -s driver.pl 2>run.err',
-           [Dir, Bin]),
+    bpm_q(Dir, QDir), bpm_q(Bin, QBin),
+    codegen_env_prefix('', Env),
+    format(atom(Cmd), 'cd ~w && ~w~w -s driver.pl 2>run.err',
+           [QDir, Env, QBin]),
     bpm_run_cmd(Cmd, 60000, Out, Exit),
     bpm_parse_outcome(Exit, Out, Total, Right, Outcome).
 
@@ -531,7 +547,7 @@ bpm_cocolog_case_clause(I, F, Args, value(Want), Clause) :-
     bpm_cocolog_call(F, Args, Call),
     format(atom(Clause),
 'bpm_driver_case(~w) :-
-    catch(~w, _, fail),
+    catch(once(~w), _, fail),
     Got =:= ~w.',
            [I, Call, Want]).
 
@@ -539,7 +555,7 @@ bpm_cocolog_case_clause(I, F, Args, raised(Kind), Clause) :-
     bpm_cocolog_call(F, Args, Call),
     format(atom(Clause),
 'bpm_driver_case(~w) :-
-    catch((~w, fail), program_error(K), (K == ~w)).',
+    catch((once(~w), fail), program_error(K), (K == ~w)).',
            [I, Call, Kind]).
 
 bpm_cocolog_call(F, Args, Call) :-
@@ -577,8 +593,9 @@ bpm_all_pass(Rows, Pass) :-
     length(Ps, K),
     ( K =:= N -> Pass = yes ; Pass = no ).
 
-bpm_write_summary(Out, Task, Rows) :-
-    Json = json([task-Task, arm-m, languages-Rows]),
+bpm_write_summary(Out, Task, ModelJ, RefusedJ, Rows) :-
+    Json = json([task-Task, arm-m, model-ModelJ, effort_refused-RefusedJ,
+                 languages-Rows]),
     bpm_write_json(Out, 'summary.json', Json).
 
 bpm_write_json(Dir, Name, Json) :-

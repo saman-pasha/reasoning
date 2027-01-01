@@ -1,7 +1,7 @@
 %% coding/workflow/bugyguard_knowledge.pl -- typed knowledge ledger CLI.
 %%
 %%     cocolog -s coding/workflow/bugyguard_knowledge.pl -- --file SPEC.json [--out DIR]
-%% Exit 0 when candidates were evaluated and persisted in the ledger.
+%% Exit 0 when every candidate was tested and persisted in the ledger.
 
 :- use_module('coding/workflow/knowledge_loop.pl').
 :- use_module(library(json)).
@@ -13,13 +13,12 @@ main :-
 
 kn_cli_main(Args) :-
     kn_cli_parse(Args, kn_cli_opts(File, Out0)),
-    File \== '',
+    ( File == '' -> throw('--file SPEC.json is required') ; true ),
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes), json_parse(A, Spec) ), _, fail)
     ->  true ; throw('cannot read knowledge spec JSON') ),
-    ( Out0 == '' -> get_time(T), Ti is round(T), format(atom(Out), 'coding/workflow/runs/knowledge-~d', [Ti])
-    ; Out = Out0 ),
-    workflow_knowledge_run(Spec, [out(Out)], Report),
-    Report = wp_report(Pass, Q, Usage, _, Sec, _),
+    ( Out0 == '' -> Opts = [] ; Opts = [out(Out0)] ),
+    workflow_knowledge_run(Spec, Opts, Report),
+    Report = wp_report(Pass, Q, Usage, _, Sec, Out),
     wp_json_get(Q, verified_count, 0, NV), wp_json_get(Q, rejected_count, 0, NR),
     wp_json_get(Q, ledger_file, '', Ledger), wp_json_get(Q, error, '', Err),
     kn_cli_bool(Pass, PassS),

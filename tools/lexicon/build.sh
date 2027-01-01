@@ -17,6 +17,7 @@
 #   COCOLOG   the binary to use (default ../cocolog/cocolog, else PATH)
 #   any further arguments go to build.pl: --cap CLASS=N, --out DIR
 set -e
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 PARENT=$(dirname "$ROOT")

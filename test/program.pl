@@ -14,7 +14,9 @@
 %% (since 2.3.0) -- is held to the same sections. And systems code (since
 %% 2.32.0): coding/programs/predicates.pl's terms, predicates, errors,
 %% tables and host calls held to the reference, and each writer of values
-%% alone refusing it. No model is asked anything here.
+%% alone refusing it. And a written program in a file of the user's, and
+%% the target cicilang, with clang in its compiler's place (since 3.1.0).
+%% No model is asked anything here.
 
 :- use_module('test/prelude.pl').
 :- use_module('coding/compiler/run.pl').
@@ -37,7 +39,10 @@ main :-
                       python_text, refusal(python), names(python),
                       written_cases(c), written_edges(c),
                       c_text, refusal(c), names(c),
-                      cicilang_target]),
+                      c_no_end, c_library_names,
+                      in_a_file(cocolog), in_a_file(python), in_a_file(c),
+                      calls_asked(cocolog), calls_asked(python), calls_asked(c),
+                      cicilang_target, cicilang_stand_in]),
            once(S)),
     checks_done.
 
@@ -295,6 +300,49 @@ tp_here(python) :- shell('command -v python3', _, 0).
 tp_here(c) :- shell('command -v clang', _, 0).
 tp_here(cicilang) :- cicilang_available([]).
 
+%% A WRITTEN PROGRAM IN A FILE OF THE USER'S, between the user's own code
+%% and another written program: the driver of each runs its cases, and a main
+%% of the file is not run.
+in_a_file(T) :-
+    tp_section(T, 'two programs in a file that has a main'),
+    (   tp_here(T)
+    ->  tp_ci_demo(P1, Calls1, _), tp_two_demo(P2, Calls2),
+        once(program_source(T, P1, T1)), once(program_source(T, P2, T2)),
+        tp_user_main(T, Ext, Main),
+        scratch(Dir),
+        atom_concat('mine.', Ext, File),
+        atomic_list_concat([Dir, '/', File], Path),
+        fixture(Path, [Main, T1, T2]),
+        findall(Said, ( member(Name-P-Calls, [one-P1-Calls1, two-P2-Calls2]),
+                        tp_drive(T, Dir, Name, Ext, P, File, Calls, Said) ), Saids),
+        check('each driver gives its own program\'s outcomes, and nothing else', Saids,
+              [[case(1, value(42)), case(2, value(3))], [case(1, value(2)), case(2, value(6))]])
+    ;   tp_absent(T)
+    ).
+
+%% strings and lists, as tp_ci_demo/3's program has strings
+tp_two_demo(program(two_demo, [function(count, [param(xs, list(int))], int, [return(unary(len, var(xs)))]),
+                               function(twice, [param(s, string)], int, [return(binary(mul, unary(len, var(s)), int(2)))])]),
+            [1-call(count, [[7, 8]]), 2-call(twice, [SAbc])]) :-
+    atom_string(abc, SAbc).
+
+tp_user_main(cocolog, pl, 'main :- write(user_main), nl.').
+tp_user_main(python, py, 'def main():\n    print("user_main")\n\nif __name__ == "__main__":\n    main()\n').
+tp_user_main(c, c, '#include <stdio.h>\nint main(void) { puts("user_main"); return 0; }').
+
+%% The lines that a driver of the file writes, each read as a term.
+tp_drive(T, Dir, Name, Ext, P, File, Calls, Said) :-
+    (   T == cocolog -> program_cocolog_driver(P, File, Calls, Text), cocolog(C), sh_join([C, ' -s ', Name, '.pl'], Run)
+    ;   T == python -> program_python_driver(P, File, Calls, Text), sh_join(['python3 -I -B ', Name, '.py'], Run)
+    ;   program_c_driver(P, File, Calls, Text), sh_join(['clang -std=c17 -o ', Name, ' ', Name, '.c -lm && ./', Name], Run)
+    ),
+    atomic_list_concat([Dir, '/', Name, '.', Ext], Driver),
+    fixture(Driver, [Text]),
+    sh_join(['cd \'', Dir, '\' && { ', Run, '; } 2>/dev/null'], Cmd),
+    shell(Cmd, Out, _),
+    atomic_list_concat(Ls, '\n', Out),
+    findall(X, ( member(L, Ls), catch(term_to_atom(X, L), _, fail) ), Said).
+
 %% Cicilang's C mode: the C writer's Cicilang-safe output, run by its own
 %% compiler and ccllib standard library. Only a small program is proved in
 %% this suite; the stated programs are the target's full check where built.
@@ -304,20 +352,115 @@ cicilang_target :-
     catch(( program_source(cicilang, Bad, _), E = none ), error(E0, _), E = E0),
     check('the cicilang writer refuses a program that fails the check', E,
           invalid_program([undefined(f, b)])),
-    atom_string(abc, SAbc),
-    P = program(ci_demo, [
-        function(inc, [param(n, int)], int,
-                 [return(binary(add, var(n), int(1)))]),
-        function(slen, [param(s, string)], int,
-                 [return(unary(len, var(s)))])
-    ]),
-    Calls = [1-call(inc, [41]), 2-call(slen, [SAbc])],
+    tp_ci_demo(P, Calls, Want),
     (   cicilang_available([])
     ->  program_run(cicilang, P, Calls, R),
-        check('the cicilang C target writes, builds and runs a small program',
-              R, outcomes([1-value(42), 2-value(3)]))
+        check('the cicilang C target writes, builds and runs a small program', R, Want)
     ;   format("     (skipped: no cicilang built; set CICILANG_HOME)~n", [])
     ).
+
+tp_ci_demo(program(ci_demo, [function(inc, [param(n, int)], int, [return(binary(add, var(n), int(1)))]),
+                             function(slen, [param(s, string)], int, [return(unary(len, var(s)))])]),
+           [1-call(inc, [41]), 2-call(slen, [SAbc])], outcomes([1-value(42), 2-value(3)])) :-
+    atom_string(abc, SAbc).
+
+%% HOW THE TARGET FINDS, CALLS AND READS ITS COMPILER, on a machine with no
+%% cicilang too: its compiler takes clang's arguments and the code written
+%% for it is C17, so a script that hands them to clang stands in its place.
+%% The script writes what it is called with, $COCOLOG first, to `asked'.
+cicilang_stand_in :-
+    section('the cicilang writer, clang in its compiler\'s place'),
+    (   tp_here(c)
+    ->  findall(V-X, ( member(V, ['CICILANG_HOME', 'CICILANG_BIN', 'COCOLOG']), ( getenv(V, X) -> true ; X = none ) ), Env),
+        setup_call_cleanup(true, tp_stand_in, tp_env(Env))
+    ;   tp_absent(c)
+    ).
+
+tp_env(Pairs) :-
+    forall(member(V-X, Pairs), ( X == none -> catch(unsetenv(V), _, true) ; setenv(V, X) )).
+
+tp_stand_in :-
+    tp_ci_demo(P, Calls, Want),
+    scratch(Home),
+    forall(member(D, ['/bin', '/library', '/library/ccllib']), ( atom_concat(Home, D, HD), make_directory(HD) )),
+    atom_concat(Home, '/bin/cicilang', Bin),
+    tp_compiler(Bin, ['printf "%s\\n" "$COCOLOG" "$@" > "${0%/*}/../asked"', 'exec clang "$@"']),
+    tp_env(['CICILANG_HOME'-Home, 'CICILANG_BIN'-none, 'COCOLOG'-none]),
+    %% one text and one result (3.1.0: a second answer for each line of C the
+    %% target writes another way, its text wrong)
+    texts_program(X),
+    findall(T-N1, ( member(T, [c, cicilang]), once(findnsols(2, Tx, program_source(T, X, Tx), Txs)), length(Txs, N1) ), Ns1),
+    check('a program has one text, as for c', Ns1, [c-1, cicilang-1]),
+    findall(Pre, cicilang_cocolog_prefix(Pre), Pres), length(Pres, N2),
+    check('the command one prefix', N2, 1),
+    once(findnsols(2, R, program_run(cicilang, P, Calls, R), Rs)),
+    check('and a run one result', Rs, [Want]),
+    %% the command goes to the program's directory first, so a path that
+    %% stands from the working directory is made whole (3.1.0: not found)
+    atom_concat(Home, '/asked', Asked), delete_file(Asked),
+    tp_from_here(Home, RelHome), atom_concat(RelHome, '/bin/cicilang', RelBin),
+    current_prolog_flag(executable, Exe), file_directory_name(Exe, ExeDir), tp_from_here(ExeDir, RelDir),
+    forall(member(What-Env-Opts, ['a relative CICILANG_HOME runs'-['CICILANG_HOME'-RelHome, 'COCOLOG'-RelDir]-[],
+                                  'a relative CICILANG_BIN'-['CICILANG_HOME'-none, 'CICILANG_BIN'-RelBin]-[],
+                                  'a relative home given as an option'-['CICILANG_HOME'-none, 'CICILANG_BIN'-none]-[cicilang_home(RelHome)]]),
+           ( tp_env(Env), program_run(cicilang, P, Calls, Opts, R3), check(What, R3, Want) )),
+    ( exists_file(Asked) -> read_file_to_codes(Asked, AskedCs) ; AskedCs = [] ),
+    atom_codes(AskedA, AskedCs), atomic_list_concat(AskedLs, '\n', AskedA),
+    ( AskedLs = [Dir4|As4], append(_, ['-I', Inc4|_], As4) -> Told = [Dir4, Inc4] ; Told = AskedLs ),
+    findall(Path, ( member(Path, Told), \+ sub_atom(Path, 0, 1, _, '/') ), Rel4),
+    check('the directories it is told, of Cocolog and of ccllib, are whole paths too', Rel4, []),
+    tp_env(['CICILANG_BIN'-cicilang]), cicilang_binary([], Bin5),
+    check('a bare command name is left to the PATH', Bin5, cicilang),
+    getenv('PATH', Path0), atomic_list_concat([Home, '/bin:', Path0], Path1), setenv('PATH', Path1),
+    findall(A5, ( member(N5, [cicilang, 'no-such-cicilang', Home]), tp_env(['CICILANG_BIN'-N5]), yes_no(cicilang_available([]), A5) ), As5),
+    setenv('PATH', Path0),
+    check('and is there where the PATH has it (3.1.0: never)', As5, [yes, no, no]),
+    tp_env(['CICILANG_HOME'-Home, 'CICILANG_BIN'-none, 'COCOLOG'-none]),
+    %% what the compiler says is the reason of a run that failed, on
+    %% whichever stream it says it, and never an outcome of the program
+    tp_compiler(Bin, ['echo "no licence on this machine"', 'exit 1']),
+    program_run(cicilang, P, Calls, R6),
+    check('what it says on standard output is the reason of a failed run (3.1.0: no reason)', R6, failed(run(1), 'no licence on this machine\n')),
+    tp_compiler(Bin, ['echo "no such file" >&2', 'exit 3']),
+    program_run(cicilang, P, Calls, R7),
+    check('as what it says on standard error is', R7, failed(run(3), 'no such file\n')),
+    tp_compiler(Bin, ['echo "case(1, value(0))"', 'exec clang "$@"']),
+    program_run(cicilang, P, Calls, R8),
+    check('a compiler that talks changes no outcome', R8, Want),
+    tp_head_says(Home, P).
+
+%% The head of a written file says how its functions are called. A user's
+%% file that does so builds and runs, for each of the two dialects of C.
+tp_head_says(Dir, P) :-
+    program_c(P, TC), program_cicilang(P, TCi),
+    findall(W, ( member(W-T, [c-TC, cicilang-TCi]), sub_atom(T, _, _, _, 'PG_handler points at') ), Ws1),
+    check('the head names a pointer to a jmp_buf where there is one', Ws1, [c]),
+    findall(W, ( member(W-T, [c-TC, cicilang-TCi]), sub_atom(T, _, _, _, 'call setjmp(PG_handler) yourself') ), Ws2),
+    check('and the jmp_buf itself where that is what PG_handler is (3.1.0: the pointer)', Ws2, [cicilang]),
+    findall(W, ( member(W-T, [c-TC, cicilang-TCi]), sub_atom(T, _, _, _, 'before each call: a raise with none before it is undefined.') ), Ws3),
+    check('with it before each call', Ws3, [cicilang]),
+    findall(W-Said, ( member(W-T-Set, [c-TC-['jmp_buf env;', 'PG_handler = &env;', 'if (setjmp(env) == 0)'], cicilang-TCi-['if (setjmp(PG_handler) == 0)']]),
+                      atomic_list_concat([Dir, '/', W, '.c'], F), atom_codes(T, TCs), write_file_from_codes(F, TCs),
+                      format(atom(Inc), '#include "~w.c"', [W]),
+                      append([['#include <stdio.h>', Inc, 'static void ask(int64_t n)', '{'], Set,
+                              ['printf("%lld ", (long long) inc(n));', 'else', 'printf("%s", PG_raised);', '}',
+                               'int main(void)', '{', 'ask(41);', 'ask(INT64_MAX);', 'return 0;', '}']], Ls),
+                      atomic_list_concat([Dir, '/user_', W, '.c'], UF), fixture(UF, Ls),
+                      format(atom(Cmd), 'cd \'~w\' && clang -std=c17 -o user_~w user_~w.c -lm 2>&1 && ./user_~w', [Dir, W, W, W]),
+                      shell(Cmd, Said, _) ), Saids),
+    check('a file that calls them so gives the value and the raise', Saids, [c-'42 int_overflow', cicilang-'42 int_overflow']).
+
+tp_compiler(File, Lines) :-
+    fixture(File, ['#!/bin/sh'|Lines]),
+    format(atom(Cmd), 'chmod 755 \'~w\'', [File]), shell(Cmd, _, _).
+
+%% A path from the working directory to an absolute one: up to the root, and down.
+tp_from_here(Path, Rel) :-
+    working_directory(Here, Here),
+    atomic_list_concat(Parts, '/', Here),
+    findall('..', ( member(X, Parts), X \== '' ), Ups),
+    atomic_list_concat(Ups, '/', Up),
+    atom_concat(Up, Path, Rel).
 
 tp_section(Target, Title) :-
     format(atom(T), 'the ~w writer: ~w', [Target, Title]),
@@ -781,19 +924,19 @@ c_text :-
           [add-add, remainder-remainder_, power-power]),
     program_c(C, T),
     tp_line_block(T, 'int64_t power(int64_t base, int64_t exp_)', P),
-    check('a loop is a while; exp, math.h\'s, is exp_', P,
-          'int64_t power(int64_t base, int64_t exp_)\n{\n    if (exp_ < 0) {\n        PG_raise("negative_exponent");\n    }\n    int64_t result = 1;\n    int64_t i = 0;\n    while (i < exp_) {\n        result = PG_mul(result, base);\n        i = PG_add(i, 1);\n    }\n    return result;\n}'),
+    check('a loop asks its condition in its body; exp, math.h\'s, is exp_', P,
+          'int64_t power(int64_t base, int64_t exp_)\n{\n    if (exp_ < 0) {\n        PG_raise("negative_exponent");\n    }\n    int64_t result = 1;\n    int64_t i = 0;\n    while (true) {\n        if (i >= exp_)\n            break;\n        result = PG_mul(result, base);\n        i = PG_add(i, 1);\n    }\n    return result;\n}'),
     tp_line_block(T, 'int64_t gcd(int64_t a, int64_t b)', G),
     check('a variable a loop first sets is declared at the head', G,
-          'int64_t gcd(int64_t a, int64_t b)\n{\n    int64_t t;\n    int64_t x = PG_abs(a);\n    int64_t y = PG_abs(b);\n    while (y != 0) {\n        t = PG_rem(x, y);\n        x = y;\n        y = t;\n    }\n    return x;\n}'),
+          'int64_t gcd(int64_t a, int64_t b)\n{\n    int64_t t;\n    int64_t x = PG_abs(a);\n    int64_t y = PG_abs(b);\n    while (true) {\n        if (y == 0)\n            break;\n        t = PG_rem(x, y);\n        x = y;\n        y = t;\n    }\n    return x;\n}'),
     texts_program(X),
     program_c(X, TX),
     tp_line_block(TX, 'int64_t count_of(PG_str s, PG_str c)', CO),
     check('a string is a PG_str, compared by PG_cmp()', CO,
-          'int64_t count_of(PG_str s, PG_str c)\n{\n    if (PG_len(c) != 1) {\n        PG_raise("not_one_character");\n    }\n    int64_t n = 0;\n    int64_t i = 0;\n    while (i < PG_len(s)) {\n        if (PG_cmp(PG_slice(s, i, PG_add(i, 1)), c) == 0) {\n            n = PG_add(n, 1);\n        }\n        i = PG_add(i, 1);\n    }\n    return n;\n}'),
-    tp_line_block(TX, 'static const int32_t PG_s2[] = {33, 32, 233, 8364, 128512};', L2),
-    check('a literal is a static array of its code points', L2,
-          'static const int32_t PG_s2[] = {33, 32, 233, 8364, 128512};\nstatic const int32_t PG_s3[] = {126};'),
+          'int64_t count_of(PG_str s, PG_str c)\n{\n    if (PG_len(c) != 1) {\n        PG_raise("not_one_character");\n    }\n    int64_t n = 0;\n    int64_t i = 0;\n    while (true) {\n        if (i >= PG_len(s))\n            break;\n        if (PG_cmp(PG_slice(s, i, PG_add(i, 1)), c) == 0) {\n            n = PG_add(n, 1);\n        }\n        i = PG_add(i, 1);\n    }\n    return n;\n}'),
+    tp_line_block(TX, 'static const int32_t PG_s2_reverse[] = {33, 32, 233, 8364, 128512};', L2),
+    check('a literal is a static array of its code points, named for the program''s first function', L2,
+          'static const int32_t PG_s2_reverse[] = {33, 32, 233, 8364, 128512};\nstatic const int32_t PG_s3_reverse[] = {126};'),
     tp_block(T, 'static inline int64_t PG_rem(', R),
     check('rem of the least int by -1 is 0, never C\'s undefined %', R,
           'static inline int64_t PG_rem(int64_t a, int64_t b)\n{\n    if (b == 0)\n        PG_raise("zero_division");\n    if (b == -1)\n        return 0;\n    return a % b;\n}'),
@@ -801,10 +944,76 @@ c_text :-
     program_c(LP, TL),
     tp_line_block(TL, 'int64_t sum_all(PG_list xs)', SA),
     check('a list is a PG_list, an element a member of a PG_val', SA,
-          'int64_t sum_all(PG_list xs)\n{\n    int64_t s = 0;\n    int64_t i = 0;\n    while (i < PG_llen(xs)) {\n        s = PG_add(s, PG_get(xs, i).i);\n        i = PG_add(i, 1);\n    }\n    return s;\n}'),
+          'int64_t sum_all(PG_list xs)\n{\n    int64_t s = 0;\n    int64_t i = 0;\n    while (true) {\n        if (i >= PG_llen(xs))\n            break;\n        s = PG_add(s, PG_get(xs, i).i);\n        i = PG_add(i, 1);\n    }\n    return s;\n}'),
     tp_line_block(TL, 'bool same_floats(PG_list a, PG_list b)', SF),
     check('two lists are compared by PG_leq(), told the elements\' type', SF,
           'bool same_floats(PG_list a, PG_list b)\n{\n    return PG_leq(a, b, "f");\n}').
+
+%% A LOOP THAT NEVER ENDS: C17 lets a compiler take a loop for one that
+%% ends where its condition is no constant and its body has no side effect,
+%% and the function went on behind it. f(n) halves an even i until it is 1;
+%% for an odd n it never ends.
+c_no_end :-
+    tp_section(c, 'a loop that never ends'),
+    P = program(no_end, [function(f, [param(n, int)], int,
+            [assign(i, var(n)),
+             while(binary(ne, var(i), int(1)),
+                   [if(binary(eq, binary(rem, var(i), int(2)), int(0)), [assign(i, binary(quot, var(i), int(2)))], [assign(i, var(i))])]),
+             return(int(7))])]),
+    (   tp_here(c)
+    ->  program_run(c, P, [1-call(f, [8])], R1),
+        check('where the loop ends the function has its value', R1, outcomes([1-value(7)])),
+        program_run(c, P, [1-call(f, [3])], [timeout(2500)], R2),
+        ( R2 = failed(S2, _) -> true ; S2 = R2 ),
+        check('where it does not the program does not end (3.1.0: it had the value too)', S2, run(124))
+    ;   tp_absent(c)
+    ).
+
+%% The names that C17's own headers declare, a macro among them, beside the
+%% ones that were known: each as a function of the program, and one as a
+%% variable.
+c_library_names :-
+    tp_section(c, 'the names of the C17 library'),
+    Names = [aligned_alloc, at_quick_exit, quick_exit, mblen, mbtowc, wctomb, mbstowcs, wcstombs, freopen,
+             fgetpos, fsetpos, vscanf, vfscanf, vsscanf, offsetof, va_start, va_end, va_copy, malloc, printf, jmp_buf, sigjmp_buf],
+    findall(function(N, [param(x, int)], int, [assign(math_errhandling, var(x)), return(var(math_errhandling))]), member(N, Names), Fs),
+    (   tp_here(c)
+    ->  findall(I-call(N, [I]), nth1(I, Names, N), Calls),
+        findall(I-value(I), nth1(I, Names, _), Want),
+        program_run(c, program(headers, Fs), Calls, R),
+        ( R = failed(K, _) -> Got = K ; Got = R ),
+        check('a program may name its functions so (3.1.0: clang refused the file)', Got, outcomes(Want)),
+        %% a compiler told nothing takes the GNU C17, whose headers declare more
+        More = [gamma, y0, y1, yn, j0, j1, jn, drem, finite, scalb, significand, signgam, lgamma_r, gammaf, linux, unix],
+        findall(function(N, [param(y1, int)], int, [assign(unix, var(y1)), return(var(unix))]), member(N, More), Fs1),
+        program_source(c, program(headers, Fs1), Text),
+        scratch(Dir), atom_concat(Dir, '/more.c', File), write_file_from_codes(File, Text),
+        format(atom(Cmd), 'clang -fsyntax-only ''~w'' 2>&1 | grep -c error:', [File]), shell(Cmd, Count, _),
+        check('nor does the compiler with no -std refuse one (3.1.0: gamma, y1, jn, unix and the like)', Count, '0')
+    ;   tp_absent(c)
+    ).
+
+%% What a caller can ask of a program: no call at all, a function that it has
+%% not, and a wrong number of arguments. Each call has an outcome, and the
+%% run's directory goes, also where the run ends in an error.
+calls_asked(Target) :-
+    tp_section(Target, 'calls that the program has no function for'),
+    (   tp_here(Target)
+    ->  tp_ci_demo(P, _, _),
+        answer(program_run(Target, P, [1-call(inc, [41]), 2-call(nope, [1]), 3-call(inc, [1, 2])], R1), R1, Got1),
+        check('such a call is missing, and the others have their outcomes', Got1, outcomes([1-value(42), 2-missing, 3-missing])),
+        answer(program_run(Target, P, [], R2), R2, Got2),
+        check('no call, no outcome', Got2, outcomes([])),
+        scratch(Dir), atom_concat(Dir, '/tmp', Tmp), make_directory(Tmp),
+        ( getenv('TMPDIR', Old) -> true ; Old = none ),
+        setenv('TMPDIR', Tmp),
+        ( catch(program_run(Target, P, [1-call(nope(_), _)], _), _, true) -> true ; true ),
+        ( catch(program_run(Target, P, [1-call(inc, [abc])], _), _, true) -> true ; true ),
+        tp_env(['TMPDIR'-Old]),
+        directory_files(Tmp, Fs0), findall(F, ( member(F, Fs0), F \== '.', F \== '..' ), Left),
+        check('a run that ends in an error leaves no directory', Left, [])
+    ;   tp_absent(Target)
+    ).
 
 %% The lines of a text from the one that begins with Start to the first
 %% blank line after it.

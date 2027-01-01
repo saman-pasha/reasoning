@@ -22,7 +22,7 @@
             ]
           },
           "settings": {
-            "reasoningEffort": "none"
+            "reasoningEffort": "low"
           },
           "variants": [
             {
@@ -91,7 +91,7 @@
             ]
           },
           "settings": {
-            "reasoningEffort": "none"
+            "reasoningEffort": "low"
           },
           "variants": [
             {
@@ -160,7 +160,7 @@
             ]
           },
           "settings": {
-            "reasoningEffort": "none"
+            "reasoningEffort": "low"
           },
           "variants": [
             {
@@ -229,7 +229,7 @@
             ]
           },
           "settings": {
-            "reasoningEffort": "none"
+            "reasoningEffort": "low"
           },
           "variants": [
             {

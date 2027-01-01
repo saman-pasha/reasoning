@@ -577,7 +577,7 @@
 %% made from it, and no code, test or lesson in the tree spells the number.
 %% Bump it in the commit that changes this repository, never afterwards.
 
-reason_version(3, 0, 0).
+reason_version(3, 1, 0).
 
 reason_version(Version) :-
     reason_version(Major, Minor, Patch),
@@ -635,9 +635,25 @@ reason_api_cache_file(Url, Codes, File) :-
     rv_api_cache_dir(Dir),
     atom_codes(Url, UCs),
     append(UCs, [0'\n|Codes], Text),
-    catch(sha_hash(sha256, Text, Hex), _, fail),
+    rv_api_sha256(Text, Hex),
     sub_atom(Hex, 0, 2, _, XX),
     atomic_list_concat([Dir, '/', XX, '/', Hex, '.json'], File).
+
+%% sha_hash/3 refuses a text of 64 KB or more: through 3.0.0 such a request
+%% had no file, and was paid for again each time it was made. A longer text
+%% is hashed as a file, in a directory of its own.
+rv_api_sha256(Text, Hex) :-
+    (   length(Text, N), N < 16000            % four bytes a character at most
+    ->  catch(sha_hash(sha256, Text, Hex), _, fail)
+    ;   tmp_file(reason_request, Dir),
+        catch(make_directory(Dir), _, fail),
+        atom_concat(Dir, '/body', File),
+        call_cleanup(( catch(write_file_from_codes(File, Text), _, fail),
+                       catch(sha_file(sha256, File, Hex), _, fail) ),
+                     ( catch(delete_file(File), _, true),
+                       catch(delete_directory(Dir), _, true) ))
+    ),
+    !.
 
 rv_api_cache_dir(Dir) :-
     (   getenv('REASON_API_CACHE', D0), D0 \== ''

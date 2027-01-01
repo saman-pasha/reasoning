@@ -19,6 +19,8 @@ coding/
                       ISO errors, tables, host calls; since 2.35.0 a
                       table's first entries; since 2.36.0 a raise with
                       the context swipl's PL_error() names)
+    owned.pl          which lists a program may change in place (since
+                      2.22.0)
   compiler/
     cocolog.pl        the IR written as Cocolog, by rules, no model
     python.pl         the IR written as Python 3, by rules, no model
@@ -27,14 +29,22 @@ coding/
                       systems code too (since 2.33.0); since 2.36.0
                       terms made, a table's first entries, a module's
                       entry, a raise as the target's SDK declares it
+    cicilang.pl       the IR written as C for cicilang, c.pl's text adapted
     run.pl            a written program run as a process on calls
   programs/
     calculator.pl     a calculator as IR, with its stated cases
     shapes.pl         the constructs the calculator does not use
     texts.pl          functions of strings (since 2.6.0)
     lists.pl          functions of lists, a tree among them (since 2.7.0)
+    inplace.pl        lists changed in place (since 2.22.0)
     predicates.pl     predicates of a Prolog system: the first program
                       of systems code (since 2.32.0)
+  plan/
+    sheet.pl          a function as facts, and the rules that make it a program
+    ask.pl            method A: the model gives the facts of a sheet
+    derive.pl         method B: the model gives definitions and facts
+    infer.pl          the search for a definition from facts
+    tasks.pl          tasks with cases, and schema.json the sheet's form
   c/
     codegen.pl        C code from a written requirement, C99 to C23 (--std)
     run.pl            its command line
@@ -53,6 +63,14 @@ coding/
     httpd_core.pl     its pages, JSON, backend call and SSE synthesis
     derive_note.pl    method B's programs for the task's functions, the note
     prompts/python.md Python's guide, sent with CODING_ENDPOINT_PYTHON_GUIDE=on
+                      (endpoint/README.md names the other files)
+  repo/               the loop over a repository: it takes an open item, has the
+                      change written by rules or by a model, tests and
+                      documents it
+  workflow/           bugyguard: a task in words made a change of a
+                      repository (workflow/README.md)
+  install/            the client installers (below)
+  bench/              the benchmarks (below)
 ```
 
 A new language is a new directory with a `codegen.pl` module beside this
@@ -141,7 +159,9 @@ the rules' work, and the reference says what it must do.
   `INT64_MIN / -1` and `PG_rem()` answers 0 for `INT64_MIN % -1`,
   `PG_trunc()` refuses a double outside the range before the cast, each
   float result goes through `PG_f()`, and `#pragma STDC FP_CONTRACT OFF`
-  keeps `a * b + c` two roundings. A raise is a `longjmp` to the
+  keeps `a * b + c` two roundings. A loop is a `while (true)` that asks the
+  IR's condition first in its body: C17 lets a compiler take any other loop
+  for one that ends. A raise is a `longjmp` to the
   `jmp_buf` `PG_handler` points at, the kind in `PG_raised`. A keyword, a
   name of the standard library (`remainder`, `exp`, `abs`, ...) or a
   name ending in `_t` takes `_`; every function has a prototype, and a
@@ -183,7 +203,8 @@ the rules' work, and the reference says what it must do.
   adaptations Cicilang's safe part requires (the `PG_block` memory list and
   the `PG_str`/`PG_list` pointers live in `uintptr_t` slots and are cast at
   use), and runs the result through Cicilang's `bin/cicilang` (checkout from
-  `CICILANG_HOME`, `cicilang_home(Dir)`, or the usual checkout places; the
+  `CICILANG_HOME`, `cicilang_home(Dir)`, or the usual checkout places, or the
+  command that `CICILANG_BIN` names by its path or by its name on the `PATH`; the
   compiler wrapper and the target's `-I` expose the checkout's
   `library/ccllib`, Cicilang's standard library for C). `program_run` and
   `program_source` take target `cicilang`; `cicilang++` is for when a C++
@@ -225,7 +246,7 @@ writers write it.
   once from the old values, a result). Each kind is a TEMPLATE, a rule
   that builds its loop, its order of steps and its refusals in the IR;
   the model writes no control structure. The formula language is the
-  usual one (`+ - * /`, `quot`, `rem`, the comparisons, `and or not`,
+  usual one (`+ - * /`, `quot`, `rem`, `mod`, the comparisons, `and or not`,
   `abs`, `float`, `trunc`, calls of the program's other functions, and
   `if C then A else B` as a whole value, and since 2.5.0 in brackets: one
   whose branches are bools anywhere, said `(C and A) or (not C and B)`;
@@ -233,9 +254,11 @@ writers write it.
   condition, `E[if C then A else B]` being `if C then E[A] else E[B]`, so
   C is decided before the rest of E -- not in the right side of `and` or
   `or`, where it would be decided where the formula does not look, nor in
-  a range's end; eight at most in a formula); `//`, `%`, `=`, `&&`, `||`,
-  `!` and `**` are refused by name, as each means another thing in another
-  language. Since 2.6.0 a parameter or a result may be a `string`: a text
+  a range's end; eight at most in a formula); `//`, `=` and `**` are refused
+  by name, as each means another thing in another language, and a slot's
+  `&&`, `||`, `!` and `%` are read as `and`, `or`, `not` and `mod` (the
+  remainder with the sign of the right side). Since 2.6.0 a parameter or a
+  result may be a `string`: a text
   in single or double quotes in a formula (`'abc'`, with `\'`, `\"`,
   `\\`, `\n`, `\t`), `+` of two strings, the comparisons, and `len(s)`,
   `code(s, i)`, `substring(s, i, j)`, `char(n)`, `str(n)` and `int(s)`; a
@@ -261,11 +284,12 @@ writers write it.
   first example that gives a value: an input with no outcome within a
   million steps is a fault (a computation right on every example and too
   long at the top: 2.4.0's isqrt), and so is an int_overflow,
-  float_overflow, zero_division, index_error, invalid_code or not_a_number
-  no example of the function raises. A string parameter's `min` and `max`
+  float_overflow, zero_division, index_error, invalid_code, not_a_number or
+  out_of_range (of a function that it calls) no example of the function
+  raises. A string parameter's `min` and `max`
   are lengths, and its edges are `program_values/2`'s strings of a length
   inside the range and the first example's string repeated or cut to each
-  end's length (a million code points at most); a list's are lengths
+  end's length (500 code points at most); a list's are lengths
   too, its edges `program_values/2`'s lists inside the range and the first
   example's list repeated or cut to each end's length (10 000 elements at
   most), and a list of lists the empty one and the example made longer. A
@@ -273,7 +297,7 @@ writers write it.
   an index_error is no fault of a HELPER, a function another function of
   the program calls: its index is a place in a list its caller gives (a
   node of a tree), which no range of constants can say, and its callers'
-  edges and examples still run it. A range is
+  edges and examples still run it. Nor is an out_of_range. A range is
   KEPT: after the sheet's own refusals, an argument outside it raises
   `out_of_range`, so an input nothing checked is refused, never answered
   (a count up through a max the model gave would answer wrong past it).
@@ -346,8 +370,10 @@ writers write it.
   takes its place where the OUTCOMES the first question asked of the
   probe's inputs hold it too (they are held out from the search), and the
   new concepts are never asked about; else the two are run side by side on
-  24 inputs within the ranges, and the reasoning's is used where they
-  agree. The probe asks nothing of its own when the first answer gave
+  24 inputs within the ranges: the model's is kept where they agree, and
+  where they differ and it holds its own facts, and the reasoning's is
+  used where the model's does not hold them. The probe asks nothing of
+  its own when the first answer gave
   those outcomes, the new concepts of one definition are asked in ONE
   question (`CONCEPT:` before each part), and a fault is mended first
   with no question: a helper below it that the reasoning defined is given
@@ -453,12 +479,12 @@ writers write it.
   `program_derive_concepts/1` gives the concepts a program made reaches:
   the coding endpoint derives a task's functions in order, each knowing
   the concepts of the functions before it.
-- `plan/tasks.pl`: 36 tasks, each with cases whose outcomes were worked
+- `plan/tasks.pl`: 37 tasks, each with cases whose outcomes were worked
   out apart from the model and from the IR (the edges of 64 bits among
   them), 7 of them of strings since 2.6.0 (`calculate`, a calculator of a
-  text such as `12+30`, among them) and 8 of lists since 2.7.0
-  (`btree_levels`, a B-Tree's keys level by level, among them), and
-  `plan_task_check/3`, which holds
+  text such as `12+30`, among them) and 9 of lists, 8 since 2.7.0
+  (`btree_levels`, a B-Tree's keys level by level, among them) and
+  `stable_sort` later, and `plan_task_check/3`, which holds
   a planned program to them.
 
 `../tools/plan/code.pl` makes one task from a shell (`--target cocolog |
@@ -496,15 +522,21 @@ codegen_default(base_url, 'https://api.deepseek.com/v1/chat/completions').
 ```
 
 A local OpenAI-compatible server uses the same shape with
-`http://127.0.0.1:8000/v1/chat/completions`. The URL is the full request
-endpoint, not only the host or the `/v1` root.
+`http://127.0.0.1:8000/v1/chat/completions`, and is asked through no proxy.
+The URL is the full request endpoint, not only the host or the `/v1` root.
 
 `provider(P)`, `model(M)` and `base_url(U)` in a call override the facts.
 A provider chosen only in the call keeps `library(llm)`'s endpoint and
 default model unless `model(M)` or `base_url(U)` is given too. The two
 effort names are per provider, because `library(llm)` treats `effort(L)`
 and `reasoning_effort(L)` as the same level and refuses two different
-ones; both default to `none`, so a caller asks for reasoning explicitly.
+ones; both default to `low`. `none` in a call turns DeepSeek's reasoning
+off; a model of Anthropic's own has no such level and refuses the request.
+Where a model refuses the default (status 400 or 422: there are models that
+take no effort), the request is sent once more without it, and that run
+sends the model none again. An effort that the call names is obeyed.
+A host that gives no answer, or one that is no JSON, ends the run with the
+error `no_answer` and the URL, and exit 1.
 The key variable is `CODING_ENDPOINT_KEY_ENV` unless `key_env(NAME)` names
 another. Further defaults are one more `codegen_default/2` fact; the
 generator fills them in unless the caller names the same key.
@@ -543,7 +575,7 @@ COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 |---|---|
 | `--tests FILE` | run the cases in FILE after compiling |
 | `--auto-tests` | ask the model for test cases, then run them |
-| `--cases-effort L` | reasoning effort for the auto case and reference calls (default `high`) |
+| `--cases-effort L` | reasoning effort for the auto case and reference calls (default `low`) |
 | `--verify-provider P` | provider for the reference check (default: the code call's) |
 | `--verify-model M` | model for the reference check (default: a second model of the same provider where the pair is known) |
 | `--verify-base-url U` | endpoint for the verification provider |
@@ -570,8 +602,8 @@ The provider, model and base URL are one setting: a provider chosen alone
 keeps `library(llm)`'s model and endpoint for that provider, so pass all
 three when changing provider. A flag said again keeps its last value.
 `--key-env NAME` only picks the variable; the key is still read from the
-environment, never from the repository. The same overrides are available
-to a Prolog caller:
+environment, never from the repository. No program that a generator runs
+sees the variable. The same overrides are available to a Prolog caller:
 
 ```prolog
 codegen_c(Spec,
@@ -631,7 +663,7 @@ still fails, and `c_compile_check(Code, Verdict)` is the checker on its
 own (`ok`, or `fail(Diagnostic)`); it lives in `coding/compile.pl` so a
 caller can use it without the generator. `codegen_c/2,3` remains the
 one-shot call that returns a reply without compiling it. `clang` must be
-on `PATH`.
+on `PATH`; without it a run ends before the first model call.
 
 ## Tests
 
@@ -654,6 +686,9 @@ text blocks:
 9
 ```
 
+The program runs with your own rights, in the directory the generator was
+started in: nothing holds it from your files.
+
 `# input` starts a case and `# expected` starts its expected output; the
 next `# input` starts the following case. `# input` immediately followed
 by `# expected` is no input at all; a blank line between them is an empty
@@ -673,12 +708,12 @@ Each case is `case(Input, Expected)` or `case(Input, Expected, Exit)`,
 the atoms and an exit status that defaults to 0; `Input` keeps its
 newlines, and both sides are compared after trailing whitespace and final
 newlines are trimmed, as the benchmark does. One case may run for 3000 ms
-unless `--timeout` says otherwise. A wrong answer goes back to
+unless `--timeout` says otherwise, and write 4 MB. A wrong answer goes back to
 the model with the case report and the previous program, just as a failed
 compile does. A bad cases file is refused before any model call.
 
 `--auto-tests` asks the model for 6 to 10 cases in exactly this format
-before the first code call, with `high` reasoning unless
+before the first code call, with `low` reasoning unless
 `--cases-effort` names another level. It then asks a second model for an
 independent reference program from the same requirement, compiles it with
 the sanitizers, and drops every case whose expected output the reference
@@ -876,7 +911,7 @@ coding/endpoint/run-httpd.sh
 chat-completions endpoint with `deepseek-chat`; the Anthropic Messages
 wire and both URLs are set below. Restart after changing any environment
 variable. A startup line names the port and the backend; with no token the
-server warns that the port is open.
+server warns that the chat is open, and it refuses the routes of bugyguard.
 
 ```sh
 curl -s http://127.0.0.1:8787/health
@@ -884,7 +919,7 @@ curl -s -H "Authorization: Bearer $CODING_ENDPOINT_TOKEN" \
      http://127.0.0.1:8787/v1/models
 ```
 
-`/health` names the backend and the twelve models; `/v1/models` is the
+`/health` names the backend and the four models; `/v1/models` is the
 OpenAI-shaped list OpenCode and Codex read.
 
 ### Install scripts
@@ -946,7 +981,8 @@ variable. `CODING_ENDPOINT_BACKEND` is the complete endpoint
 `CODING_ENDPOINT_AUTO_MODEL` auto's; otherwise all four use
 `CODING_ENDPOINT_MODEL`. Anthropic mode translates the
 system prompt, `tool_use`/`tool_result` blocks and usage both ways;
-`reasoning_effort` is not sent because the Messages API has no such field.
+`reasoning_effort` goes out as `output_config.effort`, and a model that
+refuses the field is asked without it.
 
 Codex ends a turn when a reply has no function call. If the reply ends on
 an announcement of the next action ("I’m running the gate now"), the
@@ -957,9 +993,11 @@ returning the reply that actually calls the tool.
 
 ### Bearer tokens
 
-`CODING_ENDPOINT_TOKEN` is optional. Unset or empty, the port has no bearer
-guard and the server warns at startup. Set, every request needs
-`Authorization: Bearer TOKEN`, and `/health` answers `"auth":"bearer"`.
+`CODING_ENDPOINT_TOKEN` is optional. Unset or empty, the chat has no bearer
+guard and the server warns at startup: it runs no claim of a reply, looks
+nothing up in a repository and refuses the routes of bugyguard. Set, every
+request needs `Authorization: Bearer TOKEN`, and `/health` answers
+`"auth":"bearer"`.
 
 It may hold one token or a comma-separated list, so several clients can
 each hold a different one; spaces after commas are ignored:
@@ -991,8 +1029,8 @@ A token must hold no whitespace and no comma; commas separate entries in
 
 The list is read from the server process's environment, so restart the
 endpoint after changing it. Unset `CODING_ENDPOINT_TOKEN` only on a port
-that is already behind another guard: without it the port is open to every
-client.
+that is already behind another guard: without it the chat is open to every
+client, and the routes of bugyguard are refused.
 
 ### Environment variables
 
@@ -1004,15 +1042,16 @@ unset by the endpoint's readers.
 | `CODING_ENDPOINT_API` | `openai` | `anthropic` selects the Messages wire |
 | `CODING_ENDPOINT_BACKEND` | `https://api.deepseek.com/v1/chat/completions` (`openai`); `https://api.deepseek.com/anthropic/v1/messages` (`anthropic`) | the complete endpoint URL |
 | `CODING_ENDPOINT_KEY_ENV` | empty | no usable default; a completion fails until it is set. Holds the key itself |
-| `CODING_ENDPOINT_MODEL` | `deepseek-chat` | used by all three languages |
+| `CODING_ENDPOINT_MODEL` | `deepseek-chat` | used by each of the four models that has no variable of its own set |
 | `CODING_ENDPOINT_C_MODEL` | empty → `CODING_ENDPOINT_MODEL` | per-language override |
 | `CODING_ENDPOINT_COCOLOG_MODEL` | empty → `CODING_ENDPOINT_MODEL` | per-language override |
 | `CODING_ENDPOINT_PYTHON_MODEL` | empty → `CODING_ENDPOINT_MODEL` | per-language override |
-| `CODING_ENDPOINT_TOKEN` | empty | no bearer guard; a comma-separated list is allowed |
+| `CODING_ENDPOINT_AUTO_MODEL` | empty → `CODING_ENDPOINT_MODEL` | the same for `auto` |
+| `CODING_ENDPOINT_TOKEN` | empty | no bearer guard for the chat, and the routes of bugyguard are refused; a comma-separated list is allowed |
 | `CODING_ENDPOINT_ALLOW_ORIGIN` | `http://localhost:3000,http://127.0.0.1:3000,http://localhost:4096,http://127.0.0.1:4096` | CORS allowlist |
 | `CODING_ENDPOINT_REASONING` | `on` | `off`/`0`/`no`/`false` disables the pre-pass |
-| `CODING_ENDPOINT_REASONING_MIN` | `2` | minimum checks |
-| `CODING_ENDPOINT_REASONING_MAX` | `2` | maximum checks |
+| `CODING_ENDPOINT_REASONING_MIN` | `2` | minimum checks, of `coding/bench/v2/ir_prep.pl` only since 1.18.0 |
+| `CODING_ENDPOINT_REASONING_MAX` | `2` | maximum checks, the same |
 | `CODING_ENDPOINT_TRACE` | empty | no trace file |
 | `CODING_ENDPOINT_CONTINUE` | `on` | `off` disables the preamble continuation |
 | `CODING_ENDPOINT_CONTINUE_LIMIT` | `2` | extra backend calls after a preamble |
@@ -1023,6 +1062,8 @@ unset by the endpoint's readers.
 | `CODING_ENDPOINT_TIMEOUT` | `600` seconds | the backend call's timeout |
 | `CODING_ENDPOINT_HOST` | — | unused; `library(tcp)` binds every interface |
 
+`coding/endpoint/README.md` lists the other variables.
+
 ### Connect OpenCode
 
 ```sh
@@ -1030,7 +1071,7 @@ mkdir -p ~/.config/opencode
 cp coding/endpoint/config/opencode.json ~/.config/opencode/opencode.json
 ```
 
-That file declares the provider **Reasoning Coding Art** with all twelve
+That file declares the provider **Reasoning Coding Art** with the four
 models and their eight effort variants. Its `settings.apiKey` is
 `{env:CODING_ENDPOINT_TOKEN}` in the repository copy; an installed copy
 may carry the token literally, and it must match the running endpoint's
@@ -1057,12 +1098,12 @@ cp coding/endpoint/config/codex-reasoning.config.toml \
    ~/.codex/reasoning.config.toml
 ```
 
-The catalog is what lists the twelve models in Codex's `/model` picker.
+The catalog is what lists the four models in Codex's `/model` picker.
 In `~/.codex/config.toml`, before any table, set the top-level defaults
 and add the provider (the file `config/codex.toml` has the same text):
 
 ```toml
-model = "cocolog"
+model = "auto"
 model_provider = "reasoning"
 model_context_window = 1000000
 model_auto_compact_token_limit = 900000
@@ -1120,8 +1161,8 @@ seconds); `tail -f` it while a client runs.
 
 ## Benchmark
 
-`coding/bench/` measures DeepSeek's high reasoning against six
-no-reasoning verification loops on twelve small C tasks: the requirement
+`coding/bench/` measures one call of DeepSeek at high effort against six
+verification loops at low effort on twelve small C tasks: the requirement
 alone, the requirement with obligations derived from a hand-written
 controlled-English contract, obligations extracted from it by a model,
 obligations derived from its keywords without a model, obligations added

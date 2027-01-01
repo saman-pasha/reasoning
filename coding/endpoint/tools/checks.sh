@@ -9,8 +9,9 @@
 # files, and says the repository's closing rules it leaves open
 # (checks.pl).
 # The repository is the git top level of the current directory
-# (LOOK_REPO overrides it).
+# (LOOK_REPO overrides it); where there is none it says so, exit 2.
 set -eu
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 PARENT=$(dirname "$ROOT")
@@ -22,7 +23,7 @@ elif [ -x "$PARENT/cocolog/cocolog" ]; then
     COCOLOG=$PARENT/cocolog/cocolog
 elif [ -x "$PARENT/Projects/GitHub/cocolog/cocolog" ]; then
     COCOLOG=$PARENT/Projects/GitHub/cocolog/cocolog
-elif [ -x "$HOME/Projects/GitHub/cocolog/cocolog" ]; then
+elif [ -x "${HOME:-}/Projects/GitHub/cocolog/cocolog" ]; then
     COCOLOG=$HOME/Projects/GitHub/cocolog/cocolog
 elif command -v cocolog >/dev/null 2>&1; then
     COCOLOG=$(command -v cocolog)

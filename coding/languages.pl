@@ -28,8 +28,9 @@
 %%         the keyword reading for Python: `coding/obligations.pl' is the
 %%         C reading and keeps its name there.
 %%
-%%     codegen_language_check_key(+Base, -Trigger, -Needle)
-%%         a substring a reply SHOWS tests by, and one it RUNS tests by.
+%%     codegen_language_check_key(+Base, -Sign, -Text)
+%%         a substring a reply SHOWS a test by (Sign `shown'), or one it
+%%         RUNS its tests by (Sign `run').
 %%         A request that names tests and a reply that shows a test without
 %%         running one is the failure these exist to catch.
 %%
@@ -143,24 +144,29 @@ codegen_language_checks(Language, Checks) :-
 %% A request that names tests, and a reply that shows one without running
 %% any, is the failure these exist to catch: a test file pytest cannot
 %% collect passes nothing, and a module that does not parse fails on
-%% import. Each key is a substring the reply SHOWS a test by and one it
-%% RUNS tests by. Only Python is judged this way; a C task's cases are
-%% the benchmark's.
+%% import. A key is a substring the reply SHOWS a test by, or one it RUNS
+%% its tests by: a runner (`import unittest' alone runs none), or a search
+%% for the names that begin with `test'. The functions that hold a test are
+%% read by coding/python/codegen.pl. Only Python is judged this way; a C
+%% task's cases are the benchmark's.
 
-codegen_language_check_key(python, 'def test_', 'pytest').
-codegen_language_check_key(python, 'class Test', 'pytest').
-codegen_language_check_key(python, 'assert ', 'pytest').
-codegen_language_check_key(python, 'assert ', 'unittest').
-codegen_language_check_key(python, 'import unittest', 'unittest').
+codegen_language_check_key(python, shown, 'class Test').
+codegen_language_check_key(python, shown, 'import unittest').
+codegen_language_check_key(python, run, 'unittest.main').
+codegen_language_check_key(python, run, 'TextTestRunner').
+codegen_language_check_key(python, run, 'pytest.main').
+codegen_language_check_key(python, run, 'startswith("test').
+codegen_language_check_key(python, run, 'startswith(\'test').
 
 %% A request that asks for tests at all, as the keyword reader sees it.
 codegen_request_tests_cue(Text) :-
     downcase_atom(Text, Low),
     atom_string(Low, String),
     split_string(String, " \t\n\r.,;:!?()[]{}\"'", "", Parts0),
-    exclude(codegen_language_empty_string, Parts0, Parts),
+    exclude(codegen_language_empty_string, Parts0, Parts1),
+    findall(P, ( member(S, Parts1), atom_string(P, S) ), Parts),
     member(Word, [test, tests, pytest, unittest]),
-    memberchk(Word, Parts).
+    memberchk(Word, Parts), !.
 
 codegen_language_empty_string(S) :-
     string_length(S, 0).

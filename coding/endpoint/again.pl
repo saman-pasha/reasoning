@@ -25,6 +25,11 @@
 
 %% ep_again(+Request, :Page, -Reply)
 ep_again(Request, Page, Reply) :-
+    ep_time_page_begins,
+    ep_again_(Request, Page, Reply), !,
+    ep_time_page_ends.
+
+ep_again_(Request, Page, Reply) :-
     (   ep_client_left, ep_token_ok(Request)
     ->  ep_again_trace(Request, left, 499),
         ep_error_reply(Request, 499, 'the client ended its side of the connection before the reply', Reply)
@@ -118,5 +123,5 @@ ep_again_trace(Request, Mode, Status) :-
     (   File == '' -> true
     ;   get_time(Now), ep_session_id(Request, Session),
         json_codes(json([ts-Now, session-Session, mode-Mode, status-Status]), Cs), append(Cs, [10], Line),
-        catch(append_file_from_codes(File, Line), _, true)
+        ignore(catch(append_file_from_codes(File, Line), _, true))
     ).

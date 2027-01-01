@@ -22,12 +22,16 @@
 :- use_module(library(os)).
 :- use_module(library(process)).
 
+mc_refuse(Format, Args) :- format(atom(Msg), Format, Args), throw(mc_error(Msg)).
+
 workflow_master_run(Options, Report) :-
     get_time(T0),
     wp_opt(Options, action, validate, A0),
     mc_atom(A0, Action0),
     downcase_atom(Action0, Action),
-    memberchk(Action, [list, export, validate, run]),
+    (   memberchk(Action, [list, export, validate, run]) -> true
+    ;   throw(mc_error('action must be list, export, validate or run'))
+    ),
     wp_opt(Options, contract_file,
            'coding/workflow/suites/master_contracts.json', CF0),
     mc_atom(CF0, CFRel),
@@ -41,12 +45,13 @@ workflow_master_run(Options, Report) :-
     wp_opt(Options, out, '', Out0),
     mc_atom(Out0, OutRel),
     (   OutRel == ''
-    ->  get_time(TO), Ti is round(TO),
-        format(atom(OutRaw), 'coding/workflow/runs/master-contracts-~d', [Ti])
+    ->  wp_runs_dir('master-contracts', OutRaw)
     ;   OutRaw = OutRel
     ),
     mc_abs(OutRaw, Out),
     wp_ensure_dir(Out),
+    ( exists_directory(Out) -> true ; mc_refuse('the directory ~w cannot be made', [Out]) ),
+    catch(wp_own_out(Out, '', ['summary.json']), wp_bad_paths(NotOwn), throw(mc_error(NotOwn))),
     mc_load_contracts(ContractFile, CName, Version, Contracts),
     mc_load_bank(BankFile, BankTasks),
     mc_check_coverage(BankTasks, Contracts),
@@ -57,11 +62,11 @@ workflow_master_run(Options, Report) :-
     ),
     mc_master_bank_tasks(BankTasks, Selected0, Selected),
     (   Action == list
-    ->  mc_list_action(CName, Version, Selected, Out, Rows, Pass, Validated,
-                       Failed),
-        Exported = 0
-    ;   mc_run_artifacts(Action, Selected, Out, Rows, Exported, Validated,
-                       Failed),
+    ->  mc_list_action(Selected, Rows, Pass),
+        Exported = 0, Validated = 0, Failed = 0
+    ;   mc_run_artifacts(Action, Selected, Out, Rows, Exported, Validated),
+        %% one that has no row has failed too
+        length(Selected0, Wanted), Failed is Wanted - Validated,
         ( Failed =:= 0 -> Pass = true ; Pass = false )
     ),
     length(Selected, SelectedN),
@@ -71,7 +76,9 @@ workflow_master_run(Options, Report) :-
                         selected-SelectedN, rows-RowN,
                         exported-Exported, validated-Validated,
                         failed-Failed, tasks-Rows]),
-    wp_write_json_file(Out, 'summary.json', SummaryJson),
+    (   wp_write_json_file(Out, 'summary.json', SummaryJson) -> true
+    ;   mc_refuse('summary.json cannot be written in ~w', [Out])
+    ),
     wp_bool_json(Pass, PassJ),
     get_time(T1),
     Sec0 is T1 - T0,
@@ -87,21 +94,14 @@ workflow_master_run(Options, Report) :-
     Report = wp_report(Pass, QualityOut, Zero, master_contract, Sec, Out).
 
 %% The list action builds limited rows without generating per-task artifacts.
-mc_list_action(CName, Version, Selected, Out, Rows, Pass, Validated, Failed) :-
+%% It runs no reference, so it has validated none.
+mc_list_action(Selected, Rows, Pass) :-
     findall(Row,
             ( member(sel(Contract, Task, _Ref), Selected),
-              mc_contract_summary_row(Contract, Task, Row),
-              mc_list_row_ok(Row, true)
+              mc_contract_summary_row(Contract, Task, Row)
             ),
             Rows),
-    length(Rows, Validated),
-    Failed = 0,
-    ( Validated =:= 0 -> Pass = false ; Pass = true ),
-    wp_write_list_marker(Out, CName, Version).
-
-mc_list_row_ok(_, true).
-
-wp_write_list_marker(_Out, _CName, _Version).
+    ( Rows == [] -> Pass = false ; Pass = true ).
 
 %% master task rows and selection
 mc_select_contracts(Contracts, '', Contracts) :- !.
@@ -182,14 +182,10 @@ mc_load_contracts(File, Name, Version, Contracts) :-
     ; throw(mc_error('master contract file has no tasks'))
     ),
     forall(member(C, Contracts),
-           ( wp_json_get(C, id, '', CID0), mc_atom(CID0, CID),
-             mc_safe_id(CID),
-             mc_contract_faults(C, Faults),
-             (   Faults == []
-             ->  true
-             ;   format(atom(Msg), 'invalid master contract: ~q', [Faults]),
-                 throw(mc_error(Msg))
-             )
+           ( mc_contract_faults(C, Faults),
+             ( Faults == [] -> true ; mc_refuse('invalid master contract: ~q', [Faults]) ),
+             wp_json_get(C, id, '', CID0), mc_atom(CID0, CID),
+             ( mc_safe_id(CID) -> true ; mc_refuse('the contract id ~q is no name for a file', [CID]) )
            )).
 
 mc_load_bank(File, Tasks) :-
@@ -275,19 +271,20 @@ mc_contract_fault(C, F) :-
     ), !.
 %% ---- artifact generation ----------------------------------------------
 
-mc_run_artifacts(_Action, [], _Out, [], 0, 0, 0) :- !.
-mc_run_artifacts(Action, Selected, Out, Rows, Exported, Validated, Failed) :-
-    Selected \== [],
+%% A contract whose artifacts cannot be written has no row, and the error
+%% output says so.
+mc_run_artifacts(Action, Selected, Out, Rows, Exported, Validated) :-
     findall(Row,
             ( member(sel(Contract, Task, Reference), Selected),
-              mc_generate_one(Contract, Task, Reference, Out, Action, Row)
+              (   mc_generate_one(Contract, Task, Reference, Out, Action, Row) -> true
+              ;   wp_json_get(Contract, id, '', Id),
+                  format(user_error, "master contracts: the files of ~w cannot be written in ~w~n", [Id, Out]), fail
+              )
             ),
             Rows),
     length(Rows, Exported),
     findall(1, ( member(R, Rows), wp_json_get(R, reference_validate, @(false), @(true)) ), OkL),
-    length(OkL, Validated),
-    length(Rows, Total),
-    Failed is Total - Validated.
+    length(OkL, Validated).
 
 mc_generate_one(Contract, Task, Reference, Out, Action, Row) :-
     wp_json_get(Contract, id, '', Id0), mc_atom(Id0, Id),
@@ -305,12 +302,15 @@ mc_generate_one(Contract, Task, Reference, Out, Action, Row) :-
     wp_file(Out, 'tests', TestsDir), wp_ensure_dir(TestsDir),
     atom_concat(Id, '.py', TestName),
     wp_file(TestsDir, TestName, TestFile),
-    mc_write_test_script(TestFile, Entry, Tests),
+    wp_python_test(TestFile, Entry, Tests),
     mc_validate_reference(Out, Id, Entry, Reference, TestFile, ValPass,
                           Exit, LogTail, NTests),
     wp_bool_json(ValPass, ValPassJ),
     ( ValPass == true -> FactStatus = consistent ; FactStatus = proposed ),
     mc_fact_rows(Facts0, FactStatus, FactRows),
+    findall(1, ( member(FactRow, FactRows),
+                 wp_json_get(FactRow, status, '', untested) ), Untested),
+    length(Untested, NUntested),
     wp_json_get(Contract, spec, json([]), SpecJ),
     wp_json_get(SpecJ, methods, json([]), Methods),
     SpecArt = json([tool-bugyguard, kind-'master-spec', task_id-Id,
@@ -325,7 +325,7 @@ mc_generate_one(Contract, Task, Reference, Out, Action, Row) :-
                    count-NObg, obligations-Obgs]),
     FactsArt = json([tool-bugyguard, kind-'master-facts', task_id-Id,
                      independent- @(false), status-FactStatus,
-                     count-NFacts, facts-FactRows]),
+                     count-NFacts, untested-NUntested, facts-FactRows]),
     IrArt = json([tool-bugyguard, kind-'master-ir', task_id-Id,
                   representation-python_class_contract,
                   entry-Entry, methods-Methods,
@@ -385,23 +385,22 @@ mc_write_art(Out, Id, Kind, Json, RelFile) :-
     RelFile = Name,
     wp_write_json_file(Out, Name, Json).
 
+%% A fact is `consistent' where the reference passes a test that would fail
+%% for a program without it. The contract marks the others "tested": false:
+%% they are `untested', whatever the reference does.
 mc_fact_rows([], _, []).
 mc_fact_rows([F|Fs], Status, [Row|Rows]) :-
     wp_json_get(F, id, '', Id0), mc_atom(Id0, Id),
     wp_json_get(F, claim, '', Cl0), mc_atom(Cl0, Claim),
     wp_json_get(F, provenance, '', P0), mc_atom(P0, Provenance),
+    (   wp_json_get(F, tested, @(true), @(false))
+    ->  Status1 = untested, Evidence = none
+    ;   Status1 = Status, Evidence = reference_tests
+    ),
     Row = json([id-Id, claim-Claim, provenance-Provenance,
-                status-Status, evidence-reference_tests,
+                status-Status1, evidence-Evidence,
                 independent- @(false)]),
     mc_fact_rows(Fs, Status, Rows).
-
-mc_write_test_script(File, Entry, Tests) :-
-    atomic_list_concat(Tests, '\n', TestsText),
-    format(atom(Script),
-           'import os, sys\nsys.path.insert(0, os.getcwd())\nfrom solution import ~w\n~w\n',
-           [Entry, TestsText]),
-    atom_codes(Script, Codes),
-    write_file_from_codes(File, Codes).
 
 mc_validate_reference(Out, Id, _Entry, Reference, TestFile, Pass, Exit,
                       LogTail, _NTests) :-
@@ -413,7 +412,8 @@ mc_validate_reference(Out, Id, _Entry, Reference, TestFile, Pass, Exit,
     write_file_from_codes(SolFile, RefCodes),
     codegen_shell_quote(WorkDir, QDir),
     codegen_shell_quote(TestFile, QTest),
-    format(atom(Cmd), 'cd ~w && python3 -B ~w', [QDir, QTest]),
+    atom_concat('python3 -B ', QTest, Test), wp_closed_cmd(Test, Closed),       % the bank file's text
+    format(atom(Cmd), 'cd ~w && ~w 2>&1', [QDir, Closed]),
     catch(proc_run(Cmd, 120000, OutCodes, Exit0), E,
           (OutCodes = [], Exit0 = error(E))),
     ( integer(Exit0) -> Exit = Exit0 ; format(atom(Exit), '~w', [Exit0]) ),

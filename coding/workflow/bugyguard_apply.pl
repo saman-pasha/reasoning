@@ -3,9 +3,10 @@
 %%     cocolog -s coding/workflow/bugyguard_apply.pl -- --file SPEC.json [OPTION ...]
 %%
 %% SPEC.json is read by workflow_patch_apply/3: run (artifact dir with
-%% changes.patch and patch.json), repo (clean target git repository), and
-%% optional apply_dir, test_cmd, acceptance, commit_message,
-%% rollback_on_failure, dry_run/preview, timeout_ms, revision. Writes
+%% changes.patch and patch.json), repo (clean target git repository),
+%% test_cmd or acceptance, and optional apply_dir, commit_message,
+%% rollback_on_failure, dry_run/preview, review_source, review_gate/review
+%% (these four are true by default), timeout_ms, revision. Writes
 %% apply.json, report.json, tests.json, acceptance.json, git.json,
 %% rollback.json, backup.json.
 %%
@@ -32,23 +33,24 @@ pau_error(E) :-
     format(user_error, "error: ~w~n", [E]).
 
 pau_main(Args) :-
-    pau_parse(Args, pau_opts(File, Out0, HistFile)),
-    File \== '',
+    pau_parse(Args, pau_opts(File, Out, HistFile)),
+    (   File \== ''
+    ->  true
+    ;   wp_is_program(['bugyguard_apply.pl']),
+        throw(pau_usage('--file SPEC.json is required'))
+    ),
     (   catch(( read_file_to_codes(File, Codes), atom_codes(A, Codes),
                 json_parse(A, Spec) ), _, fail)
     ->  true
     ;   format(atom(Why), 'cannot read apply JSON ~w', [File]),
         throw(pau_usage(Why))
     ),
-    (   Out0 == ''
-    ->  pau_ensure_dir('coding/workflow/runs'),
-        get_time(T0), Ti is round(T0),
-        format(atom(Out), 'coding/workflow/runs/apply-~d', [Ti])
-    ;   Out = Out0
-    ),
-    pau_ensure_dir(Out),
     workflow_patch_apply(Spec, [out(Out), history_file(HistFile)], Report),
-    Report = wp_report(Pass, Q, Usage, _Source, TotalSec, _Out),
+    Report = wp_report(Pass, Q, Usage, _Source, TotalSec, MadeOut),
+    (   Out == '' -> ShownOut = MadeOut
+    ;   MadeOut == '' -> format(atom(ShownOut), 'none, ~w stays as it was', [Out])
+    ;   ShownOut = Out
+    ),
     wp_json_get(Q, source_run, '', SourceRun),
     wp_json_get(Q, repo, '', Repo),
     wp_json_get(Q, apply_dir, '', ApplyDir),
@@ -115,7 +117,7 @@ pau_main(Args) :-
     ; true ),
     ( Error \== '' -> format("error: ~w~n", [Error]) ; true ),
     format("tokens: ~w~ntime: ~ws~nartifacts: ~w~n",
-           [Usage, TotalSec, Out]),
+           [Usage, TotalSec, ShownOut]),
     ( Pass == true -> halt(0) ; halt(1) ).
 
 pau_bool(@(true), true) :- !.
@@ -137,9 +139,3 @@ pau_loop(['--no-history'|As], pau_opts(F, Out, _), O) :- !,
 pau_loop([X|_], _, _) :-
     format(atom(Why), 'unknown argument ~w', [X]),
     throw(pau_usage(Why)).
-
-pau_ensure_dir(Dir) :-
-    (   exists_directory(Dir)
-    ->  true
-    ;   catch(make_directory(Dir), _, true)
-    ).

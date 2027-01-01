@@ -6,8 +6,10 @@
 #   look.sh --rules WORD...   the paragraphs of CLAUDE.md that hold each word
 #
 # The repository is the git top level of the current directory
-# (LOOK_REPO overrides it); look.pl says what each mode prints.
+# (LOOK_REPO overrides it); where there is none it says so, exit 2. look.pl
+# says what each mode prints.
 set -eu
+unset CDPATH
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 PARENT=$(dirname "$ROOT")
@@ -19,7 +21,7 @@ elif [ -x "$PARENT/cocolog/cocolog" ]; then
     COCOLOG=$PARENT/cocolog/cocolog
 elif [ -x "$PARENT/Projects/GitHub/cocolog/cocolog" ]; then
     COCOLOG=$PARENT/Projects/GitHub/cocolog/cocolog
-elif [ -x "$HOME/Projects/GitHub/cocolog/cocolog" ]; then
+elif [ -x "${HOME:-}/Projects/GitHub/cocolog/cocolog" ]; then
     COCOLOG=$HOME/Projects/GitHub/cocolog/cocolog
 elif command -v cocolog >/dev/null 2>&1; then
     COCOLOG=$(command -v cocolog)

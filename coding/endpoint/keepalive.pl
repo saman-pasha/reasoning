@@ -34,6 +34,7 @@
 
 :- use_module(library(process)).
 :- use_module(library(os)).
+:- use_module('coding/shell.pl').
 
 ep_keep_max(Max) :-
     ep_env('CODING_ENDPOINT_KEEPALIVE', '12', V0),
@@ -87,14 +88,15 @@ ep_keep_codes(Codes) :-
         ep_keep_one_token(Codes, Kept)
     ->  nb_setval('$ep_keep_body', kept(Body)),
         get_time(T), nb_setval('$ep_keep_time', T),
-        catch(ep_keep_write(Body, Kept), _, nb_setval('$ep_keep_body', none))
+        ( catch(ep_keep_write(Body, Kept), _, fail) -> true ; nb_setval('$ep_keep_body', none) )
     ;   true
     ).
 
 %% the file is the conversation: its owner's alone
 ep_keep_write(File, Codes) :-
     write_file_from_codes(File, []),
-    format(atom(Cmd), 'chmod 600 ''~w''', [File]),
+    codegen_shell_quote(File, QFile),
+    format(atom(Cmd), 'chmod 600 ~w', [QFile]),
     proc_run(Cmd, 10000, _, 0),
     write_file_from_codes(File, Codes).
 
@@ -127,6 +129,10 @@ ep_keep_start(Request, Status, Resp) :-
     ;   true
     ).
 
+%% THE SESSION IS A CLIENT'S TEXT, from a header of its request: each word of
+%% the command is quoted, so the shell runs nothing of it. keepalive.sh puts
+%% it into a line of the trace, so it goes there as the inside of a JSON
+%% string
 ep_keep_spawn(Session, Body, Mark, T0) :-
     Start is truncate(T0), Part is truncate(T0 * 1000) mod 1000,
     format(atom(Word), '~w-~w', [Start, Part]),
@@ -138,10 +144,12 @@ ep_keep_spawn(Session, Body, Mark, T0) :-
     os_pid(Pid),
     absolute_file_name('coding/endpoint/closed.sh', Closed),
     absolute_file_name('coding/endpoint/keepalive.sh', Sh),
+    json_codes(Session, SCs0), append([0'"|SCs], [0'"], SCs0), atom_codes(SessionJ, SCs),
+    maplist(codegen_shell_quote, [Closed, Sh, Body, Mark, Every, Max, Pid, Url, Trace, SessionJ], [QClosed|Qs]),
+    atomic_list_concat(Qs, ' ', Words),
     %% spawned by a shell that ends at once: no child is left for the
     %% endpoint to reap
-    format(atom(Cmd), '( exec sh ''~w'' sh ''~w'' ''~w'' ''~w'' ~w ~w ~w ''~w'' ''~w'' ''~w'' ) </dev/null >/dev/null 2>&1 &',
-           [Closed, Sh, Body, Mark, Every, Max, Pid, Url, Trace, Session]),
+    format(atom(Cmd), '( exec sh ~w sh ~w ) </dev/null >/dev/null 2>&1 &', [QClosed, Words]),
     proc_spawn(Cmd, P),
     proc_wait(P, 5000, _).
 

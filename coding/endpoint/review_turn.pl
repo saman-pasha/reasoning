@@ -81,14 +81,21 @@ ep_review_command(Request, Repo, Base, N, Command) :-
     ep_tools_dir(Dir), ep_int('CODING_ENDPOINT_REVIEW_SECONDS', 180, S),
     ep_session_id(Request, Session), ep_review_text(Request, Session, File),
     ( File == none -> TextA = '' ; format(atom(TextA), ' --text ~w', [File]) ),
-    format(atom(Command), 'cd ~w && sh ~w/review.sh ~w --seconds ~w --seed ~w~w', [Repo, Dir, Base, S, N, TextA]).
+    maplist(ep_review_word, [Repo, Dir], [QRepo, QDir]),
+    format(atom(Command), 'cd ~w && sh ~w/review.sh ~w --seconds ~w --seed ~w~w', [QRepo, QDir, Base, S, N, TextA]).
+
+%% the user reads the command: a word is quoted only where the shell would
+%% read it as another
+ep_review_word(W, Q) :-
+    atom_codes(W, Cs),
+    ( member(C, Cs), \+ code_type(C, alnum), \+ memberchk(C, [0'/, 0'., 0'-, 0'_]) -> codegen_shell_quote(W, Q) ; Q = W ).
 
 :- dynamic(ep_review_words/2).    % Session, File
 
 ep_review_text(_, Session, File) :- ( ep_review_words(Session, File) -> true ; File = none ).
 
 %% ep_review_note(+Request, +Body): the user's messages of the session,
-%% kept for the review
+%% kept for the review in a file that is its owner's alone
 ep_review_note(Request, Body) :-
     (   ep_review_max(M), M > 0, ep_closing_repo(Repo), catch(review_target(Repo, _), _, fail),
         ep_json_get(Body, messages, Ms), last(Ms, L), ep_message_role(L, user),
@@ -96,7 +103,7 @@ ep_review_note(Request, Body) :-
         findall(T, ( member(X, Ms), ep_message_role(X, user), ep_review_user_text(X, T) ), Ts), Ts \== []
     ->  os_pid(Pid), atom_codes(Session, SCs), findall(C, ( member(C, SCs), ep_keep_code(C) ), Cs), atom_codes(S, Cs),
         format(atom(File), '/tmp/ep_review_~w_~w.txt', [Pid, S]),
-        atomic_list_concat(Ts, '\n', A), atom_codes(A, ACs), write_file_from_codes(File, ACs),
+        atomic_list_concat(Ts, '\n', A), atom_codes(A, ACs), ep_keep_write(File, ACs),
         retractall(ep_review_words(Session, _)), assertz(ep_review_words(Session, File))
     ;   true
     ).

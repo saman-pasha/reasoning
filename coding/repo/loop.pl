@@ -155,6 +155,7 @@
 :- use_module(library(reasoning/coding/repo/fault)).
 :- use_module(library(reasoning/coding/repo/finalize)).
 :- use_module(library(reasoning/coding/compiler/cicili)).
+:- use_module(library(reasoning/coding/shell)).
 :- use_module(library(reasoning/coding/ir/program)).
 :- use_module(library(reasoning/live)).
 
@@ -2234,9 +2235,14 @@ loop_git(Dir, Parts, Lines) :-
     exclude(==(''), Lines0, Lines),
     (   Exit =:= 0 -> true ; throw(error(loop_git(Parts, Exit, Lines), _)) ).
 
+%% The builds and the tests run programs of the tree, and a model wrote some of
+%% their text: they see none of the keys that this process asks its model with.
 loop_sh(Cmd, Seconds, Out, Exit) :-
     Ms is Seconds * 1000,
-    proc_run(Cmd, Ms, Codes, Exit),
+    codegen_env_prefix('CODING_ENDPOINT_KEY_ENV', Prefix),
+    codegen_shell_quote(Cmd, QCmd),
+    format(atom(Closed), '~ssh -c ~w', [Prefix, QCmd]),
+    proc_run(Closed, Ms, Codes, Exit),
     atom_codes(Out, Codes).
 
 loop_env(Options, Env) :-

@@ -293,7 +293,8 @@
         {
           "id": "BF-4",
           "claim": "validate() is true exactly when all B-tree invariants hold.",
-          "provenance": "task_spec"
+          "provenance": "task_spec",
+          "tested": false
         },
         {
           "id": "BF-5",

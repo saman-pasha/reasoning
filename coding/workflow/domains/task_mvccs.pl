@@ -270,7 +270,7 @@ mv_ref_line(Text, mvr(C, Committed, Staged, Readers, Out),
 mv_ref_cmd(i, Args, C, Cm, Staged, Rs, Out,
            C, Cm, Staged1, Rs, Out) :- !,
     mv_arg_key(Args, Key),
-    bt_insert_sorted(Staged, Key, Staged1).
+    ord_union(Staged, [Key], Staged1).
 
 mv_ref_cmd(c, _, C, Cm, Staged, Rs, Out,
            C1, Cm1, [], Rs, Out) :- !,
@@ -348,11 +348,21 @@ generate_trace(mvccs, Seed, Steps, _K, Ops) :-
     set_random(seed(Seed)),
     findall(op(line, json([text-Line])),
             ( between(1, Steps, _),
-              R is random(4),
+              R is random(12),
               X is random(21) - 10,
-              ( R =:= 0 -> Line = 'c' ; format(atom(Line), 'i ~w', [X]) )
+              N is random(3),
+              mv_random_line(R, X, N, Line)
             ),
             Ops).
+
+%% All six commands on three readers. observe/3 sees what r and p print: a
+%% trace of i and c alone shows the same, empty, text whatever a commit does.
+mv_random_line(R, X, _, Line) :- R < 4, !, format(atom(Line), 'i ~w', [X]).
+mv_random_line(R, _, _, 'c') :- R < 6, !.
+mv_random_line(R, _, N, Line) :- R < 8, !, format(atom(Line), 'b r~w', [N]).
+mv_random_line(R, X, N, Line) :- R < 10, !, format(atom(Line), 'r r~w ~w', [N, X]).
+mv_random_line(10, _, N, Line) :- !, format(atom(Line), 'p r~w', [N]).
+mv_random_line(_, _, N, Line) :- format(atom(Line), 'e r~w', [N]).
 
 scripted_traces(mvccs, _K, Traces) :-
     bench_cases(mvccs, Cases),

@@ -91,11 +91,11 @@ finalize_tree_open(Repo, Open) :-
 %% (2.97.0) against Base, the commit the agent's turn began at: what it
 %% committed since and what its working tree holds
 finalize_tree_open(Repo, Base, Open) :-
-    repo_git(Repo, 'status --porcelain --untracked-files=all', Lines),
+    repo_git(Repo, '-c core.quotePath=false status --porcelain --untracked-files=all', Lines),
     findall(S-P, ( member(L, Lines), fz_status_line(L, S, P) ), SPs0),
     (   Base == 'HEAD'
     ->  SPs1 = []
-    ;   format(atom(NS), 'diff --name-status ~w HEAD', [Base]),
+    ;   format(atom(NS), '-c core.quotePath=false diff --name-status ~w HEAD', [Base]),
         ( catch(repo_git(Repo, NS, NLines), _, fail) -> true ; NLines = [] ),
         findall(S-P, ( member(L, NLines), fz_name_status(L, S, P) ), SPs1)
     ),
@@ -139,7 +139,8 @@ fz_name_status(L, S, P) :-
 fz_status_line(L, S, P) :-
     atom_length(L, N), N > 3,
     sub_atom(L, 0, 2, _, XY), sub_atom(L, 3, _, 0, P0),
-    (   sub_atom(P0, B, _, _, ' -> ') -> B1 is B + 4, sub_atom(P0, B1, _, 0, P) ; P = P0 ),
+    (   sub_atom(P0, B, _, _, ' -> ') -> B1 is B + 4, sub_atom(P0, B1, _, 0, P1) ; P1 = P0 ),
+    (   atom_concat('"', P2, P1), atom_concat(P3, '"', P2) -> P = P3 ; P = P1 ),    % a name with a space
     ( memberchk(XY, ['??', 'A ', 'AM', 'AD']) -> S = added ; S = changed ).
 
 %% the kind of a change a file makes

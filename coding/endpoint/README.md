@@ -60,10 +60,14 @@ reasoning/python#max          # the note and max model effort
 reasoning/auto#none           # the task's languages, no model effort
 ```
 
-`settings.reasoningEffort` defaults to `low`, and OpenCode sends the chosen
-level as `reasoning_effort`; the endpoint forwards an explicit level
-unchanged. A request that omits the field, or sends it blank, is forwarded
-as `none`; the provider default is never used by accident. `ctrl+t` cycles
+`settings.reasoningEffort` is `low` in the shipped configuration, and OpenCode
+sends the chosen level as `reasoning_effort`; the endpoint forwards an
+explicit level unchanged. A request that omits the field, or sends it blank,
+is forwarded as `low`; the provider default is never used by accident. Where
+the backend is a Messages API, the level goes out as `output_config.effort`.
+A model that refuses this field is asked again without it, and without it from
+then on, but a level that the client or `CODING_ENDPOINT_EFFORT` names is not
+taken out: its refusal goes to the client (since 3.1.0). `ctrl+t` cycles
 effort variants on the selected model. A request that omits `stream` is
 treated as `stream: true`.
 
@@ -94,8 +98,9 @@ writes "I’m running the gate now" and stops leaves the work undone. When a
 reply with no tool call ends on an announcement of the next action, the
 endpoint puts that reply in the history, adds a nudge and asks the backend
 once more; the reply that carries the tool call is the one Codex sees. A
-reply with a tool call, a truncated reply and a final answer are returned
-unchanged. The extra calls are capped by
+reply that was cut (by the token limit, or in the middle of a word) is
+continued the same way, and the two texts are one reply. A reply with a tool
+call and a final answer are returned unchanged. The extra calls are capped by
 `CODING_ENDPOINT_CONTINUE_LIMIT` (default `2`), and
 `CODING_ENDPOINT_CONTINUE=off` turns the guard off. The same guard applies
 to OpenCode's chat route.
@@ -160,10 +165,14 @@ coding/endpoint/run-httpd.sh
 
 It listens on port `8787` unless `CODING_ENDPOINT_PORT` names another, and
 keeps what the model taught the translator in the embedded store
-`CODING_ENDPOINT_STORE` (`coding/endpoint/store`, committed: see "The
-store" below; `CODING_ENDPOINT_STORE=local` keeps it in the process alone). The
-token is required when set; without it the server warns and the port is
-open. Because the socket binds every interface, keep the token and the
+`CODING_ENDPOINT_STORE` (`coding/endpoint/store`, committed: see "The store"
+below; `CODING_ENDPOINT_STORE=local` keeps it in the process alone). The
+token is required when set. Without it the server warns: the chat and the
+Responses route are open to every client of the port, so no claim of a reply
+is run ("The claim check", below), nothing is looked up in the repository of
+`CODING_ENDPOINT_REPO`, and the routes of bugyguard are refused. `/health`
+is open in both cases; it names the backend, the models and the trace file,
+and no key. Because the socket binds every interface, keep the token and the
 port behind a firewall.
 
 Check it:
@@ -173,6 +182,56 @@ curl -s http://127.0.0.1:8787/v1/models
 curl -s http://127.0.0.1:8787/health
 ```
 
+
+## The routes of the tool bugyguard need a token
+
+`/v1/code` and each `/v1/bugyguard/...` route run the commands that a request
+names (`test_cmd`, acceptance checks, a replay), and they write and commit
+files at the paths of the request. So they are never open, as the chat route is
+when no token is set (since 3.1.0):
+
+- With no `CODING_ENDPOINT_TOKEN` each of them answers 403 and does nothing.
+- A request needs one of the tokens (401 without one). **Who holds a token can
+  run any command as the user of the endpoint**, so give it to nobody else.
+- A request from a web page (it has an `Origin` header) is answered 403 unless
+  `CODING_ENDPOINT_ALLOW_ORIGIN` names the page.
+- A path in a request is absolute, or the answer is 400: the endpoint does not
+  know the directory of its client. Paths inside a repository (`paths`, and
+  `write_dir` of a repository task) are relative to that repository as before.
+- What is wrong with a body is said by the name of the field: the answer is 400
+  with the reason in `error.message`, before anything runs or is written. So it
+  is with a field of another type (a `test_cmd` that is a list, a `dry_run`
+  that is 1) on each route, and with a missing field and an unknown target or
+  method on the routes that read the body themselves. `/task`, `/apply`,
+  `/batch` and `/bench` hand it on as a spec: what a spec lacks, and a value
+  that it cannot use (a `repo` that is 5, `targets` or an `acceptance` that is no
+  list, a `min_pass_rate` of 2), is 200 with `ok: false` and the field in
+  `error`, and nothing is written into the target. `null` is a field that is not
+  given. A truth value is `true` or `false`; those four routes and `/suite` take
+  `on`, `off`, `yes` and `no` too. A field with an unknown name is passed by, but
+  not by a `clear` of the history or of the regressions, as it would clear the
+  whole file.
+- A run that fails is answered 200 with `ok: false`. A failed test stands in
+  `test`. A run that raised, or whose file or directory cannot be used, has an
+  `error` that names the route and the reason, which the endpoint writes on its
+  standard error too. What such a run has written stays.
+- The commands of a request, the reference programs of a suite file and the
+  checks of a claim run without the endpoint's sockets, and without
+  these variables: `CODING_ENDPOINT_TOKEN`, `CODING_ENDPOINT_KEY_ENV`,
+  `CODING_ENDPOINT_IR_KEY`, `REASON_LIVE_KEY`, `LOCAL_API_KEY`, `ANTHROPIC_API_KEY`
+  and `OPENAI_API_KEY`. A key in another variable is seen by them. This keeps a key
+  out of a log; it is no wall: a command runs as the user of the endpoint, and
+  that user can read the environment of each process of its own (`/proc`).
+- Each run has a directory of its own for its artifacts, readable by the
+  endpoint's user alone: under `CODING_ENDPOINT_CODE_DIR`, else
+  `/tmp/coding-endpoint-code-<time>`. The reply names it in `artifacts`, and
+  nothing removes it. An action that only reads (`list`, `stats`, `select`,
+  `verify`, `diff`) makes none, and `artifacts` is empty; the `list` of the
+  master contracts alone makes one, for its summary.
+- One request is served at a time. A client that left before its turn costs no
+  work. One that leaves during the work and sends the same request again gets the
+  reply of the run that was made, and the run is not made twice ("A reply that comes
+  too late is kept", below).
 
 ## Bugyguard coding route: `POST /v1/bugyguard/code` (alias `/v1/code`)
 
@@ -190,7 +249,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/code \
 ```
 
 Body: `prompt` (or `messages`), optional `language` or `targets`
-(`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`,
+(`cocolog,python,c`), `method` (`plan` or `derive`), `repairs`, `name`
+(where it is not given, the name of the prompt's signature, else `task`),
 `write_dir` (also write generated sources into that workspace directory),
 `charter` (caller-supplied task charter JSON, skipping model extraction),
 `sheets` (caller-supplied method-A plan sheets JSON object
@@ -213,24 +273,26 @@ external test, default 0), `cache`
 (default true; false disables the verified knowledge cache), `refresh_cache` (true bypasses a cached entry and
 stores the new verified facts), `test_cmd` and `test_timeout` (shell command
 to run in the workspace after apply, with its log captured).
-Reply: `tool: bugyguard`, `ok`, `method` (effective method, `plan` when
-sheets are supplied), `knowledge_source` (`model`, `cache` or `supplied`),
-`cache`, `test_pass`, `test`, `embed`, `rollback_on_failure`, `rolled_back`,
-`quality`
-(proof/execution/transformations, `applied`, `conflicts`, `replace`,
-`test`, `test_pass`, `cache`, `edge_cases`, `edge_cases_skipped`, `calls`,
-`rollback_on_failure`, `rolled_back`, `rollback`), `tokens`, `total_seconds`, `artifacts`
-directory, `verification` (`generation_pass`, `internal_consistency_pass`,
+Reply: `tool: bugyguard`, `version`, `ok`, `prompt`, `method` (effective
+method, `plan` when sheets are supplied), `knowledge_source` (`model`, `cache`
+or `supplied`), `cache`, `test_pass`, `test`, `write_dir`, `replace`, `embed`,
+`rollback_on_failure`, `rolled_back`, `written`, `applied`, `conflicts`,
+`charter`, `git`, `git_committed`, `limits`, `patch` (unified `changes.patch`
+metadata), `repairs`, `tokens`, `total_seconds`, `artifacts` directory,
+`files` with `file`, `language`, `source`, and `quality`, the report of the
+run. In `quality` stand, beside proof/execution/transformations and the
+fields of the same name as above: `faults` (what is wrong with the facts or with
+the program made of them; it is there only then, and a failed test is in `test`,
+a file in the way in `conflicts`), `edge_cases`, `edge_cases_skipped`, `calls`,
+`rollback`, `verification` (`generation_pass`, `internal_consistency_pass`,
 `external_test_status`, `external_test_pass`, `independently_verified`,
 `semantic_review_status`, `accepted`, `closure_review_only`), `evidence`
 statuses (`proposed`/`consistent`/`target_equivalent`/`externally_verified`/
 `adversarially_reviewed`/`rejected`; model examples are consistent, not
-independently verified), `semantic_review` status (`not_run` until the
-separate semantic route runs),
-`workspace_verification` / `workspace_pass` when `write_dir` is used,
-`charter`, `applied`, `conflicts`, `git`, `git_committed`, `limits`,
-`patch` (unified `changes.patch` metadata), `repairs`, and `files` with
-`file`, `language`, `source`. Workspace runs write `changes.patch` and
+independently verified) with the status of the semantic review in
+`evidence.semantic_review` (`not_run` until the separate semantic route runs),
+and `workspace_verification` / `workspace_pass` when `write_dir` is used.
+Workspace runs write `changes.patch` and
 `patch.json` (new files from `/dev/null`, replaced/embedded files from the
 pre-write snapshot), applicable with `git apply` or `patch -p1` from the
 workspace root; runs without `write_dir` report a disabled empty patch. A free-form prompt without a signature line first gets a
@@ -243,9 +305,12 @@ corrected method-A fact sheets (never code), validates them with the plan
 rules, restores the workspace snapshot and reruns; `repairs.json` records
 each attempt and top-level `repairs` returns it. `git.json` records repository root, HEAD before/after, applied files
 and optional commit status; a requested commit only runs after the task and its
-tests pass. Embed mode appends a marked block or replaces the existing block
-for the function (`embedded` / `embedded_updated`), saving a diff and
-reporting a conflict for an unterminated block. Every target and workspace
+tests pass. Embed mode adds a marked block, or replaces the existing block for
+the function (`embedded` / `embedded_updated`, `same` where its text is there
+already), and saves a diff. The block stands at the end of the file, and in a
+Python script before the first line after its last definition that calls
+something. An unterminated block and a name that the file defines too are
+conflicts. Every target and workspace
 verification run checks the sheet examples plus generated boundary edge calls
 against the IR reference (`edge_cases`); with `rollback_on_failure`, a failed
 run restores pre-existing workspace files from `backup/` and removes new
@@ -254,16 +319,17 @@ verified facts under `~/.local/state/bugyguard/cache/` (override
 `BUGYGUARD_CACHE_DIR`); a repeat prompt rebuilds from cache with zero model
 calls. Caller-supplied `sheets` bypass the cache and run offline. Test-command
 results are written to `tests.json` / `tests.log` with `configured`, `status`
-(`passed`/`failed`/`not_configured`) and `independent`; missing tests are
-`status: not_configured`, `test_pass: false`, and `verification.independently_verified:
-false` (overall `ok` can still reflect internal consistency only). A failing
+(`passed`/`failed`/`not_configured`, and `skipped` where a test command was
+given and the run failed before it) and `independent`; missing tests are
+`status: not_configured`, `test_pass: false`, and
+`verification.independently_verified: false` (overall `ok` can still reflect
+internal consistency only). A failing
 command is preserved as a counterexample and makes `ok` false; failing calls
 or tests also write executable `counterexamples/regressions.json` +
 `python-regressions.py` / `reproduce-test.sh`. Runs append one record to
 `~/.local/state/bugyguard/history.jsonl` (override with `BUGYGUARD_HISTORY`).
-Artifacts go to `CODING_ENDPOINT_CODE_DIR` when set, else
-`/tmp/coding-endpoint-code-<time>`. Model calls inside the route are
-facts/definitions for the workflow; no model writes the returned source.
+Model calls inside the route are facts/definitions for the workflow; no model
+writes the returned source.
 
 ## Bugyguard task bundle route: `POST /v1/bugyguard/tasks`
 
@@ -287,8 +353,9 @@ Each task may override `prompt`, `name`, `method`, `repairs`, `targets`,
 `charter`, `sheets`, `replace`, `embed`, `paths` (for example separate
 `lib/double.py` and `lib/triple.py` files), and the reasoning/edge controls. Each task runs in its own `tasks/task-N/`
 artifact directory; after all tasks pass the shared `test_cmd` runs once in
-the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `ok`,
-`tasks_requested`, `tasks_completed`, `tasks` summaries, `test_pass`, `test`,
+the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `version`, `ok`,
+`tasks_requested`, `tasks_completed`, `tasks` summaries, `write_dir`,
+`test_pass`, `test`,
 `rolled_back`, `rollback_on_failure`, `git`, `git_committed`, `limits`,
 `patch` (aggregated task patch metadata), `quality`,
 `tokens`, `total_seconds`, `artifacts`. The bundle writes `report.json`,
@@ -296,7 +363,11 @@ the workspace. Reply: `tool: bugyguard`, `kind: bundle`, `ok`,
 `rollback_on_failure` restores the earliest workspace snapshots and writes
 `rollback.json`; failing bundle tests are preserved under `counterexamples/`.
 With `commit_message`, applied files from all tasks are committed after the
-bundle test passes. History gets the task records and a `kind: bundle` record
+bundle test passes, by the rules in `coding/workflow/README.md`: a file that was
+changed after the run wrote it is not committed, and where a hook puts another
+text into the commit, `ok` is false and the commit stays. The test, the commit
+and the workspace are the bundle's: a task that has `test_cmd`, `test_timeout`,
+`commit_message`, `rollback_on_failure` or `write_dir` of its own is an error. History gets the task records and a `kind: bundle` record
 with `git_committed`/`commit_hash`. Test reports include `log_tail` and
 `log_chars` for failure evidence.
 
@@ -332,20 +403,22 @@ commit until independent closure review accepts; reject with no commit and
 optional rollback on failure), `regressions` / `regression` with
 `regression_file` (load/replay stored failing acceptance checks for the same
 repo/task id and record new failures in the persistent JSONL regression
-store), and `manifest: true` (create `<artifacts>/manifest.json` after all
+store; they need the `id`), and `manifest: true` (create `<artifacts>/manifest.json` after all
 artifacts and return top-level `manifest` with `created`/`file`/`file_count`).
 Repository tasks default to `dry_run: true`, `review_gate: true` and
-`rollback_on_failure: true`; explicit `"dry_run": false` authorizes direct
-target writes/commit. A dry run requires a clean target repository, clones it
+`rollback_on_failure: true`; explicit `"dry_run": false`, or
+`"patch_only": false` alone, authorizes direct target writes/commit, and not
+beside a `true` of the other name. A dry run requires a clean target repository, clones it
 under `<artifacts>/work/repo`, runs the bundle/tests/acceptance there without
 committing, and leaves the target repository untouched; closure and quality
 record `dry_run`, `target_unchanged`, `work_repo`, `workspace`,
 `target_workspace` and `patch_apply_dir`, and `changes.patch` applies to the
 target repository root or under `patch_apply_dir`. `write_dir`, `paths`,
-`notdone_file` and apply patch paths are canonicalized with `realpath -m` and
-must stay under the repository: `..` traversal, outside absolute paths and
-symlink escapes fail before execution. Reply: `tool: bugyguard`,
-`kind: repo-task`, `ok`, `task_id`, `objective`, `repository`,
+`notdone_file` and apply patch paths are resolved with every link followed and
+must stay under the repository: `..` traversal, outside absolute paths, symlink
+escapes, targets in `.git` and a `write_dir` in a submodule fail before execution.
+Reply: `tool: bugyguard`, `kind: repo-task`, `version`, `ok`, `task_id`,
+`objective`, `repository`,
 `revision_before`/`revision_after`, `branch_before`/`branch_after`,
 `selection`, `tasks_requested`/`tasks_completed`, `test_pass`, `test`,
 `rolled_back`, `git_committed`, `git`, `patch`, `repairs`, `regressions`,
@@ -355,7 +428,8 @@ symlink escapes fail before execution. Reply: `tool: bugyguard`,
 `acceptance`, `closure`, `error`, `quality`, `tokens`, `total_seconds`,
 `artifacts`. Artifacts include `charter.json`, `selection.json`,
 `discovery.json` (tracked count, symbols, target files, related files, test
-files, manifests, `analysis: lexical_symbol_import_graph`, languages,
+files, manifests, `analysis` (`cocolog_clause_graph_plus_lexical` where the
+repository has Prolog files, else `lexical_symbol_import_graph`), languages,
 symbol definitions, references, resolved imports and impacted files), `acceptance.json` (per-check command, exit, expect_exit,
 pass, log, log_chars, log_tail), `changes.patch` / `patch.json`, `task.json`
 closure embedding `patch`, `repairs`, `regressions` and optional review-gate
@@ -377,13 +451,17 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/manifest \
 
 Body: `run` or `dir` (artifact directory), optional `manifest` (default
 `<dir>/manifest.json`), `action` (`verify` default, `create`, `list`,
-`diff`), optional `ignore` list of relative paths excluded from
-scans/manifest rows, and `base` / `base_manifest` (file or directory base
-manifest for `diff`; a directory resolves to its `manifest.json`).
+`diff`), optional `ignore` list of relative paths (a directory with all that is
+below it) excluded from scans/manifest rows, and `base` / `base_manifest` (file
+or directory base manifest for `diff`; a directory resolves to its
+`manifest.json`).
 `create` writes manifest JSON (`tool`, `kind`, `version`, `root`, `created`,
 `algorithm: sha256`, `file_count`, `total_bytes`, `files` rows with `path`/
-`bytes`/`sha256`) excluding the manifest itself; `list` computes current
-rows without writing; `verify` compares current files and reports
+`bytes`/`sha256`) excluding the manifest itself and git's index
+(`.git/index`), and writes over no file but an earlier manifest. `bytes` and
+`sha256` are of the bytes of a file; a symbolic link is a row with `bytes` 0 and
+the SHA-256 of `symlink:` and its text, and is never followed. `list` computes
+current rows without writing; `verify` compares current files and reports
 `verified`, `missing`, `changed`, `extra`, `missing_files`, `changed_files`,
 `extra_files`, `manifest_exists`, `error` and `ok` (false on mismatch or
 missing manifest/dir); `diff` reports `base`, `base_exists`,
@@ -401,7 +479,8 @@ valid even with differences. Reply: `tool: bugyguard`, `kind: manifest`,
 [--run DIR|--dir DIR] [--manifest FILE] [--ignore PATH] [--base FILE]
 [--create|--verify|--list|--diff] [--out DIR]`.
 Independent review adds `manifest_artifact` when `<run>/manifest.json`
-exists (verifying with `review.json` ignored).
+exists (verifying with the files ignored that this tool writes there later: its
+reviews, and the report of a campaign's suite).
 
 ## Bugyguard NOTDONE board route: `POST /v1/bugyguard/notdone`
 
@@ -418,20 +497,22 @@ Body: `file` or `repo` (uses `<repo>/NOTDONE.md`), `action` (`list` default
 or `select`), optional case-insensitive `query`, `id` (item SHA-256),
 `index` (1-based), and `limit` (list default 200). Items include `index`,
 `id`, `line`, `lines`, `title`, `text`; `select` requires `query`, `id` or
-`index` and returns the first match as `selected`/`items` or fails explicitly
-when unmatched. Reply: `tool: bugyguard`, `kind: notdone`, `version`, `ok`,
+`index` and returns the first item that agrees with every one of them that is
+given, as `selected`/`items`, or fails explicitly when unmatched. An `index` or
+a `limit` that is no whole number is refused. A file that holds a NUL (one in
+UTF-16, for example) is refused. Reply: `tool: bugyguard`, `kind: notdone`, `version`, `ok`,
 `action`, `file`, `file_exists`, `file_lines`, `total`, `matched`, `count`,
 `limit`, `query`, `id`, `index`, `items`, `selected`, `error`,
 `total_seconds`, `artifacts`, `summary_file` (`summary.json`). CLI equivalent:
 `coding/workflow/bugyguard_notdone.pl -- [--repo PATH|--file FILE]
 [--list|--select] [--query TEXT] [--index N] [--id HASH] [--limit N]
 [--out DIR]`. Repository task specs with `select` may omit `objective` and
-`prompt`; the selected item text becomes the effective task prompt/objective.
+`prompt`: the text of the selected item, without its mark, is then the prompt.
 
 ## Bugyguard independent review route: `POST /v1/bugyguard/review`
 
-Reviews a completed run directory (prompt, bundle, repository task or patch
-apply) from its artifacts and git evidence without a model:
+Reviews a completed run directory (prompt, bundle, repository task, patch apply
+or batch, campaign) from its artifacts and git evidence without a model:
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/bugyguard/review \
@@ -443,7 +524,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/review \
 Body: `run` or `run_dir` (required run artifact directory), optional
 `out_file` (review JSON path; default `RUN/review.json`) and optional
 `manifest` boolean (default false; when true creates/refreshes
-`RUN/manifest.json` after writing the review JSON, sealing the run). The review detects
+`RUN/manifest.json` after writing the review JSON, sealing the run, also a run
+that failed, but not where its manifest does not match or is gone). The review detects
 the mode (`prompt`, `bundle`, `repo-task`, `patch-apply`, `patch-batch`
 or `campaign`), re-checks report flags against artifacts, task/campaign
 reports, workspace files, evidence, manifest (when present), tests,
@@ -469,7 +551,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/semantic \
 ```
 
 Body: `run` or `run_dir` (completed run artifacts), optional `out_file`
-(default `RUN/semantic_review.json`) and `probe_limit` (default 24). Reply:
+(default `RUN/semantic_review.json`) and `probe_limit` (default 24, at most
+1000). Reply:
 `tool: bugyguard`, `kind: semantic-review`, `version`, `ok`,
 `run`, `target_kind`, `status` (`adversarially_reviewed`,
 `consistent_only`, `externally_verified`, `rejected` or `not_verified`),
@@ -479,7 +562,8 @@ Body: `run` or `run_dir` (completed run artifacts), optional `out_file`
 calls/targets; repository runs include fresh gate rows), `unresolved_risks`,
 `review_file` and `seconds`. Consistency-only review never claims
 independent acceptance. It refreshes
-`RUN/manifest.json` when present; CLI equivalent
+`RUN/manifest.json` where that matched before the review. Of a sealed run that
+does not match, nothing is run, and the run is rejected. CLI equivalent
 `coding/workflow/bugyguard_semantic.pl -- --run DIR [--out FILE]
 [--probe-limit N]`.
 
@@ -498,7 +582,8 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/apply \
 
 Body: `run` (source artifact directory with `changes.patch` and `patch.json`),
 `repo` (clean target git repository), optional `apply_dir` (defaults to the
-source repo-task closure's `patch_apply_dir` or the repo root),
+source repo-task closure's `patch_apply_dir`, to the `apply_dir` of a source that
+is an apply itself, or to the repo root),
 `review_source` (default true; requires the source run to pass independent
 review before touching the target; false bypasses and records it skipped),
 `test_cmd`, `acceptance`, `commit_message`, `rollback_on_failure`,
@@ -510,12 +595,17 @@ apply-closure review accepts; reject with no commit and rollback on failure
 unless disabled), `manifest:
 true` (create `<artifacts>/manifest.json` and return top-level `manifest`),
 and `regressions` / `regression` with
-`regression_file` and optional `task_id` (load/replay stored failing checks
+`regression_file` and `task_id` (load/replay stored failing checks
 for the target repo/task id and record new failures in the persistent JSONL
-regression store). The route snapshots touched files under `backup/`, runs
+regression store; refused where neither `task_id` nor the source task's `id` names
+the task). The route snapshots touched files under `backup/`, runs
 `git apply --check` and `git apply`, verifies applied files against source
 workspace files, runs tests/acceptance through the acceptance wrapper,
-commits on success, and rolls back on failure when requested. Reply:
+commits on success, and on failure gives the target back unless the body says
+`"rollback_on_failure": false`. A file that somebody changed after the patch was
+applied is left: its row in `rollback` says `changed_since`, and `rolled_back`
+is false. At least one check is required: `test_cmd`, `acceptance`, or a stored
+check that `regressions` loads. Reply:
 `tool: bugyguard`, `kind: patch-apply`, `version`, `ok`, `source_run`, `repo`,
 `apply_dir`, `workspace`, `dry_run`, `target_unchanged`, `work_repo`,
 `target_workspace`, `revision_before`/`revision_after`,
@@ -547,14 +637,17 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/batch \
 Body: non-empty `runs` (aliases `patches`) list of source run directories or
 `{"run":"...","apply_dir":"..."}` objects; `repo` (clean target git
 repository); `review_source`/`require_review` (default true, every source
-must pass independent review); optional `test_cmd`, `test_dir`,
-`acceptance`, `commit_message`, `rollback_on_failure`, `dry_run`/`preview`,
-`review_gate`/`review` (defer the combined commit until independent
+must pass independent review); `test_cmd`, `acceptance` or a stored check, at
+least one of them; optional `test_dir`, `commit_message`, `rollback_on_failure`
+(default true), `dry_run`/`preview`
+(default false: a batch writes into the target, where `/apply` and `/task` make a
+dry run unless told otherwise),
+`review_gate`/`review` (default false: defer the combined commit until independent
 batch-closure review accepts; reject with no commit and optional rollback),
 `manifest: true` (create `<artifacts>/manifest.json`, return top-level
 `manifest`), `timeout_ms`, `revision`, `regressions`/`regression`,
 `regression_file` and
-`task_id`. Each source patch is applied sequentially in a staging clone to
+`task_id` (regressions need it). Each source patch is applied sequentially in a staging clone to
 prove composition; the combined patch is applied once to the target with
 all-file backup/rollback. Reply: `tool: bugyguard`, `kind: patch-batch`,
 `version`, `ok`, `source_runs`, `source_count`, `sources` (per-source
@@ -587,12 +680,17 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/bench \
 ```
 
 Body: `name`, `repeat` (default 1), `review` (default true), `cache`
-(default false), optional `baseline` (path to a previous `campaign.json`),
-optional `resume` (path to a previous `campaign.json`; accepted passing rows
-with matching index/repeat/arm/kind/name/task_hash and existing artifacts
+(default false: each repeat asks the model again; true lets a run take replies
+and verified plans from files), optional `baseline` (path to a previous
+`campaign.json`),
+optional `resume` (path to a previous `campaign.json`, or to the `rows.jsonl` of a
+campaign that was ended before its last task; accepted passing rows
+with matching index/repeat/arm/kind/name/task_hash, of the same model with the
+same settings, and with existing artifacts
 are reused and marked `resumed_from`, failed/changed/missing tasks rerun;
-when a sibling `manifest.json` exists it is verified with `review.json`
-ignored first, and a failed manifest forces all rows to rerun),
+when a sibling `manifest.json` exists it is verified first, without the review
+and the reports that can stand beside it, and a failed manifest forces all
+rows to rerun),
 optional `only` / `skip` task-name filters (arrays or comma-separated
 strings; original expanded task indices are preserved), optional `fail_fast`
 boolean (stop after first rejected task row), optional `min_pass_rate`
@@ -602,10 +700,11 @@ rate, stopped fail-fast campaigns still fail), optional `manifest: true`
 non-empty `tasks`:
 `kind: prompt` (prompt/method/sheets/paths/targets/
 budgets), `kind: repo-task` (repository task spec fields), `kind: m`
-(model-only arm: prompt/m_prompt, language, path, test_cmd, optional
+(model-only arm: prompt, language, path, test_cmd, optional
 system/test_timeout), or `kind: pair` (expanded to an E prompt task and an M
 task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
-`kind: campaign`, `version`, `ok`, `name`,
+`kind: campaign`, `version`, `ok`, `name`, `model` (the model that answered
+and its settings, never the key), `effort_refused`,
 `repeat`, `task_count`, `total_tasks`, `passed`, `failed`, `pass_rate`,
 `min_pass_rate`, `tasks` summaries
 (runs/passed_runs/pass_at_1/arm/review_verdict/tokens/seconds), `pairs`
@@ -614,7 +713,7 @@ task sharing test_cmd and inferred paths/m_prompt). Reply: `tool: bugyguard`,
 `have_reply`/`code_chars`), `review_metrics` (`passed`, `failed`, `total`,
 `findings`), `totals`, `baseline` (matched tasks and per-task/aggregate
 deltas including `review_failed` or null), `resume` (`file`, `previous_rows`,
-`reused`, `rerun`, `total_rows`, `manifest`, `manifest_status`,
+`reused`, `rerun`, `total_rows`, `other_model`, `manifest`, `manifest_status`,
 `manifest_error`, `manifest_file_count` or null), `filters` (`only`/`skip`
 lists),
 `fail_fast`, `stopped_early`, `expected_tasks`, `manifest` (when requested),
@@ -630,8 +729,8 @@ equivalent: `coding/workflow/bugyguard_bench.pl -- --file SUITE.json
 
 Lists, exports or validates the built-in 30-task E-vs-M programming bank
 (6 easy, 8 medium, 8 hard, 6 expert, 2 master — including B-Tree and
-MVCC/ACID master tasks with invariant/mutation suites of 30 and 45 entries
-respectively):
+MVCC/ACID master tasks with invariant/mutation suites of 30 and 48 entries
+respectively; both arms get one task text, see `coding/workflow/README.md`):
 
 ```sh
 curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
@@ -643,10 +742,15 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/suite \
 Body: `action` (`list` default, `export`, `validate`, `report`, `run`),
 optional `difficulty` (`all` default, `easy`, `medium`, `hard`, `expert`,
 `master`), `category`, `id`, `limit`, `name` (exported campaign name),
-`repeat` (default 1), `repairs` (default 2), `suite_file` (alternate bank
+`repeat` (default 1), `repairs` (default 2), `test_repairs` (default 0: the
+tries that arm E has after a failed hidden test, where arm M has none; each of
+these numbers is refused where it is no integer), `suite_file` (alternate bank
 JSON), `campaign` / `campaign_file` (campaign.json for `report`),
 `resume`/`resume_file`, `fail_fast`, `review`, `cache` and `manifest` for
-`run`. Reply: `tool: bugyguard`, `kind: suite`, `version`, `ok`, `action`,
+`run`. Reply: `tool: bugyguard`, `kind: suite`, `version`, `ok`, `model`,
+`effort_refused`, `bank_version`, `test_repairs`, `e_answered`, `m_answered`,
+`e_no_reply`, `m_no_reply` (the rates are the accepted rows over the answered
+ones), `action`,
 `bank_file`, `difficulty`, `category`, `id`, `limit`, `total`, `matched`,
 `selected`, `suite_name`, `suite_file`, `tests_dir`, `exported`,
 `validated`, `failed`, `validation` rows
@@ -702,15 +806,24 @@ Body: optional `file` (history JSONL; default
 (recent rows, default 10), and filters `kind` (prompt, repo-task,
 patch-apply, patch-batch, bundle, campaign...), `repo`, `task_id`/`task`,
 `dry_run` (bool), `pass` or `failed` (bool), `since` and `until` (Unix
-timestamp bounds), `action` (`stats` default, `clear` matching entries with
-`<file>.bak` backup while preserving nonmatching/invalid lines, `list`
+timestamp bounds), `action` (`stats` default, `clear` matching entries while
+preserving nonmatching/invalid lines, `list`
 matching raw records up to `limit`, or `export` all matching valid entries as
-JSONL), and `export_file` (action export destination). Reply:
+JSONL), and `export_file` (action export destination). A clear with no filter
+takes every entry, and it does not read `limit`, which is no filter. It keeps the
+history of before in `<file>.bak`, or the first
+free one of `<file>.bak.1`, `<file>.bak.2` and so on (`backup_path`). `repo` is an
+absolute path. A filter value that cannot be read gives `ok: false` with `error`.
+A clear with a field that is none of these, or with an empty text for the file or a
+filter, is refused (400), and so is one whose only filter is null: nothing is cleared.
+Reply:
 `tool: bugyguard`, `kind: history`, `version`,
 `ok`, `file`, `file_exists`, `action`, `removed`, `remaining`,
 `remaining_lines`, `backup_path`, `scanned` (valid entries before filters),
-`entries` (matching entries), `filtered_out`, `invalid`, `passed`, `failed`,
-`pass_rate`, `filters` (active filter values, null when unset), `dry_runs`
+`entries` (matching entries), `filtered_out`, `invalid`, `runs`, `passed`,
+`failed`, `pass_rate` (these four and `metrics` count a repository task once, and
+not again by its bundle and prompts), `filters` (active filter values, null when
+unset), `dry_runs`
 (`total`/`passed`/`failed`), `metrics` (calls/prompt_tokens/
 completion_tokens/model_seconds/total_seconds), `cache` and `sources`
 counts, `kinds` aggregates, `review`, `repairs`, `regressions`, `records`
@@ -737,22 +850,28 @@ curl -s http://127.0.0.1:8787/v1/bugyguard/regressions \
 Body: `action` (`stats` default, `list`, `clear`, `replay`, `export`,
 `import`), optional `file` / `regression_file` (default
 `~/.local/state/bugyguard/regressions.jsonl` / `BUGYGUARD_REGRESSIONS`),
-`repo`, `task_id`, `limit` (list/replayed records, default 200),
+`repo` (an absolute path), `task_id`, `limit` (records of a list, default 200;
+checks of a replay, default all, and `limit` is then null in the reply; a clear
+does not read it),
 `timeout_ms` (replay timeout, default 120000), `export_file` (action export:
 write filtered matching JSONL there), and `import_file` (action import: merge
-validated unique JSONL records, backing up an existing store to
-`<file>.bak`). `action: replay` requires `repo` (existing directory) and runs
-matching stored commands there, recording expect/actual exit, pass and log
-tail per row. Reply: `tool: bugyguard`, `kind: regressions`, `version`,
+validated unique JSONL records). `action: replay` requires `repo` (existing
+directory) and a store that exists, and runs each matching stored command in the
+directory below `repo` where the check ran (`dir` of the record), recording
+expect/actual exit, pass and log tail per row; it does not pass where a line of
+the store is no record (`invalid`). Reply: `tool: bugyguard`, `kind: regressions`, `version`,
 `ok`, `action`, `file`, `file_exists`, `entries`, `invalid`, `matched`,
 `removed`, `remaining`, `limit`, `timeout_ms`, `replayed`, `replay_passed`,
 `replay_failed`, `replay` rows, `export_file`, `export_exists`, `exported`,
 `import_file`, `import_exists`, `import_scanned`, `imported`,
 `import_duplicates`, `repos`, `tasks`, `records`, `backup_path`,
-`total_seconds`, `artifacts`, `summary_file` (`summary.json`). Clear creates
-`<file>.bak` before rewriting remaining records; import preserves existing
-bytes and backs up before appending, while invalid transfer inputs fail
-without modifying the store. CLI equivalent:
+`total_seconds`, `artifacts`, `summary_file` (`summary.json`). A clear and an
+import keep the store of before in `<file>.bak`, or the first free one of
+`<file>.bak.1`, `<file>.bak.2` and so on; import preserves existing
+bytes, and invalid transfer inputs fail
+without modifying the store. A clear with a field that is none of these, or with an
+empty text for the file, `repo` or `task_id`, is refused
+(400), and an export onto the store itself is an error. CLI equivalent:
 `coding/workflow/bugyguard_regressions.pl`.
 
 ## Connect OpenCode
@@ -1284,7 +1403,10 @@ live mode:
 The model is `REASON_LIVE_*`'s (`library(reasoning/live)`). Where
 `REASON_LIVE_KEY` is unset, the endpoint sets the four from the IR
 repair's settings (`CODING_ENDPOINT_IR_API`, `_BACKEND`, `_KEY` and
-`_MODEL`, each the endpoint's own unless set), so one key serves both. With
+`_MODEL`, each the endpoint's own unless set), so one key serves both.
+A model on this machine needs no key and is left as it is set:
+`REASON_LIVE_API=local`, or a `REASON_LIVE_URL` whose host is this machine
+(through 3.0.0 the IR repair's provider took its place). With
 no key, or `CODING_ENDPOINT_RESTATE=off`, no model is asked: a task that
 is neither controlled English nor restated before gets no note.
 `REASON_LIVE_LOG=FILE` appends each round's prompt and reply to a file.
@@ -1337,6 +1459,11 @@ session needs to know before committing it:
   and unread sentences; and the repository is public. An endpoint whose requests are private names a store
   of its own (`CODING_ENDPOINT_STORE=/path`), and a store is moved on into
   the tree only by a run whose sentences may be published (`live_ir.pl`).
+- **It holds text of the repository that an agent works in** (since 2.94.0): the
+  look-ahead's notes (definitions, uses and commits), the first section of each
+  instruction file, the names of the changed files as a turn began, and what the
+  commands of a turn said. A store that an agent's session ran on is not one to
+  commit where that text is private.
 - **It is one process's at a time**: stop the endpoint (`pgrep -x cocolog`
   prints nothing) before a query reads it and before `git add` takes it, or
   the commit may hold a store part way through a write.
@@ -1394,17 +1521,23 @@ own reply too.
 Where the reply wrote no `check` blocks, the backend is asked for them
 with the whole conversation again. `CODING_ENDPOINT_CLAIMS_ASK=off` makes
 no such call; `repo` makes it only where `CODING_ENDPOINT_REPO` names a
-repository. Blocks the reply itself carries are always run.
+repository. Blocks the reply itself carries are run in each case.
 
 The guard against a block is a guard against a mistake, not against a
-hostile writer: the model that writes the check already runs commands in
-the agent. The question costs one backend call, which a backend with a
-prefix cache reads mostly from its cache (the conversation is the one it
-has just seen), and a finding one more.
+hostile writer: the model that writes the check already runs commands in the
+agent. A client can have the model write one, and a name that is made at run
+time passes the guard. So with no `CODING_ENDPOINT_TOKEN` no claim is asked
+for and no block is run (since 3.1.0): each client of the port, and each web
+page that a user of this machine opens, could run a command here. The
+process of a check, and each system of a comparison, has none of the
+endpoint's keys and tokens in its environment (since 3.1.0). The question
+costs one backend call, which a backend with a prefix cache reads mostly
+from its cache (the conversation is the one it has just seen), and a finding
+one more.
 
 | setting | default | what |
 |---|---|---|
-| `CODING_ENDPOINT_CLAIMS` | `on` | `off` checks nothing |
+| `CODING_ENDPOINT_CLAIMS` | `on` | `off` checks nothing, and so it is with no `CODING_ENDPOINT_TOKEN` |
 | `CODING_ENDPOINT_CLAIMS_ASK` | `on` | ask the backend for claims where the final reply wrote no `check` blocks; `off` never asks, `repo` asks only where `CODING_ENDPOINT_REPO` is set (inline blocks still run) |
 | `CODING_ENDPOINT_CLAIMS_LIMIT` | `2` | the passes a user turn (a session and its user messages) |
 | `CODING_ENDPOINT_CLAIMS_MAX` | `5` | the checks a pass runs |
@@ -1414,7 +1547,7 @@ has just seen), and a finding one more.
 | `CODING_ENDPOINT_COMPARE_LIBRARY` | the binary's directory's `library/` | the build's library path |
 | `CODING_ENDPOINT_COMPARE_SWIPL` | `swipl` | the reference |
 | `CODING_ENDPOINT_COMPARE_GOALS` | `20` | the goals of a compare block |
-| `CODING_ENDPOINT_REPO` | unset | the repository's checkout (2.85.0): turns the closing check on |
+| `CODING_ENDPOINT_REPO` | unset | the repository's checkout (2.85.0): turns the closing check on, where a token is set |
 | `CODING_ENDPOINT_CLOSING` | `on` | `off` checks no closing rule |
 
 ### The closing check (since 2.85.0)
@@ -1431,7 +1564,9 @@ its condition holds, the endpoint asks the backend once more, in the
 same conversation, with the open rules and the lines that state them,
 and the agent gets that reply, headed by what the reasoner found. Once a
 user turn; a title request, a summary request and a request with no
-tools are not checked.
+tools are not checked. With no `CODING_ENDPOINT_TOKEN` the endpoint reads
+nothing of the repository, here or below (since 3.1.0): each client of the
+port would be told what it holds.
 
 ### OpenCode's summary request (since 2.92.0)
 
@@ -1462,15 +1597,18 @@ conversation began, because OpenCode puts Cocolog's CLAUDE.md (422 KB) in
 the system prompt of every request. Since 2.93.0 (`economy.pl`, the
 tools in `tools/`):
 
-- **The instruction files** (`CODING_ENDPOINT_INSTRUCTIONS`): `keep` (the
-  default) sends them as they came; `first` sends them whole in a
-  session's first request (no assistant message yet) and a digest after
-  it; `off` sends the digest always. The digest is the file's first
+- **The instruction files** (`CODING_ENDPOINT_INSTRUCTIONS`): `off`, the
+  default since 2.94.0, sends a digest of them always; `first` sends them whole
+  in a session's first request (no assistant message yet) and a digest after
+  it; `keep` sends them as they came. The digest is the file's first
   section past a table of contents (Cocolog's standing rules; cicilang's,
   after its `## Contents`, since 2.96.1), the closing rules it states with
-  their lines (the closing check's `repo_rules/3`), the files a tool
+  their lines (found by the same words as the closing check's), the files a tool
   generates, and how to read the rest on a subject (`look.sh --rules`).
-  It is made once a file and kept, so the prompt cache keeps it. On
+  It is made of the text that the request holds, once for each text of the
+  first section, and kept, so the prompt cache keeps it. Neither the file that
+  the request names nor its repository is read (since 3.1.0): without a token
+  any client can name one. On
   OpenCode's real system prompt it is 25 644 characters where the file
   made 442 049.
 - **The title** is made by rule from the first message's first line (six
@@ -1687,8 +1825,8 @@ Since 2.102.0:
 Since 2.101.0:
 
 - **The change is reviewed before the agent's turn ends** (`review_turn.pl`,
-  `coding/repo/review.pl`), where `CODING_ENDPOINT_REPO` is a compiler the
-  review can judge (cicilang): the endpoint puts a call of `tools/review.sh`
+  `coding/repo/review.pl`), where a token is set and `CODING_ENDPOINT_REPO` is a
+  compiler the review can judge (cicilang): the endpoint puts a call of `tools/review.sh`
   at the end of the agent's last reply. Its findings go back to the agent;
   with none the turn ends and no backend is asked. `CODING_ENDPOINT_REVIEW`
   is the rounds a turn (2; `0` or `off` none),
@@ -1701,7 +1839,8 @@ Since 2.100.0:
   ends with up to three quoted lines that begin with `◆ Status`: the step, the
   time and the cost of the turn; the commands that ran, how long and what they
   said, the commits and the changed files; the commands that come and how long
-  they took before. `CODING_ENDPOINT_STATUS`: `on` (at a turn's first call,
+  they took before. The commits and the changed files are those of
+  `CODING_ENDPOINT_REPO`, where a token is set. `CODING_ENDPOINT_STATUS`: `on` (at a turn's first call,
   around a command of a minute or more, after a commit, each five minutes, at
   the end), `each` (every reply with a tool call), `off`. The endpoint takes the
   lines out of each request, so the model never reads one.
@@ -1721,7 +1860,8 @@ Since 2.99.0:
   timeout may be lowered; elsewhere it is only raised. The times are kept in
   `CODING_ENDPOINT_TIMES` (`~/.local/state/coding-endpoint/times.jsonl`; `off`
   for none): the repository, the programs' names and the seconds, never a
-  command's text.
+  command's text. A result that may have waited a second or more while the
+  endpoint served another request is not measured (since 3.1.0).
 
 Since 2.98.0:
 
@@ -1737,7 +1877,7 @@ Since 2.98.0:
 Since 2.97.0:
 
 - **A turn that ends with nothing done** (`work.pl`, `CODING_ENDPOINT_WORK`,
-  on where `CODING_ENDPOINT_REPO` is set): the repository's state is noted at
+  on where `CODING_ENDPOINT_REPO` and a token are set): the repository's state is noted at
   the first request of a user's turn; where the task asks for work and the
   turn ends with the state as it was, the backend is asked once for the
   breakdown and the first piece. The closing check reads what the turn
@@ -1853,7 +1993,7 @@ checks through 1.17), `derived`, the functions method B made for the note
 (0 for none; since 2.18.0), `terms` (0 since 1.18.0), message and tool counts,
 `continued` (the extra backend calls made after a preamble),
 `claims_passes`, `claims_run`, `claims_held` and `claims_failed` (the
-claim check, since 2.25.0), the HTTP status and the seconds. It also carries the backend's usage, the
+claim check, since 2.25.0), the HTTP status of the reply to the client and the seconds. It also carries the backend's usage, the
 continuation's calls included, as
 `prompt_tokens`, `completion_tokens`, `reasoning_tokens`, `total_tokens`
 and `cache_hit_tokens`, all zero when the backend reports none. The
@@ -1863,7 +2003,8 @@ reasoning tokens after every model call. Three modes have shorter lines:
 `keepalive`, a read that keeps the cache (since 2.98.0), and since 2.107.0
 `again`, a kept reply given, and `left`, a request whose client had left;
 the last two have the time, the session and the status alone. The trace
-never includes prompts, replies or the bearer token.
+never includes prompts, replies or the bearer token. Where the file cannot be
+written there is no trace, and the replies go on (since 3.1.0).
 
 ```sh
 CODING_ENDPOINT_TRACE="$HOME/.local/state/opencode/reasoning-coding.jsonl" \
@@ -1890,7 +2031,9 @@ parser refused a string holding `\u0000` -- "any character but a NUL" -- so
 one tool that printed binary (`head -2 $(which timeout)`, say) put thousands
 of NUL escapes into the next request and the endpoint answered HTTP 400
 "the body is not JSON". The escape is now replaced with `�` before the
-parse: the document stays valid and the tool's text keeps its place. A raw
+parse: the document stays valid and the tool's text keeps its place. Source
+text that shows the escape (`\\u0000` in the request, a backslash and five
+letters for the reader) stays as it came (since 3.1.0). A raw
 NUL byte is still not JSON and is still refused.
 
 ## Backend
@@ -1929,7 +2072,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_AUTO_DEFAULT` | `python`; auto's language where the task names none |
 | `CODING_ENDPOINT_CONTROLLED_MAX` | `12000`; a longer task gets no note |
 | `CODING_ENDPOINT_RESTATE` | `on`; `off` asks no model to restate a task |
-| `REASON_LIVE_API`, `_URL`, `_KEY`, `_MODEL` | the restatement's model; the IR repair's settings where `REASON_LIVE_KEY` is unset |
+| `REASON_LIVE_API`, `_URL`, `_KEY`, `_MODEL` | the restatement's model; the IR repair's settings where `REASON_LIVE_KEY` is unset; a model on this machine (`REASON_LIVE_API=local`, or a loopback URL) stays as it is set |
 | `REASON_LIVE_RESTATE_ROUNDS` | `3`; calls at most for one restatement |
 | `REASON_LIVE_RETRY_MAX_TOKENS` | `32000`; a reply the limit cut is asked once more with twice the limit, this at most (since 2.20.1 with no text, since 2.24.15 with some text too) |
 | `CODING_ENDPOINT_REASONING_MIN` | `2`; `ir_prep.pl`'s checks only since 1.18.0 |
@@ -1947,7 +2090,7 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_PROMPT_CACHE` | on for a backend at `api.anthropic.com`, off elsewhere; `on` puts the system prompt at a cache breakpoint and asks for the automatic one (since 2.70.0) |
 | `CODING_ENDPOINT_PROJECT_FRAME` | on; every request but a title's is sent the work as a project, PMBOK's five process groups (initiating, planning, executing, monitoring and controlling, closing), after its language guide in the system prompt; `off` sends none (since 2.73.0, not measured) |
 | `CODING_ENDPOINT_INSTRUCTIONS` | `off` (since 2.94.0; `keep` through 2.93.2): OpenCode's instruction files (CLAUDE.md) as a digest in every request; `first` whole in a session's first request only, the digest after it; `keep` as they came (since 2.93.0) |
-| `CODING_ENDPOINT_LOOKAHEAD` | on where `CODING_ENDPOINT_REPO` is set: the commits and definitions a step named, after its tool result; `off` adds none (since 2.94.0) |
+| `CODING_ENDPOINT_LOOKAHEAD` | on where `CODING_ENDPOINT_REPO` and a token are set: the commits and definitions a step named, after its tool result; `off` adds none (since 2.94.0) |
 | `CODING_ENDPOINT_PRICE_INPUT`, `_OUTPUT`, `_READ` | `4`, `20`, `0.2` dollars a million tokens: the trace's `cost_usd`, cache writes at 1.25 times the input price (five minutes) or twice it (an hour) (since 2.94.0) |
 | `CODING_ENDPOINT_TITLE` | `rule`; a title request is answered by rule with no backend call, `model` asks the backend (since 2.93.0) |
 | `CODING_ENDPOINT_ECONOMY` | on; the economy note after the project frame: one reply for every look-up, the tools, the claim checks in the last reply; `off` sends none (since 2.93.0) |
@@ -1962,8 +2105,9 @@ endpoint with the backend key in `CODING_ENDPOINT_KEY_ENV`:
 | `CODING_ENDPOINT_IR_MODEL` | `CODING_ENDPOINT_MODEL`; the repair's model |
 | `CODING_ENDPOINT_IR_ROUNDS` | `3`; calls at most for one request |
 | `CODING_ENDPOINT_IR_TRIES` | `2`; requests at most whose rounds end on a reading the model never saw |
-| `CODING_ENDPOINT_EFFORT` | unset; the agent's calls use low effort by default; set `low`, `medium`, `high`, `xhigh`, `max`, or `none` (sends none); the client's `reasoning_effort` is used where given (since 2.95.0) |
-| `CODING_ENDPOINT_IR_EFFORT` | `low` for `api.anthropic.com`, `none` elsewhere; `output_config.effort` |
+| `CODING_ENDPOINT_EFFORT` | unset; the client's `reasoning_effort` is sent where it gives one, else `low`. Set, it is the effort of every request on the Messages wire, whatever the client gives: `low`, `medium`, `high`, `xhigh`, `max`, or `none` for no field (since 2.95.0). It does nothing on the OpenAI wire |
+| `CODING_ENDPOINT_IR_EFFORT` | `low`; `output_config.effort` of the repair's calls on the Messages wire, `none` for no field |
+| `CODING_ENDPOINT_CODE_DIR` | `/tmp`; the directory that the tool's routes make their run directories in |
 | `CODING_ENDPOINT_IR_LOG` | none; a file each round's prompt and reply are appended to |
 | `CODING_ENDPOINT_IR_SENTENCES` | `6`; the request's first sentences the translator reads |
 | `CODING_ENDPOINT_IR_MAX_TOKENS` | `8000`; the repair reply's limit, thinking included |
@@ -1989,8 +2133,10 @@ environment at each call and never logged or written to disk by the
 server. CORS headers go only to the allowlisted
 origins, and a completion request needs `Authorization: Bearer TOKEN` when
 `CODING_ENDPOINT_TOKEN` is set. The variable is optional: unset or empty,
-the port has no guard. When set, it may hold several comma-separated
-tokens, and a request needs one of them; this is how a second client gets
+the chat and the Responses routes have no guard, no claim of a reply is run,
+nothing is looked up in the repository of `CODING_ENDPOINT_REPO`, and the
+routes of the tool bugyguard are refused. When set, it may hold
+several comma-separated tokens, and a request needs one of them; this is how a second client gets
 its own token without sharing the first one. Generate one with
 `openssl rand -hex 32`, or a 32-character base64url token with
 `openssl rand -base64 24 | tr '+/' '-_' | tr -d '=\n'`; no further
@@ -2023,13 +2169,19 @@ In `anthropic` mode the endpoint translates both ways: system messages
 become the top-level `system` string, assistant tool calls become
 `tool_use` blocks, tool results become `tool_result` blocks, and the reply's
 text, tool calls, stop reason and usage (including cached input) become the
-chat reply OpenCode and Codex read. `reasoning_effort` is not sent, because
-the Messages API has no such field.
+chat reply OpenCode and Codex read. `reasoning_effort` goes out as
+`output_config.effort`; a word that is none of `low`, `medium`, `high`, `xhigh`
+and `max` sends no field. A model that refuses the field is asked again without
+it where nobody named an effort, and is not sent it again. An effort that the
+client names goes out, and its refusal is the client's: the shipped
+configurations name `low`, so set `CODING_ENDPOINT_EFFORT=none` for a model that
+takes no effort.
 
 The request's `max_completion_tokens` is sent to the backend as
 `max_tokens` and capped by `CODING_ENDPOINT_MAX_TOKENS`. `stream_options` is
 removed because the backend call is not streamed. The OpenCode title request
-is forwarded without a language guide or reasoning pass.
+is answered by rule, with no backend call; with `CODING_ENDPOINT_TITLE=model` it
+is forwarded, without a language guide or reasoning pass.
 
 ## Test
 
@@ -2041,11 +2193,15 @@ COCOLOG_LIBRARY="$(dirname "$PWD"):$PWD/../cocolog/library" \
 The test checks the model and health replies, the bearer-token guard, the
 guide merge, the usage reading and trace fields, the SSE synthesis for
 text and tool calls, the controlled English note, and the reasoning reader.
+`-- SECTION...` after the file makes the sections named alone (`test_tools`).
 The endpoint tool scripts (`tools/checks.sh`, `tools/look.sh`,
 `run-httpd.sh`) and `run-tests.sh` locate cocolog from an explicit
 environment binary, a sibling checkout, a `Projects/GitHub/cocolog`
 checkout, or `PATH`, and derive `COCOLOG_LIBRARY` from the binary found,
 so they work both in sibling-checkout layouts and nested project checkouts.
+The variable is `REASON_COCOLOG` for the first three (`run-httpd.sh` takes a
+`COCOLOG` that is a file too), `COCOLOG` for `run-tests.sh`, and `COCOLOG_BIN`
+for `tools/mend.sh`, `pick.sh`, `step.sh` and `review.sh`.
 No model is called and no network is used but this machine's own (one test starts the
 endpoint as a server, over a stub): the restatement answers with a
 stub model (`reason_live_stub/3`), and the IR repair's checks with another
@@ -2099,7 +2255,7 @@ gave, `ir_checked` (right) and `ir_wrong`.
 | `status.pl` | what was done and what comes next, for the user; `/status` (since 2.100.0) |
 | `times.pl` | what a command runs, how long it took, and its timeout (since 2.99.0) |
 | `keepalive.pl`, `keepalive.sh` | the prompt cache kept while a tool runs (since 2.98.0) |
-| `closed.sh` | starts a process without the endpoint's sockets: `keepalive.sh`, and a claim's check (since 2.106.0) |
+| `closed.sh` | starts a process without the endpoint's sockets: `keepalive.sh`, a claim's check (since 2.106.0), and the commands of the tool's routes (since 3.1.0) |
 | `again.pl` | a client that has left, and one that asks again: the reply that came too late is kept (since 2.107.0) |
 | `work.pl` | a turn that ends with nothing done: the repository's state as the turn began, and the question for the breakdown (since 2.97.0) |
 | `tools/look.sh`, `tools/look.pl` | many look-ups in one call: definitions and uses, an item's commits and names, the rules on a subject |
@@ -2128,6 +2284,12 @@ gave, `ir_checked` (right) and `ir_wrong`.
   unless `CODING_ENDPOINT_CONTINUE_LIMIT` says otherwise.
 - One request at a time (`concurrency(none)`), and a session's first
   request waits for method B: some model calls and searches a function.
+- A model call that the reasoning makes itself (method B, a route of bugyguard)
+  is tried again for five minutes where the backend is busy or not there
+  (`REASON_LIVE_RETRIES`, 4, and `REASON_LIVE_RETRY_WAIT`, 30), and each other
+  request waits that long.
 - Every interface is bound; the bearer token is the guard.
+- Text alone goes to the backend on the Messages wire: an image of a message is
+  left out with no word.
 - A client that requests `stream: true` gets synthesized SSE, not live
   tokens.

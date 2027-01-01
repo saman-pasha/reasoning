@@ -167,11 +167,20 @@ needs_cuda :-
 %% ONE SLASH: macOS's TMPDIR ends in one, so tmp_file/2 answers `.../T//coco...'
 %% -- a path that works and that no other program prints back that way
 %% (swipl names files by their real path, and a check that strips the
-%% scratch prefix from both outputs then strips only ours)
+%% scratch prefix from both outputs then strips only ours). AND ITS REAL PATH:
+%% that TMPDIR is behind a link, and a tool that follows the links of a path
+%% it is given answers the other name of it. A name that is taken is passed
+%% by: a run that was killed leaves its directory, and the process numbers in
+%% the names come again.
 scratch(Dir) :-
     tmp_file(cocolog_test, Raw),
-    re_replace_atom('//', '/', Raw, Dir),
-    make_directory(Dir).
+    re_replace_atom('//', '/', Raw, Try),
+    (   ( exists_directory(Try) ; exists_file(Try) )
+    ->  scratch(Dir)
+    ;   make_directory(Try),
+        sh_join(['cd ''', Try, ''' && pwd -P'], Cmd),
+        shell(Cmd, Dir, 0)
+    ).
 
 %% JOINED AS CODES, never as one atom: a fixture of a hundred CSV rows is
 %% thirty kilobytes, and an atom that size is a buffer somewhere waiting

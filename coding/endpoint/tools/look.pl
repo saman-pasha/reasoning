@@ -20,6 +20,7 @@
 
 :- use_module(library(process)).
 :- use_module(library(lists)).
+:- use_module('../../shell.pl').
 
 look_cap(definition_lines, 60).
 look_cap(uses, 12).
@@ -33,12 +34,20 @@ look_cap(ahead_chars, 12000).
 
 main :-
     current_prolog_flag(argv, [_|Args]),
-    (   Args = [Repo|Rest]
+    (   Args = [Repo|Rest], Rest \= ['--rules'|_], \+ look_repository(Repo)
+    ->  format(user_error, "look.sh: no git repository at ~w~n", [Repo]),
+        halt(2)
+    ;   Args = [Repo|Rest]
     ->  look_run(Repo, Rest, Text),
         look_print(Text)
     ;   format(user_error, "usage: look.pl REPO NAME... | --text TEXT | --rules WORD...~n", []),
         halt(2)
     ).
+
+%% without one each name would have no definition
+look_repository(Repo) :-
+    look_cmd(Repo, 'git rev-parse --git-dir >/dev/null 2>&1', [], Cmd),
+    proc_run(Cmd, 10000, _, 0).
 
 look_print(Text) :-
     look_cap(total_chars, Max),
@@ -62,10 +71,15 @@ look_run(Repo, Names0, Text) :-
     include(look_name_ok, Names0, Names),
     look_names(Repo, Names, Text).
 
+%% a command run in the repository; a directory's name may hold any character
+look_cmd(Repo, Format, Args, Cmd) :-
+    codegen_shell_quote(Repo, Q),
+    format(atom(C), Format, Args),
+    format(atom(Cmd), 'cd ~w && ~w', [Q, C]).
+
 %% ---- names ------------------------------------------------------------------
 
-%% a name the tool looks up: letters, digits, _ $ - and no more (it goes
-%% into a shell command between single quotes)
+%% a name the tool looks up: letters, digits, _ $ - and no more
 look_name_ok(N) :-
     atom(N), atom_length(N, L), L >= 2,
     atom_codes(N, Cs),
@@ -94,11 +108,12 @@ look_name(Repo, Name, Text) :-
     format(atom(Text), '## ~w~n~w~nused at:~n~w~w~n', [Name, DText, UText, More]).
 
 %% the definitions of Name: a Cicili form that defines it (func, macro,
-%% variable, struct, generic), a Prolog clause head, a C function
+%% variable, struct, generic), a Prolog clause head (its name in quotes
+%% too), a C function
 look_defs(Repo, Name, Defs) :-
     look_ere(Name, E),
     format(atom(Pat),
-           '(\\((func|DEFMACRO|defmacro|macro|struct|typedef|generic|union|enum)[[:space:]]+~w([[:space:])]|$))|(\\(var[[:space:]][^()]*[[:space:]]~w([[:space:].)]|$))|(^~w(\\(|[[:space:]]*:-|[[:space:]]*-->))|(^[A-Za-z_][A-Za-z0-9_ *]*[ *]~w\\()',
+           '(\\((func|DEFMACRO|defmacro|macro|struct|typedef|generic|union|enum)[[:space:]]+~w([[:space:])]|$))|(\\(var[[:space:]][^()]*[[:space:]]~w([[:space:].)]|$))|(^''?~w''?(\\(|[[:space:]]*:-|[[:space:]]*-->))|(^[A-Za-z_][A-Za-z0-9_ *]*[ *]~w\\()',
            [E, E, E, E]),
     look_grep(Repo, Pat, Hits),
     findall(def(F, L, Body),
@@ -125,9 +140,10 @@ look_uses(Repo, Name, Defs, Uses, N) :-
 %% Pat (ERE) over the repository's code files, its untracked ones too:
 %% File-Line-Text
 look_grep(Repo, Pat, Hits) :-
-    format(atom(Cmd),
-           'cd ''~w'' && git grep --untracked -n -I -E -e ''~w'' -- ''*.cicili'' ''*.pl'' ''*.c'' ''*.h'' ''*.cpp'' ''*.lisp'' ''*.sh'' 2>/dev/null | head -400',
-           [Repo, Pat]),
+    codegen_shell_quote(Pat, QPat),
+    look_cmd(Repo,
+           'git -c core.quotePath=false grep --untracked -n -I -E -e ~w -- ''*.cicili'' ''*.pl'' ''*.c'' ''*.h'' ''*.cpp'' ''*.lisp'' ''*.sh'' 2>/dev/null | head -400',
+           [QPat], Cmd),
     proc_run(Cmd, 60000, Codes, _),
     atom_codes(A, Codes),
     atomic_list_concat(Ls, '\n', A),
@@ -144,7 +160,7 @@ look_hit(Ln, F, L, T) :-
     A2 is B2 + 1,
     sub_atom(R, A2, _, 0, T).
 
-%% a name made safe for an ERE between single quotes
+%% a name made safe for an ERE
 look_ere(Name, E) :-
     atom_codes(Name, Cs),
     foldl(look_ere_code, Cs, [], Rev),
@@ -159,7 +175,8 @@ look_ere_code(C, A, [C|A]).
 look_body(Repo, F, L, Body) :-
     look_cap(definition_lines, Max),
     Last is L + Max - 1,
-    format(atom(Cmd), 'cd ''~w'' && sed -n ''~w,~wp'' ''~w''', [Repo, L, Last, F]),
+    codegen_shell_quote(F, QF),
+    look_cmd(Repo, 'sed -n ''~w,~wp'' ~w', [L, Last, QF], Cmd),
     proc_run(Cmd, 30000, Codes, _),
     atom_codes(A, Codes),
     atomic_list_concat(Ls0, '\n', A),
@@ -263,7 +280,7 @@ look_digits(R, [], R).
 
 %% the commit whose subject names the version, `(X.Y.Z)'
 look_commit_of(Repo, V, C) :-
-    format(atom(Cmd), 'cd ''~w'' && git log --all -n 1 --format=%h --fixed-strings --grep=''(~w)'' 2>/dev/null', [Repo, V]),
+    look_cmd(Repo, 'git log --all -n 1 --format=%h --fixed-strings --grep=''(~w)'' 2>/dev/null', [V], Cmd),
     proc_run(Cmd, 30000, Codes, 0),
     atom_codes(A0, Codes),
     split_string(A0, "", " \n\t", [S]),
@@ -272,7 +289,7 @@ look_commit_of(Repo, V, C) :-
 
 look_commit_text(Repo, V, C, Text) :-
     look_cap(diff_lines, Max),
-    format(atom(Cmd), 'cd ''~w'' && git show --stat --format=''%h %s'' ~w | head -40 && git show --format= -U2 ~w -- . '':(exclude)*.md'' | head -~w', [Repo, C, C, Max]),
+    look_cmd(Repo, 'git show --stat --format=''%h %s'' ~w | head -40 && git show --format= -U2 ~w -- . '':(exclude)*.md'' | head -~w', [C, C, Max], Cmd),
     proc_run(Cmd, 60000, Codes, _),
     atom_codes(A, Codes),
     format(atom(Text), '## ~w: commit ~w~n~w', [V, C, A]).
@@ -280,7 +297,7 @@ look_commit_text(Repo, V, C, Text) :-
 %% the names a commit's diff defines: `(func NAME', `(DEFMACRO NAME', a
 %% Prolog head at the start of an added line
 look_commit_defined(Repo, C, N) :-
-    format(atom(Cmd), 'cd ''~w'' && git show --format= -U0 ~w -- . '':(exclude)*.md'' | grep -E ''^\\+'' | head -600', [Repo, C]),
+    look_cmd(Repo, 'git show --format= -U0 ~w -- . '':(exclude)*.md'' | grep -E ''^\\+'' | head -600', [C], Cmd),
     proc_run(Cmd, 60000, Codes, _),
     atom_codes(A, Codes),
     atomic_list_concat(Ls, '\n', A),
@@ -379,7 +396,7 @@ look_defined_first(Repo, [N|Ns], Max, Out) :-
 
 look_commit_short(Repo, V, C, Text) :-
     look_cap(ahead_diff_lines, Max),
-    format(atom(Cmd), 'cd ''~w'' && git show --stat --format=''%h %s'' ~w | head -25 && git show --format= -U1 ~w -- . '':(exclude)*.md'' | head -~w', [Repo, C, C, Max]),
+    look_cmd(Repo, 'git show --stat --format=''%h %s'' ~w | head -25 && git show --format= -U1 ~w -- . '':(exclude)*.md'' | head -~w', [C, C, Max], Cmd),
     proc_run(Cmd, 60000, Codes, _),
     atom_codes(A, Codes),
     format(atom(Text), '## ~w: commit ~w~n~w', [V, C, A]).
