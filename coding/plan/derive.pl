@@ -47,12 +47,13 @@
 %% the model ... use less model call and use more reasoning inference
 %% power in method B". The model's facts are the reasoning's data:
 %%
-%%   a. after each answer the reasoning searches a definition of the
-%%      concept from its facts (coding/plan/infer.pl): where the model's
-%%      does not read, or names concepts not known yet, the reasoning's is
-%%      used -- no repair is asked, and the concepts the model's named are
-%%      never asked about (dv_reason/10); where the two agree the model's
-%%      is kept;
+%%   a. the reasoning searches a definition of the concept from its facts
+%%      (coding/plan/infer.pl) where that can save a question: where the
+%%      model's does not read, does not hold, or names concepts that the
+%%      same answer does not define, the reasoning's is used -- no repair is
+%%      asked, and the concepts the model's named are never asked about
+%%      (dv_reason/10). Never where the task's own examples are the only
+%%      evidence (3.2.0);
 %%   b. the probe's inputs are made from the task's signature at the
 %%      start, and the first question asks their OUTCOMES with the
 %%      definition: the probe asks nothing of its own, and the outcomes
@@ -109,9 +110,8 @@
 %% outcome of), round(probe, Differences), and round(located(Concept),
 %% [Sentence]) for the concept the walk found; since 2.10.0
 %% round(infer(Concept), []) where the reasoning's definition took the
-%% place of the model's (round(infer(Concept), [Difference]) where it
-%% found one and the model's was kept), and round(switch(Concept), [])
-%% where a fault sent the concept back to the model's; since 2.11.0
+%% place of the model's, and round(switch(Concept), []) where a fault sent
+%% the concept back to the model's; since 2.11.0
 %% round(given(Concept), Faults) for a part an earlier answer gave, read
 %% with no question; since 2.12.0 round(helper(Name), []) for a helper
 %% concept the reasoning named and defined, after the round infer of the
@@ -161,7 +161,9 @@ program_derive(Task, Options, Result) :-
     (   pla_model
     ->  (   dv_task_signature(Task, Sig)
         ->  Sig = sig(F, Ps, _), length(Ps, N), W = w(F, N, root(Sig)),
-            (   PN > 0, dv_sig_probe_calls(Sig, Asked), Asked \== []
+            (   dv_examples_enough(Task, Sig)
+            ->  Tried0 = ['$examples'-true]
+            ;   PN > 0, dv_sig_probe_calls(Sig, Asked), Asked \== []
             ->  Tried0 = ['$asked'-Asked]
             ;   Tried0 = []
             )
@@ -286,20 +288,23 @@ dv_lib_concept(concept(N, Sig, Line, Rq, Rg, Facts), C) :-
     dv_line_concept(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, _)), Line, C).
 
 %% The concepts the program reaches that the library gave (in the order
-%% they are reached).
+%% they are reached), as the library has them.
 dv_library_used(Root, Known, Known0, Used) :-
     dv_reached(Root, Known, Cs),
-    findall(N, ( member(c(N, _, _, _), Cs), N \== Root, memberchk(c(N, _, _, _), Known0) ), Used).
+    findall(N, ( member(c(N, _, _, def(_, _, _, _, _, Line)), Cs), N \== Root, memberchk(c(N, _, _, def(_, _, _, _, _, Line0)), Known0), Line0 == Line ), Used).
 
 %% The concepts the program reaches, written to the library where it has
-%% none of their names.
+%% none of their names. Where the program has another definition of one that
+%% is there (a repair corrected it, 3.2.0), nothing is written: the new
+%% concepts would stand beside a helper that they were not made with.
 dv_library_learn(File, Root, Known) :-
     concept_library_read(File, Lib),
     dv_reached(Root, Known, Cs),
     findall(concept(N, Sig, Line, Rq, Rg, Facts),
             ( member(c(N, Sig, _, def(_, Rq, Rg, Facts, _, Line)), Cs),
               atom(Line),
-              \+ memberchk(concept(N, _, _, _, _, _), Lib) ),
+              \+ memberchk(concept(N, _, _, _, _, _), Lib),
+              \+ ( member(c(M, _, _, def(_, _, _, _, _, LineM)), Cs), memberchk(concept(M, _, LineL, _, _, _), Lib), LineL \== LineM ) ),
             New),
     (   New == [] -> true
     ;   setup_call_cleanup(open(File, append, S),
@@ -908,14 +913,15 @@ dv_ask_repairs(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), Asks, Then) :-
     (   Q =< 0
     ->  dv_done(Then, failed(['the questions ran out before every concept was defined'], Log))
     ;   derive_focus_prompt(System),
-        dv_repairs_question(T, Known, Asks, User),
+        dv_repairs_question(T, Known, Asks, Tried, User),
         Q1 is Q - 1,
         findall(W, member(ask(W, _), Asks), Batch),
         (   lv_ask(derive_repair, System, User, Reply)
         ->  dv_batch_parts(Reply, Batch, Items, Extras),
-            dv_give(Extras, Known, Tried, Tried1),
+            dv_correct_helpers(T, Root, Extras, '', k(Known, Ws, Log, Tried), k(KnownC, WsC, LogC, TriedC)),
+            dv_give(Extras, KnownC, TriedC, Tried1),
             findall(rep(W, Prev, Part), ( member(item(W, Part), Items), memberchk(ask(W, Prev), Asks) ), Reps),
-            dv_repair_items(Reps, dv(T, NE, R, Root, Known, Ws, Q1, Log, Tried1), Then)
+            dv_repair_items(Reps, dv(T, NE, R, Root, KnownC, WsC, Q1, LogC, Tried1), Then)
         ;   findall(N, member(w(N, _, _), Batch), Ns),
             append(Log, [round(derive_repair(Ns), ['the model gave no reply'])], Log1),
             dv_done(Then, failed(['the model gave no reply'], Log1))
@@ -978,11 +984,11 @@ dv_still_reached(N, dv(_, _, _, Root, Known, _, _, _, _)) :-
 dv_log_unreached(N, dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), dv(T, NE, R, Root, Known, Ws, Q, Log1, Tried)) :-
     append(Log, [round(unreached(N), [])], Log1).
 
-dv_repairs_question(Task, Known, Asks, User) :-
-    dv_known_text(Known, KT),
+dv_repairs_question(Task, Known, Asks, Tried, User) :-
+    dv_known_text(Known, KT), dv_refused_text(Tried, NT),
     findall(B, ( member(ask(W, prev(Ans, Fs)), Asks),
                  dv_want_text(W, WT),
-                 findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
+                 findall(L, ( member(F, Fs), dv_task_said(Task, Known, F, TS), format(atom(L), '- ~w~w', [F, TS]) ), Ls),
                  atomic_list_concat(Ls, '\n', FT),
                  dv_failing_subformulas_text(Fs, SN),
                  dv_candidate_conditional_text(Fs, SN, CN),
@@ -991,8 +997,8 @@ dv_repairs_question(Task, Known, Asks, User) :-
             Bs),
     atomic_list_concat(Bs, '\n\n', BT),
     format(atom(User),
-           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
-           [Task, KT, BT]).
+           'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN.~n~n~w~w~n~nAnswer for each of them in this order: a line CONCEPT: name, then all its lines again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. If the error lies in a KNOWN concept that they call, give that concept\'s lines again after a line CONCEPT: name. A concept that a corrected definition calls and that is not known is defined after them, each after a line CONCEPT: name.',
+           [Task, KT, BT, NT]).
 
 %% A short remedy for each recurring formula/definition fault, shown in
 %% the repair question so a small model is told how to correct that part.
@@ -1014,7 +1020,7 @@ dv_fault_remedy(F, 'An iteration is exactly three sentences: `Start with ... .`,
     sub_atom(F, _, _, _, 'three sentences'), !.
 dv_fault_remedy(F, 'Every name in an update must be declared as a state in `Start with ...`; add that state there (with its start value and type) or remove it from the updates.') :-
     sub_atom(F, _, _, _, 'which is no state'), !.
-dv_fault_remedy(F, 'For a string or list parameter, RANGE uses two lengths: `RANGE: P is from 0 to 1000000.`; where the task does not limit the length, leave the line out. Never use negative element bounds, `[]`, `""`, or the word length.') :-
+dv_fault_remedy(F, 'For a string or list parameter, RANGE uses two lengths: `RANGE: P is from 0 to 1000000.`; where the task does not limit the length, leave the line out. Never use `[]`, `""`, or the word length. Where the task limits the elements of a list: `RANGE: P[i] is from A to B.`') :-
     ( sub_atom(F, _, _, _, 'RANGE:') ; sub_atom(F, _, _, _, 'range mismatch') ), !.
 dv_fault_remedy(F, 'A refusal line is exactly `REFUSES: it raises NAME when CONDITION.` where CONDITION is a formula over the parameters, never `if`, TypeError or prose.') :-
     sub_atom(F, _, _, _, 'REFUSES:'), !.
@@ -1106,11 +1112,20 @@ dv_ask(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried), W, Prev, Then) :-
 %% answer), the reasoning's own definition put in the place of the
 %% model's where it finds one (dv_reason/10), and the concept kept or
 %% asked again.
-dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply0, Then) :-
+dv_answer(dv(T, NE, R, Root, Known00, Ws00, Q, Log000, Tried00a), W, Prev, Round, Reply0, Then) :-
     W = w(N, _, _),
-    dv_split_reply(Reply0, N, Reply, Extras),
-    dv_give(Extras, Known, Tried00a, Tried),
-    dv_read(Reply, W, Known, C0, Fs0, Lifted),
+    (   Prev = prev(Last, _), dv_helpers_alone(Reply0, N, Known00, Extras)
+    ->  ( memberchk(c(N, _, _, def(_, _, _, _, _, LineN)), Known00), atom(LineN), LineN \== '' -> dv_answer_line(Last, LineN, Reply00) ; Reply00 = Last )
+    ;   dv_split_reply(Reply0, N, Reply00, Extras)
+    ),
+    (   Prev = prev(_, _)
+    ->  dv_correct_helpers(T, Root, Extras, N, k(Known00, Ws00, Log000, Tried00a), k(Known, Ws, Log00, Tried00b))
+    ;   Known = Known00, Ws = Ws00, Log00 = Log000, Tried00b = Tried00a
+    ),
+    dv_with_examples(T, Root, Known, N, Reply00, Reply, XRs), append(Log00, XRs, Log),
+    dv_give(Extras, Known, Tried00b, Tried),
+    dv_read(Reply, W, Known, C00, Fs0, Lifted),
+    dv_examples_back(T, Root, Known, Reply, C00, C0),
     foldl([Cl, Ka, Kb]>>dv_replace(Ka, Cl, Kb), Lifted, Known, KnownL0),
     dv_helpers_typed(KnownL0, KnownL),
     (   N == '$root', Fs0 == [], C0 = c(CN0, _, _, _)
@@ -1122,7 +1137,8 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
     dv_left_out(Reply, C0, LORs),
     append(Log, [round(Said, Fs0)|LORs], Log0),
     dv_outcomes(Reply, W, Prev, C0, Tried, Tried0),
-    dv_reason(C0, Fs0, KnownL, NE, Tried0, C, Fs, Tried00, Log0, Log1a),
+    ( W = w(_, _, used(_, _)), NE = PrN-E-PrT, E \== false -> NE1 = PrN-helper-PrT ; NE1 = NE ),
+    dv_reason(C0, Fs0, KnownL, NE1, Tried0, C, Fs, Tried00, Log0, Log1a),
     dv_tried(N, Prev, Tried00, Tried1h, K),
     (   Fs == []
     ->  dv_lifted_reached(C, Lifted, Keep),
@@ -1149,6 +1165,338 @@ dv_answer(dv(T, NE, R, Root, Known, Ws, Q, Log, Tried00a), W, Prev, Round, Reply
         ;   dv_answer(S2, W, none, derive_definition_fix(N), Reply1, Then)
         )
     ).
+
+%% ---- a repair that corrects a helper (since 3.2.0) -----------------------------------
+%%
+%% THE CONCEPT THAT A FAULT NAMES IS NOT ALWAYS THE ONE THAT IS WRONG. An
+%% example of the task fails, the fault is said of the task's function, and
+%% the model finds its error in a helper, which is known already. Such a part
+%% of an answer was passed by, as any part of a known concept is, and the next
+%% question was the same one. In an answer to a repair it takes the helper's
+%% place now: it must read, with the same inputs and result, and the check of
+%% the whole program judges it. Its old facts go with its old definition, for
+%% they come from the same reading; what it was taught stays. The log has
+%% round(corrected(Concept), []), or the faults that refused it. Where an
+%% answer has such parts alone, the concept asked about stays as it was.
+
+%% Each such part keeps to the task's examples, where it is the task's function
+%% that it defines again. What the rules refuse of one is said in the next
+%% question ('$refused'-Pairs in Tried, dv_refused_text/2).
+dv_correct_helpers(T, Root, Extras, N, k(Known0, Ws0, Log0, Tried0), k(Known, Ws, Log, Tried)) :-
+    dv_errors_said(Log0, Ks),
+    findall(M-MT, ( member(M-MT0, Extras), dv_with_examples(T, Root, Known0, M, MT0, MT1, _), dv_part_kept(M, MT1, Known0, Ks, MT) ), Parts),
+    dv_corrected(Parts, N, k(Known0, Ws0, Log0), k(Known, Ws, Log)),
+    append(Log0, New, Log), findall(M-Fs, ( member(round(corrected(M), Fs), New), Fs \== [] ), Refused),
+    exclude([X]>>( X = '$refused'-_ ), Tried0, Tried1),
+    ( Refused == [] -> Tried = Tried1 ; Tried = ['$refused'-Refused|Tried1] ).
+
+dv_refused_text(Tried, Text) :-
+    (   memberchk('$refused'-Ps, Tried)
+    ->  findall(L, ( member(M-Fs, Ps), member(F, Fs), format(atom(L), '~n- ~w: ~w', [M, F]) ), Ls), atomic_list_concat(Ls, LT),
+        atom_concat('\n\nOF YOUR LAST ANSWER THE LINES FOR A KNOWN CONCEPT WERE NOT TAKEN:', LT, Text)
+    ;   Text = ''
+    ).
+
+%% the types of a signature, its parameters' names left out
+dv_sig_types(sig(M, Ps, T), t(M, PTs, T)) :- findall(PT, member(_-PT, Ps), PTs).
+
+%% A part has the known concept's REFUSES lines where it gives none, and each of its
+%% RANGE lines for a place that it gives no range for, under the part's own names of the
+%% parameters. But an error that the last check found at an example (Ks) is what the
+%% part may have taken out: its line does not come back.
+dv_part_kept(M, T0, Known, Ks, T) :-
+    (   memberchk(c(M, sig(_, Ps, _), _, def(_, Rqs, Rgs, _, _, _)), Known)
+    ->  dv_lines(T0, Tagged),
+        ( memberchk(signature-ST, Tagged), dv_parse_signature(ST, sig(_, Qs, _)), length(Ps, K0), length(Qs, K0) -> true ; Qs = Ps ),
+        findall(A-B, ( nth1(I, Ps, A-_), nth1(I, Qs, B-_), A \== B ), Names),
+        ( memberchk(refuses-_, Tagged) -> L1 = []
+        ; findall(L, ( member(refuses(K, C0), Rqs), \+ memberchk(K, Ks), dv_names_in(C0, Names, C), format(atom(L), 'REFUSES: it raises ~w when ~w.', [K, C]) ), L1) ),
+        findall(P, ( member(range-Tx, Tagged), dv_range(Tx, Qs, range(P, _, _)) ), Given),
+        findall(L, ( member(range(P0, Lo, Hi), Rgs), number(Lo), number(Hi), dv_place_named(P0, Names, P), \+ memberchk(P, Given), dv_place_text(P, PT), format(atom(L), 'RANGE: ~w is from ~w to ~w.', [PT, Lo, Hi]) ), L2),
+        append([[T0], L1, L2], Ls), atomic_list_concat(Ls, '\n', T)
+    ;   T = T0
+    ).
+
+%% the errors that the last check's examples met and did not want
+dv_errors_said(Log, Ks) :-
+    findall(Fs, member(round(check, Fs), Log), Fss), ( last(Fss, Fs1) -> true ; Fs1 = [] ),
+    findall(K, ( member(F, Fs1), atom(F), dv_after(F, 'formulas give the error ', A), atom_codes(A, Cs), dv_code_run(Cs, csym, KCs, _), atom_codes(K, KCs) ), Ks).
+
+dv_place_named(item(P0), Names, item(P)) :- !, dv_place_named(P0, Names, P).
+dv_place_named(P0, Names, P) :- atom(P0), ( memberchk(P0-P1, Names) -> P = P1 ; P = P0 ).
+
+dv_place_text(item(P), T) :- !, dv_place_text(P, T0), atom_concat(T0, '[i]', T).
+dv_place_text(P, P).
+
+%% a condition's text with other names for the parameters
+dv_names_in(T, [], T) :- !.
+dv_names_in(T0, Names, T) :- atom_codes(T0, Cs0), dv_words_in(Cs0, Names, Ws), atomic_list_concat(Ws, T).
+
+dv_words_in([], _, []) :- !.
+dv_words_in(Cs, Names, [W|Ws]) :-
+    dv_code_run(Cs, csym, Run, Rest0),
+    ( Run == [] -> Cs = [C|Rest], char_code(W, C) ; Rest = Rest0, atom_codes(W0, Run), ( memberchk(W0-W, Names) -> true ; W = W0 ) ),
+    dv_words_in(Rest, Names, Ws).
+
+dv_corrected([], _, K, K).
+dv_corrected([M-Text|Es], N, k(Known0, Ws0, Log0), K) :-
+    (   M \== N, memberchk(c(M, Sig, _, _), Known0)
+    ->  Sig = sig(_, Ps, _), length(Ps, Ar),
+        (   dv_lines(Text, Tg), memberchk(signature-SigT, Tg), dv_parse_signature(SigT, SigN), dv_sig_types(SigN, Tys), dv_sig_types(Sig, Tys) -> Text1 = Text
+        ;   dv_sig_text(Sig, ST), format(atom(Text1), 'SIGNATURE: ~w~n~w', [ST, Text])
+        ),
+        dv_read(Text1, w(M, Ar, used(Sig, '')), Known0, C0, Fs0, Lifted),
+        exclude([F]>>sub_atom(F, 0, _, _, 'FACT: give two facts at least'), Fs0, Fs),
+        (   Fs == []
+        ->  C0 = c(M, _, _, def(_, _, _, _, Calls, _)),
+            dv_keep_taught(Known0, C0, C),
+            dv_lifted_reached(C, Lifted, Keep), foldl([Cl, Ka, Kb]>>dv_replace(Ka, Cl, Kb), Keep, Known0, Known1),
+            dv_replace(Known1, C, Known2), dv_wants(Calls, M, C, Known2, Ws0, Ws1)
+        ;   Known2 = Known0, Ws1 = Ws0
+        ),
+        append(Log0, [round(corrected(M), Fs)], Log1),
+        dv_corrected(Es, N, k(Known2, Ws1, Log1), K)
+    ;   dv_corrected(Es, N, k(Known0, Ws0, Log0), K)
+    ).
+
+%% every part of the answer is about another concept, and one at least about
+%% a known one
+dv_helpers_alone(Reply, N, Known, Parts) :-
+    N \== '$root',
+    atomic_list_concat(Ls, '\n', Reply),
+    dv_split_concepts(Ls, none, [], Parts0),
+    findall(M-T, ( member(M-Ls1, Parts0), atomic_list_concat(Ls1, '\n', T), dv_lines(T, [_|_]) ), Parts),
+    \+ memberchk(unnamed-_, Parts), \+ memberchk(N-_, Parts),
+    member(M-_, Parts), memberchk(c(M, _, _, _), Known), !.
+
+%% ---- the task's own examples (since 3.2.0) -------------------------------------------
+%%
+%% A TASK THAT GIVES EXAMPLES GIVES FACTS. Where its text calls the function
+%% and says the outcome -- `late_fee(3, true) is 250', `f([]) raises empty',
+%% `f(2) == 4', `f(2) -> 4', `f(2) gives 4', `f(2) returns 4' --, each is a
+%% FACT of the function before the model is asked anything: it is put before
+%% the model's facts, and a fact of the model's about the same call goes.
+%% The check holds the definition to it, the search reads it, and a repair is
+%% told that the task itself says so. (Before, the rules read the signature
+%% alone. A definition that broke an example of the task was accepted, and
+%% only a test that the caller had written for it said so, after which the
+%% model was asked for sheets in another language.)
+%%
+%% Read are calls with plain JSON arguments and an outcome of the signature's
+%% types, up to the end of the value: `f(3) is 7 times as much' is no example.
+
+%%
+%% WHAT IS NO EXAMPLE. A call in a bigger expression (`tri(3) + tri(2) is 9',
+%% `the sum of f(1) and f(2) is 5') says nothing of itself, and a call that the
+%% text gives two outcomes is not known by it: a wrong fact read from the task
+%% would refuse a right definition, and no answer of the model could change it.
+dv_task_examples(Task, Sig, Facts) :-
+    Sig = sig(N, Ps, _), length(Ps, K),
+    atom_concat(N, '(', Call),
+    dv_sig_terms(Sig, TPs, Ty),
+    atomic_list_concat(TLs0, '\n', Task), dv_sessions(TLs0, TLs1), maplist(dv_no_backquotes, TLs1, TLs), atomic_list_concat(TLs, '\n', Task1),
+    findall(F, ( sub_atom(Task1, B, _, _, Call), dv_word_begins(Task1, B), \+ dv_in_a_sum(Task1, B), sub_atom(Task1, B, _, 0, Rest),
+                 dv_example_text(Rest, L), dv_fact(L, N, F), F = fact(N, As, O), length(As, K),
+                 catch(( maplist(dv_arg_ref, TPs, As, _), dv_outcome_ref(Ty, O, _) ), _, fail) ), Fs0),
+    dv_first_answers(Fs0, [], Fs1),
+    findall(F, ( member(F, Fs1), F = fact(_, As, O1), \+ ( member(fact(_, As2, O2), Fs0), As2 == As, \+ dv_one_outcome(Ty, O1, O2) ) ), Facts).
+
+%% a line of a Python session and the one that Python writes after it
+dv_sessions([], []).
+dv_sessions([L0, L1|Ls0], [L|Ls]) :-
+    dv_trim(L0, T0), atom_concat('>>> ', C, T0), dv_trim(L1, T1), T1 \== '', \+ sub_atom(T1, 0, 3, _, '>>>'), \+ sub_atom(T1, 0, 3, _, '...'), !,
+    atomic_list_concat([C, ' == ', T1], L), dv_sessions(Ls0, Ls).
+dv_sessions([L|Ls0], [L|Ls]) :- dv_sessions(Ls0, Ls).
+
+%% backquotes are the writer's, but not within a text in double quotes
+dv_no_backquotes(L0, L) :- ( sub_atom(L0, _, _, _, '`') -> atom_codes(L0, Cs0), dv_no_backquotes(Cs0, out, Cs), atom_codes(L, Cs) ; L = L0 ).
+
+dv_no_backquotes([], _, []).
+dv_no_backquotes([0'\\, C|Cs0], in, [0'\\, C|Cs]) :- !, dv_no_backquotes(Cs0, in, Cs).
+dv_no_backquotes([0'"|Cs0], S0, [0'"|Cs]) :- !, ( S0 == in -> S = out ; S = in ), dv_no_backquotes(Cs0, S, Cs).
+dv_no_backquotes([0'`|Cs0], out, Cs) :- !, dv_no_backquotes(Cs0, out, Cs).
+dv_no_backquotes([C|Cs0], S, [C|Cs]) :- dv_no_backquotes(Cs0, S, Cs).
+
+%% the same outcome of this type: 2 and 2.0 are one value of a float
+dv_one_outcome(_, A, B) :- A == B, !.
+dv_one_outcome(Ty, A, B) :- catch(( dv_outcome_ref(Ty, A, A1), dv_outcome_ref(Ty, B, B1) ), _, fail), dv_same_outcome(A1, B1).
+
+%% the call is a part of a bigger expression: an operator with something before
+%% it on its line, or a call that has no outcome of its own. `is 30 (3 * 10), f(6)'
+%% has no call before it: its bracket closes a remark.
+dv_in_a_sum(T, B) :-
+    sub_atom(T, 0, B, _, P0), atomic_list_concat(Ls, '\n', P0), last(Ls, L), dv_trim(L, L1),
+    (   sub_atom(L1, B1, 1, 0, Op), memberchk(Op, [+, -, *, /, '%']), B1 > 0
+    ;   member(W, [') and', ') or', '),', ') plus', ') minus', ') times']), atom_concat(Before, W, L1), dv_call_closed(Before)
+    ), !.
+
+%% Before is a text up to the bracket that closes a call: a name stands right before the
+%% bracket that opens it
+dv_call_closed(Before) :- atom_codes(Before, Cs0), reverse(Cs0, Cs), dv_to_open(Cs, 1, [C|_]), code_type(C, csym).
+
+dv_to_open([0'(|Cs], 1, Cs) :- !.
+dv_to_open([C|Cs0], D0, Cs) :- ( C =:= 0'( -> D is D0 - 1 ; C =:= 0') -> D is D0 + 1 ; D = D0 ), dv_to_open(Cs0, D, Cs).
+
+dv_word_begins(T, B) :-
+    (   B =:= 0 -> true
+    ;   B1 is B - 1, sub_atom(T, B1, 1, _, C), char_code(C, X), \+ code_type(X, csym), C \== '.'
+    ).
+
+%% The text of one example as a FACT line has it: `name(args) is VALUE' or
+%% `name(args) raises NAME'. The value is JSON, or what Python writes (True,
+%% 'text'), and it stands alone: a point, a comma, a semicolon, a bracket, `and'
+%% or the end of the line comes after it. `4 times as much' is no value, and neither
+%% is the 12 of `12,000'. In a table the value's cell is the last of its row.
+dv_example_text(T, Line) :-
+    sub_atom(T, B, 1, _, '('), !, B1 is B + 1,
+    sub_atom(T, 0, B1, _, Open), sub_atom(T, B1, _, 0, Ins),
+    dv_find_top(Ins, ')', As, R0), atom_concat(Open, As, Call),
+    atom_codes(R0, RCs0), dv_lead_blanks(RCs0, RCs), atom_codes(R1, RCs),
+    (   dv_starts(R1, '|', V0)
+    ->  atom_codes(V0, VCs0), dv_lead_blanks(VCs0, VCs1), dv_first_line(VCs1, VCs),
+        dv_value_codes(VCs, Cs, Rest0), dv_lead_blanks(Rest0, Rest1), ( Rest1 = [0'||Rest2] -> true ; Rest2 = Rest1 ), dv_lead_blanks(Rest2, []),
+        atom_codes(V, Cs), dv_example_value(V), atomic_list_concat([Call, ') is ', V], Line)
+    ;   member(W, ['is equal to ', 'equals ', 'is ', 'gives ', 'returns ', 'should be ', 'must be ', '==', '->', '=>', '\x2192\', '=']), dv_starts(R1, W, V0)
+    ->  atom_codes(V0, VCs0), dv_lead_blanks(VCs0, VCs1), dv_first_line(VCs1, VCs),
+        dv_value_codes(VCs, Cs, Rest), dv_value_alone(Rest), atom_codes(V, Cs), dv_example_value(V),
+        atomic_list_concat([Call, ') is ', V], Line)
+    ;   member(W, ['raises ', 'must raise ', 'should raise ']), dv_starts(R1, W, K0)
+    ->  atom_codes(K0, KCs0), dv_lead_blanks(KCs0, KCs1), dv_first_line(KCs1, KCs),
+        dv_code_run(KCs, csym, Cs, Rest), dv_value_alone(Rest), atom_codes(K, Cs), dv_is_name(K),
+        atomic_list_concat([Call, ') raises ', K], Line)
+    ).
+
+dv_lead_blanks([C|Cs0], Cs) :- code_type(C, space), !, dv_lead_blanks(Cs0, Cs).
+dv_lead_blanks(Cs, Cs).
+
+dv_first_line([], []).
+dv_first_line([C|_], []) :- C =:= 10, !.
+dv_first_line([C|Cs], [C|Ds]) :- dv_first_line(Cs, Ds).
+
+%% dv_value_codes(+Codes, -Value, -Rest): a text or a list to its closing mark, else
+%% a number or a word
+dv_value_codes([0'[|Cs], [0'[|V], Rest) :- !, atom_codes(A, Cs), dv_find_top(A, ']', In, R), atom_codes(In, ICs), append(ICs, [0']], V), atom_codes(R, Rest).
+dv_value_codes([Q|Cs], [Q|V], Rest) :- memberchk(Q, [0'", 0'\']), !, dv_to_quote(Cs, Q, V, Rest).
+dv_value_codes(Cs, V, Rest) :-
+    dv_code_run(Cs, value, V0, R0), V0 \== [],
+    ( append(V, [0'.], V0) -> Rest = [0'.|R0] ; V = V0, Rest = R0 ).
+
+dv_to_quote([0'\\, C|Cs], Q, [0'\\, C|V], Rest) :- !, dv_to_quote(Cs, Q, V, Rest).
+dv_to_quote([Q|Cs], Q, [Q], Cs) :- !.
+dv_to_quote([C|Cs], Q, [C|V], Rest) :- dv_to_quote(Cs, Q, V, Rest).
+
+dv_code_run([C|Cs], K, [C|V], Rest) :- ( code_type(C, csym) -> true ; K == value, memberchk(C, [0'., 0'-, 0'+]) ), !, dv_code_run(Cs, K, V, Rest).
+dv_code_run(Cs, _, [], Cs).
+
+dv_value_alone([]) :- !.
+dv_value_alone([0',, D|_]) :- code_type(D, digit), !, fail.
+dv_value_alone([C|_]) :- memberchk(C, [0'., 0',, 0';, 0'), 13]), !.
+dv_value_alone(Cs) :- atom_codes(T, Cs), member(W, [' and ', ' (', ' )']), sub_atom(T, 0, _, _, W), !.
+dv_value_alone(Cs) :- \+ ( member(C, Cs), \+ code_type(C, space) ).
+
+dv_example_value(V) :- catch(json_parse(V, _), _, fail), !.
+dv_example_value(V) :- memberchk(V, ['True', 'False']), !.
+dv_example_value(V) :-
+    sub_atom(V, 0, 1, _, A), memberchk(A, ['\'', '[']), catch(lv_loose_parse(V, X), _, fail), ( A == '[' -> is_list(X) ; atom(X) ).
+
+%% An answer about the task's function with the task's examples before its
+%% facts; where a fact of the answer says another outcome of such a call, a
+%% round of the log says both.
+%%
+%% A ROUNDED EXAMPLE. `celsius(100.0) is 37.78' is no outcome of the right
+%% definition, which gives 37.77777777777778. Where a fact of the answer rounds to
+%% the task's value at the places that the task wrote (two at least), the answer's
+%% fact stands. The question says that an example may be such a one
+%% (dv_task_said/4). Not where the task asks for a rounded value (dv_task_rounds/1):
+%% there the example shows the rounding, and a definition that forgets it is wrong.
+dv_with_examples(T, Root, Known, W0, Reply0, Reply, Rounds) :-
+    (   dv_examples_signature(T, Root, Known, W0, Reply0, Sig), Sig = sig(N, _, Ty), dv_task_examples(T, Sig, Facts0), Facts0 \== []
+    ->  dv_lines(Reply0, Tagged),
+        findall(fact(N, As, O), ( member(fact-Tx, Tagged), dv_fact(Tx, N, fact(N, As, O)) ), Given),
+        ( dv_task_rounds(T) -> Near = [] ; Near = Given ),
+        findall(F, ( member(F, Facts0), \+ dv_rounded_example(F, Near) ), Facts),
+        findall(Said, ( member(fact(N, As, O), Given), member(fact(N, As1, O1), Facts0), As1 == As, \+ dv_one_outcome(Ty, O1, O),
+                        dv_json_call(N, As, CT), dv_fact_outcome(O, OT), dv_fact_outcome(O1, OT1),
+                        ( dv_rounded_example(fact(N, As1, O1), Near) -> RT = ', which rounds to it' ; RT = '' ),
+                        format(atom(Said), '~w: the task says ~w, and the answer said ~w~w', [CT, OT1, OT, RT]) ), Saids),
+        findall(L, ( member(fact(N, As, O), Facts), dv_fact_line(N, As, O, L) ), Ls1),
+        findall(L, ( member(Tag-Tx, Tagged),
+                     \+ ( Tag == fact, dv_fact(Tx, N, fact(N, As, _)), member(fact(N, As1, _), Facts), As1 == As ),
+                     upcase_atom(Tag, U), format(atom(L), '~w: ~w', [U, Tx]) ), Ls2),
+        dv_examples_placed(Ls2, Ls1, Ls), atomic_list_concat(Ls, '\n', Reply),
+        ( Saids == [] -> Rounds = [] ; Rounds = [round(task_example(N), Saids)] )
+    ;   Reply = Reply0, Rounds = []
+    ).
+
+%% The signature of the task's function, where the answer is about it: the task's
+%% own, else the one known already, else the answer's line.
+dv_examples_signature(T, Root, Known, W, Reply, Sig) :-
+    (   dv_task_signature(T, Sig0) -> Sig = Sig0
+    ;   Root \== none, memberchk(c(Root, Sig0, _, _), Known) -> Sig = Sig0
+    ;   memberchk(W, ['$root', Root]), dv_lines(Reply, Tagged), memberchk(signature-ST, Tagged), dv_parse_signature(ST, Sig)
+    ),
+    Sig = sig(N, _, _), memberchk(W, ['$root', N]).
+
+dv_rounded_example(fact(N, As, value(V)), Given) :-
+    number(V), member(fact(N, As1, value(X)), Given), As1 == As, number(X), dv_rounds_to(X, V), !.
+
+%% The task's text asks for a rounded value: `rounded to 2 places', `round half up'. Not
+%% `do not round', nor a remark on an example (`37.78 (rounded)', `the examples are rounded').
+dv_task_rounds(Task) :-
+    downcase_atom(Task, T), member(W, ['rounded', 'rounding', 'round half', 'round up', 'round down', 'round to', 'round the', 'round it', 'round each', 'round off', 'rounds to', 'rounds half', 'rounds up', 'rounds down', 'rounds the']),
+    sub_atom(T, B, _, _, W), dv_word_begins(T, B), sub_atom(T, 0, B, _, P0), \+ sub_atom(P0, _, 1, 0, '('),
+    atom_codes(P0, Cs), dv_last_clause(Cs, [], P1), atom_codes(P, [0' |P1]),
+    \+ ( member(No, [' not ', 'n\'t ', ' never ', ' without ', ' no ', ' example']), sub_atom(P, _, _, _, No) ), !.
+
+%% the codes after the last point, colon or semicolon
+dv_last_clause([], A, Cs) :- reverse(A, Cs).
+dv_last_clause([C|Cs0], A, Cs) :- ( memberchk(C, [0'., 0':, 0';, 10]) -> dv_last_clause(Cs0, [], Cs) ; dv_last_clause(Cs0, [C|A], Cs) ).
+
+%% X is V at the places after the point that V has, two at least, and not V itself
+dv_rounds_to(X, V) :-
+    float(V), X =\= V, format(atom(A), '~w', [V]), sub_atom(A, B, 1, _, '.'), !, B1 is B + 1, sub_atom(A, B1, D, 0, Ds), D >= 2,
+    atom_codes(Ds, Cs), \+ ( member(C, Cs), \+ code_type(C, digit) ),
+    abs(X - V) =< 0.5 * 10.0 ** (-D) * (1 + 1.0e-9).
+
+%% A fact of the task's that a RANGE leaves out is a fact still (dv_filter_range_facts/4
+%% drops what the model invents there): the check then says that the RANGE is too narrow.
+dv_examples_back(T, Root, Known, Reply, C0, C) :-
+    (   nonvar(C0), C0 = c(N, Sig, Ans, def(Comp, Rq, Rg, Facts, Calls, Line)), is_list(Facts),
+        dv_examples_signature(T, Root, Known, N, Reply, sig(N, Ps, Ty)), dv_task_examples(T, sig(N, Ps, Ty), Xs),
+        findall(F, ( member(F, Xs), F = fact(_, As, raised(int_overflow)), \+ ( member(fact(N, As1, _), Facts), As1 == As ) ), Back), Back \== []
+    ->  append(Back, Facts, Facts1), C = c(N, Sig, Ans, def(Comp, Rq, Rg, Facts1, Calls, Line))
+    ;   C = C0
+    ).
+
+%% before the first fact of the answer, or after its last line
+dv_examples_placed([], Ls, Ls).
+dv_examples_placed([L|Ls0], Xs, Ls) :-
+    ( sub_atom(L, 0, _, _, 'FACT:') -> append(Xs, [L|Ls0], Ls) ; Ls = [L|Ls1], dv_examples_placed(Ls0, Xs, Ls1) ).
+
+dv_fact_line(N, As, O, L) :-
+    dv_json_call(N, As, CT),
+    ( O = value(V) -> json_atom(V, VT), format(atom(L), 'FACT: ~w is ~w.', [CT, VT]) ; O = raised(K), format(atom(L), 'FACT: ~w raises ~w.', [CT, K]) ).
+
+%% a fact's call, its arguments as the JSON that it was read from
+dv_json_call(N, As, T) :-
+    maplist(json_atom, As, Ts), atomic_list_concat(Ts, ', ', T0), format(atom(T), '~w(~w)', [N, T0]).
+
+dv_fact_outcome(value(V), T) :- !, json_atom(V, VT), format(atom(T), 'the value ~w', [VT]).
+dv_fact_outcome(raised(K), T) :- format(atom(T), 'the error ~w', [K]).
+
+%% WHERE THE TASK GIVES EXAMPLES, LESS IS ASKED. Two examples with a value
+%% are evidence from the one who gives the task, where a fact of the model's
+%% comes from the same head as its definition. So the first question asks for
+%% three more facts of the function at most, two of each other concept, and
+%% for no outcomes, and the program that holds the examples gets no probe.
+%% (To ask for no fact at all was tried on twelve tasks: the answers were as
+%% long as with them. A probe after a fault was tried too, with calls made
+%% from the examples, an example's list with one element less among them: two
+%% of its first three were inputs that the task does not allow, and the
+%% model's word on those would have sent a right program to a repair.)
+dv_examples_enough(Task, Sig) :-
+    dv_task_examples(Task, Sig, Facts),
+    findall(x, member(fact(_, _, value(_)), Facts), [_, _|_]).
 
 %% The facts that dv_filter_range_facts/4 left out, a round of the log: a
 %% reader of the evidence sees that the answer had them.
@@ -1316,10 +1664,8 @@ dv_use(_, _, _, Sig, root(Sig)).
 %%     found from a few facts is a guess: the lesson's is_prime from four
 %%     facts was wrong on three of the task's cases, and the concepts are
 %%     asked);
-%%   - else the two are run on inputs within the ranges (dv_agree/4); the
-%%     model's is kept where they agree, and where they differ and it
-%%     holds its own facts; the reasoning's is used where the model's
-%%     fails them.
+%%   - the model's definition fails its own facts, an edge or a held-out
+%%     outcome: the reasoning's is used, which holds them all.
 %%
 %% Where the reasoning's is used, the log has round(infer(C), []) and the
 %% model's concept is kept ('$model'-C-Concept in Tried; '$unread'-C-
@@ -1336,51 +1682,70 @@ dv_use(_, _, _, Sig, root(Sig)).
 %% Where no held-out outcome and no definition of the model's can be
 %% compared, the search leaves out the form of cases, the one form that
 %% fits a few facts most easily.
+%%
+%% A GUESS WITH NOTHING TO JUDGE IT IS NO DEFINITION (3.2.0). Where the task
+%% gives two examples with a value, no outcomes are asked and there is no probe
+%% ('$examples' in Tried): a definition found from those examples and a few facts
+%% holds all that there is to hold it to, and nothing would notice that it is
+%% wrong (`score(n) is n * 3' for a score that changes after the tenth win). So
+%% there the search is off, and a fault is asked of the model.
+%%
+%% THE SEARCH RUNS WHERE IT CAN SAVE A QUESTION (3.2.0, dv_stands/6). Where
+%% the model's definition reads and holds, or names concepts that the same
+%% answer defines, there is none to save: a formula that fits eight facts is a
+%% worse guess at the task's meaning than the model's own tree. (Before, a
+%% second definition was searched for each concept of a right answer, only to
+%% say in the log where the two differ: minutes for a task of six concepts.)
 
 dv_infer_on(S) :- nb_current('$dv_infer', on(S)).
 
 dv_reason(C0, Fs0, Known, NE, Tried, C, Fs, Tried1, Log0, Log1) :-
     (   dv_infer_on(_),
+        \+ memberchk('$examples'-true, Tried),
         nonvar(C0),
         C0 = c(N, _, _, def(_, _, _, _, MCalls, _)),
         forall(member(F, Fs0), dv_definition_fault(F)),
         dv_holdout(N, Tried, Holdout),
         dv_wants(MCalls, N, C0, Known, [], Unknown),
-        \+ ( Fs0 == [], Unknown \== [], Holdout == [] ),
+        \+ ( Fs0 == [], dv_stands(C0, Unknown, Known, NE, Holdout, Tried) ),
         (   Holdout == [], Fs0 \== [] -> Excl = [cases] ; Excl = [] ),
-        dv_infer_concept(C0, Known, NE, Holdout, Excl, Ci)
-    ->  (   Fs0 \== []
-        ->  Use = reasoning
-        ;   Unknown \== []
-        ->  Use = reasoning
-        ;   Ci = c(_, _, _, def(_, _, _, _, _, CiLine)),
-            dv_helpers_known(C0, CiLine, Known, KnownH),
-            catch(dv_agree(Ci, C0, KnownH, Diff), error(_, _), Diff = 'the two definitions could not be run side by side'),
-            (   Diff == none
-            ->  Use = keep_model
-            ;   dv_concept_faults(C0, Known, NE, Holdout, MFs), MFs \== []
-            ->  Use = reasoning
-            ;   Use = model(Diff)
-            )
-        ),
-        (   Use == reasoning
-        ->  C = Ci, Fs = [],
-            exclude(dv_marker_of(N), Tried, Tried0),
-            C0 = c(_, _, Ans0, _),
-            (   Fs0 == [] -> Tried01 = ['$model'-N-C0|Tried0] ; Tried01 = ['$unread'-N-prev(Ans0, Fs0)|Tried0] ),
-            Ci = c(_, _, _, def(_, _, _, _, _, ILine)),
-            dv_line_helpers(C0, ILine, Known, Hcs),
-            findall(round(helper(HN), []), member(c(HN, _, _, _), Hcs), HRs),
-            ( Hcs == [] -> Tried1 = Tried01 ; Tried1 = ['$helpers'-Hcs|Tried01] ),
-            append(Log0, [round(infer(N), [])|HRs], Log1)
-        ;   Use == keep_model
-        ->  C = C0, Fs = Fs0, Tried1 = Tried, Log1 = Log0
-        ;   Use = model(D),
-            C = C0, Fs = Fs0, Tried1 = Tried,
-            append(Log0, [round(infer(N), [D])], Log1)
-        )
+        dv_infer_on(DS),
+        dv_infer_concept(C0, Known, NE, Holdout, Excl, DS, Ci)
+    ->  C = Ci, Fs = [],
+        exclude(dv_marker_of(N), Tried, Tried0),
+        C0 = c(_, _, Ans0, _),
+        (   Fs0 == [] -> Tried01 = ['$model'-N-C0|Tried0] ; Tried01 = ['$unread'-N-prev(Ans0, Fs0)|Tried0] ),
+        Ci = c(_, _, _, def(_, _, _, _, _, ILine)),
+        dv_line_helpers(C0, ILine, Known, Hcs),
+        findall(round(helper(HN), []), member(c(HN, _, _, _), Hcs), HRs),
+        ( Hcs == [] -> Tried1 = Tried01 ; Tried1 = ['$helpers'-Hcs|Tried01] ),
+        append(Log0, [round(infer(N), [])|HRs], Log1)
     ;   C = C0, Fs = Fs0, Tried1 = Tried, Log1 = Log0
     ).
+
+%% The model's definition, which reads, needs no other: each concept that it
+%% names and nobody knows is defined in the same answer, or there is no
+%% outcome to hold a second definition to; or a concept that one of its own
+%% names is still to come, and no program can judge it yet; or all is known,
+%% and it holds its facts, and the task's function its edges and the outcomes.
+%% (A helper's edges wait for the whole program: its texts of 500 characters
+%% and lists of 10 000 elements took half a minute for each of 24 helpers.)
+dv_stands(C0, Unknown, Known, NE, Holdout, Tried) :-
+    (   Unknown \== []
+    ->  ( Holdout == [] -> true ; dv_all_given(Unknown, Tried) )
+    ;   dv_reach_open(C0, Known)
+    ->  true
+    ;   ( NE = PrN-helper-PrT -> NE1 = PrN-false-PrT ; NE1 = NE ),
+        dv_concept_faults(C0, Known, NE1, Holdout, [])
+    ).
+
+dv_reach_open(C0, Known) :-
+    C0 = c(N, _, _, _),
+    dv_replace(Known, C0, Known1),
+    dv_reached(N, Known1, Cs),
+    member(c(_, _, _, def(_, _, _, _, Calls, _)), Cs),
+    member(M/_, Calls),
+    \+ memberchk(c(M, _, _, _), Known1).
 
 dv_marker_of(N, '$model'-N-_).
 dv_marker_of(N, '$unread'-N-_).
@@ -1393,13 +1758,17 @@ dv_definition_fault(F) :-
 dv_holdout(N, Tried, Holdout) :-
     (   memberchk('$answers'-A, Tried), A = [fact(N, _, _)|_] -> Holdout = A ; Holdout = [] ).
 
+%% Each of these concepts is defined in the same answer.
+dv_all_given(Ws, Tried) :-
+    memberchk('$given'-G, Tried),
+    forall(member(w(M, _, _), Ws), memberchk(M-_, G)).
+
 %% The reasoning's definition of a concept, from its facts and what it was
 %% taught: a candidate the real check holds.
-dv_infer_concept(C0, Known, NE, Holdout, Excl, Ci) :-
+dv_infer_concept(C0, Known, NE, Holdout, Excl, DS, Ci) :-
     C0 = c(N, Sig, _, def(_, _, _, Facts, _, Line0)),
     findall(fact(N, As, O), ( member(Fa, Facts), ( Fa = fact(N, As, O) ; Fa = taught(N, As, O) ) ), IFacts),
     IFacts \== [],
-    dv_infer_on(DS),
     dv_known_concepts(N, Known, Ks),
     catch(infer_definition(Sig, IFacts, [deadline(DS), exclude(Excl), helpers(true), concepts(Ks), prefilter(dv_quick_line(C0, Known, Holdout)),
                                          verify(dv_try_line(C0, Known, NE, Holdout, Line0))], Line),
@@ -1495,7 +1864,7 @@ dv_line_concept(c(N, Sig, Ans, def(_, Rq, Rg, Facts, _, _)), Line, c(N, Sig, Ans
 dv_concept_faults(C, Known, Name-E-PN, Holdout, Faults) :-
     C = c(N, _, _, _),
     dv_replace(Known, C, Known1),
-    ( E == false -> E1 = false ; E1 = steps(300000) ),
+    ( E == false -> E1 = false ; E == helper -> E1 = helper(N) ; E1 = steps(300000) ),
     dv_check(N, Known1, Name-E1-PN, Outcome),
     (   Outcome = faults(Faults)
     ->  true
@@ -1506,25 +1875,6 @@ dv_concept_faults(C, Known, Name-E-PN, Holdout, Faults) :-
                       dv_difference_said(m(F, As, Right, Got), Tx) ), Faults)
     ).
 
-%% The reasoning's concept and the model's run on 24 inputs within the
-%% ranges (a seed of their own): none where they agree on each, else the
-%% first input where they differ, said.
-dv_agree(Ci, Cm, Known, Diff) :-
-    Ci = c(N, Sig, _, def(_, _, Ranges, _, _, _)),
-    (   dv_program_of(Ci, Known, Pi),
-        dv_program_of(Cm, Known, Pm),
-        dv_random_inputs(Sig, Ranges, 24, Inputs)
-    ->  (   member(As, Inputs),
-            program_call(Pi, N, As, [steps(200000)], Oi),
-            program_call(Pm, N, As, [steps(200000)], Om),
-            \+ dv_same_outcome(Oi, Om)
-        ->  dv_call_text(N, As, CT), dv_outcome_text(Oi, IT), dv_outcome_text(Om, MT),
-            format(atom(Diff), 'the reasoning\'s definition gives ~w at ~w, the model\'s ~w', [IT, CT, MT])
-        ;   Diff = none
-        )
-    ;   Diff = 'the two definitions could not be run side by side'
-    ).
-
 dv_program_of(C, Known, P) :-
     C = c(N, _, _, _),
     dv_replace(Known, C, Known1),
@@ -1532,37 +1882,6 @@ dv_program_of(C, Known, P) :-
     findall(S, ( member(C1, Cs), dv_sheet(C1, S, []) ), Sheets),
     length(Cs, NC), length(Sheets, NC),
     plan_program(N, Sheets, P, []).
-
-%% Inputs within the ranges: ints from the range (-50 to 300 where it
-%% says nothing, a thousand values at most), floats likewise, strings
-%% and lists of a length in the range (0 to 10 where it says nothing).
-dv_random_inputs(Sig, Ranges, N, Inputs) :-
-    dv_sig_terms(Sig, Ps, _),
-    set_random(seed(4242)),
-    findall(As, ( between(1, N, I), maplist(dv_random_arg(Ranges, I), Ps, As) ), Inputs).
-
-dv_random_arg(Ranges, I, P-T, V) :-
-    dv_bounds(Ranges, P, T, Lo, Hi),
-    (   T == int -> ( I mod 2 =:= 0 -> Hi1 is min(Hi, Lo + 20) ; Hi1 = Hi ), V is Lo + random(Hi1 - Lo + 1)
-    ;   T == float -> V is Lo + random(1000) * (Hi - Lo) / 1000.0
-    ;   T == bool -> ( random(2) =:= 0 -> V = true ; V = false )
-    ;   T == string -> L is Lo + random(Hi - Lo + 1),
-        findall(C, ( between(1, L, _), K is random(16), nth0(K, `abcdeiouxyz AEI,`, C) ), Cs),
-        string_codes(V, Cs)
-    ;   T = list(int) -> L is Lo + random(Hi - Lo + 1),
-        findall(X, ( between(1, L, _), X is random(81) - 20 ), V)
-    ).
-
-dv_bounds(Ranges, P, T, Lo, Hi) :-
-    (   memberchk(range(P, Lo0, Hi0), Ranges) -> true ; Lo0 = any, Hi0 = any ),
-    (   memberchk(T, [int, float])
-    ->  ( number(Lo0) -> Lo1 = Lo0 ; Lo1 = -50 ),
-        ( number(Hi0) -> Hi1 = Hi0 ; Hi1 is max(Lo1, 300) ),
-        Lo2 is max(Lo1, -1000), Hi2 is min(Hi1, Lo2 + 1000),
-        ( T == int -> Lo is truncate(Lo2), Hi is max(Lo, truncate(Hi2)) ; Lo = Lo2, Hi is max(Lo2, Hi2) )
-    ;   ( number(Lo0) -> Lo = Lo0 ; Lo = 0 ),
-        ( number(Hi0) -> Hi is min(Hi0, Lo + 12) ; Hi is Lo + 10 )
-    ).
 
 %% The concepts a concept with faults reaches (itself not) whose
 %% definition the reasoning found and the model's reads: each given the
@@ -1610,6 +1929,7 @@ dv_mend(N, Others, S0, S) :-
         append(Log, [round(switch(N), [])], Log1),
         S = dv(T, NE, R, Root, Known1, Ws1, Q, Log1, Tried1)
     ;   dv_infer_on(DS),
+        \+ memberchk('$examples'-true, Tried),
         ( memberchk('$mended'-N-K, Tried) -> true ; K = 0 ),
         K < 2,
         memberchk(c(N, Sig, _, def(_, _, _, Facts, _, Line0)), Known),
@@ -1703,8 +2023,14 @@ dv_outcomes(Reply, W, Prev, C, Tried, Tried1) :-
 
 dv_within_ranges(Ps, As, Ranges) :-
     forall(( nth1(I, Ps, P-_), nth1(I, As, A), memberchk(range(P, Lo, Hi), Ranges) ),
-           ( ( number(A) -> X = A ; string(A) -> string_length(A, X) ; is_list(A) -> length(A, X) ; X = none ),
-             ( X == none -> true ; ( Lo == any -> true ; X >= Lo ), ( Hi == any -> true ; X =< Hi ) ) )).
+           dv_value_within(A, Lo, Hi) ),
+    forall(( nth1(I, Ps, P-_), nth1(I, As, A), is_list(A), member(E, A) ),
+           ( ( memberchk(range(item(P), Lo, Hi), Ranges) -> dv_value_within(E, Lo, Hi) ; true ),
+             ( is_list(E), memberchk(range(item(item(P)), Lo2, Hi2), Ranges) -> forall(member(X, E), dv_value_within(X, Lo2, Hi2)) ; true ) )).
+
+dv_value_within(A, Lo, Hi) :-
+    ( number(A) -> X = A ; string(A) -> string_length(A, X) ; is_list(A) -> length(A, X) ; X = none ),
+    ( X == none -> true ; ( Lo == any -> true ; X >= Lo ), ( Hi == any -> true ; X =< Hi ) ).
 
 %% ---- several concepts in one question (since 2.10.0) --------------------------------
 %%
@@ -1835,7 +2161,7 @@ dv_check(Root, Known, Name-E-_, Outcome) :-
             ->  findall(T, ( member(M, Ms), plan_mismatch_said(M, T) ), Ts),
                 Outcome = faults(Ts)
             ;   E \== false,
-                ( E = steps(N) -> EO = [steps(N)] ; EO = [] ),
+                ( E = steps(N) -> EO = [steps(N)] ; E = helper(H) -> EO = [steps(300000), helpers([H])] ; EO = [] ),
                 plan_edges(Program, Sheets, EO, Es),
                 Es \== []
             ->  Outcome = faults(Es)
@@ -1881,10 +2207,20 @@ dv_no_source(T, U) :-
     ).
 
 dv_param_json(P, T, Ranges, [name-P, type-T|MM]) :-
+    dv_range_json(P, Ranges, MM).
+
+dv_range_json(P, Ranges, MM) :-
     (   memberchk(range(P, Lo, Hi), Ranges)
-    ->  findall(K-V, ( member(K-V, [min-Lo, max-Hi]), V \== any ), MM)
-    ;   MM = []
+    ->  findall(K-V, ( member(K-V, [min-Lo, max-Hi]), V \== any ), M0)
+    ;   M0 = []
+    ),
+    (   member(range(Q, _, _), Ranges), dv_inside(Q, P)
+    ->  dv_range_json(item(P), Ranges, IM), append(M0, [items-json(IM)], MM)
+    ;   MM = M0
     ).
+
+%% the place is an element of P, or of an element of it
+dv_inside(item(Q), P) :- ( Q == P -> true ; dv_inside(Q, P) ).
 
 dv_fact_json(fact(_, As, value(V)), json([args-As, value-V])).
 dv_fact_json(fact(_, As, raised(K)), json([args-As, raise-K])).
@@ -1983,6 +2319,7 @@ dv_probe_ask(S, Calls, Answers, S1) :-
         Calls \== [],
         S1 = S
     ;   Q > 0,
+        \+ memberchk('$examples'-true, Tried),
         dv_probe_calls(Root, Known, Calls),
         Calls \== [],
         dv_oracle(S, derive_probe(Root), Calls, Answers, S1)
@@ -2084,8 +2421,9 @@ dv_grow_list(Ranges, Len0, P-list(T), A0, A) :-
     is_list(A0), A0 \== [], !,
     dv_within(Ranges, P, Len0, Len1),
     Len is min(Len1, 20),
-    (   T == int, maplist(integer, A0), dv_grow_width(A0, Lo, W)
-    ->  length(A, Len),
+    (   T == int, maplist(integer, A0), dv_grow_width(A0, Lo0, W0)
+    ->  dv_grow_span(Ranges, P, Lo0, W0, Lo, W),
+        length(A, Len),
         maplist(dv_random_from(Lo, W), A)
     ;   length(A0, N0),
         findall(E, ( between(1, Len, J), I is (J - 1) mod N0, nth0(I, A0, E) ), A)
@@ -2093,6 +2431,15 @@ dv_grow_list(Ranges, Len0, P-list(T), A0, A) :-
 dv_grow_list(_, _, _, A, A).
 
 dv_random_from(Lo, W, E) :- E is Lo + random(W).
+
+%% Inside the range of the elements, where there is one (3.2.0): a value that
+%% the task does not allow has no outcome that the model could find.
+dv_grow_span(Ranges, P, Lo0, W0, Lo, W) :-
+    (   memberchk(range(item(P), L1, H1), Ranges)
+    ->  ( integer(L1) -> Lo = L1 ; Lo = Lo0 ),
+        ( integer(H1) -> W is max(1, min(W0, H1 - Lo + 1)) ; W = W0 )
+    ;   Lo = Lo0, W = W0
+    ).
 
 %% The least element, and five times the width of all of them. It fails where
 %% that passes 64 bits, and the elements are then taken again and again
@@ -2392,7 +2739,9 @@ dv_question(Task, Known, W, Prev, User) :-
 dv_question(Task, Known, W, Prev, Tried, User) :-
     dv_known_text(Known, KT),
     dv_want_text(W, WT0),
-    (   Prev == none, W = w(_, _, root(Sig)), Sig \== none,
+    (   Prev == none, W = w(_, _, root(_)), memberchk('$examples'-true, Tried)
+    ->  format(atom(WT), '~w~nThe examples in the task are facts of it already: do not write them again. Give at most three more FACT: lines for it, for cases that they do not show, and two for each other concept.', [WT0])
+    ;   Prev == none, W = w(_, _, root(Sig)), Sig \== none,
         memberchk('$asked'-Asked, Tried)
     ->  findall(L, ( member(call(G, As), Asked), dv_call_text(G, As, CT), format(atom(L), '  ~w', [CT]) ), Ls0),
         atomic_list_concat(Ls0, '\n', AT),
@@ -2400,18 +2749,41 @@ dv_question(Task, Known, W, Prev, Tried, User) :-
     ;   WT = WT0
     ),
     (   Prev = prev(Ans, Fs)
-    ->  findall(L, ( member(F, Fs), format(atom(L), '- ~w', [F]) ), Ls),
+    ->  findall(L, ( member(F, Fs), dv_task_said(Task, Known, F, TS), format(atom(L), '- ~w~w', [F, TS]) ), Ls),
         atomic_list_concat(Ls, '\n', FT),
         dv_failing_subformulas_text(Fs, SN),
         dv_candidate_conditional_text(Fs, SN, CN),
-        dv_fault_remedies_text(Fs, RM),
+        dv_fault_remedies_text(Fs, RM), dv_refused_text(Tried, NT),
         format(atom(User),
-               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
-               [Task, KT, WT, Ans, FT, SN, CN, RM])
+               'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nYOUR LAST ANSWER FOR IT:~n~w~n~nTHE RULES FOUND THESE FAULTS:~n~w~w~w~w~w~n~nAnswer with all the lines for this concept again, with each fault corrected. If a fault names a failing subformula in brackets, correct that part of the formula. If a fault lists candidate formula nodes, compare them with the failing example, choose the part that disagrees, and correct that part; if the example\'s arguments break an input condition stated in the task (for example a list said to be ascending), correct that FACT instead. Where a fact and the definition disagree, decide from the MEANING which of the two is wrong, and correct that one. If the error lies in a KNOWN concept that this one calls, give that concept\'s lines again after a line CONCEPT: name. A concept that the corrected definition calls and that is not known is defined after its lines, each after a line CONCEPT: name.',
+               [Task, KT, WT, Ans, FT, SN, CN, RM, NT])
     ;   format(atom(User),
                'TASK:~n~w~n~nKNOWN CONCEPTS:~n~w~n~nTHE CONCEPT TO DEFINE:~n~w~n~nAnswer with the lines. A concept that the definition calls and that is not known is defined after them, each after a line CONCEPT: name, and so on until every concept named is defined.',
                [Task, KT, WT])
     ).
+
+%% what a fault about an example of the task's own text adds (3.2.0)
+dv_task_said(Task, Known, F, TS) :-
+    (   dv_starts(F, 'example ', F1), dv_find_top(F1, ': ', CT0, _), dv_no_quotes(CT0, CT1), dv_no_spaces(CT1, CT),
+        ( dv_task_signature(Task, Sig0) -> Sig = Sig0 ; sub_atom(CT0, BN, 1, _, '('), sub_atom(CT0, 0, BN, _, N0), memberchk(c(N0, Sig, _, _), Known) ), Sig = sig(N, _, _), dv_sig_terms(Sig, Ps, _), dv_task_examples(Task, Sig, Facts),
+        member(fact(N, As0, _), Facts), maplist(dv_arg_ref, Ps, As0, As), dv_call_text(N, As, X0), dv_no_quotes(X0, X1), dv_no_spaces(X1, CT)
+    ->  (   dv_fault_values(F, V, X), dv_rounds_to(X, V), \+ dv_task_rounds(Task)
+        ->  TS = ' (the task itself gives this example, and its value may be a rounded one: where the definition is right, give this call\'s exact value in a FACT: line)'
+        ;   TS = ' (the task itself gives this example, so it is right: correct the definition)'
+        )
+    ;   TS = ''
+    ).
+
+%% the two numbers of such a fault: the example's and the formulas'
+dv_fault_values(F, V, X) :-
+    dv_after(F, ': the example says the value ', A1), dv_find_top(A1, ', and the sheet', VT, A2), atom_number(VT, V),
+    dv_after(A2, 'formulas give the value ', A3), ( sub_atom(A3, B, 1, _, ' ') -> sub_atom(A3, 0, B, _, XT) ; XT = A3 ), atom_number(XT, X).
+
+dv_after(T, P, A) :- sub_atom(T, B, L, _, P), !, B1 is B + L, sub_atom(T, B1, _, 0, A).
+
+%% a call as a fault writes it ('a string', \'an atom\') and as a task does
+dv_no_quotes(T0, T) :-
+    atom_codes(T0, Cs0), exclude([C]>>memberchk(C, [0'", 0'\', 0'\\]), Cs0, Cs), atom_codes(T, Cs).
 
 dv_known_text([], 'none yet') :- !.
 dv_known_text(Known, Text) :-
@@ -2451,7 +2823,7 @@ dv_read(Reply, W, Known, C, Faults, Lifted) :-
     findall(F, dv_read_fault(Tagged, Use, F), F0),
     (   F0 \== []
     ->  Faults = F0, Lifted = []
-    ;   dv_signature(Tagged, Use, Sig, F1),
+    ;   dv_signature(Tagged, Use, N0, Sig, F1),
         (   F1 \== []
         ->  Faults = F1, Lifted = []
         ;   Sig = sig(N, Ps, _),
@@ -2648,16 +3020,60 @@ dv_tag(L, Tag, Text) :-
     sub_atom(L, N, _, 0, T0),
     dv_trim(T0, Text).
 
-%% The signature: the task's, or the SIGNATURE: line of the reply.
-dv_signature(_, root(Sig), Sig, []) :- Sig \== none, !.
-dv_signature(Tagged, _, Sig, Faults) :-
-    (   memberchk(signature-T, Tagged)
-    ->  (   dv_parse_signature(T, Sig)
-        ->  Faults = []
-        ;   format(atom(F), 'SIGNATURE: `~w\' is no signature name(param: TYPE, ...) -> TYPE', [T]),
-            Faults = [F]
-        )
+%% The signature: the task's, or the SIGNATURE: line of the reply; of a
+%% concept N whose answer has none that reads, what its other lines say.
+dv_signature(_, root(Sig), _, Sig, []) :- Sig \== none, !.
+dv_signature(Tagged, _, N, Sig, Faults) :-
+    (   memberchk(signature-T, Tagged), dv_parse_signature(T, Sig)
+    ->  Faults = []
+    ;   dv_signature_said(Tagged, N, Sig)
+    ->  Faults = []
+    ;   memberchk(signature-T, Tagged)
+    ->  format(atom(F), 'SIGNATURE: `~w\' is no signature name(param: TYPE, ...) -> TYPE', [T]),
+        Faults = [F]
     ;   Faults = ['the answer has no SIGNATURE: line']
+    ).
+
+%% THE LINES SAY THE SIGNATURE (3.2.0): the head of the definition names the
+%% parameters, and the facts show a value of each, and of the result. A small
+%% model left the line out of eight concepts of one answer, each with three
+%% facts, and a question went to each. A type that the facts leave open (the
+%% empty list alone, two types in one place) is asked for, as before.
+dv_signature_said(Tagged, N, sig(N, Ps, T)) :-
+    N \== '$root',
+    dv_definition_line(Tagged, Line),
+    atom_concat(N, '(', Call),
+    sub_atom(Line, B, L, _, Call), dv_word_begins(Line, B),
+    B1 is B + L, sub_atom(Line, B1, _, 0, R0),
+    dv_find_top(R0, ')', In, _),
+    dv_split_top(In, ',', Names0), maplist(dv_trim, Names0, Names),
+    forall(member(P, Names), dv_is_name(P)), !,
+    length(Names, K),
+    findall(As-O, ( member(fact-Tx, Tagged), dv_fact(Tx, N, fact(N, As, O)), length(As, K) ), Rows),
+    findall(V, member(_-value(V), Rows), Vs),
+    dv_values_type(Vs, T),
+    findall(P-PT, ( nth1(I, Names, P), findall(A, ( member(As-_, Rows), nth1(I, As, A) ), Is), ( dv_values_type(Is, PT) -> true ; PT = none ) ), Ps),
+    \+ memberchk(_-none, Ps).
+
+%% the one type of these JSON values, as a signature's text
+dv_values_type(Vs, T) :-
+    Vs = [_|_], maplist(dv_value_type, Vs, Ts), foldl(dv_type_join, Ts, any, T0),
+    \+ dv_ast_has(T0, any), term_to_atom(T0, T).
+
+dv_value_type(V, T) :-
+    (   integer(V) -> T = int
+    ;   number(V) -> T = float
+    ;   ( V = @(true) ; V = @(false) ) -> T = bool
+    ;   is_list(V) -> maplist(dv_value_type, V, Ts), foldl(dv_type_join, Ts, any, E), T = list(E)
+    ;   atomic(V) -> T = string
+    ).
+
+dv_type_join(A, B, T) :-
+    (   A == B -> T = A
+    ;   A == any -> T = B
+    ;   B == any -> T = A
+    ;   memberchk(A, [int, float]), memberchk(B, [int, float]) -> T = float
+    ;   A = list(A1), B = list(B1), dv_type_join(A1, B1, T1), T = list(T1)
     ).
 
 %% `name(p: T, ...) -> T', the types as sheet.pl reads them (checked
@@ -2906,8 +3322,7 @@ dv_fold_type(V, Start, Term, HPs, Sigs0, T) :-
 
 dv_fold_value_type(Text, Env, Sigs, T) :-
     plan_formula(Text, ok(AST0)),
-    pls_lift(AST0, AST),
-    pls_value_type(AST, Env, Sigs, T).
+    pls_type_ends(AST0, 'the fold', Env, Sigs, T).
 
 %% The helpers whose form calls a concept that was not known when they were
 %% taken out, each given the type that its form has now (3.1.0: the sum of a
@@ -2973,7 +3388,7 @@ dv_lifted_concepts(Hs, Ranges, Cs, Faults) :-
     findall(HL, member(h(_, _, HL), Hs), Lines),
     findall(Ch, ( member(h(HN, HSig, HL), Hs),
                   HSig = sig(_, HPs, _),
-                  findall(Rg, ( member(P-_, HPs), dv_lifted_range(P, Ranges, Lines, Rg) ), HRg),
+                  findall(Rg, ( member(P-_, HPs), ( dv_lifted_range(P, Ranges, Lines, Rg) ; member(Rg, Ranges), Rg = range(Q, _, _), dv_inside(Q, P) ) ), HRg),
                   dv_sig_text(HSig, HST),
                   format(atom(HA), 'SIGNATURE: ~w~nDEFINITION: ~w.', [HST, HL]),
                   dv_line_concept(c(HN, HSig, HA, def(_, [], HRg, [], _, _)), HL, Ch) ),
@@ -3780,7 +4195,9 @@ dv_builtin(N) :-
     memberchk(N, [len, get, set, insert, append, remove, sublist, abs, float, trunc,
                   code, substring, char, str, int, mod]).
 
-%% `p is from A to B.', `p is at least A.', `p is at most B.'
+%% `p is from A to B.', `p is at least A.', `p is at most B.' Of a list's
+%% elements (3.2.0): `xs[i] is from A to B.', `rows[i][j] is ...', `each
+%% element of xs is ...'; the range is then item(xs)'s, item(item(rows))'s.
 %% A RANGE line may hold several `P is from A to B.' ranges separated by
 %% `. `; split it into those segments before reading each one.
 dv_range_segments(T0, Segs) :-
@@ -3814,9 +4231,9 @@ dv_split_range_codes([C|Cs], D, Q, Acc, Out) :-
 
 dv_range(T0, Ps, R) :-
     dv_strip_dot(T0, T),
-    (   dv_find_top(T, ' is ', P0, R0),
-        dv_trim(P0, P),
-        memberchk(P-PT, Ps)
+    (   ( dv_find_top(T, ' is ', P0, R0) -> true ; dv_find_top(T, ' are ', P0, R0) ),
+        dv_trim(P0, P1),
+        dv_range_place(P1, Ps, P, PT)
     ->  (   dv_starts(R0, 'from ', R1), dv_find_top(R1, ' to ', A0, B0),
             dv_bound(PT, A0, A), dv_bound(PT, B0, B)
         ->  R = range(P, A, B)
@@ -3828,6 +4245,26 @@ dv_range(T0, Ps, R) :-
         )
     ;   format(atom(R), 'RANGE: `~w\' does not name a parameter', [T0])
     ).
+
+dv_range_place(P, Ps, P, T) :- memberchk(P-T, Ps), !.
+%% `rows[i][0]': one column, and no word about the others: read, and held to nothing
+dv_range_place(P0, Ps, one(Q), T) :-
+    sub_atom(P0, _, 1, 0, ']'), dv_find_last_open(P0, P1), atom_length(P1, L1), L2 is L1 + 1, sub_atom(P0, L2, _, 1, Ix), atom_number(Ix, _), !,
+    dv_trim(P1, P3), dv_range_place(P3, Ps, Q, QT), dv_element_type(QT, T).
+dv_range_place(P0, Ps, item(Q), T) :-
+    (   member(W, ['each element of ', 'every element of ', 'an element of ', 'the elements of ', 'elements of ']), dv_starts(P0, W, P1) -> true
+    ;   sub_atom(P0, _, 1, 0, ']'), dv_find_last_open(P0, P1)
+    ;   dv_starts(P0, 'get(', P2), dv_find_top(P2, ',', P1, _)
+    ),
+    dv_trim(P1, P3),
+    dv_range_place(P3, Ps, Q, QT),
+    dv_element_type(QT, T).
+
+%% the text before the last `['
+dv_find_last_open(T, Before) :-
+    findall(B, sub_atom(T, B, 1, _, '['), Bs), last(Bs, B), sub_atom(T, 0, B, _, Before).
+
+dv_element_type(T0, T) :- atom(T0), atom_concat('list(', T1, T0), atom_concat(T, ')', T1).
 
 %% Bonsai may give a string/list literal as a RANGE endpoint; its length is
 %% the range bound the length-based range language means. For a string or a
@@ -4042,7 +4479,7 @@ derive_focus_prompt(System) :-
 'ITERATION is EXACTLY three sentences: ONE Start with x = E, y = E.; ONE While C, x becomes E, y becomes E.; ONE HEAD is E. Every update is `state becomes formula`; put if/else inside the formula. Never return or write prose inside an update. Every state in an update must be declared in Start. Every control state of the While must change on every path that can repeat.',
 'LIST example (use your own names): keep(xs) is Start with i = 0, res = []. While i < len(xs), if xs[i] != 0 then res becomes res + [xs[i]], i becomes i + 1, else i becomes i + 1. keep(xs) is res.',
 'COUNT example: count_marks(s) is the number of v from 0 to len(s) - 1 such that code(s, v) == 44 or code(s, v) == 59.',
-'RANGE for a string/list parameter stands only where the task limits its length, and uses two lengths: RANGE: s is from 0 to 1000000. Never negative element bounds, [], "", or words.',
+'RANGE for a string/list parameter stands only where the task limits its length, and uses two lengths: RANGE: s is from 0 to 1000000. Never [], "", or words. Where the task limits the elements of a list: RANGE: xs[i] is from 0 to 500 (rows[i][j] in a list of lists).',
 'REFUSES is exactly: REFUSES: it raises NAME when CONDITION.',
 'FACT: 6 to 10 lines with plain JSON arguments and values (double-quoted strings, square-bracket lists, numbers, true/false); never write arithmetic, *, +, slicing or huge facts.',
 'When a fault names a failing subformula/update/state/range or candidate formula nodes, compare it with the task and failing example, correct that exact part, and do not repeat the same wrong formula.'
@@ -4051,7 +4488,7 @@ derive_focus_prompt(System) :-
 dv_prompt_lines(1, [
 'You answer questions about the MEANING of one concept at a time, for a task that a program is to do. You do not write code and you do not design the program: rules read your definitions, find the other concepts that each one uses, ask you about each of those in turn, and write the code.',
 '',
-'Answer with these lines and nothing else, each line beginning with its tag. Give SIGNATURE: name(param: TYPE, ...) -> TYPE only where the question asks for it. Give one DEFINITION: line, in one of the forms below. Give one RANGE: param is from A to B. line for each numeric parameter whose values the task limits (for a string or a list, A and B are its least and greatest length); give none where the task allows any value of the type. Give a REFUSES: it raises NAME when CONDITION. line for each kind of input that the concept refuses, in the order they are tested, before the definition. Give 6 to 10 FACT: lines for the function that the task asks for, 3 to 6 for another concept; each argument and value as JSON: a string in double quotes, a list in square brackets, true, false. Give OUTCOME: lines only where the question asks for the outcomes of some calls, one line for each such call, in its order. Where an answer is about several concepts, write a CONCEPT: name line before the lines of each concept: the concepts a question asks about, then each new concept that their definitions name, with its own lines, and so on until every concept named is defined. Do not repeat any sentence of these instructions in your answer: every line you write must be one of these tagged lines:',
+'Answer with these lines and nothing else, each line beginning with its tag. Give SIGNATURE: name(param: TYPE, ...) -> TYPE only where the question asks for it. Give one DEFINITION: line, in one of the forms below. Give RANGE: lines for the function that the task asks for alone, one RANGE: param is from A to B. line for each of its numeric parameters whose values the task limits (for a string or a list, A and B are its least and greatest length); give none where the task allows any value of the type, and none for another concept. Give a REFUSES: it raises NAME when CONDITION. line for each kind of input that the concept refuses, in the order they are tested, before the definition. Give 6 to 10 FACT: lines for the function that the task asks for, 3 to 6 for another concept (where the question names fewer, that number); each argument and value as JSON: a string in double quotes, a list in square brackets, true, false. Give OUTCOME: lines only where the question asks for the outcomes of some calls, one line for each such call, in its order. Where an answer is about several concepts, write a CONCEPT: name line before the lines of each concept: the concepts a question asks about, then each new concept that their definitions name, with its own lines, and so on until every concept named is defined. Do not repeat any sentence of these instructions in your answer: every line you write must be one of these tagged lines:',
 'SIGNATURE: name(param: TYPE, ...) -> TYPE',
 'DEFINITION: the concept\'s definition, in one of the forms below',
 'RANGE: param is from A to B.',
@@ -4101,7 +4538,7 @@ dv_prompt_lines(4, [
 'LISTS: [a, b, c] is a list, and [] is the empty list. All the elements of a list have one type. xs[i] (or get(xs, i)) is the element at index i, from 0. len(xs) is the number of elements. set(xs, i, v) is xs with the element at index i made v. insert(xs, i, v) is xs with v put at index i. append(xs, v) is xs with v put last. remove(xs, i) is xs without the element at index i. sublist(xs, i, j) is the elements from index i to index j, i included and j not. Each raises index_error for an index outside the list. a + b is list b after list a. == and != compare two lists. No call changes a list: each gives a new list.',
 'A TREE or a graph is a list of nodes: each node is a list, and a node refers to another node by its index in the list of nodes. Keep one representation of a structure in all its concepts: the known concepts show it.',
 '',
-'THE CHECK: the rules run each function on the edges of its ranges (the ends, and values such as 0, -1, 2147483648 and 9223372036854775807 inside them; for a string or a list, the empty one, short ones, and the first fact\'s made as long as the ends, 500 characters or 10000 elements at most). Each such input must give its outcome within a million steps; for a range of large numbers, a definition that halves or divides, not one that counts through the range. An int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number of the function that the task asks for must be in a fact, where the task means it. A concept that a definition calls must allow every argument that it gets there.',
+'THE CHECK: the rules run the function that the task asks for on the edges of its ranges (the ends, and values such as 0, -1, 2147483648 and 9223372036854775807 inside them; for a string or a list, the empty one, short ones, and the first fact\'s made as long as the ends, 500 characters or 10000 elements at most). Each such input must give its outcome within a million steps; for a range of large numbers, a definition that halves or divides, not one that counts through the range. An int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number of the function that the task asks for must be in a fact, where the task means it. A concept that a definition calls gets its arguments from there alone, and has no RANGE.',
 'FACTS: find the outcome of each fact from the MEANING of the concept, not from your definition: the facts are the check of the definition, and the rules also find definitions from the facts themselves, so give facts that tell the concept apart from a near one: small inputs and larger ones, not only the smallest. Include the edge cases (zero, negative values, the empty string, the empty list, the smallest inputs) and each error that the concept raises. Write every FACT argument and value as a plain JSON number, string or list (for example -1 or 999999999), never an arithmetic expression such as 0 - 1 or 2^31 - 1.',
 '',
 'An example answer for score(n: int) -> int with the range -100 to 100 (write your own values, not this one):',
@@ -4152,13 +4589,13 @@ dv_prompt_lines(5, [
 '- dot(a, b) is the sum of a[v] * b[v] for v from 0 to len(a) - 1.',
 '- every_second(xs) is the list of xs[2 * v] for v from 0 to quot(len(xs) + 1, 2) - 1.',
 '- number_row(n) is the text of str(v) + "; " for v from 1 to n.',
-'- A string or list parameter has a RANGE only where the task limits its length. The RANGE then uses two integer lengths, the least and the greatest: RANGE: s is from 0 to 1000000. Never write string/list literals, repeated strings, the word length/elements/characters, or expressions in a RANGE. If the task gives an element range instead of a length range, leave RANGE out for that list parameter.',
+'- A string or list parameter has a RANGE only where the task limits its length. The RANGE then uses two integer lengths, the least and the greatest: RANGE: s is from 0 to 1000000. Never write string/list literals, repeated strings, the word length/elements/characters, or expressions in a RANGE. Where the task limits the ELEMENTS of a list, a RANGE of their own says it: RANGE: xs[i] is from 0 to 500 (rows[i][j] for the ints in a list of lists; for elements that are strings, A and B are lengths). The rules run the function on elements at the ends of that range; without the line they take any value of the type.',
 '- A list parameter is indexed xs[i], its length is len(xs), and a one-element list is [xs[i]]. Never use append(xs[i]) to res or in.',
 '- An iteration is EXACTLY three sentences: ONE sentence starting `Start with ... .`; ONE sentence starting `While C, ... .` using `x becomes E` (never append ... to x); and ONE sentence `name(args) is E.`. Never use two or three While sentences. Conditional updates in the while sentence use `if C then x becomes E else x becomes E` or a comma form; every state keeps its old value in a branch that does not update it.',
 '- longest_run(xs) is Start with best = 0, run = 0, i = 0. While i < len(xs), best becomes (if i > 0 and xs[i] == xs[i - 1] then (if run + 1 > best then run + 1 else best) else (if best > 0 then best else 1)), run becomes (if i > 0 and xs[i] == xs[i - 1] then run + 1 else 1), i becomes i + 1. longest_run(xs) is best.',
 '- without_zeros(xs) is Start with i = 0, res = []. While i < len(xs), if xs[i] != 0 then res becomes res + [xs[i]], i becomes i + 1, else i becomes i + 1. without_zeros(xs) is res.',
 '- A REFUSES condition is a formula over the parameters, never English prose: write `REFUSES: it raises too_short when len(xs) < 3.` Never write `xs has few elements` or `xs is in no order`.',
 '- NEVER write Python conditional expressions `A if C else B`; write `if C then A else B` in every formula, including an iteration result.',
-'- Every FACT argument and value is a plain JSON literal: double-quoted strings, square-bracket lists, numbers, true or false. Never write arithmetic, concatenation, multiplication, slicing, or Python expressions inside a FACT argument: never write "a" * 1000000 or "a" + "b" or xs[i]. Give 6 ordinary JSON facts within the RANGE; do not invent gigantic or overflowing string/list facts.',
+'- Every FACT argument and value is a plain JSON literal: double-quoted strings, square-bracket lists, numbers, true or false. Never write arithmetic, concatenation, multiplication, slicing, or Python expressions inside a FACT argument: never write "a" * 1000000 or "a" + "b" or xs[i]. Give ordinary JSON facts within the RANGE; do not invent gigantic or overflowing string/list facts.',
 ''
     ]).

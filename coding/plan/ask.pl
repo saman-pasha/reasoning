@@ -64,7 +64,7 @@ program_plan_given(Json, Options, Result) :-
     ;   atom(Json) -> Reply = Json
     ;   catch(atom_string(Reply, Json), error(_, _), Reply = '') -> true       % a term that is no text has no sheet
     ),
-    pla_judge(Reply, Name-E, Outcome),
+    pla_judge(Reply, '', Name-E, Outcome),
     (   Outcome = ok(Program, Sheets)
     ->  Result = planned(Program, Sheets, [round(given, [])])
     ;   Outcome = faults(Faults),
@@ -73,7 +73,7 @@ program_plan_given(Json, Options, Result) :-
 
 pla_round(Round, System, User, Task, Name, R, Log0, Result) :-
     (   pla_ask(Round, System, User, Reply)
-    ->  pla_judge(Reply, Name, Outcome0),
+    ->  pla_judge(Reply, Task, Name, Outcome0),
         (   Outcome0 = ok(P0, _), plan_not_asked(Task, P0, Fault)
         ->  Outcome = faults([Fault])
         ;   Outcome = Outcome0
@@ -133,7 +133,7 @@ pla_model :-
 %% The reply judged: ok(Program, Sheets) or faults(Sentences). The edges
 %% are run only once every example agrees: a formula that is wrong gives
 %% edges that say nothing.
-pla_judge(Reply, Name-E, Outcome) :-
+pla_judge(Reply, Task, Name-E, Outcome) :-
     (   lv_json(Reply, J)
     ->  (   lv_get(J, functions, Fs0), is_list(Fs0), Fs0 \== []
         ->  pla_sheets(Fs0, 1, Sheets, Faults0),
@@ -148,7 +148,8 @@ pla_judge(Reply, Name-E, Outcome) :-
                         Outcome = faults(Ts)
                     ;   E \== false,
                         ( E = steps(N) -> EO = [steps(N)] ; EO = [] ),
-                        plan_edges(Program, Sheets, EO, Es),
+                        pla_asked_names(Task, Sheets, Asked),
+                        plan_edges(Program, Sheets, [asked(Asked)|EO], Es),
                         Es \== []
                     ->  Outcome = faults(Es)
                     ;   Outcome = ok(Program, Sheets)
@@ -162,6 +163,11 @@ pla_judge(Reply, Name-E, Outcome) :-
         Outcome = faults([F])
     ;   Outcome = faults(['the reply has no JSON object that reads'])
     ).
+
+%% The functions that the task's text names with a bracket after the name: each
+%% is asked for, so each has its edges, though another one may call it (3.2.0).
+pla_asked_names(Task, Sheets, Names) :-
+    findall(F, ( member(S, Sheets), arg(1, S, F), atom_concat(F, '(', H), sub_atom(Task, B, _, _, H), dv_word_begins(Task, B) ), Fs0), sort(Fs0, Names).
 
 %% The int past 64 bits that stops the reading of a reply's JSON (a model
 %% writes out the 21! that overflows); library(json) says 40 digits of it.
@@ -247,8 +253,8 @@ plan_prompt(System) :-
 'An int has 64 bits: a result past it raises int_overflow. A float is a double. A division by zero raises zero_division; it needs no requires rule.',
 'Do not invent a smaller integer range (such as 32-bit bounds) than the type or the task gives. If the task states bounds for a parameter, put those exact bounds in min and max; if the task allows any int, leave min and max out and include an int_overflow example for each overflow caused at the ends of the full 64-bit signed range (or the named error where the task names it).',
 'A string is a sequence of Unicode characters (code points). An index of a string starts at 0.',
-'"min" and "max" are the least and the greatest value of a number parameter that the task allows, and the least and the greatest length of a string or a list parameter. Leave them out where the task allows any value of the type. A parameter that is one node of a fixed length has that length as its min and its max.',
-'The rules run each function on the edges of these ranges (the ends, and values such as 0, -1, 2^31, 2^53 and 2^63 - 1 inside them; for a string, the empty string, one character, letters past ASCII, the texts of numbers, and your first example\'s string made as long as the min and the max, 500 characters at most; for a list, the empty list, short lists of such values, and your first example\'s list made as long as the min and the max, 10000 elements at most; for a list of lists, the empty list and your first example\'s list made longer), one parameter at a time, the others as in your first example. Each such input must give its outcome within a million steps (a step is about one operation, or one character that a string operation makes, or one element of a list that a list operation makes). For a range of large numbers, use a computation that halves or divides, not a loop through the range. Each int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number that such an input raises must be in an example, where the task means it. A function that your formulas call must allow every argument that it gets there.',
+'"min" and "max" are the least and the greatest value of a number parameter that the task allows, and the least and the greatest length of a string or a list parameter. Leave them out where the task allows any value of the type. Where the task limits the elements of a list, "items" says it beside them: {"name":"xs","type":"list(int)","items":{"min":0,"max":500}} (for elements that are strings or lists, lengths; "items" can stand in "items" again). A parameter that is one node of a fixed length has that length as its min and its max.',
+'The rules run each function that no other function of your sheets calls on the edges of these ranges (the ends, and values such as 0, -1, 2^31, 2^53 and 2^63 - 1 inside them; for a string, the empty string, one character, letters past ASCII, the texts of numbers, and your first example\'s string made as long as the min and the max, 500 characters at most; for a list, the empty list, short lists of such values, and your first example\'s list made as long as the min and the max, 10000 elements at most; for a list of lists, the empty list and your first example\'s list made longer), one parameter at a time, the others as in your first example. Each such input must give its outcome within a million steps (a step is about one operation, or one character that a string operation makes, or one element of a list that a list operation makes). For a range of large numbers, use a computation that halves or divides, not a loop through the range. Each int_overflow, float_overflow, zero_division, index_error, invalid_code or not_a_number that such an input raises must be in an example, where the task means it. A function that your formulas call must allow every argument that it gets there.',
 '',
 'COMPUTATION is one of these kinds. In a range, "from" and "to" are both included, and the variable counts up by 1.',
 '{"kind": "formula", "value": F}',

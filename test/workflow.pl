@@ -612,7 +612,7 @@ prompt_apply :-
     check('history entry identifies bugyguard and pass',
           Tool1-PassH1, bugyguard-(@(true))),
     check('history entry version and apply counts',
-          VerH1-ApH1-CoH1, '0.63.1'-3-0),
+          VerH1-ApH1-CoH1, '0.64.0'-3-0),
     workflow_prompt_run('double(n: int) -> int: twice n.',
                         [out(Out2), write_dir(Ws), method(plan),
                          name(double), repairs(0), history_file(Hist),

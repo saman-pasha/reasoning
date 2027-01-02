@@ -302,7 +302,13 @@ lesson 15). What a session must keep:
   edges at its first input with no outcome (each later one would run the
   whole budget again: the reference does some 150 000 steps a second). An
   overflow no example raises is asked as a question, and the model answers
-  it with an example or a change. **A test gives the edges a small budget**
+  it with an example or a change. **An error at a value that the rules made
+  up is no fault** (3.2.0, `pls_edge_made/4`): an element that is in no
+  example and has no range (`RANGE: xs[i] is from A to B.', `"items"` in a
+  sheet), a text that is in no example, the empty one aside. An overflow is
+  one still, and its sentence says that the elements can have a range. **A new
+  generator of inputs keeps to `item(P)`'s range** (`pls_ranges/3` gives it
+  beside P's own). **A test gives the edges a small budget**
   (`plan_edges/4`'s `steps(N)`, `program_plan/3`'s `edges(steps(N))`):
   at a million, one sheet's edges took 21 seconds.
 * **A bracketed if is said in other words, never compiled** (2.5.0,
@@ -313,7 +319,11 @@ lesson 15). What a session must keep:
   branch, and is refused in the right side of `and` or `or` (lifted, it
   would be decided where the formula does not look: triangle_kind's
   overflow guard `x and (if a > max - c then ...)` overflows there for a
-  negative c) and in a range's end. The edges moved count_divisors from a
+  negative c) and in a range's end. **A value holds any number of ifs**
+  (3.2.0, `pls_value_ends/7`): its cases are if statements as they stand, and
+  of more than eight ifs within one end each is a variable (`chosen_int`)
+  that the statements before give its value; only a condition holds eight at
+  most, for a loop's condition has no statement before it. The edges moved count_divisors from a
   count up through 1 to n to a factorization, whose updates want an if
   inside a product; the prompt said `a whole value' through 3.0.0, and says
   `as a whole value or in brackets' since 3.1.0. The prompts of both methods
@@ -493,14 +503,17 @@ sheet (coding/README.md's sections, `coding/programs/lists.pl`, lesson
   reader said `start is missing` and asked a repair round for it. An array
   that holds a JSON string is refused by name, since its string could be a
   text or a formula.
-* **An index_error at an edge is no fault of a helper** (`pls_helpers/2`,
-  a function another function of the program calls): the live run's
-  model, asked by 27 such faults to name them or give a range, gave its
-  B-Tree's node indexes ranges of constants (`"min": 1, "max": 1`), and
-  every example then raised out_of_range; the function the task names
-  keeps the rule, and any other error a helper raises at an edge is still
-  a fault, but out_of_range (3.1.0): inside its own ranges only a function
-  that it calls can raise it, and the edges of its callers still run it.
+* **A helper has no edges of its own** (3.2.0, `pls_called_from_above/2`, a
+  function another function of the program calls, and `plan_edges/4`'s
+  `helpers(Names)`): its callers' edges and examples run it on what occurs.
+  One that the task's text names has them (`asked(Names)`, which ask.pl gives),
+  and so have two that call each other.
+  Through 3.1.1 only an index_error and an out_of_range were no faults of
+  one: a live run's model, asked by 27 such faults to name them or give a
+  range, gave its B-Tree's node indexes ranges of constants
+  (`"min": 1, "max": 1`), and every example then raised out_of_range. But
+  the difference of two readings of a meter was refused for the two ends of
+  the 64 bits, and the edges of a knitting chart's 24 helpers took minutes.
   `test/plan.pl` holds both sides (`at` alone, `at` under `last_of`).
 * **A reply is kept under its request, and `max_tokens` is part of it**:
   the B-Tree task's reply was asked with `REASON_LIVE_MAX_TOKENS=64000` (at
@@ -653,6 +666,67 @@ session must keep:
   - **strace stops the process at every system call** unless it is given
     `--seccomp-bpf`; the search reads the CPU clock very often, so a dry
     replay under plain `strace -f -e trace=connect` ran for minutes.
+* **reasoning 3.2.0: what the rehearsal of the fair test repaired** (the
+  owner: "prepare the fair test and tell me the price"). Stand-ins for the
+  model answered method B's questions on 8 practice tasks for two models; 16
+  of 16 first answers held a right definition, and 11 of the 16 runs still
+  asked again or refused, and one did not end.
+  What a session must keep:
+  - **A rule that refuses or asks again is tried on right answers first.**
+    Replay stored first answers through `program_derive/3` with a stub and run
+    the program on the hidden cases: what is right there and refused is the
+    rule's fault, and no model can correct it.
+  - **The search runs only where it can save a question** (`dv_stands/6`): not
+    beside a definition that holds, nor one whose helpers the same answer
+    defines, nor one whose helper's helper is still to come -- there its guess
+    from two facts took the place of a right definition. `NE`'s E is `helper`
+    for a concept that is none of the task's. **And never where nothing can
+    judge its guess**: with `'$examples'` in Tried there are no outcomes and no
+    probe, so dv_reason/10 and dv_mend/4 leave the search off (the first form of
+    3.2.0 did not, and delivered `score(n) is n * 3' as done).
+  - **The task's examples are facts** (`dv_task_examples/3`), put before the
+    answer's (`dv_with_examples/5`), which says so where the two differ (round
+    `task_example`). With two values or more Tried has `'$examples'-true`: the
+    question asks fewer facts and no outcomes, and there is no probe. To ask
+    for no fact at all was tried: as long answers, and one more repair in
+    twelve tasks. So was a probe after a fault, of calls made from the
+    examples: **an input that the rules make is one that the task may not
+    allow**, and the model's word on it sends a right program to a repair.
+  - **A fact read from the task's text cannot be changed by any answer**, so the
+    reader takes none that it is not sure of (`dv_task_examples/3`): no call in a
+    bigger expression, none with two outcomes in the text, no value with words
+    after it, not the 12 of `12,000', no call after another call's bracket. A new
+    form of an example is tried on sentences that are none (`rc_no_example`,
+    `rc_example_forms`). `dv_task_said/4` asks the same reader, never the text for
+    the call alone. A rounded example gives way to the answer's exact fact
+    (`dv_rounds_to/2`), but not where the task asks for rounding
+    (`dv_task_rounds/1`): there the example is the proof of it.
+  - **A repair may correct a helper** (`dv_correct_helpers/6`, round
+    `corrected`), in a question for one concept and for several: a part of a
+    KNOWN concept takes its place, with the REFUSES lines that it does not give
+    and the RANGE lines for the places that it does not name, under its own names
+    of the parameters (`dv_part_kept/5`), and the task's examples where it is the
+    task's function. An error that the last check met at an example is what the
+    part may have taken out: its line is not kept. Why one is refused stands in
+    the next question (`dv_refused_text/2`). Anywhere else such a part is passed
+    by, as before.
+  - **A value's ifs are typed once** (`pgw_types/6` of the C writer hands the
+    types after a branch on, `pls_flat/6` of the sheet makes no statements): a
+    walk that visits both branches twice doubles with each case. And the parts
+    that `pls_out/7` takes out keep the order of the formula's errors
+    (`pls_part/4`): a new pass over a value's parts does both.
+  - **The judge of `coding/bench/facts/` refuses nothing that the model was not
+    told.** A C program is compiled beside the `task.h` that its question showed, and
+    nothing more; its last line begins a line of its own, for a program may print;
+    a case in C runs after the last right one in one process, so that what a
+    program keeps shows as it does in Python. A change of a driver is tried on
+    `ft_form/4`'s programs, right and wrong ones.
+  - **A missing SIGNATURE line is read from the head and the facts**
+    (`dv_signature_said/3`); a type that they leave open is asked for.
+  - **The clock of the search stands still inside a findall/3**
+    (`statistics(inferences)` begins at nothing there), so `inf_time_ok/0` asks
+    the processor's time too, three times the seconds: a new form of the
+    search that works inside one still calls it.
 * **reasoning 2.11.0: one question a cycle** (the owner: "Is it possible
   at each cycle aggregate all question in one call to model?"). STATUS.md's
   2.11.0 entry has the live run. What keeps it sound:
@@ -695,7 +769,7 @@ session must keep:
     its helpers out by infer_line_helpers/2 (the line under check, or one
     kept), and derive.pl adds them to Known (`dv_helpers_known/4`) in
     every place a line is run: `dv_quick_at/5`, `dv_try_line/6`,
-    `dv_agree`, `dv_mend_line`. A line run without its helper raises an
+    `dv_mend_line`. A line run without its helper raises an
     unknown call and is never taken.
   - **The inner form costs**: the pool of formulas of v of size 5 is
     4.3 s on is_perfect's facts and of size 4 0.3 s; the inner form asks
@@ -3447,7 +3521,10 @@ recheck does not apply; never by deleting the verdict. Live mode keeps a
 contraction's `not` and drops its verb (lv_uncontract/2), reads `ne'er`
 as `never`, and lets a row name any word of the sentence (lv_ty_row_words/4).
 A busy host is asked again (REASON_LIVE_RETRIES, REASON_LIVE_RETRY_WAIT),
-a reply may stream (REASON_LIVE_STREAM), and a reply the limit cut before
+a reply may stream (REASON_LIVE_STREAM, with both APIs since 3.2.0), a
+request that broke on its way counts for the budget with a high estimate of
+its reply and of what was sent (`lv_lost/2`: whatever asks a host outside
+lv_post_try/9 counts it too), and a reply the limit cut before
 its text is never cached. library(reasoning/neural) (`neural.pl`,
 `neural.rows`, `tools/neural/train.pl`) is a transformer over
 library(tensor_expr) that writes the IR as a prefix sequence and copies

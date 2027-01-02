@@ -4,14 +4,48 @@ The tasks that are open, newest first. Each entry says where it came from.
 When a release does one, it goes to that release's entry in STATUS.md and
 out of this file; when a release finds a new one, it comes here.
 
+- **The fair test of bugyguard against the model alone** (3.2.0, 2027-01-02;
+  `coding/bench/facts/README.md`).
+  - **It is prepared and not run.** The owner decides on the money: 6 to 7 dollars for the large
+    model once, 2 to 3 for the small one three times. Until then no fair number of bugyguard
+    against the model alone exists. Every recorded score (arm E against arm M) was measured with
+    version 1 of the task bank, with answers of the bank in arm E's prompt and with more tries for
+    arm E. In the Cocolog column of arm M, 11 cells are replies cut at 8,192 tokens with no second
+    try, and no prompt of that arm says that Cocolog is a Prolog.
+  - **The small model gives up on a long task in the language of definitions**: on one practice
+    task of 20 rules it gave no answer in four tries, and wrote right programs for it in Python, C
+    and Cocolog. What the language asks for (one loop a concept, all updates at one time, no name
+    for a value) is the reason as far as its own words say it.
+  - **A value that a loop does not change is computed again at each turn.** A definition has no
+    name for a value, so the model writes `display_rows(...)` inside a loop over the rows, and the
+    written programs work it out once a row. Python and C hide it. The Cocolog program of one
+    practice task (a chart of 30 rows of 48 stitches) did not end in the 60 million inferences that
+    the judge allows. To take such a call out of its loop, the writer must keep the errors and their
+    order: a loop that runs no turn raises nothing.
+  - **After a failed test command bugyguard asks for a sheet of method A**, also where the program
+    came from method B, and that question describes one kind of computation only. Since a task's
+    examples are facts, a test command that holds the same examples seldom fails.
+  - **What the texts of a task may hold no RANGE says.** An error at a text that the rules made is
+    no fault since 3.2.0, so a definition that fails on a text that the task does allow passes the
+    edges. The examples, the empty text and, where the task gives fewer than two values, the probe
+    are what is left.
+  - **More than eight ifs with lists of floats.** `[0.5] + (if n > 1 then [1] else []) + ...` is
+    refused from the ninth if on, where `[1.0]` is taken: the part with `[1]` becomes a variable, a
+    list of ints, before the rules see that floats are wanted. The fault says which part it is.
+  - **A RANGE for one column of a table** (`RANGE: rows[i][0] is from 1 to 500.`) is read and held
+    to nothing. So an overflow that only such a column could reach is not looked for.
+  - **Which of two errors comes first, with eight ifs or fewer.** In `1 quot n + (if xs[0] > 0 then 1
+    else 2)` the operand on the left comes first, so `n = 0` with an empty list is zero_division. The
+    written programs ask the if's condition first and raise index_error. From nine ifs on the order
+    is right. (3.1.1 has it too.)
+  - **The second benchmark draws its samples badly**: `v2_stats_rand` (`coding/bench/v2/stats.pl`)
+    takes the low bits of its generator, which go round in short cycles for an even count. Its
+    intervals can be too narrow. The new test draws by the high bits.
+  - **Cocolog**: `statistics(inferences, N)` begins at nothing inside `findall/3`, and adds up when
+    it ends. Only said here: that repository is not changed from this one.
+
 - **bugyguard: what its review left open** (3.1.0 and 3.1.1, 2027-01-01; `coding/workflow/README.md`
   says what the tool does).
-  - **No fair number of arm E against arm M exists.** Every recorded score was measured with
-    version 1 of the task bank, with answers of the bank in arm E's prompt and with more
-    tries for arm E. In the Cocolog column of arm M, 11 cells are replies cut at 8,192 tokens
-    with no second try, and no prompt of that arm says that Cocolog is a Prolog. To close it:
-    the bank's levels again under the rules of 3.1.0, more than one repeat an arm. The money
-    is asked for first.
   - **Open by the tool's own plans** (`PROGRAM.md`, `AUTONOMOUS.md`): a task in a real
     repository with facts from a model, and a run of the levels on a graphics card of 4 GB or
     with a recorded peak below that. Some 80 evidence directories that the documents name

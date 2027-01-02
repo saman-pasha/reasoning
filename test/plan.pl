@@ -33,7 +33,7 @@ main :-
     retractall(reason_live_stub(_, _, _)),
     forall(member(S, [formulas, sheet_faults, templates, cases, edges, ints, mod_names, least_int, no_reply, loose_reply, resting, blame, loops,
                       edges_range, random_inputs, deep, near, spans, prompt_sheets, big_floats, said_again,
-                      rc_small_floats, rc_no_refusal, rc_own_text, rc_or_loop, rc_endless, rc_edge_lengths, rc_given_twice, rc_state_of_param, rc_json_forms, rc_long_outcome, lists,
+                      rc_small_floats, rc_no_refusal, rc_own_text, rc_or_loop, rc_endless, rc_edge_lengths, rc_items, rc_made_values, rc_many_cases, rc_many_ifs_right, rc_asked_edges, rc_given_twice, rc_state_of_param, rc_json_forms, rc_long_outcome, lists,
                       written(cocolog), written(python), written(c),
                       rounds, tasks, tool]),
            once(S)),
@@ -182,8 +182,8 @@ tq_bad('{"name":"b8","params":[{"name":"n","type":"int"}],"result":"bool","compu
        ['that gives a number or a string may stand as a whole value or in brackets, but not in the right side of `and\' or `or\'']).
 tq_bad('{"name":"b13","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"fold","var":"i","from":"1","to":"if n > 0 then n else 0","start":"0","op":"add","term":"i"},"examples":[]}',
        ['nor in a range\'s end']).
-tq_bad('{"name":"b14","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"(if n > 1 then 1 else 0) + (if n > 2 then 1 else 0) + (if n > 3 then 1 else 0) + (if n > 4 then 1 else 0) + (if n > 5 then 1 else 0) + (if n > 6 then 1 else 0) + (if n > 7 then 1 else 0) + (if n > 8 then 1 else 0) + (if n > 9 then 1 else 0)"},"examples":[]}',
-       ['a formula may hold eight if ... then ... else ... at most']).
+tq_bad('{"name":"b14","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"(if n > 1 then 1 else 0) + (if n > 2 then 1 else 0) + (if n > 3 then 1 else 0) + (if n > 4 then 1 else 0) + (if n > 5 then 1 else 0) + (if n > 6 then 1 else 0) + (if n > 7 then 1 else 0) + (if n > 8 then 1 else 0) + (if n > 9 then 1 else 0) > 4","raise":"many"}],"computation":{"kind":"formula","value":"n"},"examples":[]}',
+       ['a condition may hold eight if ... then ... else ... at most']).
 tq_bad('{"name":"b9","params":[{"name":"n","type":"int"}],"result":"bool","computation":{"kind":"count","var":"i","from":"0","to":"n","where":"i"},"examples":[]}',
        ['count gives an int, and the result is a bool']).
 tq_bad('{"name":"b11","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"n","where":"i"},"examples":[]}',
@@ -443,12 +443,12 @@ edges :-
     findall(F, ( member(X, Fs), tq_edge_name(X, F) ), Names),
     check('the hand-written sheets, which give no range: what each edge names',
           Names, [sum_squares, max_mod, min_gap, mean_to, count_threes, first_square_over,
-                  no_divisor, is_prime, gcd, gcd, collatz_steps, collatz_steps, countdown,
-                  reverse_text]),
+                  is_prime, gcd, gcd, collatz_steps, collatz_steps, countdown,
+                  reverse_text]),                 % no_divisor, which is_prime calls, has no edges
     nth1(1, Fs, F1),
     check('an input with no outcome, said', F1,
           'edge sum_squares(2147483647): no outcome within 20000 steps; every input in the ranges of the parameters must give its outcome within 20000 steps: choose a computation of fewer steps, or give the range the task allows (min, max)'),
-    nth1(9, Fs, F9),
+    nth1(8, Fs, F9),
     check('an overflow no example names, said', F9,
           'edge gcd(-9223372036854775808,18): raises int_overflow, and no example of gcd raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows'),
     tq_isqrt_linear(L), tq_edges(L, FL),
@@ -601,8 +601,8 @@ lists :-
           [return(binary(concat, list(float, [unary(float, int(0))]), var(xs)))]),
     tq_edges('{"name":"sum_list","params":[{"name":"xs","type":"list(int)"}],"result":"int","computation":{"kind":"fold","var":"i","from":"0","to":"len(xs) - 1","start":"0","op":"add","term":"xs[i]"},"examples":[{"args":[[1,2,3]],"value":6},{"args":[[]],"value":0}]}', FO),
     check('a list\'s edges hold the edges of its elements: an overflow no example names, said', FO,
-          ['edge sum_list([0,1,-1,2,-2] (a list of 20 elements, its first 5 these)): raises int_overflow, and no example of sum_list raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
-           'edge sum_list([0,1,-1,2,-2] (a list of 60 elements, its first 5 these)): raises int_overflow, and no example of sum_list raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']),
+          ['edge sum_list([0,1,-1,2,-2] (a list of 20 elements, its first 5 these)): raises int_overflow, and no example of sum_list raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows (for the elements of a list too)',
+           'edge sum_list([0,1,-1,2,-2] (a list of 60 elements, its first 5 these)): raises int_overflow, and no example of sum_list raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows (for the elements of a list too)']),
     tq_edges('{"name":"count_pairs","params":[{"name":"xs","type":"list(int)","max":100000}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"len(xs) * len(xs) - 1","where":"xs[i quot len(xs)] == xs[i rem len(xs)]"},"examples":[{"args":[[1,2,1]],"value":5},{"args":[[]],"value":0}]}', FQ),
     check('a list\'s max length is an edge, the first example\'s list repeated, 10 000 elements at most', FQ,
           ['edge count_pairs([1,2,1,1,2] (a list of 10000 elements, its first 5 these)): no outcome within 20000 steps; every input in the ranges of the parameters must give its outcome within 20000 steps: choose a computation of fewer steps, or give the range the task allows (min, max)']),
@@ -619,7 +619,7 @@ lists :-
     tq_edges(AT, FA),
     check('a function no other calls: an index_error no example names is a fault', FA,
           ['edge at([],1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
-           'edge at([0],1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
+           'edge at([5],1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows',
            'edge at([5,6],-1): raises index_error, and no example of at raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows']),
     findall(S, ( member(T, [AT, LO]), json_parse(T, J), plan_sheet(J, S, []) ), HS),
     plan_program(h, HS, HP, []),
@@ -1116,6 +1116,96 @@ rc_edge_lengths :-
     J = '{"functions":[{"name":"twice_each","params":[{"name":"s","type":"string","min":0,"max":1000000}],"result":"string","computation":{"kind":"fold","var":"v","from":"0","to":"len(s) - 1","start":"\'\'","op":"add","term":"char(code(s, v)) + char(code(s, v))"},"examples":[{"args":["ab"],"value":"aabb"},{"args":[""],"value":""}]}]}',
     program_plan_given(J, [], R3), ( R3 = planned(_, _, _) -> G3 = planned ; G3 = R3 ),
     check('a text built one character at a time is no fault', G3, planned).
+
+%% ranges for the elements of a list (3.2.0)
+rc_items :-
+    section('ranges for the elements of a list'),
+    rc_shares(',"items":{"min":1,"max":9}', P1), rc_shares('', P2), rc_shares(',"items":{"min":0,"max":9}', P3),
+    tq_edges(P1, F1), check('a division by each element, which is 1 to 9', F1, []),
+    tq_edges(P2, F2), check('no range for the elements: a 0 that the rules made is no fault', F2, []),
+    tq_edges(P3, F3), ( F3 = [T3|_] -> rc_has(T3, 'raises zero_division, and no example of shares raises it', G3) ; G3 = F3 ), check('a range that holds 0', G3, yes),
+    json_parse(P1, J1), plan_sheet(J1, S1, []),
+    plan_random_calls([S1], [count(40)], Calls),
+    findall(X, ( member(_-[Xs], Calls), member(X, Xs), \+ ( X >= 1, X =< 9 ) ), Out), check('the random inputs keep to it', Out, []),
+    rc_faults('"name":"xs","type":"list(int)","items":{"min":5,"max":1}', A1), rc_has(A1, 'parameter xs[i]: min 5 is greater than max 1', B1), check('the two ends the wrong way round', B1, yes),
+    rc_faults('"name":"xs","type":"int","items":{"min":5}', A2), rc_has(A2, 'parameter xs: items is for the elements of a list: {"min": A, "max": B}; it was {"min":5}', B2), check('items of an int', B2, yes),
+    rc_faults('"name":"xs","type":"list(string)","items":{"min":-1}', A3), rc_has(A3, 'parameter xs[i] is a string: its min is a length', B3), check('a text\'s items are lengths', B3, yes),
+    json_parse('{"name":"rows","params":[{"name":"t","type":"list(list(int))","min":1,"items":{"min":2,"max":2,"items":{"min":-5,"max":40}}}],"result":"int","computation":{"kind":"formula","value":"t[0][1]"},"examples":[{"args":[[[1,2],[3,4]]],"value":2}]}', J4),
+    plan_sheet(J4, S4, E4), S4 = sheet(_, _, _, _, _, _, R4), check('a table: rows of two, each int with its range', E4-R4, []-[t-range(1, any), item(t)-range(2, 2), item(item(t))-range(-5, 40)]),
+    plan_edge_calls([S4], C4), findall(A, member(_-[A], C4), As4), check('the edges of a table: every int at an end', As4, [[[-5, -5], [-5, -5]], [[40, 40], [40, 40]]]).
+
+rc_shares(Items, T) :-
+    atomic_list_concat(['{"name":"shares","params":[{"name":"xs","type":"list(int)"', Items, '}],"result":"int","computation":{"kind":"fold","var":"i","from":"0","to":"len(xs) - 1","start":"0","op":"add","term":"1000 quot xs[i]"},"examples":[{"args":[[2,5]],"value":700},{"args":[[]],"value":0}]}'], T).
+
+rc_faults(Param, Fault) :-
+    atomic_list_concat(['{"name":"f","params":[{', Param, '}],"result":"int","computation":{"kind":"formula","value":"1"},"examples":[]}'], T),
+    json_parse(T, J), plan_sheet(J, _, Fs), ( Fs = [Fault|_] -> true ; Fault = none ).
+
+%% values that nobody named, and functions that others call (3.2.0)
+rc_made_values :-
+    section('an edge that nobody named, and a helper\'s'),
+    FW = '{"name":"first_word","params":[{"name":"s","type":"string"}],"result":"string","requires":[REQ],"computation":{"kind":"formula","value":"substring(s, 0, 3) + char(code(s, 3))"},"examples":[{"args":["red car"],"value":"red "}]}',
+    rc_put(FW, '', FW1), rc_put(FW, '{"when":"len(s) == 0","raise":"empty"}', FW2),
+    tq_edges(FW2, F2), check('a text that the rules made raises index_error: no fault', F2, []),
+    tq_edges(FW1, F1), findall(x, ( member(X, F1), sub_atom(X, _, _, _, 'edge first_word("")') ), N1), check('the empty text is one that the task can name', N1, [x]),
+    json_parse('{"name":"step","params":[{"name":"a","type":"int"},{"name":"b","type":"int"}],"result":"int","computation":{"kind":"formula","value":"a - b"},"examples":[{"args":[5,3],"value":2}]}', J3),
+    json_parse('{"name":"top","params":[{"name":"n","type":"int","min":0,"max":9}],"result":"int","computation":{"kind":"formula","value":"step(n, 4)"},"examples":[{"args":[5],"value":1}]}', J4),
+    plan_sheet(J3, S3, []), plan_sheet(J4, S4, []), plan_program(top, [S3, S4], P, []),
+    plan_edges(P, [S3, S4], F3), check('a helper has no edges of its own', F3, []),
+    plan_program(step, [S3], P1, []), plan_edges(P1, [S3], F4), length(F4, N4), check('the same function alone: its overflows are faults', N4, 3),
+    plan_edges(P1, [S3], [helpers([step])], F5), check('and with helpers([step]) they are not', F5, []).
+
+rc_put(T0, V, T) :- atomic_list_concat(Ps, 'REQ', T0), atomic_list_concat(Ps, V, T).
+
+%% a definition of many cases (3.2.0)
+rc_many_cases :-
+    section('the cases of a definition have no limit'),
+    findall(C, ( between(1, 12, I), format(atom(C), 'if n == ~d then (if n > ~d then 0 else ~d) else ', [I, I, I]) ), Cs),
+    atomic_list_concat(Cs, '', Body), format(atom(T), '{"name":"c","params":[{"name":"n","type":"int"}],"result":"int","computation":{"kind":"formula","value":"~w0"},"examples":[{"args":[7],"value":7},{"args":[12],"value":12},{"args":[13],"value":0}]}', [Body]),
+    json_parse(T, J), plan_sheet(J, S, E), check('twelve cases, each with an if of its own', E, []),
+    plan_program(c, [S], P, E2), check('they make a program', E2, []), plan_examples(P, [S], M), check('which is right', M, []),
+    %% many ifs between which there is work: each is a variable
+    findall(C, ( between(1, 11, I), format(atom(C), 'if n > ~d then ~d else 0', [I, I]) ), Is), atomic_list_concat(Is, ', ', L0),
+    format(atom(T2), '{"name":"steps","params":[{"name":"n","type":"int"}],"result":"list(int)","computation":{"kind":"formula","value":"[~w, if n > 20 then (if n > 30 then 3 else 2) else 1]"},"examples":[{"args":[4],"value":[1,2,3,0,0,0,0,0,0,0,0,1]},{"args":[25],"value":[1,2,3,4,5,6,7,8,9,10,11,2]},{"args":[31],"value":[1,2,3,4,5,6,7,8,9,10,11,3]}]}', [L0]),
+    json_parse(T2, J2), plan_sheet(J2, S2, E4), plan_program(steps, [S2], P2, E5), plan_examples(P2, [S2], M2), check('a list with thirteen ifs', E4-E5-M2, []-[]-[]),
+    P2 = program(_, [function(steps, _, _, B2)]), length(B2, N2), check('each a variable, then the list', N2, 13),
+    forall(member(T3, [python, c, cocolog]), ( tq_here(T3) -> tq_written(T3, P2, [call(steps, [4]), call(steps, [25]), call(steps, [31])], 'many ifs: ') ; true )).
+
+%% 3.2.0: the findings of a reader who tried to break the change above
+rc_many_ifs_right :-
+    section('many ifs: the time, the order of the errors, the names, the limit of a condition'),
+    findall(C, ( between(1, 40, I), format(atom(C), 'if n == ~d then (if n > ~d then 0 else ~d) else ', [I, I, I]) ), Cs), atomic_list_concat(Cs, '', Body), atom_concat(Body, '0', V1), rc_formula([n-int], int, V1, P1),
+    statistics(cputime, C0), program_source(c, P1, _), statistics(cputime, C1), D is C1 - C0, ( D < 2 -> In = soon ; In = D ), check('the C text of forty cases (the time doubled with each)', In, soon),
+    findall(C, ( between(1, 30, I), format(atom(C), '(if n > ~d then ~d + ', [I, I]) ), Ns), findall(' else 1)', between(1, 30, _), Es), append(Ns, ['0'|Es], Xs), atomic_list_concat(Xs, '', V2), atom_concat('20 + ', V2, V2b),
+    statistics(cputime, C2), rc_formula([n-int], int, V2b, P2), statistics(cputime, C3), D2 is C3 - C2, ( D2 < 2 -> In2 = soon ; In2 = D2 ), program_call(P2, c, [31], O2), check('thirty ifs, each in a branch of the one before', In2-O2, soon-value(485)),
+    forall(member(K, [7, 8]),
+           ( findall(C, ( between(1, K, I), format(atom(C), ' + (if n > ~d then 1 else 0)', [I]) ), Ks), atomic_list_concat(Ks, '', KT), atom_concat('1 quot n + (if n == 0 then code(s, 5) else 1)', KT, V3), rc_formula([n-int, s-string], int, V3, P3),
+             program_call(P3, c, [0, abc], O3), N3 is K + 1, format(atom(L3), 'the first error of the formula is the one that is raised, with ~d ifs', [N3]), check(L3, O3, raised(zero_division)) )),
+    forall(member(K-Want, [8-made, 9-refused]),
+           ( findall(C, ( between(1, K, I), format(atom(C), '(if n > ~d then 1 else 0)', [I]) ), Ks4), atomic_list_concat(Ks4, ' + ', S4), format(atom(W4), '(~w) > 2', [S4]),
+             format(atom(T4), '{"name":"c","params":[{"name":"n","type":"int"}],"result":"int","requires":[{"when":"~w","raise":"many"}],"computation":{"kind":"formula","value":"n"},"examples":[{"args":[1],"value":1},{"args":[9],"raise":"many"}]}', [W4]),
+             json_parse(T4, J4), plan_sheet(J4, S4b, _), plan_program(c, [S4b], _, E4), ( E4 == [] -> G4 = made ; E4 = [F4|_], rc_has(F4, 'a condition may hold eight if', yes) -> G4 = refused ; G4 = E4 ),
+             format(atom(L4), 'a condition with ~d ifs', [K]), check(L4, G4, Want) )),
+    findall(C, ( between(1, 9, I), format(atom(C), '(if n > ~d then 1 else 0)', [I]) ), Ks5), atomic_list_concat(Ks5, ' + ', V5), atom_concat('len(if n > 3 then [] else []) + ', V5, V5b), rc_formula([n-int], int, V5b, P5), program_call(P5, c, [4], O5), check('a list of no type among them', O5, value(3)),
+    findall(C, ( between(1, 9, I), format(atom(C), '(if n > ~d then [1] else [])', [I]) ), Ks6), atomic_list_concat(['[0.5]'|Ks6], ' + ', V6),
+    format(atom(T6), '{"name":"c","params":[{"name":"n","type":"int"}],"result":"list(float)","computation":{"kind":"formula","value":"~w"},"examples":[{"args":[0],"value":[0.5]}]}', [V6]), json_parse(T6, J6), plan_sheet(J6, S6, _), plan_program(c, [S6], _, E6), ( E6 = [F6|_] -> true ; F6 = E6 ),
+    rc_has(F6, 'chosen_list_int is `if n > 1 then [1] else []\'', G6), check('a fault that names a variable of the rules says what it stands for', G6, yes).
+
+rc_formula(Ps, R, V, P) :-
+    findall(json([name-N, type-T]), member(N-T, Ps), PJ), findall(A, ( member(_-T, Ps), ( T == string -> A = abc ; A = 1 ) ), As),
+    plan_sheet(json([name-c, params-PJ, result-R, computation-json([kind-formula, value-V]), examples-[json([args-As, value-0])]]), S, E), ( E == [] -> plan_program(c, [S], P, _) ; P = E ).
+
+rc_asked_edges :-
+    section('the edges: a function that the task names, a range with the empty list first, a range with no bound'),
+    Avg = '{"functions":[{"name":"above_average","params":[{"name":"xs","type":"list(int)","max":5,"items":{"min":0,"max":9}}],"result":"int","computation":{"kind":"count","var":"i","from":"0","to":"len(xs) - 1","where":"float(xs[i]) > average(xs)"},"examples":[{"args":[[1,2,9]],"value":3},{"args":[[3]],"value":1}]},{"name":"average","params":[{"name":"xs","type":"list(int)","max":5,"items":{"min":0,"max":9}}],"result":"float","computation":{"kind":"formula","value":"1.0 / float(len(xs))"},"examples":[{"args":[[1,2]],"value":0.5},{"args":[[3]],"value":1.0}]}]}',
+    retractall(reason_live_stub(_, _, _)), assertz(reason_live_stub('TASK', _, Avg)),
+    program_plan('above_average(xs: list(int)) -> int: how many are above average(xs: list(int)) -> float.', [name(above_average), repairs(0)], R1), ( R1 = failed([F1|_], _) -> true ; F1 = R1 ), rc_has(F1, 'edge average([]): raises zero_division', G1),
+    check('a function that the task asks for has its edges, though another one calls it', G1, yes),
+    retractall(reason_live_stub(_, _, _)), assertz(reason_live_stub('TASK', _, Avg)),
+    program_plan('above_average(xs: list(int)) -> int: how many are above the average.', [name(above_average), repairs(0)], R2), ( R2 = planned(_, _, _) -> G2 = made ; G2 = R2 ), check('one that it does not name is a helper', G2, made), retractall(reason_live_stub(_, _, _)),
+    forall(member(It-Want, ['{"min":1,"max":9}'-[], '{}'-[], '{"min":null,"max":null}'-[]]),
+           ( format(atom(T3), '{"name":"shares","params":[{"name":"xs","type":"list(int)","max":50,"items":~w}],"result":"int","computation":{"kind":"fold","var":"i","from":"0","to":"len(xs) - 1","start":"0","op":"add","term":"1000 quot xs[i]"},"examples":[{"args":[[]],"value":0},{"args":[[2,5]],"value":700}]}', [It]),
+             json_parse(T3, J3), plan_sheet(J3, S3, _), plan_program(shares, [S3], P3, _), plan_edges(P3, [S3], E3), atom_concat('no element that the rules made up is a fault, with items ', It, L3), check(L3, E3, Want) )).
 
 rc_given_twice :-
     section('a name that stands twice, and a name that is a call'),

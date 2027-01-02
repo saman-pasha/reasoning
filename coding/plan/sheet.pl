@@ -261,10 +261,23 @@ pls_params(Ps0, Params) :-
 %% length (an int of 0 or more) for a string; a bool has none.
 pls_ranges(Ps0, Params, Ranges) :-
     (   is_list(Ps0), length(Ps0, N), length(Params, N)
-    ->  findall(P-R, ( nth1(I, Ps0, P0), nth1(I, Params, param(P, T)),
-                       pls_range(P0, P, T, R) ), Ranges)
+    ->  findall(Q-R, ( nth1(I, Ps0, P0), nth1(I, Params, param(P, T)),
+                       pls_range_of(P0, P, T, Q, R) ), Ranges)
     ;   Ranges = []
     ).
+
+%% the range of a parameter, and those of its elements: item(P) is an
+%% element of the list P, item(item(P)) an element of an element
+pls_range_of(P0, P, T, P, R) :- pls_range(P0, P, T, R).
+pls_range_of(P0, P, T, Q, R) :-
+    pls_field(P0, items, none, J), J \== none,
+    (   J = json(_), T = list(T1)
+    ->  pls_range_of(J, item(P), T1, Q, R), R \== range(any, any)
+    ;   pls_place(P, PT), json_atom(J, JT), pls_error('parameter ~w: items is for the elements of a list: {"min": A, "max": B}; it was ~w', [PT, JT]), fail
+    ).
+
+pls_place(item(P), T) :- !, pls_place(P, T0), atom_concat(T0, '[i]', T).
+pls_place(P, P).
 
 pls_range(P0, P, T, range(Lo, Hi)) :-
     pls_field(P0, min, any, L0),
@@ -272,20 +285,20 @@ pls_range(P0, P, T, range(Lo, Hi)) :-
     pls_bound(L0, T, P, min, Lo),
     pls_bound(H0, T, P, max, Hi),
     (   number(Lo), number(Hi), Lo > Hi
-    ->  pls_error('parameter ~w: min ~w is greater than max ~w', [P, Lo, Hi])
+    ->  pls_place(P, PT), pls_error('parameter ~w: min ~w is greater than max ~w', [PT, Lo, Hi])
     ;   true
     ).
 
 pls_bound(any, _, _, _, any) :- !.
 pls_bound(B0, T, P, Which, B) :-
     (   T == bool
-    ->  pls_error('parameter ~w is a bool, which has no ~w', [P, Which]), B = any
+    ->  pls_place(P, PT), pls_error('parameter ~w is a bool, which has no ~w', [PT, Which]), B = any
     ;   pls_bound_number(B0, V), pls_bound_fits(T, V, B)
     ->  true
     ;   ( T == string -> TN = string ; pls_list_type(T) -> TN = list )
-    ->  pls_error('parameter ~w is a ~w: its ~w is a length, an int of 0 or more; it was ~q', [P, TN, Which, B0]),
+    ->  pls_place(P, PT), pls_error('parameter ~w is a ~w: its ~w is a length, an int of 0 or more; it was ~q', [PT, TN, Which, B0]),
         B = any
-    ;   pls_error('parameter ~w: ~w must be a number that is a ~w; it was ~q', [P, Which, T, B0]),
+    ;   pls_place(P, PT), pls_error('parameter ~w: ~w must be a number that is a ~w; it was ~q', [PT, Which, T, B0]),
         B = any
     ).
 
@@ -1299,8 +1312,8 @@ pls_ir_(bin(Op, A, B), Env, Sigs, binary(Op1, IA, IB), T) :-
     ),
     (   Op == add, ( TA == string ; pls_list_type(TA) ) -> Op1 = concat ; Op1 = Op ).
 pls_ir_(cond(C, A, B), Env, Sigs, binary(or, binary(and, IC, IA), binary(and, unary(not, IC), IB)), bool) :-
-    pls_lift(A, A1), pls_ir(A1, Env, Sigs, IA, TA),
-    pls_lift(B, B1), pls_ir(B1, Env, Sigs, IB, TB),
+    pls_lift_branch(A, A1), pls_ir(A1, Env, Sigs, IA, TA),
+    pls_lift_branch(B, B1), pls_ir(B1, Env, Sigs, IB, TB),
     (   TA == bool, TB == bool
     ->  pls_lift(C, C1), pls_ir(C1, Env, Sigs, IC, TC),
         pls_bool_or_say(TC, C)
@@ -1537,6 +1550,7 @@ pls_value_type(AST, Env, Sigs, T) :-
 %% ---- the templates ------------------------------------------------------------------
 
 plan_program(Name, Sheets, Program, Errors) :-
+    pls_chosen_taken(Sheets),
     findall(F-sig(PTs, T), ( member(sheet(F, Ps, T, _, _, _, _), Sheets),
                              findall(PT, member(param(_, PT), Ps), PTs) ), Sigs),
     pls_reset_errors,
@@ -1641,16 +1655,27 @@ pls_cond(C, W, Env, Sigs, IC) :-
 %%     first.
 %% An if in the right side of `and' or `or' is not lifted (it would be
 %% decided where the formula does not look), nor one in a range's end:
-%% there an if that gives a number is refused. A formula holds eight ifs
-%% at most.
+%% there an if that gives a number is refused. Each if that is lifted so
+%% doubles what stands around it, so a condition holds eight at most. A value
+%% holds any number (3.2.0: a right definition of eight cases, two with an if
+%% of their own, was refused, and a list of fifteen elements, nine of them
+%% ifs): its cases are statements as they are, and of more than eight ifs
+%% within one end of them each is a variable of its own, in the order they
+%% are read, before the rest (pls_value_ends/7).
 pls_lift(F0, F) :-
     pls_count_ifs(F0, 0, N),
     (   N =< 8 -> true
     ;   plan_said(F0, S),
-        format(atom(M), '`~w\': a formula may hold eight if ... then ... else ... at most', [S]),
+        format(atom(M), '`~w\': a condition may hold eight if ... then ... else ... at most', [S]),
         throw(pls_type(M))
     ),
     pls_lift_(F0, F).
+
+%% a branch that was lifted with the formula around it holds more ifs than the
+%% text had: it is not counted again
+pls_lift_branch(A0, A) :- ( pls_lifted(A0) -> A = A0 ; pls_lift(A0, A) ).
+pls_lifted(cond(_, A, B)) :- !, pls_lifted(A), pls_lifted(B).
+pls_lifted(F) :- \+ pls_hole(F, _, _, _).
 
 pls_lift_(cond(C, A0, B0), cond(C, A, B)) :- !,
     pls_lift_(A0, A),
@@ -1681,6 +1706,33 @@ pls_hole(call(F, As), H, call(F, CAs), Cd) :- !,
     pls_hole_args(As, H, CAs, Cd).
 pls_hole(lst(Items), H, lst(CIs), Cd) :-
     pls_hole_args(Items, H, CIs, Cd).
+
+%% THE ERRORS COME IN THE ORDER OF THE FORMULA. pls_part(+F, -H, -Ctx, -Part) is
+%% the first part of F to take out (pls_out/7): an if, or an operand before one
+%% that is more than a name or a literal. Such an operand gets a variable too,
+%% for it is evaluated before the if, and may raise: `1 quot n + (if n == 0
+%% then code(s, 5) else 1) + ...' raises zero_division for n = 0, with nine ifs
+%% as with eight. (With eight and fewer a condition that raises itself is still
+%% asked before the operand on its left: NOTDONE.md.)
+pls_part(cond(C, A, B), H, H, cond(C, A, B)) :- !.
+pls_part(bin(Op, A, B), H, Ctx, P) :- !,
+    (   pls_part(A, H, CA, P) -> Ctx = bin(Op, CA, B)
+    ;   \+ memberchk(Op, [and, or]), pls_part_args([A, B], H, [CA, CB], P), Ctx = bin(Op, CA, CB)
+    ).
+pls_part(un(Op, A), H, un(Op, CA), P) :- !, pls_part(A, H, CA, P).
+pls_part(call(F, As), H, call(F, CAs), P) :- !, pls_part_args(As, H, CAs, P).
+pls_part(lst(Is), H, lst(CIs), P) :- pls_part_args(Is, H, CIs, P).
+
+pls_part_args([A|As], H, [CA|As], P) :- pls_part(A, H, CA, P), !.
+pls_part_args([A|As], H, [CA|CAs], P) :-
+    \+ \+ ( member(X, As), pls_hole(X, _, _, _) ),
+    (   pls_plain(A) -> CA = A, pls_part_args(As, H, CAs, P) ; CA = H, CAs = As, P = A ).
+
+pls_plain(name(_)).
+pls_plain(num(_, _)).
+pls_plain(bool(_)).
+pls_plain(str(_)).
+pls_plain(lst(Is)) :- \+ ( member(I, Is), \+ pls_plain(I) ).
 
 pls_hole_args([A|As], H, [CA|As], Cd) :-
     pls_hole(A, H, CA, Cd), !.
@@ -1727,11 +1779,91 @@ pls_slot(bad(W), _, _) :-
 %% statements, its type made Want: an if ... then ... else ... is an if
 %% statement, each branch the same again.
 pls_value(F, _, Env, Sigs, Target, Want, Stmts) :-
-    pls_slot(F, W, AST0),
-    catch(( pls_lift(AST0, AST), pls_value_ast(AST, W, Env, Sigs, Target, Want, Stmts) ),
-          pls_type(M),
-          ( sub_atom(M, 0, _, _, W) -> throw(pls_type(M))
-          ; format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) )).
+    pls_slot(F, W, AST0), nb_setval('$pls_chosen', []),
+    catch(pls_value_ends(AST0, W, Env, Sigs, Target, Want, Stmts),
+          pls_type(M0),
+          ( pls_chosen_said(M0, M),
+            ( sub_atom(M, 0, _, _, W) -> throw(pls_type(M))
+            ; format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) ) )).
+
+%% A fault that names a variable of pls_out/7 says which part of the formula
+%% it is: nobody wrote that name.
+pls_chosen_said(M0, M) :-
+    nb_getval('$pls_chosen', Cs),
+    findall(S, ( member(V-PT, Cs), pls_names_it(M0, V), format(atom(S), '~w is `~w\'', [V, PT]) ), Ss),
+    ( Ss == [] -> M = M0 ; atomic_list_concat(Ss, ', ', ST), format(atom(M), '~w (~w)', [M0, ST]) ).
+
+pls_names_it(T, V) :-
+    sub_atom(T, _, _, A, V), ( A =:= 0 -> true ; sub_atom(T, _, A, 0, R), sub_atom(R, 0, 1, _, C), char_code(C, X), \+ code_type(X, csym) ), !.
+
+%% the cases as they are, and what stands at the end of each branch: with
+%% eight ifs in it or fewer these are lifted, with more each is a variable
+%% that the statements before give its value
+pls_value_ends(cond(C, A, B), W, Env, Sigs, Target, Want, [if(IC, SA, SB)]) :- !,
+    pls_cond(C, W, Env, Sigs, IC),
+    pls_value_ends(A, W, Env, Sigs, Target, Want, SA),
+    pls_value_ends(B, W, Env, Sigs, Target, Want, SB).
+pls_value_ends(F, W, Env, Sigs, Target, Want, Stmts) :-
+    pls_out(F, W, Env, Sigs, Env1, F1, S0),
+    pls_lift_(F1, AST),
+    pls_value_ast(AST, W, Env1, Sigs, Target, Want, S1),
+    append(S0, S1, Stmts).
+
+pls_out(F0, W, Env0, Sigs, Env, F, Stmts) :-
+    pls_count_ifs(F0, 0, N),
+    (   N > 8 -> pls_out_(F0, W, Env0, Sigs, Env, F, Stmts) ; Env = Env0, F = F0, Stmts = [] ).
+
+pls_out_(F0, W, Env0, Sigs, Env, F, Stmts) :-
+    (   pls_part(F0, H, Ctx, If)
+    ->  pls_type_ends(If, W, Env0, Sigs, T),
+        pls_if_name(T, Env0, V),
+        plan_said(If, IfT), nb_getval('$pls_chosen', Cs), ( memberchk(V-IfT, Cs) -> true ; nb_setval('$pls_chosen', [V-IfT|Cs]) ),
+        pls_value_ends(If, W, Env0, Sigs, assign(V), T, S1),
+        H = name(V),
+        ( memberchk(V-_, Env0) -> Env1 = Env0 ; Env1 = [V-T|Env0] ),
+        pls_out_(Ctx, W, Env1, Sigs, Env, F, S2),
+        append(S1, S2, Stmts)
+    ;   Env = Env0, F = F0, Stmts = []
+    ).
+
+%% `chosen_int', `chosen_list_int' ...: a name of no variable that stands
+%% there, `_2', `_3' ... after it for the next of the same formula. A name of
+%% the sheets that begins so (a state that comes later) is taken too
+%% ('$pls_chosen_taken', plan_program/4).
+pls_if_name(T0, Env, V) :-
+    copy_term(T0, T), term_variables(T, Vs), maplist(=(any), Vs),
+    term_to_atom(T, A0), atom_codes(A0, Cs),
+    findall(C, ( member(C0, Cs), ( C0 =:= 0'( -> C = 0'_ ; code_type(C0, alpha), C = C0 ) ), Ds), atom_codes(A, Ds),
+    ( nb_current('$pls_chosen_taken', Taken) -> true ; Taken = [] ),
+    atom_concat(chosen_, A, Base), findall(N, ( member(N-_, Env) ; member(N, Taken) ), Ns), pls_fresh(Base, Ns, V).
+
+pls_chosen_taken(Sheets) :-
+    findall(A, pls_chosen_atom(Sheets, A), As0), sort(As0, As), nb_setval('$pls_chosen_taken', As).
+pls_chosen_atom(T, T) :- atom(T), sub_atom(T, 0, _, _, chosen_).
+pls_chosen_atom(T, A) :- compound(T), T =.. [_|Xs], member(X, Xs), pls_chosen_atom(X, A).
+
+%% the type of a formula whose ends may hold many ifs
+pls_type_ends(F0, W, Env, Sigs, T) :-
+    pls_flat(F0, W, Env, Sigs, Env1, F1),
+    pls_lift_(F1, AST),
+    pls_value_type(AST, Env1, Sigs, T).
+
+pls_flat(cond(C, A0, B0), W, Env0, Sigs, Env, cond(C, A, B)) :- !,
+    pls_flat(A0, W, Env0, Sigs, Env1, A),
+    pls_flat(B0, W, Env1, Sigs, Env, B).
+pls_flat(F0, W, Env0, Sigs, Env, F) :-
+    pls_count_ifs(F0, 0, N),
+    (   N > 8 -> pls_flat_(F0, W, Env0, Sigs, Env, F) ; Env = Env0, F = F0 ).
+
+%% pls_out_/7's variables and their types, and no statements
+pls_flat_(F0, W, Env0, Sigs, Env, F) :-
+    (   pls_part(F0, H, Ctx, If)
+    ->  pls_type_ends(If, W, Env0, Sigs, T),
+        pls_if_name(T, Env0, V),
+        H = name(V),
+        pls_flat_(Ctx, W, [V-T|Env0], Sigs, Env, F)
+    ;   Env = Env0, F = F0
+    ).
 
 pls_value_ast(cond(C, A, B), W, Env, Sigs, Target, Want, [if(IC, SA, SB)]) :- !,
     pls_cond(C, W, Env, Sigs, IC),
@@ -1752,7 +1884,7 @@ pls_fit(T, Want, _, _, AST, W) :-
 %% The type a value slot gives.
 pls_slot_type(F, _, Env, Sigs, T) :-
     pls_slot(F, W, AST0),
-    catch(( pls_lift(AST0, AST), pls_value_type(AST, Env, Sigs, T) ),
+    catch(pls_type_ends(AST0, W, Env, Sigs, T),
           pls_type(M), ( format(atom(M2), '~w: ~w', [W, M]), throw(pls_type(M2)) )).
 
 %% A name of the template's own, not one the function has: Base, else
@@ -1998,16 +2130,27 @@ pls_update_stmts([N-F|Us], Nexts, Env, Sigs, Stmts) :-
     append(S1, S2, Stmts).
 
 %% A state that starts as [] takes its elements' type from what an update
-%% puts in it, read before the loop's condition is.
+%% puts in it, read before the loop's condition is. Where the whole update has no
+%% type yet, each end of its ifs is asked by itself (3.2.0): in `if ... then set(r,
+%% len(r) - 1, [r[len(r) - 1][0], x]) else r + [iv[i]]' the first end reads an element
+%% of a list whose type only the second one shows.
 pls_update_types([], _, _).
 pls_update_types([N-F|Us], Env, Sigs) :-
-    (   memberchk(N-T, Env), pls_list_type(T),
-        catch(pls_slot_type(F, update, Env, Sigs, TU), pls_type(_), fail),
-        pls_list_type(TU)
-    ->  ignore(pls_type_unify(TU, T))
+    (   memberchk(N-T, Env), pls_list_type(T)
+    ->  (   catch(pls_slot_type(F, update, Env, Sigs, TU), pls_type(_), fail)
+        ->  ( pls_list_type(TU) -> ignore(pls_type_unify(TU, T)) ; true )
+        ;   catch(pls_slot(F, W, AST), pls_type(_), fail)
+        ->  pls_update_ends(AST, W, Env, Sigs, T)
+        ;   true
+        )
     ;   true
     ),
     pls_update_types(Us, Env, Sigs).
+
+pls_update_ends(cond(_, A, B), W, Env, Sigs, T) :- !,
+    pls_update_ends(A, W, Env, Sigs, T), pls_update_ends(B, W, Env, Sigs, T).
+pls_update_ends(F, W, Env, Sigs, T) :-
+    ( catch(pls_type_ends(F, W, Env, Sigs, TU), pls_type(_), fail), pls_list_type(TU) -> ignore(pls_type_unify(TU, T)) ; true ).
 
 pls_next_names([], _, []).
 pls_next_names([N-_|Us], Taken, [N-X|Xs]) :-
@@ -2315,15 +2458,38 @@ pls_outcome_said(failed, 'nothing').
 %% function's edges stop at the first input with no outcome: the edges
 %% after it are larger, and each would run the whole budget again (the
 %% reference runs some 150 000 steps a second, and 2.4.0's isqrt took 21
-%% seconds over three of them). AN INDEX_ERROR IS NO FAULT OF A HELPER
-%% (since 2.7.0), a function another function of the program calls: its
-%% index is a place in a list its caller gives (a node of a tree), which
-%% no range of constants can say, and the edges and the examples of its
-%% callers still run it. Asked for one, a live run's model gave its
+%% seconds over three of them).
+%%
+%% A HELPER HAS NO EDGES OF ITS OWN (3.2.0): a function that another function
+%% of the program calls and that does not call that one back, or that the option
+%% helpers(Names) names; but one that the task itself asks for (the option
+%% asked(Names)) has them. Its callers'
+%% edges and examples run it on the values that occur, and its own edges run
+%% it on values that do not. Since 2.7.0 an index_error was no fault of one:
+%% its index is a place in a list its caller gives (a node of a tree), which
+%% no range of constants can say; asked for one, a live run's model gave its
 %% B-Tree's helpers ranges of constants, and every example then raised
-%% out_of_range. That error too is no fault of a helper; of any other
-%% function it is: inside its own ranges only a function that its formulas
-%% call can raise it.
+%% out_of_range. But the difference of two readings of a meter was still
+%% refused for the two ends of the 64 bits, which no reading is; and the 24
+%% helpers of a knitting chart, each given texts of 500 characters and lists
+%% of 10 000 elements, took minutes and gave faults about lists that a chart
+%% never has. Of any other function an out_of_range is a fault: inside its
+%% own ranges only a function that its formulas call can raise it.
+%%
+%% A VALUE THAT NOBODY NAMED PROVES LITTLE (3.2.0). The elements of an edge's
+%% list, and its texts, are the rules' own, unless a range for the elements is
+%% given (below): `wind speeds from 0 to 60' came to the rules as `a list of
+%% floats', and a right program was refused for the speed -2.25, another for a
+%% label that is one space. So an error of such an input is no fault; of the
+%% empty text and the empty list it is, and of the examples' own elements in
+%% lists of other lengths. An overflow stays a fault: every int of 64 bits is
+%% an int, and its sentence says that the elements can have a range too.
+%%
+%% THE ELEMENTS HAVE RANGES OF THEIR OWN (3.2.0), beside the one for the
+%% length: in a sheet "items":{"min":A,"max":B} of a parameter, in method B's
+%% line `RANGE: xs[i] is from A to B.' For elements that are strings or lists
+%% A and B are lengths, and "items" can stand in "items" again. The edges,
+%% the random inputs and the probes keep to them.
 
 %% plan_random_calls(+Sheets, +Options, -Calls): deterministic pseudo-random
 %% inputs within each parameter's type and range, for differential checks of
@@ -2370,7 +2536,10 @@ pls_random_arg(list(T), Ranges, P, V) :- !,
     pls_random_length(Ranges, P, Lo, Hi),
     Width is Hi - Lo + 1,
     L is Lo + random(Width),
-    findall(E, ( between(1, L, _), pls_random_element(T, E) ), V).
+    (   memberchk(item(P)-_, Ranges)
+    ->  findall(E, ( between(1, L, _), pls_random_arg(T, Ranges, item(P), E) ), V)
+    ;   findall(E, ( between(1, L, _), pls_random_element(T, E) ), V)
+    ).
 pls_random_arg(T, _, _, V) :-
     pls_random_element(T, V).
 
@@ -2467,13 +2636,27 @@ plan_edges(Program, Sheets, Faults) :-
 
 plan_edges(Program, Sheets, Options, Faults) :-
     (   memberchk(steps(N), Options) -> true ; N = 1000000 ),
-    pls_helpers(Program, Hs),
+    (   memberchk(helpers(Hs1), Options) -> true ; Hs1 = [] ),
+    (   memberchk(asked(As), Options) -> true ; As = [] ),
+    pls_called_from_above(Program, Hs0),
+    findall(H, ( member(H, Hs0), \+ memberchk(H, As) ), Hs2),
+    append(Hs1, Hs2, Hs),
     findall(T, ( member(S, Sheets), pls_edge_faults(Program, Hs, S, N, Ts), member(T, Ts) ), Faults).
 
 %% The functions another function of the program calls.
 pls_helpers(program(_, Defs), Hs) :-
     findall(G, ( member(function(F, _, _, Body), Defs), pls_calls_in(Body, G), G \== F ), Hs0),
     sort(Hs0, Hs).
+
+%% The ones that a function calls which they do not call back: of two that call
+%% each other neither is a helper, or nothing would run their edges.
+pls_called_from_above(program(_, Defs), Hs) :-
+    findall(F-G, ( member(function(F, _, _, Body), Defs), pls_calls_in(Body, G), G \== F ), Es0), sort(Es0, Es),
+    findall(G, ( member(F-G, Es), \+ pls_reaches([G], [], Es, F) ), Hs0), sort(Hs0, Hs).
+pls_reaches([N|_], _, _, N) :- !.
+pls_reaches([N|Ns], Seen, Es, F) :-
+    (   memberchk(N, Seen) -> Ns1 = Ns ; findall(M, member(N-M, Es), Ms), append(Ms, Ns, Ns1) ),
+    pls_reaches(Ns1, [N|Seen], Es, F).
 
 pls_calls_in(call(G, _), G).
 pls_calls_in(T, G) :-
@@ -2483,30 +2666,46 @@ pls_calls_in(T, G) :-
     pls_calls_in(A, G).
 
 pls_edge_faults(Program, Hs, sheet(F, Ps, _, _, _, Exs, Ranges), N, Texts) :-
-    (   pls_base_args(Exs, Base)
+    (   \+ memberchk(F, Hs), pls_base_args(Exs, Base)
     ->  findall(A, pls_edge_args(Ps, Ranges, Base, A), As0),
         list_to_set(As0, As),
-        findall(K, member(example(_, raised(K)), Exs), Named0),
-        ( memberchk(F, Hs) -> Named = [index_error, out_of_range|Named0] ; Named = Named0 ),
-        pls_edge_walk(As, Program, F, N, Named, 3, Texts)
+        findall(K, member(example(_, raised(K)), Exs), Named),
+        findall(edge(A, Made), ( member(A, As), ( pls_edge_made(Ps, Ranges, Exs, A) -> Made = made ; Made = named ) ), Es1),
+        pls_edge_walk(Es1, Program, F, N, Named, 3, Texts)
     ;   Texts = []
     ).
 
 pls_edge_walk([], _, _, _, _, _, []).
-pls_edge_walk([A|As], Program, F, N, Named, Left, Texts) :-
+pls_edge_walk([edge(A, Made)|As], Program, F, N, Named0, Left, Texts) :-
     (   Left =:= 0
     ->  Texts = []
     ;   program_call(Program, F, A, [steps(N)], O),
+        ( Made == made -> Named = [index_error, zero_division, invalid_code, not_a_number, out_of_range|Named0] ; Named = Named0 ),
         (   pls_edge_fault(F, A, O, N, Named, T)
         ->  Texts = [T|Ts],
             (   O == limit
             ->  Ts = []
             ;   L1 is Left - 1,
-                pls_edge_walk(As, Program, F, N, Named, L1, Ts)
+                pls_edge_walk(As, Program, F, N, Named0, L1, Ts)
             )
-        ;   pls_edge_walk(As, Program, F, N, Named, Left, Texts)
+        ;   pls_edge_walk(As, Program, F, N, Named0, Left, Texts)
         )
     ).
+
+%% An edge that the rules made: a text that is in no example (but the empty
+%% one), or a list with an element that is in none and whose range nobody gave.
+%% What a text may hold no range says.
+pls_edge_made(Ps, Ranges, Exs, A) :-
+    nth1(I, Ps, param(P, T)),
+    nth1(I, A, V),
+    findall(W, ( member(example(As, _), Exs), nth1(I, As, W) ), Ws),
+    (   T == string
+    ->  string_length(V, N), N > 0, \+ memberchk(V, Ws)
+    ;   T = list(T1),
+        ( T1 == string -> true ; T1 = list(_) -> \+ memberchk(item(item(P))-_, Ranges) ; \+ memberchk(item(P)-_, Ranges) ),
+        findall(E, ( member(W, Ws), member(E, W) ), Seen0), sort(Seen0, Seen),
+        member(E, V), \+ memberchk(E, Seen)
+    ), !.
 
 %% The arguments the edges vary from: the first example that gives a
 %% value, else the first example.
@@ -2520,11 +2719,41 @@ pls_edge_args(Ps, Ranges, Base, Args) :-
     nth1(I, Ps, param(P, T)),
     (   memberchk(P-R, Ranges) -> true ; R = range(any, any) ),
     nth1(I, Base, B),
-    pls_edge_value(T, R, B, V),
+    pls_edge_value(T, R, B, P, Ranges, V),
     I0 is I - 1,
     length(Pre, I0),
     append(Pre, [_|Post], Base),
     append(Pre, [V|Post], Args).
+
+%% With a range for its elements a list's edges are: the empty list, a list
+%% of one element for each element edge, all of these in one list, and the
+%% example's list as long as the ends; of a list of lists, the example's with
+%% every int of its rows at an end of their range, in the example's shape.
+%% Without one, the rules' own elements (program_values/2), and the
+%% example's in lists of one, two and three.
+pls_edge_value(list(T), range(Lo, Hi), B, P, Ranges, V) :-
+    memberchk(item(P)-IR, Ranges), !,
+    (   pls_in(0, Lo, Hi), V = []
+    ;   T \= list(_),
+        ( B = [B1|_] -> true ; program_values(T, [B1|_]) ),
+        findall(E, pls_edge_value(T, IR, B1, item(P), Ranges, E), Es0), list_to_set(Es0, Es1), pls_edge_few(Es1, Es),
+        (   pls_in(1, Lo, Hi), member(E, Es), V = [E]
+        ;   Es = [_, _|_], length(Es, NE), ( integer(Hi) -> N is min(NE, Hi) ; N = NE ), N > 1, pls_in(N, Lo, Hi), length(V, N), append(V, _, Es)
+        )
+    ;   T = list(int), memberchk(item(item(P))-range(L1, H1), Ranges), member(X, [L1, H1]), integer(X),
+        findall(Row, ( member(Row0, B), findall(X, member(_, Row0), Row) ), V)
+    ;   length(B, LB), pls_edge_length(Lo, Hi, 10000, N), ( T = list(_) -> N > LB ; true ),
+        (   B == [], T \= list(_) -> program_values(T, [X0|_]), once(pls_edge_value(T, IR, X0, item(P), Ranges, X1)), B2 = [X1] ; B2 = B ),
+        pls_list_of_length(B2, T, N, V)
+    ).
+pls_edge_value(list(T), R, B, _, _, V) :- !,
+    (   pls_edge_value(list(T), R, B, V)
+    ;   T \= list(_), B = [_|_], R = range(Lo, Hi), member(N, [1, 2, 3]), pls_in(N, Lo, Hi), pls_list_of_length(B, T, N, V)
+    ).
+pls_edge_value(T, R, B, _, _, V) :- pls_edge_value(T, R, B, V).
+
+%% sixteen element edges are enough
+pls_edge_few(Es0, Es) :- length(Es0, N), ( N =< 16 -> Es = Es0 ; length(Es, 16), append(Es, _, Es0) ).
 
 pls_edge_value(string, range(Lo, Hi), B, V) :- !,
     (   program_values(string, Vs), member(V, Vs),
@@ -2614,7 +2843,8 @@ pls_edge_fault(F, A, raised(K), _, Named, T) :-
     \+ memberchk(K, Named),
     pls_edge_call(F, A, Call),
     ( K == out_of_range -> Of = '; a function that its formulas call refused its argument, so the range of that one may be too narrow' ; Of = '' ),
-    format(atom(T), 'edge ~w: raises ~w, and no example of ~w raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows~w', [Call, K, F, Of]).
+    ( memberchk(K, [int_overflow, float_overflow]), member(L, A), L = [E|_], ( number(E) ; is_list(E) ) -> In = ' (for the elements of a list too)' ; In = '' ),
+    format(atom(T), 'edge ~w: raises ~w, and no example of ~w raises it: where the task means it, add an example that raises it; where it does not, change the computation or give the range the task allows~w~w', [Call, K, F, In, Of]).
 pls_edge_fault(F, A, failed, _, _, T) :-
     pls_edge_call(F, A, Call),
     format(atom(T), 'edge ~w: no outcome (a fault of the rules, not of the sheet)', [Call]).

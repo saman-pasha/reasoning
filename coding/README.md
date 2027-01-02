@@ -254,7 +254,8 @@ writers write it.
   condition, `E[if C then A else B]` being `if C then E[A] else E[B]`, so
   C is decided before the rest of E -- not in the right side of `and` or
   `or`, where it would be decided where the formula does not look, nor in
-  a range's end; eight at most in a formula); `//`, `=` and `**` are refused
+  a range's end; eight at most in a condition, and any number in a value
+  since 3.2.0); `//`, `=` and `**` are refused
   by name, as each means another thing in another language, and a slot's
   `&&`, `||`, `!` and `%` are read as `and`, `or`, `not` and `mod` (the
   remainder with the sign of the right side). Since 2.6.0 a parameter or a
@@ -293,11 +294,16 @@ writers write it.
   too, its edges `program_values/2`'s lists inside the range and the first
   example's list repeated or cut to each end's length (10 000 elements at
   most), and a list of lists the empty one and the example made longer. A
-  function's edges stop at its first input with no outcome. Since 2.7.0
-  an index_error is no fault of a HELPER, a function another function of
-  the program calls: its index is a place in a list its caller gives (a
-  node of a tree), which no range of constants can say, and its callers'
-  edges and examples still run it. Nor is an out_of_range. A range is
+  function's edges stop at its first input with no outcome. A HELPER, a
+  function another function of the program calls, has no edges of its own
+  (since 3.2.0; from 2.7.0 on only its index_error was no fault): its
+  callers' edges and examples run it on what occurs. One that the task's
+  text names has them, and so have two that call each other. And since 3.2.0 an
+  error at a value that the rules made up is no fault, but an overflow is
+  one still: a text that is in no example, the empty one aside, and an
+  element of a list that is in no example and has no range. A list
+  parameter gives its elements' range as `"items": {"min": A, "max": B}`.
+  A range is
   KEPT: after the sheet's own refusals, an argument outside it raises
   `out_of_range`, so an input nothing checked is refused, never answered
   (a count up through a max the model gave would answer wrong past it).
@@ -362,24 +368,29 @@ writers write it.
   call should give; the reasoning decides which concepts there are, in
   what order they are asked, which calls to ask about, and when the
   program is whole. Since 2.10.0 THE REASONING DEFINES WHAT IT CAN
-  ITSELF (`infer(B)`, true; `infer_seconds(S)`, 10): after each answer it
-  searches a definition of the concept from the model's facts
-  (`plan/infer.pl`, below). Where the model's sentence does not read,
-  the reasoning's takes its place and no repair is asked; where it calls
-  new concepts and the concept is the task's function, the reasoning's
-  takes its place where the OUTCOMES the first question asked of the
-  probe's inputs hold it too (they are held out from the search), and the
-  new concepts are never asked about; else the two are run side by side on
-  24 inputs within the ranges: the model's is kept where they agree, and
-  where they differ and it holds its own facts, and the reasoning's is
-  used where the model's does not hold them. The probe asks nothing of
-  its own when the first answer gave
+  ITSELF (`infer(B)`, true; `infer_seconds(S)`, 10): it searches a
+  definition of the concept from the model's facts (`plan/infer.pl`,
+  below), since 3.2.0 only where that can save a question. Where the
+  model's sentence does not read, or does not hold its own facts, the
+  reasoning's takes its place and no repair is asked; where it calls new
+  concepts that the same answer does not define, and the concept is the
+  task's function, the reasoning's takes its place where the OUTCOMES the
+  first question asked of the probe's inputs hold it too (they are held
+  out from the search), and the new concepts are never asked about. Since
+  3.2.0 the examples in the task's own text (`f(3) is 7`, `f([]) raises
+  empty`) are facts of its function; where two or more of them give a
+  value, no outcomes are asked, there is no probe, and the search is
+  off: a sentence that does not read is asked again. The probe asks
+  nothing of its own when the first answer gave
   those outcomes, the new concepts of one definition are asked in ONE
   question (`CONCEPT:` before each part), and a fault is mended first
   with no question: a helper below it that the reasoning defined is given
   the model's definition back (round `switch`), a concept's own fault is
   sent to a new search held to the whole program and to the outcomes
-  (round `infer`), and only then is a repair asked. Since 2.11.0 ONE
+  (round `infer`), and only then is a repair asked. In an answer to a
+  repair a part about a concept that is known takes that concept's place
+  (round `corrected`, since 3.2.0): the error may lie in a helper. Since
+  2.11.0 ONE
   QUESTION A CYCLE: every question asks the model to define, in the same
   answer, the new concepts its definitions name and theirs, each after a
   line `CONCEPT: name`; the reasoning keeps the parts and reads each one
@@ -1179,6 +1190,10 @@ not, seeded trial order and JSONL results. Its Phase 1 covers `lcs`,
 `stable_sort` and `mvccs_acid` with `plain` and `derive`; see
 `coding/bench/v2/README.md`. It makes no model call in `--plan` mode, and
 the pilot is not run without its spend approved.
+
+`coding/bench/facts/` asks one model for the same tasks in two ways, for facts
+(bugyguard makes the programs) and for the programs themselves, with one judge
+for both. It is prepared and not run; its README.md has the rules and the price.
 
 ## Shape of a generator
 

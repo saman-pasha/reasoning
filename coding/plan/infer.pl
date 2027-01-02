@@ -325,6 +325,7 @@ infer_definition(sig(Name, Ps0, T0), Facts, Options, Line) :-
     nb_setval('$inf_clock', Clock),
     inf_now(T0s), Deadline is T0s + DS,
     nb_setval('$inf_deadline', Deadline),
+    statistics(cputime, CT0), CpuEnd is CT0 + 3 * DS, nb_setval('$inf_cpu_end', CpuEnd),
     nb_setval('$inf_form_deadline', Deadline),
     nb_setval('$inf_verified', NV),
     nb_setval('$inf_lctx', none),
@@ -419,6 +420,12 @@ inf_verify(Goal, Line) :-
 %% 53.5 of its 60 s there, and on a slower box, or a busy one, one or two
 %% searches found nothing in their time, a different one at each run.
 %% clock(cpu) reads the processor's time.
+%%
+%% THE STEPS ARE NOT COUNTED ON INSIDE A findall/3 (3.2.0): there the count
+%% begins at nothing again, so a search whose work lies in one saw a clock
+%% that stood still, and right facts about a battery kept it busy for more
+%% than five minutes. So a search also ends after three times its seconds of
+%% the processor's time, which no search that counts its steps comes to.
 inf_now(T) :-
     (   nb_current('$inf_clock', cpu) -> statistics(cputime, T)
     ;   statistics(inferences, I), T is I / 20000000
@@ -435,6 +442,7 @@ inf_time_ok :-
     nb_getval('$inf_form_deadline', D),
     inf_now(T),
     T < D,
+    statistics(cputime, C), nb_getval('$inf_cpu_end', CE), C < CE,
     nb_getval('$inf_verified', N),
     N > 0.
 

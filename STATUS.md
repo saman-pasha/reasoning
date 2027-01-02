@@ -12,6 +12,101 @@ no language to language directly.
 This file gives the current state, the desired state, the gaps between
 them, and the steps. Change it as the work moves.
 
+## 3.2.0: a fair test of bugyguard is prepared, and the rehearsal repaired method B
+
+The owner, 2027-01-01: "Yes, prepare the fair test and tell me the price, the API has only $27."
+
+**The fair test is prepared, and not run.** `coding/bench/facts/` asks a model for a task in two
+ways and lets one judge decide: for facts, from which bugyguard makes the program in Python, C
+and Cocolog, and for the program itself, once in each language. Its README.md has the rules, the
+40 new tasks, what may be said after a run, the price and what is expected; it was written before
+any paid question. No number of a run exists.
+
+**How it was tried with no money.** The runner asked its questions, and agents with the same two
+models at low effort answered them, each one question with no other help (the session ran them;
+12 practice tasks, 8 of ordinary size and 4 long). The model alone was right in all 72 programs
+at the first try. Bugyguard as of 3.1.1 was not, on the 8 of ordinary size: with the large model it
+was right in 7 after one to three questions and did not end the eighth in six; with the small one
+it was right in 2. Yet **each of the 16 first answers held a right definition**. Every refusal and
+every further question came from the tool's own rules.
+
+**What was repaired** in `coding/plan/` (method B, and the sheets of method A where they share it):
+
+- *The search for a second definition did not end.* Its clock counts steps, and inside a
+  `findall/3` Cocolog counts from nothing again, so right facts about a battery kept it busy for
+  more than five minutes. It has a limit in processor time too. And it runs only where it can
+  save a question: no longer beside a definition that holds, or whose helpers come in the same
+  answer.
+- *Inputs that the task does not allow.* The rules tried the speed -2.25, a label that is one
+  space, an empty line in a list. A range can be given for the elements of a list
+  (`RANGE: xs[i] is from 0 to 500.`, `"items"` in a sheet); without one, an error at a value that
+  the rules made up is no fault. An overflow still is.
+- *The edges of helpers.* A function that another function of the program calls has no edges of
+  its own. Its callers run it on what occurs. One that the task itself asks for has them, and so
+  have two that call each other.
+- *The task's own examples* are facts: `f(2) is 4` in the text was passed over, so a definition
+  that broke it was accepted until the test command said so. Where two of them or more give a
+  value, the model is asked for fewer facts and no outcomes, there is no probe, and the search is
+  off: a formula that fits those examples is a guess with nothing to judge it.
+- *A repair that corrects a helper.* The fault is said of the task's function, and the model finds
+  its error in a concept that it calls. That part of the answer was passed by, and the same
+  question went out again.
+- *A SIGNATURE line that is missing* is read from the head of the definition and its facts.
+- *Eight ifs.* A definition of more than eight cases, and a list with more than eight ifs, were
+  refused. Only a condition still has that limit. The C writer's time doubled with each case (26 of
+  them took 79 seconds); it is in step with their number now.
+
+**What seven readers found.** Before the push four runs of a language model, each with one part of
+this change, tried to break it. They gave 54 findings, 17 of them serious, each shown by a run or
+by two places of the text. Three more tried the repairs of those, and gave 23 findings, 16 of them
+serious. All but two lay in what this change had added. The worst:
+
+- a first form of the repairs took a guess of the search for a definition where the task has
+  examples, and delivered a wrong program as done;
+- a definition that forgets to round was delivered where its own fact rounded to the task's example;
+- a repaired helper lost its REFUSES lines, and after the repair of that a wrong REFUSES line came
+  back that the model had taken out;
+- `yearly(1000) is 12,000` was read as 12, so no right answer could pass;
+- the judge refused right programs of the model alone (a dataclass in Python, a helper named `link`
+  or `fail` in C, output with no newline at its end), and it took a C program that keeps a wrong
+  value from one call to the next;
+- one bad reply of the host made each later row of a run a failure, and a broken request counted
+  less than it can have cost;
+- the README's own command for the small model would have asked the large one.
+
+All but two are repaired, each fault of the code with a check; the two are in NOTDONE.md. Nobody
+but their tests has tried the repairs of the last round.
+
+**Also new**: with `REASON_LIVE_STREAM=yes` `live.pl` takes the reply of Anthropic's API as a stream
+too. A request that breaks on its way counts for a token budget with a high estimate of its reply
+and of what was sent (`lost_tokens`, `lost_prompt_tokens` in `reason_live_stats/1`).
+
+**After it**, on the same 12 tasks: with the large model all 36 programs are right, with one
+question a task. An ordinary task costs what the model alone costs (0.041 against 0.039 dollars), a
+long one 1.3 times as much. With the small model 32 of 36 programs are right: it gives up on one of
+the four long tasks, and one Cocolog program is too slow. An ordinary task costs 1.75 times as much
+as the model alone. These are practice tasks, used for the repairs: no score.
+`coding/bench/facts/README.md` has the table.
+
+**What it says of the goals.** For functions of this size the model alone made no error that
+bugyguard could save. What the tool gives there is one definition for three languages and a check,
+at the same price with the large model on ordinary tasks, and at 1.3 to 1.8 times the price
+elsewhere. Goal A is not shown by it, and Goal B is not touched.
+
+**What a user meets.** A program may be accepted that an earlier version refused, for the three
+reasons above about inputs, and one may be refused that it accepted, where it breaks an example of
+the task. The prompts of both methods changed, so a reply that was kept before is not found again.
+The log of method B has the rounds `task_example` and `corrected`, and no `infer(Concept)` with a
+difference any more. The tool's own version is 0.64.0.
+
+**Not done**: NOTDONE.md's first items.
+
+**Checked** (2027-01-02), beside Cocolog 5.4.0 with its embedded store: all twenty cases
+of `run-tests.sh` (11,948 checks; `bugyguard` 1682, `derive` 400, `plan` 404, `live` 247), the endpoint's test
+(554), the second benchmark's (261), this benchmark's (160), and lessons 15 and 16. Beside six other
+programs two checks of `repo` were red in one run, for its loop needed a second cycle; alone the case
+is green. No request of this version's has gone to the real host yet.
+
 ## 3.1.1: the last change before 3.1.0, tried by itself
 
 The same word of the owner, 2027-01-01: "review changes and bugyguard, fix any bug."

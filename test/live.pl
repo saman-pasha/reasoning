@@ -783,6 +783,36 @@ api_cache_served :-
     nb_setval('$reason_live_rest', 0),
     fresh.
 
+%% 3.2.0: the other API's stream: its events name their kind, the text comes in
+%% pieces, the counts come in the first event and in the last but one.
+anthropic_stream :-
+    Start = 'event: message_start\ndata: {"type":"message_start","message":{"type":"message","role":"assistant","content":[],"usage":{"input_tokens":12,"cache_read_input_tokens":5,"cache_creation_input_tokens":7,"output_tokens":1}}}\n',
+    Text = 'event: content_block_start\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}\n\nevent: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hm"}}\n\ndata: {"type":"ping"}\n\ndata: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"one\\n"}}\n\ndata: {"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"\u00e9 two"}}\n',
+    End = 'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":42}}\n\nevent: message_stop\ndata: {"type":"message_stop"}\n',
+    Busy = 'event: error\ndata: {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}\n',
+    atomic_list_concat([Start, Text, End], '\n', Whole), atom_codes(Whole, WCs),
+    lv_body_said(yes, WCs, 200, E1, S1, _, B1), lv_reply_json(yes, WCs, J1, Kept), lv_reply_text(anthropic, J1, T1), lv_stop_reason(J1, Stop1),
+    ( var(E1) -> E1s = none ; E1s = E1 ),
+    check('a stream of the other API is one reply', E1s-S1-T1-Stop1, none-200-'one\n\u00e9 two'-max_tokens),
+    ( lv_reply_json(no, Kept, J1b, _) -> true ; J1b = none ), check('and is kept as one', J1b, J1),
+    reason_live_stats_reset, lv_usage(anthropic, J1), reason_live_stats(St1),
+    findall(N, ( member(K, [prompt_tokens, completion_tokens, cache_read_tokens, cache_write_tokens]), memberchk(K-N, St1) ), Ns1),
+    check('with the counts of its last event', Ns1, [12, 42, 5, 7]),
+    atomic_list_concat([Start, Text], '\n', Half), atom_codes(Half, HCs), lv_body_said(yes, HCs, 200, E2, S2, _, B2),
+    check('one that breaks off is a call that failed on the way', E2-S2, stream_cut-200),
+    atomic_list_concat([Start, Text, Busy], '\n', Broken), atom_codes(Broken, BCs), lv_body_said(yes, BCs, 200, _, S3, _, B3), ( lv_retry_due(_, S3) -> Due3 = yes ; Due3 = no ),
+    check('one that breaks off with an error has the status of its kind', S3-Due3, 529-yes),
+    check('both can have been billed', [B1, B2, B3], [no, yes, yes]),
+    nb_setval('$reason_live_asked_max', 1000), reason_live_stats_reset, get_time(T4), Long is T4 - 60, Short is T4 - 0.5,
+    atom_codes('a request of thirty characters', Sent), lv_lost(Long, Sent), reason_live_stats(St4), memberchk(lost_tokens-L4, St4), lv_lost(Short, Sent), reason_live_stats(St5), memberchk(lost_tokens-L5, St5), memberchk(lost_requests-R5, St5), memberchk(lost_prompt_tokens-P5, St5), D5 is L5 - L4,
+    ( D5 >= 300, D5 < 400 -> Near = yes ; Near = D5 ), check('a broken request counts with a high estimate of its reply, and of what was sent', [L4, Near, R5, P5], [1000, yes, 2, 30]),
+    reason_live_budget(3000), nb_setval('$reason_live_inest', 100), ( lv_retry_afforded -> A6 = yes ; A6 = no ), reason_live_budget(2000), ( lv_retry_afforded -> A7 = yes ; A7 = no ), reason_live_budget(none), ( lv_retry_afforded -> A8 = yes ; A8 = no ),
+    check('and is asked again where the budget has room for another such one', [A6, A7, A8], [yes, no, yes]),
+    setenv('REASON_LIVE_STREAM', yes), lv_body(anthropic, 'https://example.invalid/v1/messages', m, 10, sys, user, json(P9)), unsetenv('REASON_LIVE_STREAM'), ( memberchk(stream-S9, P9) -> true ; S9 = none ),
+    lv_body(anthropic, 'https://example.invalid/v1/messages', m, 10, sys, user, json(P10)), ( memberchk(stream-_, P10) -> S10 = asked ; S10 = none ),
+    check('it is asked for where REASON_LIVE_STREAM says so', S9-S10, @(true)-none),
+    reason_live_stats_reset.
+
 %% 1.191.0: a host of the OpenAI API's form (the owner's, 2026-12-05): its
 %% reply streamed and made one, a busy host asked again, the cost it says
 %% counted, the effort sent as reasoning_effort.
@@ -809,6 +839,7 @@ api_host :-
     check('a busy host is asked again, a refusal is not', Due6, [408, 429, 500, 503]),
     ( lv_retry_due(timeout, none) -> B7 = yes ; B7 = no ),
     check('nor is a call that failed on the way left', B7, yes),
+    anthropic_stream,
     setenv('REASON_LIVE_EFFORT', max), setenv('REASON_LIVE_STREAM', yes),
     lv_body(openai, 'https://example.invalid/v1/chat/completions', m, 10, sys, user, json(P8)),
     unsetenv('REASON_LIVE_EFFORT'), unsetenv('REASON_LIVE_STREAM'),

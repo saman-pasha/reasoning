@@ -70,6 +70,11 @@
 %%         reply (unanswered; a reply with no text is none of them), and
 %%         the requests sent to it (requests: a retry and the second try
 %%         of a cut reply are one each, where calls has one a question).
+%%         Since 3.2.0 the requests that broke on their way (lost_requests)
+%%         with a high estimate of the tokens that the host may have read and
+%%         written for them, and billed (lost_prompt_tokens, lost_tokens),
+%%         and the requests whose max_tokens the budget made smaller
+%%         (capped).
 %%     reason_live_forget
 %%         Every saved fact taken back: the verdicts, the rewrites, the
 %%         kinds, the verb forms, the topics, the template rows and the
@@ -142,9 +147,10 @@
 %%                             1.191.0)
 %%     REASON_LIVE_RETRY_WAIT  seconds before the first of them, the K-th
 %%                             waiting K times as long (30)
-%%     REASON_LIVE_STREAM      yes: with openai, the reply streamed and made
-%%                             one (no; since 1.191.0): a call that thinks
-%%                             past a gateway's time limit
+%%     REASON_LIVE_STREAM      yes: the reply streamed and made one (no; with
+%%                             openai since 1.191.0, with anthropic since
+%%                             3.2.0): a call that thinks past a gateway's
+%%                             time limit
 %%     REASON_LIVE_JSON        yes: with openai, response_format json_object,
 %%                             the reply one JSON object (no; since 1.191.0)
 %%     REASON_LIVE_JSON_SCHEMA a JSON Schema file or its JSON text: with
@@ -2341,7 +2347,7 @@ lv_backend_text(Api, Url, Key, Body, Tries, Prev, Reply) :-
     ).
 
 %% (2.66.0) A TOKEN BUDGET HELD EXACTLY. reason_live_budget(B): B the count
-%% of prompt and completion tokens (reason_live_stats/1's) this process may
+%% of prompt, completion and lost tokens (reason_live_stats/1's) this process may
 %% reach, or none. Where one is set, a request's max_tokens is what the
 %% budget leaves less its prompt's estimate (the prompt's characters over
 %% two: more than its tokens), and a request it leaves under 1000 tokens is
@@ -2358,7 +2364,7 @@ lv_budget_cap(System, User, Max0, Max) :-
         lv_live_used(Used),
         Left is B - Used - In,
         (   Left >= 1000
-        ->  Max is min(Max0, Left)
+        ->  Max is min(Max0, Left), ( Max < Max0 -> lv_count(capped) ; true )
         ;   catch(format(user_error, "reason live: the token budget leaves ~d; no request~n", [Left]), _, true),
             fail
         )
@@ -2382,7 +2388,9 @@ lv_live_used(U) :-
     reason_live_stats(S),
     ( memberchk(prompt_tokens-P, S) -> true ; P = 0 ),
     ( memberchk(completion_tokens-C, S) -> true ; C = 0 ),
-    U is P + C.
+    ( memberchk(lost_tokens-L, S) -> true ; L = 0 ),
+    ( memberchk(lost_prompt_tokens-LP, S) -> true ; LP = 0 ),
+    U is P + C + L + LP.
 
 %% lv_body_again(+Stop, +Body, -Body1, -Note): the request a second try
 %% sends, and the words that say how it differs ('' where it does not).
@@ -2448,7 +2456,8 @@ lv_post(Api, Url, Key, Body, J, Cut) :-
         lv_headers(Api, Key, Headers),
         append(Headers, [timeout(Timeout), max_size(16777216)], Opts),
         lv_int('REASON_LIVE_RETRIES', 4, Tries),
-        ( Api \== anthropic, lv_stream -> Stream = yes ; Stream = no ),
+        ( lv_stream -> Stream = yes ; Stream = no ),
+        ( lv_get(Body, max_tokens, Asked), integer(Asked) -> true ; Asked = 0 ), nb_setval('$reason_live_asked_max', Asked),
         lv_post_try(Url, Codes, Opts, Stream, Tries, 1, E, Status, Resp),
         (   var(E),
             integer(Status), Status >= 200, Status < 300,
@@ -2571,19 +2580,28 @@ lv_no_efforts(L) :-
 %% last answer is the call's. A host that serves many (`at capacity')
 %% refuses one call in a few, and a run of hundreds of calls stopped at the
 %% first.
+%%
+%% A REQUEST THAT BROKE ON ITS WAY CAN BE BILLED (3.2.0). Nobody here knows how
+%% much of its reply the host had written, so a high estimate is counted (lv_lost/2):
+%% 600 tokens for each second that it took, its max_tokens at most, and what was
+%% sent. The budget counts both, and where it has no room for another such request
+%% none is sent.
 lv_post_try(Url, Codes, Opts, Stream, Tries, K, E, Status, Resp) :-
     lv_count(requests),
     lv_no_proxy(Url),
+    get_time(T0),
     (   catch(curl_post(Url, 'application/json', Codes, Opts, S1, R1), E1, true)
     ->  true
     ;   E1 = post_failed
     ),
     (   var(E1), integer(S1), S1 >= 200, S1 < 300
-    ->  lv_body_said(Stream, R1, S1, E0, S0, R0)
-    ;   E0 = E1, S0 = S1, R0 = R1
+    ->  lv_body_said(Stream, R1, S1, E0, S0, R0, Broke)
+    ;   E0 = E1, S0 = S1, R0 = R1, ( nonvar(E1) -> Broke = yes ; Broke = no )
     ),
+    ( Broke == yes -> lv_lost(T0, Codes) ; true ),
     (   K =< Tries,
-        lv_retry_due(E0, S0)
+        lv_retry_due(E0, S0),
+        lv_retry_afforded
     ->  lv_int('REASON_LIVE_RETRY_WAIT', 30, W0),
         W is W0 * K,
         (   var(S0) -> Why = E0 ; Why = S0 ),
@@ -2594,19 +2612,41 @@ lv_post_try(Url, Codes, Opts, Stream, Tries, K, E, Status, Resp) :-
     ;   E = E0, Status = S0, Resp = R0
     ).
 
+%% 600 tokens a second: more than twice the fastest speed that was measured (258). What
+%% was sent counts as in the budget: half its characters, more than its tokens.
+lv_lost(T0, Codes) :-
+    get_time(T1), ( nb_current('$reason_live_asked_max', M), integer(M) -> true ; M = 0 ),
+    N is min(M, ceiling((T1 - T0) * 600)), length(Codes, LC), P is LC // 2,
+    lv_count(lost_requests), lv_count(lost_tokens, N), lv_count(lost_prompt_tokens, P).
+
+lv_retry_afforded :-
+    (   nb_current('$reason_live_budget', B), integer(B)
+    ->  ( nb_current('$reason_live_inest', In), integer(In) -> true ; In = 0 ),
+        ( nb_current('$reason_live_asked_max', M), integer(M) -> true ; M = 0 ),
+        lv_live_used(Used), Used + In + M =< B
+    ;   true
+    ).
+
 %% What a body of status 200 says. An error in it is the host's answer, with
 %% the status that it names as its code (a gateway's own host was busy: 429,
-%% 502), so the rules for that status hold. A stream with no end is a call
-%% that failed on the way.
-lv_body_said(Stream, Resp0, S0, _, S, Resp) :-
+%% 502), so the rules for that status hold; Anthropic's API names the kind, in a
+%% stream that it breaks off. A stream with no end is a call that failed on the
+%% way.
+lv_body_said(Stream, Resp0, S0, _, S, Resp, yes) :-
     lv_reply_json(Stream, Resp0, J, _),
     lv_error_in(J, Err), !,
     json_codes(json([error-Err]), Resp),
-    ( lv_get(Err, code, C), integer(C), C >= 400 -> S = C ; S = S0 ).
-lv_body_said(yes, Resp, S, stream_cut, S, Resp) :-
+    ( lv_error_status(Err, C) -> S = C ; S = S0 ).
+lv_body_said(yes, Resp, S, stream_cut, S, Resp, yes) :-
     \+ lv_sse_done(Resp),
     \+ lv_reply_json(no, Resp, _, _), !.
-lv_body_said(_, Resp, S, _, S, Resp).
+lv_body_said(_, Resp, S, _, S, Resp, no).
+
+lv_error_status(Err, C) :- lv_get(Err, code, C), integer(C), C >= 400, !.
+lv_error_status(Err, C) :-
+    lv_get(Err, type, T),
+    memberchk(T-C, [overloaded_error-529, rate_limit_error-429, api_error-500, timeout_error-504, invalid_request_error-400, authentication_error-401,
+                    billing_error-402, permission_error-403, not_found_error-404, request_too_large-413]).
 
 %% libcurl sends a request for this machine to the proxy that http_proxy
 %% names, prompt and all, where no_proxy does not name the host.
@@ -2622,7 +2662,8 @@ lv_no_proxy(Url) :-
     ).
 
 %% A STREAMED REPLY (since 1.191.0, REASON_LIVE_STREAM=yes, the OpenAI
-%% API's form): the host sends the reply in pieces as it is made, so a
+%% API's form; since 3.2.0 Anthropic's too, whose events name their kind and
+%% end with message_stop): the host sends the reply in pieces as it is made, so a
 %% call that thinks for minutes is not cut at a gateway's time limit (60 s
 %% at the host the owner gave, where one line at the most effort took
 %% longer). The pieces are made one reply, the form a reply that is no
@@ -2645,7 +2686,9 @@ lv_reply_json(yes, Resp, J, Kept) :-
 
 lv_sse_done(Resp) :-
     is_list(Resp),
-    append(_, [0'[, 0'D, 0'O, 0'N, 0'E, 0']|_], Resp), !.
+    (   append(_, [0'[, 0'D, 0'O, 0'N, 0'E, 0']|_], Resp) -> true
+    ;   atom_codes(message_stop, Stop), append(_, More, Resp), append(Stop, _, More) -> true
+    ).
 
 %% the events' data, each a piece (`[DONE]' is no JSON): the text's pieces
 %% joined, the last finish reason and usage kept
@@ -2662,6 +2705,17 @@ lv_sse_json(Resp, J) :-
     ).
 
 lv_sse_joined(Chunks, J) :-
+    member(C0, Chunks), lv_get(C0, type, message_start), lv_get(C0, message, M0), !,
+    findall(T, ( member(C, Chunks), lv_get(C, type, content_block_delta), lv_get(C, delta, D), lv_get(D, text, T), atom(T) ), Ts),
+    atomic_list_concat(Ts, '', Text),
+    ( Text == '' -> Bs = [] ; Bs = [json([type-text, text-Text])] ),
+    findall(S, ( member(C, Chunks), lv_get(C, type, message_delta), lv_get(C, delta, D), lv_get(D, stop_reason, S), atom(S) ), Ss),
+    ( last(Ss, Stop) -> true ; Stop = end_turn ),
+    ( lv_get(M0, usage, json(U0)) -> true ; U0 = [] ),
+    findall(K-V, ( member(C, Chunks), lv_get(C, type, message_delta), lv_get(C, usage, json(U)), member(K-V, U), integer(V) ), Us0), reverse(Us0, Us),
+    lv_last_of_each(Us, U0, U1),
+    J = json([type-message, role-assistant, content-Bs, stop_reason-Stop, usage-json(U1)]).
+lv_sse_joined(Chunks, J) :-
     findall(T, ( member(C, Chunks), lv_get(C, choices, [Ch|_]),
                  lv_get(Ch, delta, Dl), lv_get(Dl, content, T), atom(T) ), Ts),
     atomic_list_concat(Ts, '', Text),
@@ -2676,6 +2730,13 @@ lv_sse_joined(Chunks, J) :-
     ;   J = json([object-'chat.completion', choices-[Choice]])
     ).
 
+%% the counts of the last events (the first of Us) in the place of the first ones
+lv_last_of_each(Us, U0, U) :- append(Us, U0, All), lv_firsts(All, [], U).
+
+lv_firsts([], _, []).
+lv_firsts([K-V|Ps], Seen, Out) :-
+    ( memberchk(K, Seen) -> Out = Out1 ; Out = [K-V|Out1] ), lv_firsts(Ps, [K|Seen], Out1).
+
 lv_retry_due(E, _) :- nonvar(E), !.
 lv_retry_due(_, S) :- integer(S), ( memberchk(S, [408, 429]) -> true ; S >= 500 ).
 
@@ -2688,7 +2749,8 @@ lv_body(anthropic, Url, Model, Max, System, User, json(Pairs)) :- !,
     ->  Pairs1 = Pairs0
     ;   append(Pairs0, [output_config-json([effort-Effort])], Pairs1)
     ),
-    lv_temperature(Pairs1, Pairs).
+    ( lv_stream -> append(Pairs1, [stream- @(true)], Pairs2) ; Pairs2 = Pairs1 ),
+    lv_temperature(Pairs2, Pairs).
 lv_body(_, Url, Model, Max, System, User, json(Pairs)) :-
     Pairs0 = [model-Model, max_tokens-Max,
               messages-[json([role-system, content-System]),
@@ -2944,7 +3006,7 @@ reason_live_stats(Pairs) :-
     findall(K-V, ( member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                               lessons, rewrites, kinds, thirds, restatements, topics,
                               topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
-                              typology_rows_refused, typology_irs, typology_codes, cost_nanodollars, model_ms, requests, unanswered]),
+                              typology_rows_refused, typology_irs, typology_codes, cost_nanodollars, model_ms, requests, unanswered, lost_requests, lost_tokens, lost_prompt_tokens, capped]),
                    atom_concat('$reason_live_', K, G),
                    ( catch(nb_getval(G, V0), _, fail), integer(V0) -> V = V0 ; V = 0 ) ),
             Pairs).
@@ -2953,7 +3015,7 @@ reason_live_stats_reset :-
     forall(member(K, [calls, prompt_tokens, completion_tokens, verdicts,
                       lessons, rewrites, kinds, thirds, restatements, topics,
                       topics_refused, typology_items, typology_read, typology_rows, cache_write_tokens, cache_read_tokens, cache_hits, agent_turns, agent_sentences,
-                      typology_rows_refused, typology_irs, typology_codes, cost_nanodollars, model_ms, requests, unanswered]),
+                      typology_rows_refused, typology_irs, typology_codes, cost_nanodollars, model_ms, requests, unanswered, lost_requests, lost_tokens, lost_prompt_tokens, capped]),
            ( atom_concat('$reason_live_', K, G), nb_setval(G, 0) )).
 
 reason_live_forget :-

@@ -34,7 +34,7 @@
 
 main :-
     retractall(reason_live_stub(_, _, _)),
-    forall(member(S, [forms, bonsai, corrections, misread, far_facts, prompt_examples, rc_prompt_range, rc_said_faults, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
+    forall(member(S, [forms, bonsai, corrections, misread, far_facts, prompt_examples, rc_prompt_range, rc_said_faults, task_examples, rc_less_asked, rc_lines_say, rc_corrected, rc_corrected_whole, rc_library_corrected, rc_no_example, rc_only_examples, rc_rounded, rc_rounding_asked, rc_part_kept, rc_example_forms, rc_update_ends, rc_columns, rc_mutual, rc_stands, rc_search_ends, rc_item_ranges, answers, found, cases_found, iteration, repair, in_words, no_inputs, lists, probe, own, cycle, helper, helpers_two, fold_of_fold, library, shared, lifted, iteration_start, rebuilt, end_case, tree,
                       written(cocolog), written(python), written(c), tool]),
            once(S)),
     retractall(reason_live_stub(_, _, _)),
@@ -406,6 +406,331 @@ corrections_more :-
     ( R6 = planned(_, _, L6), memberchk(round(left_out(fact_of), Said6), L6) -> true ; Said6 = R6 ),
     check('a fact that is left out has its round in the log', Said6,
           ['FACT fact_of(21) raises int_overflow: outside the RANGE, where the program refuses the argument itself']).
+
+%% ---- the examples that a task gives (3.2.0) ------------------------------------------
+
+task_examples :-
+    section('the examples of a task are its facts'),
+    forall(td_example(Name, Text, Want),
+           ( dv_task_signature(Text, Sig), ( dv_task_examples(Text, Sig, Got) -> true ; Got = none ), check(Name, Got, Want) )),
+    %% a definition that one of them refutes, and the question that says so
+    td_late(Late),
+    Fee = 'THE CONCEPT TO DEFINE:\nlate_fee(days: int',
+    Wrong = stub(Fee, derive, ['DEFINITION: late_fee(days, member) is 0 when days <= 3, and (days - 3) * 50 otherwise.', 'RANGE: days is from 0 to 365.', 'FACT: late_fee(10, false) is 350.']),
+    Right = stub('late_fee(5,true): the example says the value 40, and the sheet\'s formulas give the value 100', derive_repair,
+                 ['DEFINITION: late_fee(days, member) is 0 when days <= 3, (days - 3) * 20 when member, and (days - 3) * 50 otherwise.', 'RANGE: days is from 0 to 365.']),
+    td_run(Late, [], [Right, Wrong], R1), td_gives(R1, late_fee, [6, true], O1), td_rounds(R1, W1),
+    check('an example that refutes the definition: asked again, and right', O1-W1, value(60)-[derive(late_fee), check, derive_repair(late_fee)]),
+    td_run(Late, [], [stub('correct the definition)', derive_repair, ['DEFINITION: late_fee(days, member) is 0 when days <= 3, (days - 3) * 20 when member, and (days - 3) * 50 otherwise.', 'RANGE: days is from 0 to 365.']), Wrong], R2),
+    td_gives(R2, late_fee, [6, true], O2), check('the question says that the example is the task\'s own', O2, value(60)),
+    %% a fact of the answer that says otherwise
+    td_run(Late, [], [stub(Fee, derive, ['DEFINITION: late_fee(days, member) is 0 when days <= 3, (days - 3) * 20 when member, and (days - 3) * 50 otherwise.', 'RANGE: days is from 0 to 365.', 'FACT: late_fee(5, true) is 41.'])], R3),
+    td_gives(R3, late_fee, [5, true], O3), ( R3 = planned(_, _, L3), memberchk(round(task_example(late_fee), T3), L3) -> true ; T3 = R3 ),
+    check('the example goes before the answer\'s fact', O3-T3, value(40)-['late_fee(5, true): the task says the value 40, and the answer said the value 41']).
+
+td_late('late_fee(days: int, member: bool) -> int: nothing for 3 days, then 50 a day, and 20 a day for a member. Examples: late_fee(3, true) is 0; late_fee(5, false) is 100; late_fee(5, true) is 40.').
+
+td_example('numbers, an error, other signs', 'f(n: int) -> int: f(3) is 7 times as much as f(1). f(2) is 4, f(4) is 8 and f(5) returns 10. f(0) raises zero_in; f(6)==12, f(7) -> 14.',
+           [fact(f, [2], value(4)), fact(f, [4], value(8)), fact(f, [5], value(10)), fact(f, [0], raised(zero_in)), fact(f, [6], value(12)), fact(f, [7], value(14))]).
+td_example('texts with a comma and a point in them', 'g(s: string) -> string: for example g("a, b") gives "x. y", and g("") is "".',
+           [fact(g, ['a, b'], value('x. y')), fact(g, [''], value(''))]).
+td_example('lists, decimals, yes and no', 'h(xs: list(float), on: bool) -> list(string): h([1.5, 2], true) is ["a", "b"]. h([], false) is [].',
+           [fact(h, [[1.5, 2], @(true)], value([a, b])), fact(h, [[], @(false)], value([]))]).
+td_example('another name that ends in the name', 'f(n: int) -> int: half_f(4) is 2, and f(4) is 9.', [fact(f, [4], value(9))]).
+td_example('a call with other arguments or another kind of value', 'f(n: int) -> int: f(1, 2) is 3, f("a") is 4, f(5) is "b", f(6) is 7.', [fact(f, [6], value(7))]).
+
+%% less is asked where the task gives examples
+rc_less_asked :-
+    section('a task with examples: fewer facts, no outcomes, no probe'),
+    td_late(Late), Fee = 'THE CONCEPT TO DEFINE:\nlate_fee(days: int',
+    Def = 'DEFINITION: late_fee(days, member) is 0 when days <= 3, (days - 3) * 20 when member, and (days - 3) * 50 otherwise.', Rg = 'RANGE: days is from 0 to 365.',
+    td_run(Late, [probes(1)], [stub('ALSO give the OUTCOME', derive, ['DEFINITION: late_fee(days, member) is 1.']),
+                               stub('Give at most three more FACT: lines for it', derive, [Def, Rg])], R1), td_rounds(R1, W1),
+    check('one question', W1, [derive(late_fee)]),
+    td_run(Late, [probes(1)], [stub('YOUR LAST ANSWER', derive_repair, [Def, Rg]), stub(Fee, derive, ['DEFINITION: late_fee(days, member) is (days - 3) * 50.', Rg])], R2), td_rounds(R2, W2),
+    check('and after a repair the examples judge', W2, [derive(late_fee), check, derive_repair(late_fee)]),
+    td_run('late_fee(days: int, member: bool) -> int: nothing for 3 days, then 50 a day, and 20 a day for a member. For example late_fee(3, true) is 0.', [probes(1)],
+           [stub('ALSO give the OUTCOME', derive, [Def, Rg, 'FACT: late_fee(5, false) is 100.', 'OUTCOME: late_fee(13, true) is 200.'])], R3), td_rounds(R3, W3),
+    check('with one example the outcomes are asked as before', W3, [derive(late_fee), probe]).
+
+%% a concept with no SIGNATURE line (3.2.0)
+rc_lines_say :-
+    section('the lines of a concept say its signature'),
+    td_run('marks_kept(ls: list(string)) -> int: how many texts do not begin with a slash.', [],
+           [stub('THE CONCEPT TO DEFINE:\nmarks_kept(ls: list(string))', derive,
+                 ['DEFINITION: marks_kept(ls) is the number of v from 0 to len(ls) - 1 such that is_kept(ls, v).', 'FACT: marks_kept([]) is 0.', 'FACT: marks_kept(["- a", "/ b"]) is 1.',
+                  'CONCEPT: is_kept', 'DEFINITION: is_kept(ls, i) is code(ls[i], 0) != 47.', 'FACT: is_kept(["- a"], 0) is true.', 'FACT: is_kept(["/ b"], 0) is false.'])], R1),
+    td_gives(R1, marks_kept, [["x", "/", "-"]], O1), td_rounds(R1, W1),
+    check('the head names the parameters, the facts show the types', O1-W1, value(2)-[derive(marks_kept), given(is_kept)]),
+    forall(member(Name-Lines-Want, ['an int among floats'-['DEFINITION: p(x) is x.', 'FACT: p(1) is 1.', 'FACT: p(2.5) is 2.5.']-sig(p, [x-float], float),
+                                    'the empty list alone leaves the type open'-['DEFINITION: p(x) is 1.', 'FACT: p([]) is 1.', 'FACT: p([[]]) is 1.']-none,
+                                    'two types in one place'-['DEFINITION: p(x) is 1.', 'FACT: p(1) is 1.', 'FACT: p("a") is 1.']-none,
+                                    'an iteration: the head stands in its last sentence'-['DEFINITION: Start with r = 0. While r < n, r becomes r + 1. p(n, xs) is r.', 'FACT: p(1, ["a"]) is 1.', 'FACT: p(2, []) is 2.']-sig(p, [n-int, xs-'list(string)'], int)]),
+           ( atomic_list_concat(Lines, '\n', Reply), dv_lines(Reply, Tagged), ( dv_signature_said(Tagged, p, Got) -> true ; Got = none ), check(Name, Got, Want) )).
+
+%% the error lies in a helper, and the answer to the repair says so (3.2.0)
+rc_corrected :-
+    section('a repair that corrects a helper'),
+    td_late(Late), Fee = 'THE CONCEPT TO DEFINE:\nlate_fee(days: int',
+    First = stub(Fee, derive, ['DEFINITION: late_fee(days, member) is 0 when days <= 3, and (days - 3) * day_price(member) otherwise.', 'RANGE: days is from 0 to 365.',
+                               'CONCEPT: day_price', 'SIGNATURE: day_price(member: bool) -> int', 'DEFINITION: day_price(member) is (if member then 30 else 50).', 'FACT: day_price(true) is 30.', 'FACT: day_price(false) is 50.']),
+    td_run(Late, [], [stub('If the error lies in a KNOWN concept', derive_repair, ['CONCEPT: day_price', 'DEFINITION: day_price(member) is (if member then 20 else 50).']), First], R1),
+    td_gives(R1, late_fee, [6, true], O1), td_rounds(R1, W1),
+    check('the helper alone: it takes its place, and the rest stays', O1-W1, value(60)-[derive(late_fee), given(day_price), check, corrected(day_price), derive_repair(late_fee)]),
+    td_run(Late, [repairs(1)], [stub('THE RULES FOUND THESE FAULTS', derive_repair, ['CONCEPT: day_price', 'DEFINITION: day_price(member) is 20 unless member.']), First], R2), td_rounds(R2, W2),
+    ( R2 = failed(_, L2), memberchk(round(corrected(day_price), [F2|_]), L2) -> true ; F2 = R2 ), ( atom(F2), sub_atom(F2, _, _, _, 'unless') -> G2 = said ; G2 = F2 ),
+    check('one that does not read is refused, and said', G2-W2, said-[derive(late_fee), given(day_price), check, corrected(day_price), derive_repair(late_fee), check]).
+
+%% a corrected helper: what goes with it and what stays (3.2.0: the findings of a
+%% reader who tried to break the repairs of this version)
+rc_corrected_whole :-
+    section('a repair that corrects a helper: its refusals, its names, the task\'s examples, the other questions'),
+    Fee = 'fee(days: int) -> int: 20 for each day after the third. A number of days under 0 raises negative. Examples: fee(3) is 0; fee(5) is 40.',
+    LateSig = 'SIGNATURE: late_days(days: int) -> int', LateDef = 'DEFINITION: late_days(days) is (if days > 3 then days - 3 else 0).', LF = ['FACT: late_days(2) is 0.', 'FACT: late_days(9) is 6.'],
+    append([['DEFINITION: fee(days) is late_days(days) * 30.', 'CONCEPT: late_days', LateSig, LateDef, 'REFUSES: it raises negative when days < 0.'], LF], A1),
+    append([['DEFINITION: fee(days) is late_days(days) * 20.', 'CONCEPT: late_days', LateSig, LateDef], LF], B1),
+    td_run(Fee, [edges(false)], [stub('THE RULES FOUND THESE FAULTS', derive_repair, B1), stub('THE CONCEPT TO DEFINE:\nfee', derive, A1)], R1), td_gives(R1, fee, [5], O1), td_gives(R1, fee, [-1], O1b),
+    check('a helper that the answer only repeats keeps its REFUSES line', O1-O1b, value(40)-raised(negative)),
+    Fee2 = 'fee(days: int) -> int: 20 for each day after the third. Examples: fee(3) is 0; fee(5) is 40.',
+    append([['DEFINITION: fee(days) is late_days(days) * 20.', 'CONCEPT: late_days', LateSig, 'DEFINITION: late_days(days) is (if days > 2 then days - 2 else 0).', 'FACT: late_days(2) is 0.', 'FACT: late_days(9) is 7.']], A3),
+    td_run(Fee2, [edges(false)], [stub('THE RULES FOUND THESE FAULTS', derive_repair, ['CONCEPT: late_days', 'SIGNATURE: late_days(n: int) -> int', 'DEFINITION: late_days(n) is (if n > 3 then n - 3 else 0).'|LF]), stub('THE CONCEPT TO DEFINE:\nfee', derive, A3)], R3), td_gives(R3, fee, [5], O3),
+    check('a correction that names the parameter otherwise', O3, value(40)),
+    td_run(Fee2, [edges(false)], [stub('OF YOUR LAST ANSWER THE LINES FOR A KNOWN CONCEPT WERE NOT TAKEN:\n- late_days:', derive_repair, ['CONCEPT: late_days', LateSig, LateDef|LF]),
+                      stub('THE RULES FOUND THESE FAULTS', derive_repair, ['CONCEPT: late_days', LateSig, 'DEFINITION: late_days(days) is the days after three.'|LF]), stub('THE CONCEPT TO DEFINE:\nfee', derive, A3)], R4), td_gives(R4, fee, [5], O4),
+    check('why a correction was not taken is said in the next question', O4, value(40)),
+    append([['DEFINITION: fee(days) is late_days(days) * 20.', 'CONCEPT: late_days', LateSig, LateDef, 'FACT: late_days(4) is 2.', 'FACT: late_days(9) is 6.']], A5),
+    td_run(Fee2, [repairs(1), edges(false)], [stub('THE CONCEPT TO DEFINE:\nlate_days', derive_repair, [LateSig, LateDef, 'FACT: late_days(4) is 1.', 'FACT: late_days(9) is 6.', 'CONCEPT: fee', 'DEFINITION: fee(days) is late_days(days) * 50.']), stub('THE CONCEPT TO DEFINE:\nfee', derive, A5)], R5),
+    ( R5 = failed(_, L5), member(round(check, Fs5), L5), member(F5, Fs5), sub_atom(F5, 0, _, _, 'example fee(5): the example says the value 40') -> G5 = said ; G5 = R5 ),
+    check('the task\'s function, written again beside a helper, keeps to the task\'s examples', G5, said),
+    Sum = 'late_total(rows: list(list(int)), grace: int) -> int: 2 and 5 for each row whose second number is over grace, for each one over. Examples: late_total([[1, 10], [2, 3]], 3) is 37; late_total([], 3) is 2.',
+    td_run(Sum, [edges(false)], [stub('THE RULES FOUND THESE FAULTS', derive_repair, ['CONCEPT: sum_for_late_total', 'DEFINITION: sum_for_late_total(rows, grace) is the sum of (if rows[v][1] > grace then (rows[v][1] - grace) * 5 else 0) for v from 0 to len(rows) - 1.']),
+                     stub('THE CONCEPT TO DEFINE:\nlate_total', derive, ['DEFINITION: late_total(rows, grace) is 2 + (the sum of (if rows[v][1] > grace then (rows[v][1] - grace) * 4 else 0) for v from 0 to len(rows) - 1).'])], R6), td_gives(R6, late_total, [[[1, 10], [2, 3]], 3], O6),
+    check('a helper that the rules took out of the formula is corrected for good', O6, value(37)),
+    Bill = 'bill(days: int, rooms: int) -> int: 20 for each day over three, 9 for each room over three, and 2. Examples: bill(3, 3) is 2; bill(5, 4) is 51.',
+    append([['DEFINITION: bill(days, rooms) is day_part(days) + room_part(rooms) + 2.', 'CONCEPT: day_part', 'SIGNATURE: day_part(days: int) -> int', 'DEFINITION: day_part(days) is over_three(days) * 20.', 'FACT: day_part(3) is 0.', 'FACT: day_part(5) is 40.',
+             'CONCEPT: room_part', 'SIGNATURE: room_part(rooms: int) -> int', 'DEFINITION: room_part(rooms) is over_three(rooms) * 9.', 'FACT: room_part(3) is 0.', 'FACT: room_part(4) is 9.']], ABC),
+    append([ABC, ['CONCEPT: over_three', 'SIGNATURE: over_three(n: int) -> int', 'DEFINITION: over_three(n) is (if n > 2 then n - 2 else 0).', 'FACT: over_three(1) is 0.', 'FACT: over_three(0) is 0.']], A7),
+    append([['CONCEPT: bill'|ABC], ['CONCEPT: over_three', 'DEFINITION: over_three(n) is (if n > 3 then n - 3 else 0).', 'FACT: over_three(1) is 0.', 'FACT: over_three(5) is 2.']], B7),
+    td_run(Bill, [edges(false)], [stub('THERE ARE SEVERAL CONCEPTS TO DEFINE AGAIN', derive_repair, B7), stub('THE CONCEPT TO DEFINE:\nbill', derive, A7)], R7), td_gives(R7, bill, [5, 4], O7),
+    check('in a question for several concepts too', O7, value(51)).
+
+%% a library with a wrong helper: the repair corrects it for this program, and the library
+%% does not get a function that was made with another helper than its own
+rc_library_corrected :-
+    section('a repair that corrects a concept of the library'),
+    scratch(Dir), atom_concat(Dir, '.lib', File), setup_call_cleanup(open(File, write, S), format(S, '~q.~n', [concept(late_days, sig(late_days, [days-int], int), 'late_days(days) is (if days > 2 then days - 2 else 0)', [], [], [fact(late_days, [0], value(0)), fact(late_days, [9], value(7))])]), close(S)),
+    td_run('fee(days: int) -> int: 20 for each day after the third. Examples: fee(3) is 0; fee(5) is 40.', [edges(false), library(File)],
+           [stub('THE RULES FOUND THESE FAULTS', derive_repair, ['CONCEPT: late_days', 'SIGNATURE: late_days(days: int) -> int', 'DEFINITION: late_days(days) is (if days > 3 then days - 3 else 0).', 'FACT: late_days(2) is 0.', 'FACT: late_days(9) is 6.']),
+            stub('THE CONCEPT TO DEFINE:\nfee', derive, ['DEFINITION: fee(days) is late_days(days) * 20.'])], R), td_gives(R, fee, [5], O), td_rounds(R, W), concept_library_read(File, Lib), findall(N, member(concept(N, _, _, _, _, _), Lib), Ns),
+    ( member(library(_), W) -> U = used ; U = not_used ), check('the program is right, and the library is as it was', O-U-Ns, value(40)-not_used-[late_days]),
+    sh_join(['rm -f -- ', File], Rm), proc_run(Rm, 10000, _, _).
+
+%% what is no example, and an example in another form
+rc_no_example :-
+    section('sentences that are no examples, and examples in other forms'),
+    Sig = sig(f, [n-int], int),
+    forall(member(T-Want, ['tri f(4) is 10. Note that f(3) + f(2) is 9.'-[[4]-value(10)], 'The sum of f(1) and f(2) is 5; f(3) is 6.'-[[3]-value(6)],
+                           'The old one was wrong: f(4) returned 6 there, and today f(4) gives 6, but f(4) must be 10.'-[], 'f(3) is called first. f(5) is 11.'-[[5]-value(11)],
+                           'f(4) == 40\nf(6) == 56\nf(0) == 0'-[[4]-value(40), [6]-value(56), [0]-value(0)], '- f(2) is 4\n- f(3) is 9'-[[2]-value(4), [3]-value(9)], '`f(4)` is 40 and `f(6) == 56`.'-[[4]-value(40), [6]-value(56)]]),
+           ( dv_task_examples(T, Sig, Fs), findall(As-O, member(fact(_, As, O), Fs), Got), check(T, Got, Want) )),
+    dv_task_examples('f(10) == False; f(11) == True', sig(f, [n-int], bool), F2), findall(As-O, member(fact(_, As, O), F2), G2), check('Python\'s False and True', G2, [[10]-value(@(false)), [11]-value(@(true))]),
+    dv_task_examples('f(\'ab\') == \'ba\', f("c") == \'c\'', sig(f, [s-string], string), F3), findall(As-O, member(fact(_, As, O), F3), G3), check('texts in single quotes', G3, [[ab]-value(ba), [c]-value(c)]),
+    findall('f(days) is the sum that the clerk asks for, and more of it, and so on, again and again. ', between(1, 60, _), Ls), atomic_list_concat(Ls, Long), atom_concat(Long, 'f(3) is 4.', T4),
+    statistics(cputime, C0), dv_task_examples(T4, Sig, F4), statistics(cputime, C1), D is C1 - C0, length(F4, N4), ( D < 1.5 -> In = soon ; In = D ), check('a long text with sixty mentions', N4-In, 1-soon),
+    td_run('Write price(n), the price of n things: 10 for each, and from the fifth thing on 8 for each. Examples: price(4) is 40; price(6) is 56; price(0) is 0.', [repairs(0)],
+           [stub('', derive, ['SIGNATURE: price(n: int) -> int', 'DEFINITION: price(n) is 10 * n.', 'FACT: price(1) is 10.', 'FACT: price(2) is 20.'])], R5),
+    ( R5 = failed([F5|_], _), sub_atom(F5, 0, _, _, 'example price(6): the example says the value 56') -> G5 = said ; G5 = R5 ), check('a task with no signature: the answer\'s says which examples are the function\'s', G5, said),
+    td_run('seats(n: int) -> int: the chairs for n guests, two for each and one more. The program calls seats(3) first. Example: seats(5) is 11.', [repairs(0)], [stub('', derive, ['DEFINITION: seats(n) is 2 * n + 1.', 'FACT: seats(3) is 8.', 'FACT: seats(1) is 3.'])], R6),
+    ( R6 = failed([F6|_], _) -> dv_task_said('seats(n: int) -> int: two for each and one more. The program calls seats(3) first. Example: seats(5) is 11.', [], F6, S6) ; S6 = R6 ), check('a call that the task only names is not said to be its example', S6, '').
+
+%% where the examples are the only evidence, no guess takes a definition's place
+rc_only_examples :-
+    section('no guess of the search where the task\'s examples are all there is'),
+    retractall(reason_live_stub(_, _, _)),
+    Score = 'score(n: int) -> int: 3 points for each of the first ten wins and 5 for each win after the tenth. Examples: score(2) is 6; score(10) is 30.',
+    td_stub('THE RULES FOUND THESE FAULTS', derive_repair, ['DEFINITION: score(n) is 3 * n when n <= 10, and 30 + 5 * (n - 10) otherwise.', 'RANGE: n is from 0 to 1000.', 'FACT: score(1) is 3.', 'FACT: score(12) is 40.']),
+    td_stub('THE CONCEPT TO DEFINE:\nscore', derive, ['DEFINITION: three for each of the first ten.', 'RANGE: n is from 0 to 1000.', 'FACT: score(1) is 3.', 'FACT: score(3) is 9.']),
+    program_derive(Score, [name(t)], R1), td_gives(R1, score, [11], O1), td_rounds(R1, W1), ( member(infer(_), W1) -> I1 = infer ; I1 = asked ),
+    check('a definition that does not read is asked again', O1-I1, value(35)-asked),
+    retractall(reason_live_stub(_, _, _)),
+    td_stub('THE RULES FOUND THESE FAULTS', derive_repair, ['DEFINITION: total(xs) is the sum of xs[i] for i from 0 to len(xs) - 1.', 'RANGE: xs is from 0 to 30.', 'RANGE: xs[i] is from -1000 to 1000.', 'FACT: total([4, 2, 9]) is 15.']),
+    td_stub('THE CONCEPT TO DEFINE:\ntotal', derive, ['DEFINITION: total(xs) is the sum of xs[i] for i from 0 to len(xs) - 1.', 'RANGE: xs is from 0 to 30.', 'FACT: total([4, 2, 9]) is 15.', 'FACT: total([-3, 8]) is 5.']),
+    program_derive('total(xs: list(int)) -> int: The sum of xs. xs has 0 to 30 numbers from -1000 to 1000. Examples: total([1,2]) is 3; total([]) is 0; total([5]) is 5.', [name(t)], R2),
+    td_gives(R2, total, [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 5]], O2), check('a right definition with an overflow at an edge is asked for its range, and not replaced', O2, value(20)),
+    retractall(reason_live_stub(_, _, _)).
+
+rc_rounded :-
+    section('an example that is rounded, and one that a RANGE leaves out'),
+    Cel = 'celsius(f: float) -> float: the Celsius temperature of f degrees Fahrenheit. Examples: celsius(212.0) is 100.0 and celsius(100.0) is 37.78.', Def = 'DEFINITION: celsius(f) is (f - 32.0) * 5.0 / 9.0.',
+    td_run(Cel, [edges(false)], [stub('its value may be a rounded one: where the definition is right, give this call\'s exact value', derive_repair, [Def, 'FACT: celsius(100.0) is 37.77777777777778.']), stub('THE CONCEPT TO DEFINE:\ncelsius', derive, [Def, 'FACT: celsius(32.0) is 0.0.'])], R1),
+    td_gives(R1, celsius, [100.0], O1), check('the answer\'s exact value stands for it', O1, value(37.77777777777778)),
+    findall(X-V, ( member(X-V, [37.77777777777778-37.78, 37.9-37.78, 2.54-2.5, 37.78-37.78, 1.005-1.0]), dv_rounds_to(X, V) ), Rs), check('two places at least, and the nearest value of them', Rs, [37.77777777777778-37.78]),
+    td_run('half(x: float) -> float: half of x. Examples: half(3) is 1.5; half(4) is 2.', [], [stub('', derive, ['DEFINITION: half(x) is x / 2.0.', 'FACT: half(4) is 2.0.'])], R3), td_rounds(R3, W3), check('2 and 2.0 are one value of a float', W3, [derive(half)]),
+    td_run('fact_of(n: int) -> int: the product of the numbers from 1 to n. Examples: fact_of(5) is 120; fact_of(0) is 1; fact_of(21) raises int_overflow.', [repairs(0)],
+           [stub('', derive, ['DEFINITION: fact_of(n) is the product of v for v from 1 to n.', 'RANGE: n is from 0 to 20.'])], R4),
+    ( R4 = failed([F4|_], _), sub_atom(F4, 0, _, _, 'example fact_of(21): the example says the error int_overflow') -> G4 = said ; G4 = R4 ), check('a RANGE that leaves out an example of the task is too narrow', G4, said).
+
+%% the findings of a second look at these repairs
+rc_rounding_asked :-
+    section('a task that asks for rounding'),
+    forall(member(T-Want, ['The price in euros, rounded to 2 places.'-yes, 'Round half up to whole numbers.'-yes, 'Do not round the result.'-no, 'The sum without rounding.'-no, 'celsius(100.0) is 37.78 (rounded).'-no,
+                           'The examples are rounded to 2 places.'-no, 'The number of rounds of the game, around 5.'-no, 'No row is empty. The mean is rounded half up.'-yes]),
+           ( ( dv_task_rounds(T) -> G = yes ; G = no ), check(T, G, Want) )),
+    Cel = 'celsius(f: float) -> float: the temperature in Celsius, rounded to 2 places after the point, half up. f from 32 to 400. Examples: celsius(100.0) is 37.78; celsius(32.0) is 0.0; celsius(50.0) is 10.0.',
+    td_run(Cel, [edges(false)], [stub('', derive, ['DEFINITION: celsius(f) is (f - 32) * 5 / 9.', 'RANGE: f is from 32 to 400.', 'FACT: celsius(100.0) is 37.77777777777778.'])], R1), ( R1 = failed(_, _) -> G1 = refused ; G1 = delivered ),
+    check('a definition that forgets to round is not delivered, though its fact rounds to the example', G1, refused),
+    td_run('share(a: int, b: int) -> float: a of b in percent, rounded half up to 2 places; 0.0 when b is 0. Examples: share(1, 3) is 33.33; share(1, 2) is 50.0; share(1, 0) is 0.0.', [edges(false)],
+           [stub('', derive, ['DEFINITION: share(a, b) is 0.0 when b == 0, and trunc(a * 100 / b * 100 + 0.5) / 100 otherwise.', 'FACT: share(1, 3) is 33.333333.'])], R2), td_gives(R2, share, [2, 3], O2),
+    check('a right one is taken, though its fact is not rounded', O2, value(66.67)).
+
+rc_part_kept :-
+    section('what a corrected helper keeps of its old lines'),
+    LateSig = 'SIGNATURE: late_days(days: int) -> int', LateDef = 'DEFINITION: late_days(days) is (if days > 3 then days - 3 else 0).', LF = ['FACT: late_days(5) is 2.', 'FACT: late_days(9) is 6.'],
+    append([['DEFINITION: fee(days) is late_days(days) * 20.', 'RANGE: days is from 0 to 365.', 'CONCEPT: late_days', LateSig, 'REFUSES: it raises too_few when days < 4.', LateDef], LF], A1),
+    td_run('fee(days: int) -> int: 20 for each day after the third. days from 0 to 365. Examples: fee(3) is 0; fee(5) is 40; fee(0) is 0.', [], [stub('THE RULES FOUND THESE FAULTS', derive_repair, ['CONCEPT: late_days', LateSig, LateDef|LF]), stub('THE CONCEPT TO DEFINE:\nfee', derive, A1)], R1),
+    td_gives(R1, fee, [3], O1), check('a wrong REFUSES line that the correction leaves out does not come back', O1, value(0)),
+    Sq = 'sq_sum(xs: list(int)) -> int: the sum of the squares. At most 100 elements, each from 0 to 500. Examples: sq_sum([1, 2]) is 5; sq_sum([]) is 0; sq_sum([3]) is 9.', Def = 'DEFINITION: sq_sum(xs) is the sum of sq(xs[i]) for i from 0 to len(xs) - 1.', SqD = ['CONCEPT: sq', 'SIGNATURE: sq(x: int) -> int', 'DEFINITION: sq(x) is x * x.', 'FACT: sq(3) is 9.'],
+    append([[Def, 'RANGE: xs is from 0 to 100.', 'RANGE: xs[i] is from 0 to 500.'], SqD, ['FACT: sq(2) is 5.']], A2),
+    forall(member(More-What, [[]-'no range', ['RANGE: xs is from 0 to 100.']-'the list\'s range alone']),
+           ( append([['DEFINITION: sq(x) is x * x.', 'SIGNATURE: sq(x: int) -> int', 'FACT: sq(3) is 9.', 'FACT: sq(2) is 4.', 'CONCEPT: sq_sum', Def], More], B2),
+             td_run(Sq, [], [stub('THE RULES FOUND THESE FAULTS', derive_repair, B2), stub('THE CONCEPT TO DEFINE:\nsq_sum', derive, A2)], R2), td_gives(R2, sq_sum, [[3, 4]], O2),
+             atom_concat('a part with ', What, W0), atom_concat(W0, ' keeps the one for the elements', L2), check(L2, O2, value(25)) )),
+    Known = [c(late, sig(late, [days-int, xs-'list(int)'], int), model, def(none, [refuses(negative, 'days < 0 or len(xs) > days')], [range(days, 0, 9), range(item(xs), 1, 5)], [], [], ''))],
+    dv_part_kept(late, 'SIGNATURE: late(n: int, xs: list(int)) -> int\nDEFINITION: late(n, xs) is n.', Known, [], T3),
+    check('under the part\'s own names of the parameters', T3, 'SIGNATURE: late(n: int, xs: list(int)) -> int\nDEFINITION: late(n, xs) is n.\nREFUSES: it raises negative when n < 0 or len(xs) > n.\nRANGE: n is from 0 to 9.\nRANGE: xs[i] is from 1 to 5.').
+
+rc_example_forms :-
+    section('more forms of an example, and what none of them may read'),
+    Sig = sig(f, [n-int], int),
+    forall(member(T-Want, ['f(1000) is 12,000, and f(50) is 600.'-[[50]-value(600)], 'f(3) is 30 (3 * 10), f(6) is 56 (40 + 16), f(0) is 0.'-[[3]-value(30), [6]-value(56), [0]-value(0)], 'f(1), f(2) are 3 and f(4) is 9.'-[[4]-value(9)],
+                           'f(4) equals 40, f(6) is equal to 56.'-[[4]-value(40), [6]-value(56)], 'f(4) \x2192\ 40, f(6) \x2192\ 56.'-[[4]-value(40), [6]-value(56)], 'f(4) equals f(3) + 10, and f(5) is equal to all others.'-[],
+                           '| call | gives |\n|---|---|\n| f(1) | 2 |\n| `f(3)` | 4 |\n| f(5) | 6 | 7 |'-[[1]-value(2), [3]-value(4)], 'f(x) || f(2) | 3 to all'-[],
+                           '>>> f(1)\n2\n>>> f(3)\n>>> f(4)\n5\n'-[[1]-value(2), [4]-value(5)], 'The prompt:\n>>> f(1)\nis what the clerk writes.'-[]]),
+           ( dv_task_examples(T, Sig, Fs), findall(As-O, member(fact(_, As, O), Fs), Got), check(T, Got, Want) )),
+    dv_task_examples('fence(s: string) -> string: s between two backticks. Examples: `fence("a")` is "`a`"; fence("") is "``"; fence("b`c") is "`b`c`".', sig(fence, [s-string], string), F2), findall(As-O, member(fact(_, As, O), F2), G2),
+    check('a backquote in a text is its own', G2, [[a]-value('`a`'), ['']-value('``'), ['b`c']-value('`b`c`')]),
+    td_run('price(n: int) -> int: 10 for each, from the fifth on 8. n from 0 to 100. Examples: price(4) is 40 (4 * 10), price(6) is 56 (4 * 10 + 2 * 8), price(0) is 0.', [repairs(0)], [stub('', derive, ['DEFINITION: price(n) is 10 * n.', 'FACT: price(1) is 10.', 'FACT: price(2) is 20.'])], R3),
+    ( R3 = failed([F3|_], _), sub_atom(F3, 0, _, _, 'example price(6): the example says the value 56') -> G3 = said ; G3 = R3 ), check('a wrong definition is held to the example after a remark', G3, said).
+
+rc_update_ends :-
+    section('a state that is a list, whose type only one end of its update shows'),
+    td_run('join_spans(iv: list(list(int))) -> list(list(int)): iv has spans [from, to], sorted by from. Those that touch or overlap are joined. Examples: join_spans([[1, 3], [3, 5], [8, 9]]) is [[1, 5], [8, 9]]; join_spans([]) is []; join_spans([[1, 9], [2, 3]]) is [[1, 9]].', [edges(false)],
+           [stub('', derive, ['DEFINITION: Start with i = 0, r = []. While i < len(iv), r becomes (if len(r) > 0 and iv[i][0] <= r[len(r) - 1][1] then set(r, len(r) - 1, [r[len(r) - 1][0], (if iv[i][1] > r[len(r) - 1][1] then iv[i][1] else r[len(r) - 1][1])]) else r + [iv[i]]), i becomes i + 1. join_spans(iv) is r.',
+                              'RANGE: iv is from 0 to 20.'])], R), td_gives(R, join_spans, [[[0, 2], [1, 4], [5, 6], [6, 7]]], O), td_rounds(R, W),
+    check('the branch that reads a pair stands before the one that adds it', O-W, value([[0, 4], [5, 7]])-[derive(join_spans)]).
+
+rc_columns :-
+    section('a range for one column of a table'),
+    dv_range('rows[i][0] is from 1 to 500', [rows-'list(list(int))'], R1), check('it is read, and says nothing of the other columns', R1, range(one(item(rows)), 1, 500)),
+    td_run('order_price(rows: list(list(int)), prices: list(int)) -> int: each row is [pieces, kind]: 1 to 500 pieces; kind 0, 1 or 2 is the place in prices, which has three prices from 0 to 100. Examples: order_price([[2, 1]], [5, 6, 7]) is 12; order_price([], [1, 1, 1]) is 0.', [],
+           [stub('', derive, ['DEFINITION: order_price(rows, prices) is the sum of rows[i][0] * prices[rows[i][1]] for i from 0 to len(rows) - 1.', 'RANGE: rows is from 0 to 20.', 'RANGE: rows[i] is from 2 to 2.', 'RANGE: rows[i][0] is from 1 to 500.', 'RANGE: rows[i][1] is from 0 to 2.',
+                              'RANGE: prices is from 3 to 3.', 'RANGE: prices[i] is from 0 to 100.'])], R2), td_gives(R2, order_price, [[[2, 1], [1, 2]], [5, 6, 7]], O2), td_rounds(R2, W2),
+    check('a right answer with both columns\' ranges', O2-W2, value(19)-[derive(order_price)]).
+
+%% functions that call each other are no helpers of one another
+rc_mutual :-
+    section('two concepts that call each other have their edges'),
+    td_run('is_even(n: int) -> bool: true when the int n is even. Examples: is_even(4) is true; is_even(7) is false.', [repairs(0)],
+           [stub('', derive, ['DEFINITION: is_even(n) is true when n == 0, and is_odd(n - 1) otherwise.', 'CONCEPT: is_odd', 'SIGNATURE: is_odd(n: int) -> bool', 'DEFINITION: is_odd(n) is false when n == 0, and is_even(n - 1) otherwise.', 'FACT: is_odd(1) is true.', 'FACT: is_odd(2) is false.'])], R1),
+    ( R1 = failed([F1|_], _), sub_atom(F1, 0, _, _, 'edge is_even(-1): no outcome within') -> G1 = said ; G1 = R1 ), check('a program that never ends for -1 is not accepted', G1, said).
+
+%% the model's definition stands where no check can speak against it (3.2.0):
+%% two facts fit n + n as well as base_of(n) * n
+rc_stands :-
+    section('a guess does not take the place of an answer'),
+    td_run('area_of(n: int) -> int: one more than n times n.', [infer(true)],
+           [stub('THE CONCEPT TO DEFINE:\narea_of(n: int)', derive,
+                 ['DEFINITION: area_of(n) is base_area(n) + 1.', 'FACT: area_of(0) is 1.', 'FACT: area_of(2) is 5.', 'FACT: area_of(100000000000) raises int_overflow.',
+                  'CONCEPT: base_area', 'SIGNATURE: base_area(n: int) -> int', 'DEFINITION: base_area(n) is base_of(n) * n.', 'FACT: base_area(0) is 0.', 'FACT: base_area(2) is 4.',
+                  'CONCEPT: base_of', 'SIGNATURE: base_of(n: int) -> int', 'DEFINITION: base_of(n) is n.', 'FACT: base_of(0) is 0.', 'FACT: base_of(7) is 7.'])], R),
+    td_gives(R, area_of, [3], O), td_rounds(R, W),
+    check('a helper whose own helper is still to come', O-W, value(10)-[derive(area_of), given(base_area), given(base_of)]).
+
+%% a search ends by the processor's clock (3.2.0): one definition of this
+%% answer does not read, and the search for another ran for minutes, as the
+%% steps of a findall/3 are not counted on
+rc_search_ends :-
+    section('a search for a definition ends'),
+    td_battery(Task, Lines),
+    statistics(cputime, T0),
+    td_run(Task, [infer(true), infer_seconds(1), repairs(0)], [stub('THE CONCEPT TO DEFINE:\nbattery_day(hours', derive, Lines)], R),
+    statistics(cputime, T1), T is T1 - T0, ( T < 30 -> G = soon ; G = T ), functor(R, F, _),
+    check('a search of one second takes no half minute', F-G, failed-soon).
+
+td_battery('battery_day(hours: list(list(int)), capacity: int) -> list(int): each row of hours holds what a roof makes and what a house draws; the battery takes and gives 3000 at most in an hour, and the result is what was sold, what was bought and what is left.',
+           ['SIGNATURE: battery_day(hours: list(list(int)), capacity: int) -> list(int)',
+            'DEFINITION: Start with b = 0, sold = 0, bought = 0, i = 0. While i < len(hours), b becomes b + hour_charge(b, hour_net(hours, i), capacity) - hour_draw(b, hour_net(hours, i)), sold becomes sold + hour_sold(b, hour_net(hours, i), capacity), bought becomes bought + hour_bought(b, hour_net(hours, i)), i becomes i + 1. battery_day(hours, capacity) is [sold, bought, b].',
+            'RANGE: hours is from 0 to 24.',
+            'RANGE: capacity is from 0 to 30000.',
+            'FACT: battery_day([], 5000) is [0,0,0].',
+            'FACT: battery_day([[4500,500],[1700,500],[200,3900]], 5000) is [1000,700,1200].',
+            'FACT: battery_day([[0,800],[1000,1000]], 4000) is [0,800,0].',
+            'FACT: battery_day([[2600,100],[1900,300],[0,1500]], 3200) is [900,0,1700].',
+            'FACT: battery_day([[5000,0]], 3000) is [2000,0,3000].',
+            'FACT: battery_day([[0,5000]], 3000) is [0,5000,0].',
+            'FACT: battery_day([[3500,0],[0,3500]], 10000) is [500,500,0].',
+            'FACT: battery_day([[1000,0]], 0) is [1000,0,0].',
+            'CONCEPT: hour_net',
+            'SIGNATURE: hour_net(hours: list(list(int)), i: int) -> int',
+            'DEFINITION: hour_net depends on the weather.',
+            'FACT: hour_net([[4500,500]], 0) is 4000.',
+            'FACT: hour_net([[0,800],[1000,1000]], 0) is -800.',
+            'FACT: hour_net([[0,800],[1000,1000]], 1) is 0.',
+            'FACT: hour_net([[2600,100],[1900,300],[0,1500]], 2) is -1500.',
+            'CONCEPT: hour_charge',
+            'SIGNATURE: hour_charge(b: int, net: int, capacity: int) -> int',
+            'DEFINITION: hour_charge(b, net, capacity) is if net <= 0 then 0 else (if net > 3000 then (if capacity - b < 3000 then capacity - b else 3000) else (if capacity - b < net then capacity - b else net)).',
+            'RANGE: b is from 0 to 30000.',
+            'RANGE: capacity is from 0 to 30000.',
+            'FACT: hour_charge(0, 4000, 5000) is 3000.',
+            'FACT: hour_charge(0, 1200, 5000) is 1200.',
+            'FACT: hour_charge(4000, 800, 4500) is 500.',
+            'FACT: hour_charge(3000, 4000, 3000) is 0.',
+            'FACT: hour_charge(0, -5, 100) is 0.',
+            'FACT: hour_charge(0, 2000, 0) is 0.',
+            'CONCEPT: hour_draw',
+            'SIGNATURE: hour_draw(b: int, net: int) -> int',
+            'DEFINITION: hour_draw(b, net) is if net >= 0 then 0 else (if 0 - net > 3000 then (if b < 3000 then b else 3000) else (if b < 0 - net then b else 0 - net)).',
+            'RANGE: b is from 0 to 30000.',
+            'FACT: hour_draw(3000, -3700) is 3000.',
+            'FACT: hour_draw(4200, -1500) is 1500.',
+            'FACT: hour_draw(1000, -1500) is 1000.',
+            'FACT: hour_draw(0, -5) is 0.',
+            'FACT: hour_draw(500, 200) is 0.',
+            'CONCEPT: hour_sold',
+            'SIGNATURE: hour_sold(b: int, net: int, capacity: int) -> int',
+            'DEFINITION: hour_sold(b, net, capacity) is if net > 0 then net - hour_charge(b, net, capacity) else 0.',
+            'RANGE: b is from 0 to 30000.',
+            'RANGE: capacity is from 0 to 30000.',
+            'FACT: hour_sold(0, 4000, 5000) is 1000.',
+            'FACT: hour_sold(0, 1200, 5000) is 0.',
+            'FACT: hour_sold(3000, 500, 3000) is 500.',
+            'FACT: hour_sold(0, -5, 100) is 0.',
+            'CONCEPT: hour_bought',
+            'SIGNATURE: hour_bought(b: int, net: int) -> int',
+            'DEFINITION: hour_bought(b, net) is if net < 0 then (0 - net) - hour_draw(b, net) else 0.',
+            'RANGE: b is from 0 to 30000.',
+            'FACT: hour_bought(3000, -3700) is 700.',
+            'FACT: hour_bought(0, -800) is 800.',
+            'FACT: hour_bought(500, -200) is 0.',
+            'FACT: hour_bought(1000, -1500) is 500.',
+            'FACT: hour_bought(0, 5) is 0.']).
+
+%% `RANGE: xs[i] is from A to B.' (3.2.0)
+rc_item_ranges :-
+    section('a RANGE of the elements'),
+    Ps = [speeds-'list(float)', rows-'list(list(int))', n-int, names-'list(string)'],
+    forall(member(T-Want, ['speeds[i] is from 0.0 to 60.0.'-range(item(speeds), 0.0, 60.0), 'rows[i][j] is from -100 to 3000.'-range(item(item(rows)), -100, 3000),
+                           'each element of names is from 1 to 40.'-range(item(names), 1, 40), 'get(speeds, v) is at least 0.'-range(item(speeds), 0, any),
+                           'the elements of speeds are from 1 to 2.'-range(item(speeds), 1, 2), 'speeds is from 0 to 30.'-range(speeds, 0, 30),
+                           'n[i] is from 1 to 2.'-'RANGE: `n[i] is from 1 to 2.\' does not name a parameter']),
+           ( dv_range(T, Ps, G), check(T, G, Want) )),
+    Key = 'THE CONCEPT TO DEFINE:\nshares(xs: list(int))', Def = 'DEFINITION: shares(xs) is the sum of 1000 quot xs[v] for v from 0 to len(xs) - 1.',
+    Facts = ['FACT: shares([2, 5]) is 700.', 'FACT: shares([]) is 0.'],
+    td_run('shares(xs: list(int)) -> int: what each of the groups gets, in all.', [], [stub(Key, derive, [Def, 'RANGE: xs[i] is from 1 to 9.'|Facts])], R1), td_rounds(R1, W1),
+    check('each element is 1 to 9: no fault', W1, [derive(shares)]),
+    td_run('shares(xs: list(int)) -> int: what each of the groups gets, in all.', [repairs(0)], [stub(Key, derive, [Def, 'RANGE: xs[i] is from 0 to 9.'|Facts])], R2), td_rounds(R2, W2),
+    check('each element is 0 to 9: the 0 is one', W2, [derive(shares), check]).
 
 %% definitions and facts that were read as something else (3.1.0)
 misread :-
@@ -1090,9 +1415,8 @@ own_mend :-
     ;   check('factorial derived', R, planned)
     ).
 
-%% Two facts fit n + n as well as n * n: the reasoning's definition and
-%% the model's differ on other inputs, the model's holds its facts, and
-%% the model's is kept.
+%% Two facts fit n + n as well as n * n: the model's definition holds them,
+%% so it stays, and no other is searched (since 3.2.0).
 own_differ :-
     retractall(reason_live_stub(_, _, _)),
     td_stub('THE CONCEPT TO DEFINE:\nsq(n: int) -> int', derive,
@@ -1100,9 +1424,8 @@ own_differ :-
              'FACT: sq(0) is 0.', 'FACT: sq(2) is 4.']),
     program_derive('sq(n: int) -> int: the square of n.', [name(sq), probes(0)], R),
     (   R = planned(P, _, Log)
-    ->  (   memberchk(round(infer(sq), [D]), Log), sub_atom(D, 0, _, _, 'the reasoning\'s definition gives')
-        ->  Said = said ; Said = Log ),
-        check('sq: the difference said', Said, said),
+    ->  findall(W, member(round(W, _), Log), Ws),
+        check('sq: no search for a definition that holds', Ws, [derive(sq)]),
         program_call(P, sq, [3], O),
         check('sq: the model\'s definition kept: sq(3)', O, value(9))
     ;   check('sq derived', R, planned)

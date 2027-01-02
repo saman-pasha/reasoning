@@ -947,36 +947,26 @@ pgw_functions([function(F, Ps, T, Body)|Ds], Program, FNames, Lines) :-
 
 %% The type of each variable a body assigns, as the check types it.
 pgw_var_types(Body, Ctx, Env0, Types) :-
-    pgw_types(Body, Ctx, Env0, [], Types).
+    pgw_types(Body, Ctx, Env0, _, [], Types).
 
-pgw_types([], _, _, T, T).
-pgw_types([S|Ss], Ctx, Env0, T0, T) :-
+pgw_types([], _, Env, Env, T, T).
+pgw_types([S|Ss], Ctx, Env0, Env, T0, T) :-
     pgw_types1(S, Ctx, Env0, Env1, T0, T1),
-    pgw_types(Ss, Ctx, Env1, T1, T).
+    pgw_types(Ss, Ctx, Env1, Env, T1, T).
 
 pgw_types1(assign(V, E), Ctx, Env0, Env, T0, T) :- !,
     pgw_expr(E, Ctx, Env0, _, TE),
     (   memberchk(V-TV, Env0) -> Env = Env0 ; TV = TE, Env = [V-TE|Env0] ),
     ( memberchk(V-_, T0) -> T = T0 ; T = [V-TV|T0] ).
 pgw_types1(if(_, Th, El), Ctx, Env0, Env, T0, T) :- !,
-    pgw_types(Th, Ctx, Env0, T0, T1),
-    pgw_types(El, Ctx, Env0, T1, T),
-    pgw_after_if(Th, El, Ctx, Env0, Env).
+    pgw_types(Th, Ctx, Env0, EnvTh, T0, T1),
+    pgw_types(El, Ctx, Env0, EnvEl, T1, T),
+    pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env).
 pgw_types1(while(_, B), Ctx, Env, Env, T0, T) :- !,
-    pgw_types(B, Ctx, Env, T0, T).
+    pgw_types(B, Ctx, Env, _, T0, T).
 pgw_types1(_, _, Env, Env, T, T).
 
 %% The variables defined after an if, with their types.
-pgw_after_if(Th, El, Ctx, Env0, Env) :-
-    pgw_env_after(Th, Ctx, Env0, EnvTh),
-    pgw_env_after(El, Ctx, Env0, EnvEl),
-    pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env).
-
-pgw_env_after([], _, Env, Env).
-pgw_env_after([S|Ss], Ctx, Env0, Env) :-
-    pgw_types1(S, Ctx, Env0, Env1, [], _),
-    pgw_env_after(Ss, Ctx, Env1, Env).
-
 pgw_meet(Th, EnvTh, El, EnvEl, Env0, Env) :-
     (   Th \== [], program_ends(Th) -> Env = EnvEl
     ;   El \== [], program_ends(El) -> Env = EnvTh
